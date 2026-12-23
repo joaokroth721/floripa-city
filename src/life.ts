@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import net from './map/malha.json'
-import { CarsView, PeopleView, Sight } from './actors.ts'
+import { CarsView, type Drawn, PeopleView, Sight } from './actors.ts'
 import type { Walls } from './collision.ts'
 import { Crowd, type Mover } from './crowd.ts'
 import { drive, exitSpot, type Parked, parkedCars, pushFromCars } from './drive.ts'
@@ -25,7 +25,7 @@ export class Life {
   /** O que a câmera vê neste quadro. */
   readonly sight = new Sight()
 
-  constructor(walls: Walls, start: Point, light: boolean) {
+  constructor(walls: Walls, start: Point, light: boolean, still: Drawn[] = []) {
     this.walls = walls
     this.crowd = new Crowd(net.paths as Edge[], walls, light ? 38 : 70, ...start)
     this.traffic = new Traffic(net.roads as Edge[], light ? 16 : 26, ...start)
@@ -33,7 +33,7 @@ export class Life {
     this.vehicles = [...this.traffic.cars, ...this.parked]
     this.afoot = [...this.crowd.people, this.me]
     this.people = new PeopleView(this.crowd.people, !light)
-    this.cars = new CarsView([...this.traffic.cars, ...this.parked], !light)
+    this.cars = new CarsView([...this.traffic.cars, ...this.parked], still, !light)
     this.group.add(this.people.group, this.cars.group)
   }
 

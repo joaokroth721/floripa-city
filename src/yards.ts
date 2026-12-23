@@ -1,11 +1,11 @@
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { chunks } from './chunks.ts'
-import { type Contact, type P3, Solid } from './solid.ts'
+import type { Drawn } from './actors.ts'
+import { type P3, Solid } from './solid.ts'
 import type { MapData, Point } from './types.ts'
 
-const WHITE = 0xe9e6df, STEEL = 0x8d979c, ROOF = 0xdfe3e2, FLOOR = 0xb9b1a4, DARK = 0x2f3438, GLASS = 0x2b3a44
-const PAINTS = [0xf2f2f0, 0xc2c6ca, 0x3a3d42, 0xb8322c, 0x2f5f8f, 0xe9e4d6, 0x7d8288, 0x1f2a38, 0xd9d9d6, 0x8b1f24]
+const WHITE = 0xe9e6df, STEEL = 0x8d979c, ROOF = 0xdfe3e2, FLOOR = 0xb9b1a4
 
 /** Frente (seno, cosseno) e direita de um rumo. */
 const axes = (a: number): [Point, Point] => [[Math.sin(a), Math.cos(a)], [Math.cos(a), -Math.sin(a)]]
@@ -22,40 +22,12 @@ export function parkedWalls(map: MapData): Point[][][] {
   return [...map.bays.filter((b) => b[3]).map((b) => [footprint(b, 3.9, 1.7)]), ...map.buses.map((b) => [footprint(b, 10.4, 2.4)])]
 }
 
-/** Carro simples para estacionamentos: poucas faces, lido bem a partir de 5 m. */
-function sedan(s: Solid, x: number, y: number, a: number, paint: number) {
-  const [f, r] = axes(a)
-  const at = (z: number, side: number, h: number): P3 => [x + f[0] * z + r[0] * side, y + f[1] * z + r[1] * side, h]
-  // Perfil: frente positiva. Cada par vira uma faixa de lado a lado.
-  const strip = (line: [number, number, number][], color: (i: number) => number) => {
-    for (let i = 1; i < line.length; i++) {
-      const [z0, h0, w0] = line[i - 1], [z1, h1, w1] = line[i]
-      s.face([at(z1, -w1, h1), at(z1, w1, h1), at(z0, w0, h0), at(z0, -w0, h0)], color(i))
-    }
-  }
-  strip([[1.95, 0.3, 0.82], [1.95, 0.72, 0.82], [0.95, 0.92, 0.82], [0.2, 1.42, 0.62], [-1.3, 1.42, 0.62], [-1.8, 0.95, 0.82], [-1.95, 0.3, 0.82]], (i) => i === 3 || i === 5 ? GLASS : paint)
-  for (const k of [-1, 1]) {
-    const body: P3[] = [at(1.95, k * 0.82, 0.3), at(1.95, k * 0.82, 0.72), at(0.95, k * 0.82, 0.92), at(-1.8, k * 0.82, 0.95), at(-1.95, k * 0.82, 0.3)]
-    const cabin: P3[] = [at(0.95, k * 0.82, 0.92), at(0.2, k * 0.62, 1.42), at(-1.3, k * 0.62, 1.42), at(-1.8, k * 0.82, 0.95)]
-    s.face(k > 0 ? body : body.reverse(), paint)
-    s.face(k > 0 ? cabin : cabin.reverse(), GLASS)
-    for (const z of [1.22, -1.25]) {
-      const wheel = Array.from({ length: 8 }, (_, i): P3 => at(z + Math.cos(i * Math.PI / 4) * 0.31, k * 0.85, 0.31 + Math.sin(i * Math.PI / 4) * 0.31))
-      s.face(k > 0 ? wheel : wheel.reverse(), DARK)
-    }
-    for (const [z, color] of [[1.97, 0xfff2cf], [-1.97, 0xb3202a]]) s.box(...point(at(z, k * 0.6, 0)), r, 0.32, 0.04, 0.62, 0.76, color)
-  }
-}
-const point = (p: P3): [number, number] => [p[0], p[1]]
-
-function bus(s: Solid, x: number, y: number, a: number, id: number) {
-  const [f, r] = axes(a), stripe = [0x0b5d7a, 0xd9a02c, 0x3f7f5a][id % 3]
-  s.box(x, y, f, 10.4, 2.4, 0.4, 1.35, 0xf2f2f0)
-  s.box(x, y, f, 10.42, 2.42, 0.7, 0.95, stripe)
-  s.box(x, y, f, 10.3, 2.32, 1.35, 2.45, GLASS)
-  s.box(x, y, f, 10.4, 2.4, 2.45, 2.95, 0xf2f2f0)
-  for (let i = -3; i <= 3; i++) s.box(x + f[0] * i * 1.5, y + f[1] * i * 1.5, f, 0.12, 2.42, 1.35, 2.45, 0xe9e9e6)
-  for (const z of [-3, 3.2]) for (const k of [-1, 1]) s.box(x + f[0] * z + r[0] * k * 1.1, y + f[1] * z + r[1] * k * 1.1, f, 0.9, 0.26, 0, 0.9, DARK)
+/** Carros e ônibus parados nos pátios; quem desenha é CarsView. */
+export function parkedFleet(map: MapData): Drawn[] {
+  return [
+    ...map.bays.flatMap(([x, y, a, full], i): Drawn[] => full ? [{ x, y, heading: a + (i % 7 === 0 ? Math.PI : 0), speed: 0, length: 4.2, look: i * 7 + (i >> 3) }] : []),
+    ...map.buses.map(([x, y, heading], i): Drawn => ({ x, y, heading, speed: 0, length: 10.4, look: i * 8, bus: true })),
+  ]
 }
 
 /** Cobertura aberta sobre colunas, como nos terminais de ônibus. */
@@ -100,25 +72,17 @@ const plate = (rings: Point[][], y: number, color: number, down = false) => {
   return g
 }
 
-/** Pátios: vagas, carros e ônibus parados, terminais, faixas de pedestres, pontos e meio-fio. */
-export function createYards(map: MapData, scene: THREE.Scene, contact: Contact): THREE.Group[] {
-  const paint = new Solid(), fleet = new Solid(), frame = new Solid(), small = new Solid()
+/** Pátios: vagas, terminais, faixas de pedestres, pontos e meio-fio. */
+export function createYards(map: MapData, scene: THREE.Scene): THREE.Group[] {
+  const paint = new Solid(), frame = new Solid(), small = new Solid()
   const line = (x: number, y: number, dir: Point, w: number, d: number, color = WHITE) => {
     const at = (i: number, j: number): P3 => [x + dir[0] * w * i - dir[1] * d * j, y + dir[1] * w * i + dir[0] * d * j, 0.105]
     paint.face([at(-0.5, -0.5), at(0.5, -0.5), at(0.5, 0.5), at(-0.5, 0.5)], color)
   }
 
-  map.bays.forEach(([x, y, a, full], i) => {
+  map.bays.forEach(([x, y, a]) => {
     const [f, r] = axes(a)
     for (const k of [-1, 1]) line(x + r[0] * k * 1.3, y + r[1] * k * 1.3, f, 5, 0.1)
-    if (full) {
-      sedan(fleet, x, y, a + (i % 7 === 0 ? Math.PI : 0), PAINTS[(i * 7 + (i >> 3)) % PAINTS.length])
-      contact.spot(x, y, 2.3, 0.45)
-    }
-  })
-  map.buses.forEach(([x, y, a], i) => {
-    bus(fleet, x, y, a, i)
-    contact.spot(x, y, 3.4, 0.45)
   })
   for (const [x, y, a, width] of map.zebras) {
     const [f, r] = axes(a), n = Math.floor((width - 0.6) / 1)
@@ -159,5 +123,5 @@ export function createYards(map: MapData, scene: THREE.Scene, contact: Contact):
     return group
   }
   if (roofs.length) add(mergeGeometries([frame.geometry(), ...roofs]), 200, 0, true)
-  return [add(paint.geometry(), 110, 240, false), add(fleet.geometry(), 80, 380, true), add(small.geometry(), 90, 260, true)]
+  return [add(paint.geometry(), 110, 240, false), add(small.geometry(), 90, 260, true)]
 }
