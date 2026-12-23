@@ -1,0 +1,109 @@
+const GAIN = 3.2
+
+/** Som ambiente gerado na hora, sem arquivos: brisa, conversa no Mercado, pássaros e passos. */
+export class Ambience {
+  private context?: AudioContext
+  private master?: GainNode
+  private crowd?: GainNode
+  private noise?: AudioBuffer
+  private nextBird = 2
+  private walked = 0
+  private level = 0.7
+
+  /** Só pode ser chamado a partir de um clique; onde o navegador recusar, o jogo segue mudo. */
+  start() {
+    try {
+      if (!this.context) this.build()
+      void this.context!.resume().catch(() => {})
+    } catch { /* sem áudio */ }
+  }
+
+  pause() { void this.context?.suspend().catch(() => {}) }
+
+  /** De 0 a 1. */
+  volume(level: number) {
+    this.level = level
+    if (this.context) this.master!.gain.setTargetAtTime(level * GAIN, this.context.currentTime, 0.1)
+  }
+
+  private build() {
+    const c = this.context = new AudioContext()
+    this.master = c.createGain()
+    this.master.gain.value = 0
+    this.master.connect(c.destination)
+    this.master.gain.setTargetAtTime(this.level * GAIN, c.currentTime, 0.8)
+    this.noise = c.createBuffer(1, c.sampleRate * 4, c.sampleRate)
+    const data = this.noise.getChannelData(0)
+    for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1
+
+    this.bed('lowpass', 420, 0.5, 0.10, 0.09, 0.05)
+    this.crowd = c.createGain()
+    this.crowd.gain.value = 0
+    this.crowd.connect(this.master)
+    // Três faixas na região da voz, oscilando em ritmos diferentes, soam como conversa ao longe.
+    this.bed('bandpass', 320, 2.5, 0.30, 2.3, 0.16, this.crowd)
+    this.bed('bandpass', 640, 3, 0.20, 3.1, 0.13, this.crowd)
+    this.bed('bandpass', 1250, 4, 0.10, 3.9, 0.07, this.crowd)
+  }
+
+  private bed(type: BiquadFilterType, frequency: number, q: number, gain: number, rate: number, depth: number, out: AudioNode = this.master!) {
+    const c = this.context!, source = c.createBufferSource(), filter = c.createBiquadFilter(), amp = c.createGain()
+    source.buffer = this.noise!
+    source.loop = true
+    filter.type = type
+    filter.frequency.value = frequency
+    filter.Q.value = q
+    amp.gain.value = gain
+    const wave = c.createOscillator(), amount = c.createGain()
+    wave.frequency.value = rate
+    amount.gain.value = depth
+    wave.connect(amount).connect(amp.gain)
+    source.connect(filter).connect(amp).connect(out)
+    source.start(0, Math.random() * 3)
+    wave.start()
+  }
+
+  private bird() {
+    const c = this.context!, pan = c.createStereoPanner()
+    pan.pan.value = Math.random() * 1.6 - 0.8
+    pan.connect(this.master!)
+    const base = 2300 + Math.random() * 1400, notes = 2 + Math.floor(Math.random() * 3)
+    for (let i = 0; i < notes; i++) {
+      const at = c.currentTime + i * 0.17, tone = c.createOscillator(), amp = c.createGain()
+      tone.frequency.setValueAtTime(base, at)
+      tone.frequency.exponentialRampToValueAtTime(base * (i === notes - 1 ? 0.72 : 1.25), at + 0.11)
+      amp.gain.setValueAtTime(0, at)
+      amp.gain.linearRampToValueAtTime(0.035, at + 0.02)
+      amp.gain.exponentialRampToValueAtTime(0.0005, at + 0.14)
+      tone.connect(amp).connect(pan)
+      tone.start(at)
+      tone.stop(at + 0.16)
+    }
+  }
+
+  private step(running: boolean) {
+    const c = this.context!, source = c.createBufferSource(), filter = c.createBiquadFilter(), amp = c.createGain()
+    source.buffer = this.noise!
+    filter.type = 'bandpass'
+    filter.frequency.value = 480 + Math.random() * 260
+    amp.gain.setValueAtTime(running ? 0.22 : 0.13, c.currentTime)
+    amp.gain.exponentialRampToValueAtTime(0.001, c.currentTime + 0.09)
+    source.connect(filter).connect(amp).connect(this.master!)
+    source.start(0, Math.random() * 3, 0.1)
+  }
+
+  /** moved = metros andados no quadro; market = distância até o Mercado. */
+  update(dt: number, moved: number, grounded: boolean, running: boolean, market: number) {
+    if (this.context?.state !== 'running') return
+    this.crowd!.gain.setTargetAtTime(Math.max(0, 1 - market / 75) ** 1.5 * 0.8, this.context.currentTime, 0.4)
+    if ((this.nextBird -= dt) < 0) {
+      this.nextBird = 3 + Math.random() * 8
+      this.bird()
+    }
+    this.walked += grounded ? moved : 0
+    if (this.walked > (running ? 1.5 : 0.92)) {
+      this.walked = 0
+      this.step(running)
+    }
+  }
+}
