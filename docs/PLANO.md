@@ -58,6 +58,11 @@ Fora do escopo por enquanto: multiplayer, polícia, Lagoa, praias, monetização
   - Posição e comprimento da ponte vêm do mapa; vão central de 340 m e torres de 74 m. O resto da estrutura é aproximado.
   - 3.143 prédios distantes em blocos, relevo do entorno e morros do horizonte a partir de dados de altitude.
   - O terreno junto às cabeceiras da ponte foi elevado à mão, porque o dado de relevo é grosseiro.
+- **Fase 3: pronta para avaliação.** Mercado (vão aberto), Alfândega, fachadas, telhados, calçadão, mobiliário, som, menu, mapa e opções.
+  - Quadras sem dados foram completadas com prédios inventados no estilo do entorno.
+- **Fase 4: pronta para avaliação.** Pedestres e a missão "Entregas do Seu Nilo": três clientes em 4 minutos, com recorde.
+- **Fase 5: em andamento.** Prontos: Praça XV com a Velha Figueira, Catedral, Palácio Cruz e Sousa, trânsito e carros dirigíveis.
+  - Falta: ampliar o mapa até a Beira-Mar Norte.
 - Falta medir os quadros por segundo em aparelhos reais: os testes automáticos rodam sem placa de vídeo.
 - Cores, janelas e boa parte das alturas são provisórias até a fase 3.
 

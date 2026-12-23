@@ -129,3 +129,13 @@ body:not(.playing) #drive { display: none; }
 .is-touch #action kbd { display: none; }
 .is-touch #drive { bottom: 176px; }
 @media (max-height: 480px) { .is-touch #drive { bottom: 60px; } }
+
+#countdown { justify-self: start; margin-top: 6px; padding: 2px 12px; border-radius: 14px; background: #0b5d7acc; font-size: 18px; font-variant-numeric: tabular-nums; }
+#countdown[hidden] { display: none; }
+#countdown.hurry { background: #b3202a; }
+#talk { position: fixed; left: 50%; bottom: 44px; transform: translateX(-50%); z-index: 2; width: min(620px, calc(100vw - 24px)); padding: 18px 22px 20px; border-radius: 14px; background: #0b5d7af2; }
+#talk[hidden] { display: none; }
+#talk strong { font-size: 18px; color: #ffd23f; }
+#talk p { margin: 4px 0 14px; font-size: 18px; min-height: 3em; }
+#talk button { background: #ffd23f; color: #17323d; }
+.talking #stick, .talking #buttons { visibility: hidden; }

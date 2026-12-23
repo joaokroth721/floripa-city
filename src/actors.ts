@@ -1,6 +1,9 @@
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
-import type { Mover, Person } from './crowd.ts'
+import type { Mover, Person as Walker } from './crowd.ts'
+
+/** O que é preciso para desenhar alguém. */
+type Person = Pick<Walker, 'x' | 'y' | 'heading' | 'speed' | 'phase' | 'look' | 'size'>
 
 const UP = new THREE.Vector3(0, 1, 0), RIGHT = new THREE.Vector3(1, 0, 0)
 
@@ -123,7 +126,7 @@ const BUS = {
   ],
 }
 
-type Drawn = Mover & { look: number; bus?: boolean }
+export type Drawn = Mover & { look: number; bus?: boolean }
 
 /** Carros e ônibus: uma malha com a cor da lataria e outra com o resto, por tipo. */
 export class CarsView {

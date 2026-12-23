@@ -6,15 +6,20 @@ import { Ambience } from './audio.ts'
 import { Walls } from './collision.ts'
 import { Hud } from './hud.ts'
 import { Input } from './input.ts'
+import { figTree } from './landmarks.ts'
 import { Life } from './life.ts'
+import { clock as asTime, Mission } from './mission.ts'
+import { PeopleView } from './actors.ts'
 import { Menu } from './menu.ts'
 import { DURATION, openingKeys, sample, TITLE, type Vec3 } from './path.ts'
 import { Player } from './player.ts'
 import { LEVELS, load, type Settings } from './settings.ts'
 import { createWorld } from './world.ts'
-import type { MapData } from './types.ts'
+import type { MapData, Point } from './types.ts'
 
 const map = data as unknown as MapData
+/** Contorno de um obstáculo redondo. */
+const ring = (at: Point, r: number) => Array.from({ length: 8 }, (_, i): Point => [at[0] + Math.cos(i * 0.785) * r, at[1] + Math.sin(i * 0.785) * r])
 const touch = matchMedia('(pointer: coarse)').matches
 document.body.classList.toggle('is-touch', touch)
 
@@ -27,7 +32,7 @@ const camera = new THREE.PerspectiveCamera(62, 1, 0.3, 9000)
 
 const start = map.route[0], next = map.route[3], goal = map.route[map.route.length - 1]
 const world = createWorld(map, touch)
-const walls = new Walls(map.buildings.flatMap((b) => b.c ?? [b.p]))
+const walls = new Walls([...map.buildings.flatMap((b) => b.c ?? [b.p]), [ring(map.fig, 1.7)]])
 const player = new Player(start[0], start[1], walls, map.center, map.walkRadius)
 const input = new Input(view)
 const hud = new Hud(map, goal)
@@ -36,7 +41,7 @@ const ambience = new Ambience()
 const market = map.buildings.find((b) => b.n?.startsWith('Mercado'))!.p[0]
 const marketCenter = [(market[0][0] + market[2][0]) / 2, (market[0][1] + market[2][1]) / 2]
 input.yaw = player.heading = Math.atan2(next[0] - start[0], next[1] - start[1])
-world.scene.add(player.body, life.group)
+world.scene.add(player.body, life.group, figTree(map.fig))
 world.beacon.position.set(goal[0], 0, -goal[1])
 
 type Stage = 'menu' | 'opening' | 'playing'
@@ -101,14 +106,52 @@ addEventListener('keydown', (e) => {
   }
 })
 
-/** Entra no carro estacionado mais próximo, ou desce do atual. */
+const mission = new Mission()
+try { mission.best = Number(localStorage.getItem('floripa-entregas')) || null } catch { /* sem gravação */ }
+const cast = mission.contacts.map((c) => ({ x: c.at[0], y: c.at[1], heading: c.facing, speed: 0, phase: 0, look: c.look, size: 1 }))
+const castView = new PeopleView(cast, !touch)
+castView.update(cast)
+world.scene.add(castView.group)
+let lines: string[] = []
+
+/** Mostra a próxima fala; no fim devolve os controles. */
+function nextLine() {
+  const line = lines.shift()
+  byId('talk').hidden = !line
+  document.body.classList.toggle('talking', !!line)
+  input.enabled = !line && stage === 'playing' && !menu.isOpen
+  if (line) {
+    byId('talk-text').textContent = line
+    byId('talk-next').textContent = lines.length ? 'Continuar' : 'Fechar'
+    byId('talk-next').focus()
+  } else view.focus()
+}
+byId('talk-next').addEventListener('click', () => { nextLine(); if (!lines.length && input.enabled) input.capture() })
+
+function talk() {
+  const contact = mission.near(player.x, player.y)
+  if (!contact) return false
+  const said = mission.talk(contact)
+  if (mission.best) try { localStorage.setItem('floripa-entregas', String(mission.best)) } catch { /* sem gravação */ }
+  byId('talk-who').textContent = said.who
+  lines = said.lines
+  input.reset()
+  player.heading = Math.atan2(contact.at[0] - player.x, contact.at[1] - player.y)
+  nextLine()
+  return true
+}
+
+/** Conversa, entra no carro estacionado mais próximo, ou desce do atual. */
 function useCar() {
   if (stage !== 'playing' || menu.isOpen) return
+  if (!byId('talk').hidden) return nextLine()
   if (life.driving) {
     const moving = Math.abs(life.driving.speed) > 3, spot = life.leave()
     if (!spot) return hud.toast(moving ? 'Pare o carro para descer.' : 'Não há espaço para descer aqui.', 2)
     ;[player.x, player.y] = spot
     player.body.visible = true
+  } else if (talk()) {
+    return
   } else if (life.enter(player.x, player.y)) {
     player.body.visible = false
     input.pitch = 0.2
@@ -131,9 +174,19 @@ function restart() {
   player.update(1, { x: 0, y: 0, run: false, jump: false }, input.yaw) // perde o embalo e o pulo
   arrived = false
   elapsed = 0
+  mission.state = 'livre'
+  mission.reset()
+  lines = []
+  nextLine()
   distance = 5.2
-  world.beacon.visible = true
+  setGoal(goal)
   veil()
+}
+
+function setGoal(at: Point) {
+  hud.goal = at
+  world.beacon.position.set(at[0], 0, -at[1])
+  world.beacon.visible = true
 }
 
 const suns: THREE.DirectionalLight[] = []
@@ -158,7 +211,7 @@ function apply(settings: Settings) {
 }
 
 const bigmap = new BigMap(map, hud.chart,
-  () => ({ x: player.x, y: player.y, heading: player.heading, goal: arrived ? null : goal, marker: hud.marker }),
+  () => ({ x: player.x, y: player.y, heading: player.heading, goal: hud.goal, marker: hud.marker }),
   (point) => { hud.marker = point })
 const menu = new Menu({
   playing: () => stage === 'playing',
@@ -169,7 +222,7 @@ const menu = new Menu({
     document.exitPointerLock?.()
   },
   resume() {
-    input.enabled = stage === 'playing'
+    input.enabled = stage === 'playing' && !!byId('talk').hidden
     if (stage !== 'menu') ambience.start()
     if (input.enabled) input.capture()
   },
@@ -255,7 +308,7 @@ function tick(dt: number) {
   }
   if (outside) hud.toast('Por enquanto o mapa vai até aqui.', 2)
   life.update(dt, player.x, player.y)
-  hud.action(stage !== 'playing' ? '' : car ? 'Descer' : life.nearby(player.x, player.y) ? 'Entrar no carro' : '', car ? car.speed : null)
+  hud.action(stage !== 'playing' ? '' : !byId('talk').hidden ? '' : car ? 'Descer' : mission.near(player.x, player.y) ? 'Conversar' : life.nearby(player.x, player.y) ? 'Entrar no carro' : '', car ? car.speed : null)
   ambience.engine(car ? Math.abs(car.speed) : null)
   // Na abertura a câmera está longe: o movimento do Mercado só aparece na chegada.
   const away = stage === 'playing' ? 0 : Math.max(0, DURATION - flight) * 12
@@ -263,19 +316,26 @@ function tick(dt: number) {
     away + Math.hypot(player.x - marketCenter[0], player.y - marketCenter[1]))
   if (input.enabled && !arrived) elapsed += dt
 
+  if (stage === 'playing' && byId('talk').hidden && mission.update(dt) === 'falhou')
+    hud.toast('O gelo derreteu! Fale com Seu Nilo para tentar de novo.', 5)
   const left = Math.hypot(goal[0] - player.x, goal[1] - player.y)
   if (!arrived && left < 2.5) {
     arrived = true
-    world.beacon.visible = false
-    hud.toast(`Você chegou à Casa da Alfândega em ${Math.round(elapsed)} segundos.`, 7)
+    if (mission.state === 'livre') hud.toast('Casa da Alfândega! Agora fale com Seu Nilo, no vão do Mercado.', 7)
   }
-  hud.objective(arrived ? 'Passeio livre pelo Centro' : `Casa da Alfândega a ${Math.round(left)} m`)
+  // Antes da missão, o primeiro destino é só um passeio até a Alfândega.
+  const walking = !arrived && mission.state === 'livre'
+  const target = walking ? goal : mission.target.at
+  if (hud.goal !== target) setGoal(target)
+  hud.objective(walking ? `Casa da Alfândega a ${Math.round(left)} m`
+    : `${mission.objective} (${Math.round(Math.hypot(target[0] - player.x, target[1] - player.y))} m)`)
+  hud.countdown(mission.running ? `Gelo: ${asTime(mission.left)}` : '', mission.left < 45)
   if ((streetTimer -= dt) <= 0) {
     streetTimer = 0.4
     hud.street(player.x, player.y)
   }
   hud.pin(player.x, player.y)
-  hud.minimap(player.x, player.y, input.yaw, player.heading, !arrived, life.parked)
+  hud.minimap(player.x, player.y, input.yaw, player.heading, true, life.parked)
   placeCamera(dt)
 }
 
@@ -314,4 +374,4 @@ document.addEventListener('visibilitychange', () => {
 })
 
 // Usado pelos testes automáticos.
-Object.assign(window, { __game: { life, ambience, player, input, walls, map, renderer, camera, scene: world.scene, hud, bigmap, menu, suns, isDone: () => arrived, stage: () => stage, flight: () => flight } })
+Object.assign(window, { __game: { mission, life, ambience, player, input, walls, map, renderer, camera, scene: world.scene, hud, bigmap, menu, suns, isDone: () => arrived, stage: () => stage, flight: () => flight } })

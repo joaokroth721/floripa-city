@@ -22,12 +22,14 @@ KY = 110800
 FLOOR = 3.2
 STREET = "Rua Conselheiro Mafra"
 MARKET, CUSTOMS = "Mercado Público Aldírio Simões", "Casa da Alfândega"
+CATHEDRAL, PALACE, FIG = "Catedral Metropolitana", "Palácio Cruz e Sousa", "Velha Figueira"
+LANDMARKS = (MARKET, CUSTOMS, CATHEDRAL, PALACE)
 CENTER, RADIUS = Point(-225, 280), 420   # o que é desenhado
 WALK_RADIUS = 385                        # até onde se anda
 WIDTHS = {"trunk": 14, "primary": 13, "secondary": 9, "tertiary": 8, "residential": 7,
           "living_street": 7, "pedestrian": 9, "service": 4.5, "unclassified": 7}
 # Alturas provisórias, a conferir por foto na fase 3.
-MANUAL_HEIGHTS = {MARKET: 8.0, CUSTOMS: 9.5}
+MANUAL_HEIGHTS = {MARKET: 8.0, CUSTOMS: 9.5, CATHEDRAL: 12.0, PALACE: 10.5}
 
 
 def project(geometry):
@@ -105,8 +107,13 @@ def build_buildings(area):
         taken.append(item["geom"])
     known = [b for b in kept if b["known"]]
     tree = STRtree([b["geom"] for b in known])
+    parks = unary_union([shapely.make_valid(g) for _, p, g in load("land_use") if p["subtype"] == "park" and g.intersects(area)])
     for item in kept:
         if item["height"]:
+            continue
+        # Quiosques de praça e do aterro são baixos, não acompanham os prédios em volta.
+        if parks.contains(item["geom"].centroid) or (SHORE.contains(item["geom"].centroid) and item["geom"].area < 400):
+            item["height"] = 3.8
             continue
         around = [known[i]["height"] for i in tree.query(item["geom"].buffer(45), "intersects")]
         guess = statistics.median_low(around) if around else 2 * FLOOR + 0.6
@@ -142,7 +149,7 @@ def infill(area, buildings, lots_seed=5):
                   if (p["class"] in OPEN or p["subtype"] == "park") and g.geom_type.endswith("Polygon") and g.intersects(area)]
     spare += [g.buffer(1.8) for _, p, g in load("land") if p["class"] == "tree" and g.within(area)]
     # Em volta (e no vão) dos marcos não se inventa nada.
-    spare += [Polygon(b["geom"].exterior).buffer(10) for b in buildings if b["name"] in (MARKET, CUSTOMS)]
+    spare += [Polygon(b["geom"].exterior).buffer(10) for b in buildings if b["name"] in LANDMARKS]
     free = area.buffer(-6).difference(unary_union(spare + [solid.buffer(0.02)]))
     free = free.buffer(-1.6, join_style="mitre").buffer(1.6, join_style="mitre").intersection(free)
 
@@ -207,6 +214,11 @@ def main():
     walk = [g.buffer(2.6) for g in walk]
     walk += [shapely.make_valid(g) for _, p, g in load("land_use") if p["class"] in ("pedestrian", "plaza")
              and g.geom_type.endswith("Polygon") and g.intersects(area)]
+    parks = unary_union([shapely.make_valid(g) for _, p, g in load("land_use") if p["subtype"] == "park" and g.intersects(area)
+                         and g.geom_type.endswith("Polygon")])
+    alleys = [g.intersection(parks).buffer(1.5) for _, p, g in load("segment")
+              if p["class"] in ("footway", "path") and g.intersects(parks)]
+    walk += alleys
     paved = unary_union(walk).intersection(area).difference(solid).difference(roads)
     paved = paved.buffer(1.5, join_style="mitre").buffer(-1.5, join_style="mitre").difference(solid).difference(roads)
     parking = unary_union([shapely.make_valid(g) for _, p, g in load("infrastructure") if p["class"] in ("parking", "bus_station")
@@ -221,6 +233,15 @@ def main():
     water = unary_union([g for _, p, g in load("water") if g.geom_type.endswith("Polygon")]).intersection(area)
     trees = [g for _, p, g in load("land") if p["class"] == "tree" and g.geom_type == "Point"
              and g.within(area) and g.distance(solid) > 1.2]
+    fig = next(g for n, _, g in load("land") if n == FIG)
+    trees = [t for t in trees if t.distance(fig) > 1]
+    # Praças arborizadas: os dados têm poucas árvores, o resto é preenchimento.
+    lawn = parks.intersection(area).difference(unary_union([solid.buffer(3), paved.buffer(1.2), roads.buffer(1.5), fig.buffer(15)]))
+    for i in range(int(RADIUS * 2 / 9)):
+        for j in range(int(RADIUS * 2 / 9)):
+            spot = Point(CENTER.x - RADIUS + i * 9 + (i * 7 + j * 5) % 4, CENTER.y - RADIUS + j * 9 + (i * 3 + j * 11) % 4)
+            if lawn.contains(spot) and all(spot.distance(t) > 6 for t in trees):
+                trees.append(spot)
 
     route_line = linemerge(unary_union(mafra))
     marks = {b["name"]: b["geom"] for b in buildings if b["name"] in (MARKET, CUSTOMS)}
@@ -236,9 +257,10 @@ def main():
 
     result = {
         "center": [CENTER.x, CENTER.y], "radius": RADIUS, "walkRadius": WALK_RADIUS,
+        "fig": [round(fig.x, 1), round(fig.y, 1)],
         "route": [[round(p.x, 2), round(p.y, 2)] for p in route],
         "buildings": [{"p": encode(b["geom"]), "h": round(b["height"], 1), "k": int(b["known"]),
-                       **({"n": b["name"]} if b["name"] in (MARKET, CUSTOMS) else {}),
+                       **({"n": b["name"]} if b["name"] in LANDMARKS else {}),
                        **({"c": market_walls(b["geom"])} if b["name"] == MARKET else {})} for b in buildings],
         "roads": [encode(p) for p in polygons(roads.simplify(0.15))],
         "paved": [encode(p) for p in polygons(paved.simplify(0.15))],

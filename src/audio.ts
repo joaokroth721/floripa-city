@@ -10,16 +10,22 @@ export class Ambience {
   private nextBird = 2
   private walked = 0
   private level = 0.7
+  private wanted = false
 
   /** Só pode ser chamado a partir de um clique; onde o navegador recusar, o jogo segue mudo. */
   start() {
     try {
+      this.wanted = true
       if (!this.context) this.build()
-      void this.context!.resume().catch(() => {})
+      // Retomar demora: se a pausa veio nesse meio-tempo, ela vale.
+      void this.context!.resume().then(() => { if (!this.wanted) this.pause() }, () => {})
     } catch { /* sem áudio */ }
   }
 
-  pause() { void this.context?.suspend().catch(() => {}) }
+  pause() {
+    this.wanted = false
+    void this.context?.suspend().catch(() => {})
+  }
 
   /** De 0 a 1. */
   volume(level: number) {

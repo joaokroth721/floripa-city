@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8">
 <title>Floripa City</title>
-<meta name="claude:search" content="Jogo 3D de mundo aberto no Centro de Florianópolis, em versão inicial. Abre com um voo ao entardecer pela Ponte Hercílio Luz. Depois a pessoa caminha em terceira pessoa pelo calçadão da Rua Conselheiro Mafra, do Mercado Público à Casa da Alfândega, com teclado e mouse ou toque. Há pedestres, trânsito e carros estacionados para dirigir, em luz de fim de tarde.">
+<meta name="claude:search" content="Jogo 3D de mundo aberto no Centro de Florianópolis, em versão inicial. Abre com um voo ao entardecer pela Ponte Hercílio Luz. Depois a pessoa caminha em terceira pessoa pelo calçadão da Rua Conselheiro Mafra, do Mercado Público à Casa da Alfândega, com teclado e mouse ou toque. Há uma missão de entregas contra o relógio, pedestres, trânsito e carros estacionados para dirigir, em luz de fim de tarde.">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
 </head>
 <body>
 <canvas id="view" aria-label="Vista do jogo" tabindex="-1"></canvas>
 <div id="hud">
-  <div id="where"><strong id="street">Rua Conselheiro Mafra</strong><span id="goal"></span><span id="pin" hidden></span><span id="fps" hidden></span></div>
+  <div id="where"><strong id="street">Rua Conselheiro Mafra</strong><span id="goal"></span><b id="countdown" hidden></b><span id="pin" hidden></span><span id="fps" hidden></span></div>
   <div id="corner">
     <button id="radar" type="button" aria-label="Abrir mapa"><canvas id="minimap"></canvas></button>
     <button id="pause" type="button" aria-label="Pausar"><i></i></button>
@@ -18,6 +18,7 @@
   <p id="credits">Mapa © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">colaboradores do OpenStreetMap</a>, <a href="https://docs.overturemaps.org/attribution/" target="_blank" rel="noopener">Overture Maps</a>, Google e Microsoft</p>
 </div>
 <div id="drive"><output id="speed" hidden></output><button id="action" type="button" hidden><kbd>E</kbd><span id="action-label"></span></button></div>
+<div id="talk" role="dialog" aria-labelledby="talk-who" aria-describedby="talk-text" hidden><strong id="talk-who"></strong><p id="talk-text"></p><button id="talk-next" type="button">Continuar</button></div>
 <div id="stick"><i></i></div>
 <div id="buttons"><button id="run" type="button">Correr</button><button id="jump" type="button">Pular</button></div>
 <div id="title" aria-hidden="true"><b>Floripa City</b><span>Centro de Florianópolis</span></div>
@@ -25,13 +26,13 @@
 <div id="veil"></div>
 <section id="start">
   <h1>Floripa City</h1>
-  <p>Vá a pé do Mercado Público à Casa da Alfândega.</p>
+  <p>Passeie pelo Centro e ajude Seu Nilo nas entregas do Mercado Público.</p>
   <dl class="keys">
     <div><dt>W A S D</dt><dd>andar</dd></div>
     <div><dt>Mouse</dt><dd>olhar</dd></div>
     <div><dt>Shift</dt><dd>correr</dd></div>
     <div><dt>Espaço</dt><dd>pular</dd></div>
-    <div><dt>E</dt><dd>entrar no carro</dd></div>
+    <div><dt>E</dt><dd>conversar e entrar no carro</dd></div>
     <div><dt>M</dt><dd>mapa</dd></div>
     <div><dt>Esc</dt><dd>pausar</dd></div>
   </dl>
@@ -77,7 +78,7 @@
       <div><dt>Mouse</dt><dd>olhar</dd></div>
       <div><dt>Shift</dt><dd>correr</dd></div>
       <div><dt>Espaço</dt><dd>pular</dd></div>
-      <div><dt>E</dt><dd>entrar no carro ou descer</dd></div>
+      <div><dt>E</dt><dd>conversar, entrar no carro ou descer</dd></div>
       <div><dt>M</dt><dd>abrir o mapa</dd></div>
       <div><dt>Esc ou P</dt><dd>pausar</dd></div>
     </dl>
@@ -87,7 +88,7 @@
       <div><dt>Lado direito</dt><dd>olhar</dd></div>
       <div><dt>Correr</dt><dd>liga e desliga a corrida</dd></div>
       <div><dt>Pular</dt><dd>pular</dd></div>
-      <div><dt>Entrar no carro</dt><dd>aparece perto de um carro estacionado</dd></div>
+      <div><dt>Conversar e Entrar no carro</dt><dd>aparecem perto de alguém ou de um carro estacionado</dd></div>
       <div><dt>Minimapa</dt><dd>abrir o mapa</dd></div>
     </dl>
     <button type="button" class="main" data-back data-first>Voltar</button>
