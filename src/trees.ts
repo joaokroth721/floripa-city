@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { hash } from './buildings.ts'
 import { type Contact, Solid } from './solid.ts'
+import type { Street } from './street.ts'
 import type { Point } from './types.ts'
 
 /** Tufo de folhas irregular: escuro embaixo e por dentro, claro no alto. */
@@ -23,7 +24,8 @@ function tuft(r: number, x: number, y: number, z: number): THREE.BufferGeometry 
   return g
 }
 
-export function createTrees(points: Point[], route: Point[], scene: THREE.Scene, contact: Contact) {
+export function createTrees(points: Point[], route: Point[], scene: THREE.Scene, contact: Contact, street: Street) {
+  for (const [x, y] of points) street.post(x, y, 0.27)
   const wood = new Solid(), bark = 0x7a6350
   wood.cone(0, 0, 0, 0.35, 0.34, 0.2, 7, bark)
   wood.cone(0, 0, 0.35, 2.6, 0.2, 0.13, 7, bark)
@@ -33,7 +35,7 @@ export function createTrees(points: Point[], route: Point[], scene: THREE.Scene,
     wood.face([[-side[0], -side[1], 2.3], [side[0], side[1], 2.3], [dx + side[0] / 2, dy + side[1] / 2, 3.9], [dx - side[0] / 2, dy - side[1] / 2, 3.9]], bark)
   }
   const trunks = wood.geometry(), bare = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide })
-  const leaves = new THREE.MeshLambertMaterial({ vertexColors: true })
+  const leaves = new THREE.MeshLambertMaterial({ vertexColors: true, name: 'folhas' })
   const full = mergeGeometries([tuft(1.75, 0, 4.9, 0), tuft(1.35, 1.35, 4.1, 0.5), tuft(1.3, -1.1, 4.2, -0.8)])
   const simple = tuft(2.3, 0, 4.7, 0)
   // Longe da rua a copa é um tufo só e não projeta sombra.

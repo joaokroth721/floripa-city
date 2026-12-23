@@ -5,13 +5,15 @@ export class Ambience {
   private context?: AudioContext
   private master?: GainNode
   private crowd?: GainNode
+  private shower?: GainNode
   private noise?: AudioBuffer
   private motor?: { tone: OscillatorNode; amp: GainNode }
   private nextBird = 2
   private walked = 0
+  private hit = 0
   private level = 0.7
   /** Últimos valores pedidos: repetir o mesmo a cada quadro só encheria a fila do áudio. */
-  private last = { speed: NaN, crowd: NaN }
+  private last = { speed: NaN, crowd: NaN, rain: 0 }
   private wanted = false
 
   /** Só pode ser chamado a partir de um clique; onde o navegador recusar, o jogo segue mudo. */
@@ -55,6 +57,11 @@ export class Ambience {
     this.motor = { tone, amp }
 
     this.bed('lowpass', 420, 0.5, 0.10, 0.09, 0.05)
+    this.shower = c.createGain()
+    this.shower.gain.value = 0
+    this.shower.connect(this.master)
+    this.bed('highpass', 1800, 0.4, 0.05, 0.13, 0.012, this.shower)
+    this.bed('bandpass', 700, 0.6, 0.07, 0.21, 0.02, this.shower)
     this.crowd = c.createGain()
     this.crowd.gain.value = 0
     this.crowd.connect(this.master)
@@ -91,6 +98,26 @@ export class Ambience {
     this.motor!.amp.gain.setTargetAtTime(speed === null ? 0 : 0.045 + v * 0.002, now, 0.12)
     // Três marchas: o giro cai a cada troca.
     this.motor!.tone.frequency.setTargetAtTime(38 + ((v % 5.2) / 5.2) * 46 + v * 1.6, now, 0.09)
+  }
+
+  /** Batida de alguma coisa no chão ou no carro; force em m/s. */
+  knock(force: number) {
+    if (this.context?.state !== 'running' || force < 0.7 || this.context.currentTime - this.hit < 0.08) return
+    const c = this.context, now = this.hit = c.currentTime, source = c.createBufferSource(), filter = c.createBiquadFilter(), amp = c.createGain()
+    source.buffer = this.noise!
+    filter.type = 'lowpass'
+    filter.frequency.value = 240 + force * 120
+    amp.gain.setValueAtTime(Math.min(0.6, force * 0.07), now)
+    amp.gain.exponentialRampToValueAtTime(0.001, now + 0.16)
+    source.connect(filter).connect(amp).connect(this.master!)
+    source.start(0, Math.random() * 3, 0.18)
+  }
+
+  /** Força da chuva, de 0 a 1. */
+  rain(level: number) {
+    if (this.context?.state !== 'running' || Math.abs(level - this.last.rain) < 0.02) return
+    this.last.rain = level
+    this.shower!.gain.setTargetAtTime(level, this.context.currentTime, 0.4)
   }
 
   private bird() {
@@ -132,7 +159,7 @@ export class Ambience {
     }
     if ((this.nextBird -= dt) < 0) {
       this.nextBird = 3 + Math.random() * 8
-      this.bird()
+      if (this.last.rain < 0.3) this.bird() // na chuva os pássaros se calam
     }
     this.walked += grounded ? moved : 0
     if (this.walked > (running ? 1.5 : 0.92)) {

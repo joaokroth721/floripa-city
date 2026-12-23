@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
+import type { Street } from './street.ts'
 import type { Building, Point } from './types.ts'
 
 // Versões aproximadas, a conferir com fotos: proporções, cores e número de vãos.
@@ -37,8 +38,8 @@ class Kit {
     this.add(g, PAINT.tile)
   }
 
-  mesh(): THREE.Mesh {
-    const mesh = new THREE.Mesh(mergeGeometries(this.parts), new THREE.MeshLambertMaterial({ vertexColors: true }))
+  mesh(name = 'reboco'): THREE.Mesh {
+    const mesh = new THREE.Mesh(mergeGeometries(this.parts), new THREE.MeshLambertMaterial({ vertexColors: true, name }))
     mesh.castShadow = mesh.receiveShadow = true
     return mesh
   }
@@ -90,6 +91,9 @@ function block(kit: Kit, x0: number, x1: number, z0: number, z1: number, h: numb
 }
 
 /** L = lado maior, W = lado menor; centro na origem. */
+/** Mesas com guarda-sol do vão central, no espaço do modelo. */
+const TABLES = Array.from({ length: 18 }, (_, n): Point => [((n >> 1) - 4) * 5.6, n % 2 ? 5 : -5])
+
 function market(L: number, W: number, H: number): THREE.Mesh {
   const kit = new Kit(), c = PAINT.market, x = L / 2, z = W / 2
   const court = 8.4, gate = 4.2, end = x - 9.5
@@ -134,14 +138,13 @@ function market(L: number, W: number, H: number): THREE.Mesh {
     kit.box(x0 - 0.3, x1 + 0.3, h - 1.25, h - 0.95, -court, court, PAINT.trim)
   }
   kit.box(-end, end, 0, 0.12, -court, court, PAINT.floor)
-  // Mesas do vão central.
-  for (let i = -4; i <= 4; i++) for (const s of [-1, 1]) {
-    const px = i * 5.6, pz = s * 5
+  TABLES.forEach(([px, pz], n) => {
+    const i = n >> 1
     kit.add(new THREE.CylinderGeometry(0.6, 0.6, 0.06, 10).translate(px, 0.86, pz), PAINT.trim)
     kit.add(new THREE.CylinderGeometry(0.05, 0.05, 0.8, 5).translate(px, 0.45, pz), PAINT.dark)
     kit.add(new THREE.CylinderGeometry(0.05, 0.05, 2.5, 5).translate(px, 1.3, pz), PAINT.stone)
     kit.add(new THREE.ConeGeometry(1.7, 0.7, 8).translate(px, 2.8, pz), i % 2 ? PAINT.trim : 0x0b5d7a)
-  }
+  })
   return kit.mesh()
 }
 
@@ -290,7 +293,7 @@ function fronted(b: Building): THREE.Group {
 }
 
 /** A Velha Figueira: tronco grosso, galhos quase horizontais escorados e copa larga. */
-export function figTree(at: Point): THREE.Group {
+export function figTree(at: Point, street: Street): THREE.Group {
   const kit = new Kit(), leaf = new Kit(), bark = 0x776453, reach = 12.5
   const limb = (from: THREE.Vector3, to: THREE.Vector3, r0: number, r1: number, color: number) => {
     const d = new THREE.Vector3().subVectors(to, from), g = new THREE.CylinderGeometry(r1, r0, d.length(), 7)
@@ -303,6 +306,7 @@ export function figTree(at: Point): THREE.Group {
   }
   for (let i = 0; i < 9; i++) {
     const a = i * 0.698 + 0.2, far = reach * (0.78 + 0.2 * Math.sin(i * 2.3)), x = Math.cos(a), z = Math.sin(a)
+    street.post(at[0] + x * far * 0.72, at[1] - z * far * 0.72, 0.13)
     const knee = new THREE.Vector3(x * far * 0.45, 4.6, z * far * 0.45), tip = new THREE.Vector3(x * far, 5.2, z * far)
     limb(new THREE.Vector3(x * 0.4, 3, z * 0.4), knee, 0.48, 0.32, bark)
     limb(knee, tip, 0.32, 0.12, bark)
@@ -314,10 +318,14 @@ export function figTree(at: Point): THREE.Group {
   }
   leaf.add(new THREE.IcosahedronGeometry(4.6, 1).scale(1.2, 0.6, 1.2).translate(0, 8.4, 0), 0x6b9a4c)
   // Banco circular em volta do tronco.
+  for (let i = 0; i < 12; i++) {
+    const a = (i * Math.PI) / 6
+    street.block(at[0] + Math.cos(a) * 3, at[1] + Math.sin(a) * 3, [-Math.sin(a), Math.cos(a)], 1.68, 0.56, 0.6)
+  }
   kit.add(new THREE.TorusGeometry(3, 0.28, 5, 24).rotateX(Math.PI / 2).scale(1, 0.5, 1).translate(0, 0.5, 0), 0x8a5a3c)
   for (let i = 0; i < 8; i++) kit.add(new THREE.BoxGeometry(0.25, 0.45, 0.25).translate(Math.cos(i * 0.785) * 3, 0.22, Math.sin(i * 0.785) * 3), PAINT.stone)
   const group = new THREE.Group()
-  group.add(kit.mesh(), leaf.mesh())
+  group.add(kit.mesh(), leaf.mesh('folhas'))
   group.position.set(at[0], 0.05, -at[1])
   return group
 }
@@ -328,7 +336,7 @@ const MODELS: Record<string, (L: number, W: number, H: number) => THREE.Mesh> = 
 }
 
 /** Modelo próprio do prédio, encaixado no contorno do mapa, ou null se não houver. */
-export function landmark(b: Building): THREE.Object3D | null {
+export function landmark(b: Building, street: Street): THREE.Object3D | null {
   if (b.n && FRONTED[b.n]) return fronted(b)
   const build = b.n && MODELS[b.n]
   if (!build) return null
@@ -337,6 +345,8 @@ export function landmark(b: Building): THREE.Object3D | null {
   const [p, q, r] = [ring[first], ring[first + 1], ring[(first + 2) % 4]]
   const mesh = build(side(p, q), side(q, r), b.h)
   mesh.position.set((p[0] + r[0]) / 2, 0.09, -(p[1] + r[1]) / 2)
-  mesh.rotation.y = Math.atan2(q[1] - p[1], q[0] - p[0])
+  const a = mesh.rotation.y = Math.atan2(q[1] - p[1], q[0] - p[0])
+  if (build === market) for (const [x, z] of TABLES)
+    street.post(mesh.position.x + x * Math.cos(a) + z * Math.sin(a), -mesh.position.z + x * Math.sin(a) - z * Math.cos(a), 0.6, 0.98)
   return mesh
 }

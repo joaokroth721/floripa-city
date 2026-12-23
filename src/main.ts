@@ -17,6 +17,11 @@ import { Governor, ladder, type Level } from './quality.ts'
 import { LEVELS, load, type Settings } from './settings.ts'
 import { parkedWalls } from './yards.ts'
 import { createWorld } from './world.ts'
+import { Effects } from './effects.ts'
+import { CRATES, Crates } from './oranges.ts'
+import { createRain } from './rain.ts'
+import { shared, Surfaces } from './surfaces.ts'
+import { Weather } from './weather.ts'
 import { type MapData, type Point, within } from './types.ts'
 
 const map = data as unknown as MapData
@@ -35,6 +40,11 @@ const camera = new THREE.PerspectiveCamera(62, 1, 0.3, 9000)
 const start = map.route[0], next = map.route[3], goal = map.route[map.route.length - 1]
 const world = createWorld(map, touch)
 const walls = new Walls([...parkedWalls(map), ...map.buildings.flatMap((b) => b.c ?? [b.p]), [ring(map.fig, 1.7)]])
+// O piso do vão do Mercado é 12 cm mais alto que o da rua.
+const court = map.buildings.find((b) => b.n?.startsWith('Mercado'))!.p[0]
+const ground = (x: number, y: number) => within(court, x, y) ? 0.21 : 0.09
+const fig = figTree(map.fig, world.street)
+world.street.build(walls, ground)
 const player = new Player(start[0], start[1], walls, map.limit)
 const input = new Input(view)
 const hud = new Hud(map, goal)
@@ -43,8 +53,14 @@ const ambience = new Ambience()
 const market = map.buildings.find((b) => b.n?.startsWith('Mercado'))!.p[0]
 const marketCenter = [(market[0][0] + market[2][0]) / 2, (market[0][1] + market[2][1]) / 2]
 input.yaw = player.heading = Math.atan2(next[0] - start[0], next[1] - start[1])
-world.scene.add(player.body, life.group, figTree(map.fig))
+world.scene.add(player.body, life.group, fig)
 world.beacon.position.set(goal[0], 0, -goal[1])
+const surfaces = new Surfaces(world.scene, touch), effects = new Effects(renderer), rain = createRain(touch ? 1400 : 2600), weather = new Weather()
+// No vão do Mercado, a alguns passos do Seu Nilo.
+const crates = new Crates(CRATES, 0.55, walls, ground)
+world.scene.add(rain.mesh, crates.group, crates.oranges.mesh)
+/** 1 a céu aberto, 0 embaixo de uma cobertura. */
+let open = 1, detail: Level
 
 type Stage = 'menu' | 'opening' | 'playing'
 let stage: Stage = 'menu', flight = 0, clock = 0
@@ -75,6 +91,7 @@ function setStage(next: Stage) {
   document.body.classList.toggle('playing', next === 'playing')
   input.enabled = next === 'playing'
   resize()
+  if (next === 'playing') warmUp()
 }
 
 function enter(withOpening: boolean) {
@@ -176,6 +193,8 @@ function restart() {
   player.update(1, { x: 0, y: 0, run: false, jump: false }, input.yaw) // perde o embalo e o pulo
   arrived = false
   elapsed = 0
+  crates.reset()
+  world.street.reset()
   mission.state = 'livre'
   mission.reset()
   lines = []
@@ -197,7 +216,9 @@ world.scene.traverse((o) => { if (o instanceof THREE.DirectionalLight && o.castS
 const steps = ladder(touch, devicePixelRatio), governor = new Governor(steps.length)
 let automatic = true, refresh = 1
 
-function tune({ ratio, shadow, every, reach }: Level) {
+function tune(level: Level) {
+  const { ratio, shadow, every, reach } = level
+  detail = level
   renderer.setPixelRatio(Math.min(devicePixelRatio, ratio))
   for (const sun of suns) {
     sun.castShadow = shadow > 0
@@ -209,13 +230,37 @@ function tune({ ratio, shadow, every, reach }: Level) {
   }
   refresh = every
   world.reach = reach
+  effects.screen = level.screen && effects.able
+  finish()
+  effects.release()
   stale = true
+}
+
+/** Escolhe o acabamento das superfícies conforme a qualidade e o tempo. */
+function finish() {
+  const wet = weather.wet > 0, mirror = wet && detail.mirror && effects.able
+  const how = !detail.fine ? 'plain' : mirror ? 'mirror' : wet ? 'wet' : 'dry'
+  if (surfaces.current === how) return
+  // O material simples não sabe refletir; o molhado volta a secar antes de sair de cena.
+  if (wet !== (surfaces.current === 'wet' || surfaces.current === 'mirror')) governor.retry()
+  surfaces.set(how)
+  effects.mirrored = how === 'mirror' ? [...surfaces.floors, rain.mesh] : []
+}
+
+/** Deixa os materiais da chuva prontos antes da primeira gota. */
+function warmUp() {
+  const now = surfaces.current
+  if (!detail.fine || now !== 'dry') return
+  surfaces.set(detail.mirror && effects.able ? 'mirror' : 'wet')
+  effects.warm(world.scene, camera)
+  surfaces.set(now)
 }
 
 function apply(settings: Settings) {
   input.sensitivity = settings.sensitivity
   input.invertY = settings.invertY
   ambience.volume(settings.volume)
+  weather.mode = settings.weather
   document.body.classList.toggle('no-minimap', !settings.minimap)
   byId('fps').hidden = !settings.fps
   hud.pace = settings.minimap ? touch ? 50 : 33 : Infinity
@@ -253,6 +298,8 @@ document.addEventListener('pointerlockchange', () => {
   if (!document.pointerLockElement && document.hasFocus()) skip()
 })
 
+const WET_LOW = new THREE.Color(0x74808c), WET_HIGH = new THREE.Color(0x46525f)
+
 /** Câmera do jogo, atrás de quem joga. */
 function gameView(dt: number): { eye: Vec3; look: Vec3 } {
   const eye = (life.driving ? 1.9 : 1.55) + player.height
@@ -286,7 +333,17 @@ function placeCamera(dt: number) {
     camera.far = world.far
     camera.updateProjectionMatrix()
   }
-  world.update(player.x, player.y, camera.position, clock, mood)
+  const falling = stage === 'playing' ? weather.rain : 0
+  world.update(player.x, player.y, camera.position, clock, mood, falling)
+  const covered = map.canopies.some(({ p }) => within(p[0], camera.position.x, -camera.position.z))
+  open += ((covered ? 0 : 1) - open) * Math.min(1, dt * 4)
+  rain.set(falling * open)
+  ambience.rain(falling * (0.5 + 0.5 * open))
+  shared.uTime.value = clock % 3600
+  shared.uRain.value = falling
+  shared.uWet.value = weather.wet
+  shared.uSkyLow.value.set(0xf3c9a0).lerp(WET_LOW, falling)
+  shared.uSkyHigh.value.set(0x5b93bd).lerp(WET_HIGH, falling)
 }
 
 function tick(dt: number) {
@@ -306,6 +363,7 @@ function tick(dt: number) {
   let outside = false
   if (car) {
     const before = [car.x, car.y]
+    ambience.knock(world.street.strike(car, dt))
     life.drive(dt, intent.y, intent.x)
     outside = !within(map.limit, car.x, car.y)
     if (outside) {
@@ -318,15 +376,22 @@ function tick(dt: number) {
   } else {
     outside = player.update(dt, intent, input.yaw)
     const [px, py] = life.push(player.x, player.y)
-    if (px || py) [player.x, player.y] = walls.move(player.x, player.y, px, py, 0.35)
+    if (px || py) [player.x, player.y] = walls.move(player.x, player.y, px, py, 0.35, player.height)
+    if (player.grounded && world.street.bump(player.x, player.y, player.heading, player.speed)) ambience.knock(4)
   }
   if (outside) hud.toast('Por enquanto o mapa vai até aqui.', 2)
   life.update(dt, player.x, player.y)
+  ambience.knock(world.street.update(dt, car ? null : [player.x, player.y], life.vehicles))
+  if (stage === 'playing') {
+    weather.update(dt)
+    finish()
+    if (crates.step(dt, player.x, player.y, car ? 1.1 : 0.3)) hud.toast('Ih, as laranjas!', 3)
+  }
   hud.action(stage !== 'playing' ? '' : !byId('talk').hidden ? '' : car ? 'Descer' : mission.near(player.x, player.y) ? 'Conversar' : life.nearby(player.x, player.y) ? 'Entrar no carro' : '', car ? car.speed : null)
   ambience.engine(car ? Math.abs(car.speed) : null)
   // Na abertura a câmera está longe: o movimento do Mercado só aparece na chegada.
   const away = stage === 'playing' ? 0 : Math.max(0, DURATION - flight) * 12
-  ambience.update(dt, car ? 0 : Math.hypot(player.x - from[0], player.y - from[1]), player.height === 0, intent.run,
+  ambience.update(dt, car ? 0 : Math.hypot(player.x - from[0], player.y - from[1]), player.grounded, intent.run,
     away + Math.hypot(player.x - marketCenter[0], player.y - marketCenter[1]))
   if (input.enabled && !arrived) elapsed += dt
 
@@ -364,7 +429,7 @@ function draw() {
   // No carro, uma sombra atrasada tremeria debaixo dele.
   world.every = life.driving ? 1 : refresh
   world.prepare(camera.position)
-  renderer.render(world.scene, camera)
+  effects.render(world.scene, camera)
 }
 
 let last = performance.now()
@@ -406,4 +471,4 @@ document.addEventListener('visibilitychange', () => {
 })
 
 // Usado pelos testes automáticos.
-Object.assign(window, { __game: { mission, governor, tick, show, draw, life, ambience, player, input, walls, map, renderer, camera, scene: world.scene, hud, bigmap, menu, suns, isDone: () => arrived, stage: () => stage, flight: () => flight } })
+Object.assign(window, { __game: { street: world.street, weather, effects, surfaces, crates, mission, governor, tick, show, draw, life, ambience, player, input, walls, map, renderer, camera, scene: world.scene, hud, bigmap, menu, suns, isDone: () => arrived, stage: () => stage, flight: () => flight } })

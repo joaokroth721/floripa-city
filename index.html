@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Floripa City</title>
-<meta name="claude:search" content="Jogo 3D de mundo aberto no Centro de Florianópolis, em versão inicial. Abre com um voo ao entardecer pela Ponte Hercílio Luz. Depois a pessoa caminha em terceira pessoa pelo calçadão da Rua Conselheiro Mafra, do Mercado Público à Casa da Alfândega, com teclado e mouse ou toque. Há uma missão de entregas contra o relógio, pedestres, trânsito e carros estacionados para dirigir, em luz de fim de tarde.">
+<meta name="claude:search" content="Jogo 3D de mundo aberto no Centro de Florianópolis, em versão inicial. Abre com um voo ao entardecer pela Ponte Hercílio Luz. Depois a pessoa caminha em terceira pessoa pelo calçadão da Rua Conselheiro Mafra, do Mercado Público à Casa da Alfândega, com teclado e mouse ou toque. Há uma missão de entregas contra o relógio, pedestres, trânsito e carros estacionados para dirigir, em luz de fim de tarde. De vez em quando chove, e a rua molhada reflete o casario.">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
 </head>
 <body>
@@ -66,6 +66,15 @@
         <label><input type="radio" name="quality" value="alta"><span>Alta</span></label>
       </div>
       <p>A automática se ajusta ao ritmo do seu aparelho.</p>
+    </fieldset>
+    <fieldset>
+      <legend>Tempo</legend>
+      <div class="choice even">
+        <label><input type="radio" name="weather" value="variavel"><span>Variável</span></label>
+        <label><input type="radio" name="weather" value="sol"><span>Sol</span></label>
+        <label><input type="radio" name="weather" value="chuva"><span>Chuva</span></label>
+      </div>
+      <p>No variável, a chuva vem e passa.</p>
     </fieldset>
     <label class="line">Inverter o eixo vertical <input id="opt-invertY" type="checkbox"></label>
     <label class="line">Mostrar o minimapa <input id="opt-minimap" type="checkbox"></label>

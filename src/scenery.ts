@@ -22,25 +22,30 @@ const skyColor = /* glsl */`
     vec3 c = mix(low, uHigh, smoothstep(0.0, 0.62, h));
     return c + uGlow * pow(max(dot(d, uSun), 0.0), 90.0) * 0.8;
   }`
-const colors = () => ({
+/** Cores do céu, comuns à cúpula e ao mar: a chuva muda as duas de uma vez. */
+const sky = {
   uHaze: { value: new THREE.Color(HAZE) }, uHigh: { value: new THREE.Color(0x5b93bd) },
   uGlow: { value: new THREE.Color(0xff9a4d) }, uSun: { value: SUNSET },
-})
+}
+const uClear = { value: 1 }
+const TONES = ([['uHaze', HAZE, 0x74808c], ['uHigh', 0x5b93bd, 0x3f4a57], ['uGlow', 0xff9a4d, 0x5c6068]] as const)
+  .map(([name, fine, wet]) => ({ to: sky[name].value, fine: new THREE.Color(fine), wet: new THREE.Color(wet) }))
+const HILLS = [[0xc3a797, 0x6d7780], [0x8f8a86, 0x59626b]].map((pair) => pair.map((c) => new THREE.Color(c)))
 
 /** Encosta a malha no fundo da cena: desenhada por último, só custa onde nada a cobre. */
 const behind = (depth: number) => `gl_Position.z = gl_Position.w * ${depth};`
 
 /** Céu e morros do horizonte acompanham a câmera e são desenhados depois de tudo. */
-function backdrop(): THREE.Group {
-  const group = new THREE.Group()
+function backdrop() {
+  const group = new THREE.Group(), hills: THREE.MeshBasicMaterial[] = []
   const dome = new THREE.Mesh(new THREE.SphereGeometry(400, 32, 20), new THREE.ShaderMaterial({
-    uniforms: colors(), side: THREE.BackSide, depthWrite: false,
+    uniforms: { ...sky, uClear }, side: THREE.BackSide, depthWrite: false,
     vertexShader: 'varying vec3 vDir; void main() { vDir = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); gl_Position.z = gl_Position.w; }',
-    fragmentShader: `${skyColor} varying vec3 vDir;
+    fragmentShader: `${skyColor} uniform float uClear; varying vec3 vDir;
       void main() {
         vec3 d = normalize(vDir);
         vec3 c = skyColor(d);
-        c = mix(c, vec3(3.2, 2.5, 1.6), smoothstep(0.9993, 0.9998, dot(d, uSun)));
+        c = mix(c, vec3(3.2, 2.5, 1.6), smoothstep(0.9993, 0.9998, dot(d, uSun)) * uClear);
         gl_FragColor = vec4(c, 1.0);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
@@ -66,17 +71,18 @@ function backdrop(): THREE.Group {
       shader.vertexShader = shader.vertexShader.replace('#include <project_vertex>', `#include <project_vertex>\n${behind(order ? 0.99998 : 0.99999)}`)
     }
     material.customProgramCacheKey = () => `morro${order}`
+    hills.push(material)
     const ring = new THREE.Mesh(g, material)
     ring.renderOrder = 8 - order
     group.add(ring)
   })
   group.traverse((o) => { o.frustumCulled = false })
-  return group
+  return { back: group, hills }
 }
 
 function sea(): THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial> {
   const mesh = new THREE.Mesh(new THREE.CircleGeometry(9000, 48).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({
-    uniforms: { ...colors(), uTime: { value: 0 }, uNear: { value: 1 }, uFar: { value: 2 } },
+    uniforms: { ...sky, uTime: { value: 0 }, uNear: { value: 1 }, uFar: { value: 2 } },
     vertexShader: 'varying vec3 vPos; void main() { vec4 w = modelMatrix * vec4(position, 1.0); vPos = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
     fragmentShader: `${skyColor}
       uniform float uTime, uNear, uFar; varying vec3 vPos;
@@ -187,19 +193,24 @@ function skyline(): THREE.Group {
 export interface Scenery {
   /** Partes que só a abertura precisa; em celular somem depois dela. */
   distant: THREE.Group
-  update(camera: THREE.Vector3, time: number, near: number, far: number): void
+  update(camera: THREE.Vector3, time: number, near: number, far: number, rain: number): void
+  /** Cor atual do horizonte, que a neblina acompanha. */
+  haze: THREE.Color
   /** Devolve a memória de vídeo das partes distantes; se voltarem a aparecer, são enviadas de novo. */
   release(): void
 }
 
 export function createScenery(scene: THREE.Scene): Scenery {
-  const back = backdrop(), water = sea(), distant = new THREE.Group()
+  const { back, hills } = backdrop(), water = sea(), distant = new THREE.Group()
   distant.add(water, land(), skyline(), hercilioLuz(opening.bridge as Point[]),
     ...opening.decks.map((d) => concreteBridge(d as Point[])))
   scene.add(back, distant)
   return {
-    distant,
-    update(camera, time, near, far) {
+    distant, haze: sky.uHaze.value,
+    update(camera, time, near, far, rain) {
+      for (const { to, fine, wet } of TONES) to.copy(fine).lerp(wet, rain)
+      hills.forEach((m, i) => m.color.copy(HILLS[i][0]).lerp(HILLS[i][1], rain))
+      uClear.value = 1 - rain
       back.position.copy(camera)
       const u = water.material.uniforms
       u.uTime.value = time

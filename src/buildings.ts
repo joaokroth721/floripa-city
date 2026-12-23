@@ -302,7 +302,7 @@ export function createBuildings(list: Building[], route: Point[], scene: THREE.S
       solid.face([0, 3, 6].map((k) => [p[i + k], -p[i + k + 2], p[i + k + 1]] as P3), 0xa39a8e)
   }
 
-  const paint = new THREE.MeshLambertMaterial({ vertexColors: true })
+  const paint = new THREE.MeshLambertMaterial({ vertexColors: true, name: 'reboco' })
   const [wall, block, roof, extra] = [walls.mesh(facadeMaterial(light)), solid.mesh(paint),
     tiles.mesh(new THREE.MeshLambertMaterial({ map: roofTile(), vertexColors: true })), extras.mesh(paint)]
   scene.add(casters([wall, block, roof, extra], 120))

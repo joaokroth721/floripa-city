@@ -6,6 +6,8 @@ const NEAR = 25, FAR = 125
 export interface Person {
   x: number; y: number; heading: number; speed: number; phase: number; look: number; size: number
   leg: Leg; s: number; pace: number; side: number; rest: number; retry: number
+  /** Tempo parado diante de um obstáculo, e quanto ainda falta para contorná-lo. */
+  stuck: number; dodge: number
 }
 export interface Mover { x: number; y: number; heading: number; speed: number; length: number }
 
@@ -43,7 +45,7 @@ export class Crowd {
     p.pace = 0.9 + this.random() * 0.7
     p.side = (this.random() * 0.9 + 0.1) * (p.leg.edge.w ?? 1)
     p.speed = p.pace
-    p.rest = p.retry = 0
+    p.rest = p.retry = p.stuck = p.dodge = 0
   }
 
   update(dt: number, x: number, y: number, cars: Mover[]) {
@@ -89,11 +91,21 @@ export class Crowd {
           ty -= Math.sin(c.heading) * push * 2
         }
       }
+      // Contorna bancos e postes andando de lado; se nada resolver, passa por cima.
+      if ((p.dodge -= dt) > 0) {
+        const hx = tx - p.x, hy = ty - p.y, turn = p.look % 2 ? 1 : -1
+        tx = p.x + hx * 0.3 - hy * turn
+        ty = p.y + hy * 0.3 + hx * turn
+      }
       const dx = tx - p.x, dy = ty - p.y, gap = Math.hypot(dx, dy)
       const step = Math.min(gap, Math.max(p.pace * 1.15, gap * 1.6, 0) * dt, 4 * dt)
       const before = [p.x, p.y]
-      if (gap > 1e-3) [p.x, p.y] = this.walls.move(p.x, p.y, (dx / gap) * step, (dy / gap) * step, 0.25)
+      if (gap > 1e-3) [p.x, p.y] = this.walls.move(p.x, p.y, (dx / gap) * step, (dy / gap) * step, 0.25, p.stuck > 4 ? 9 : 0)
       const moved = Math.hypot(p.x - before[0], p.y - before[1])
+      if (gap > 0.6 && moved < step * 0.35) {
+        p.stuck += dt
+        if (p.stuck > 0.4 && p.dodge <= -1) p.dodge = 0.9
+      } else p.stuck = Math.max(0, p.stuck - dt * 0.7)
       p.speed += (moved / Math.max(dt, 1e-3) - p.speed) * Math.min(1, dt * 6)
       p.phase += moved * 3.6
       if (moved > 0.25 * dt) p.heading += wrap(Math.atan2(p.x - before[0], p.y - before[1]) - p.heading) * Math.min(1, dt * 7)

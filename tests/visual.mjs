@@ -24,7 +24,7 @@ const page = await browser.newPage({ viewport: { width: 960, height: 540 }, hasT
 page.on('pageerror', (e) => console.error('ERRO', e.message))
 page.on('console', (m) => m.type() === 'error' && console.error(m.text().slice(0, 900)))
 // Qualidade fixa: na automática, a máquina lenta dos testes perderia as sombras.
-await page.addInitScript((quality) => localStorage.setItem('floripa-city:opcoes', JSON.stringify({ quality })), device === 'celular' ? 'media' : 'alta')
+await page.addInitScript((quality) => localStorage.setItem('floripa-city:opcoes', JSON.stringify({ quality, weather: 'sol' })), device === 'celular' ? 'media' : 'alta')
 await page.goto(pathToFileURL(file).href)
 await page.waitForFunction(() => window.__game?.renderer.info.render.frame > 1)
 await page.click('#direct')
@@ -38,9 +38,9 @@ for (const [view, pose] of Object.entries(views)) {
   }, pose)
   await page.waitForFunction((n) => window.__game.renderer.info.render.frame > n + 8, frame)
   const shot = await page.evaluate(() => {
-    const { player, camera, renderer } = window.__game
+    const { draw, renderer } = window.__game
     const t = performance.now()
-    renderer.render(player.body.parent, camera)
+    draw()
     const url = renderer.domElement.toDataURL('image/png')
     const { triangles, calls } = renderer.info.render
     return { url, info: { triangles, calls, ms: Math.round(performance.now() - t) } }

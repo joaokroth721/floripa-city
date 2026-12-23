@@ -18,7 +18,7 @@ export class Life {
   private walls: Walls
   private people: PeopleView
   /** Listas fixas, para não montar outras a cada passo: todos os carros e quem o trânsito precisa respeitar. */
-  private vehicles: Mover[]
+  readonly vehicles: Mover[]
   private me = { x: 0, y: 0 }
   private afoot: { x: number; y: number }[]
   private cars: CarsView

@@ -1,18 +1,22 @@
 /** Qualidade automática: mede o ritmo dos quadros e troca de degrau. Só regras, sem tela, para poder ser testada. */
 
-/** ratio: pixels por ponto da tela; shadow: lado do mapa de sombras (0 = sem); every: quadros entre sombras; reach: alcance dos enfeites. */
-export interface Level { ratio: number; shadow: number; every: number; reach: number }
+/** ratio: pixels por ponto da tela; shadow: lado do mapa de sombras (0 = sem); every: quadros entre sombras; reach: alcance dos enfeites;
+ * fine: materiais trabalhados; mirror: reflexo da cena no chão molhado; screen: sombras de canto, brilho e cor na tela toda. */
+export interface Level { ratio: number; shadow: number; every: number; reach: number; fine: boolean; mirror: boolean; screen: boolean }
 
 /** Do melhor para o mais leve. O primeiro é o visual completo do aparelho. */
 export function ladder(touch: boolean, screen: number): Level[] {
   const full = Math.min(screen, touch ? 1.5 : 2)
   const at = (scale: number) => Math.min(full, Math.max(0.6, full * scale))
+  const plain = { fine: false, mirror: false, screen: false }, best = { ratio: full, shadow: touch ? 1024 : 2048, every: 1, reach: 1, fine: true, mirror: true }
   return [
-    { ratio: full, shadow: touch ? 1024 : 2048, every: 1, reach: 1 },
-    { ratio: at(0.8), shadow: 1024, every: 2, reach: 1 },
-    { ratio: at(0.65), shadow: 1024, every: 2, reach: 0.7 },
-    { ratio: at(0.65), shadow: 0, every: 1, reach: 0.7 },
-    { ratio: at(0.5), shadow: 0, every: 1, reach: 0.6 },
+    // Os efeitos de tela pesam demais para o celular.
+    ...(touch ? [] : [{ ...best, screen: true }]),
+    { ...best, screen: false },
+    { ...plain, ratio: at(0.8), shadow: 1024, every: 2, reach: 1, fine: true },
+    { ...plain, ratio: at(0.65), shadow: 1024, every: 2, reach: 0.7 },
+    { ...plain, ratio: at(0.65), shadow: 0, every: 1, reach: 0.7 },
+    { ...plain, ratio: at(0.5), shadow: 0, every: 1, reach: 0.6 },
   ]
 }
 
@@ -40,6 +44,9 @@ export class Governor {
     this.sum = this.count = this.calm = 0
     this.skip = SETTLE
   }
+
+  /** O peso da cena mudou (a chuva parou): o que era pesado demais merece outra tentativa. */
+  retry() { if (!this.locked) this.best = 0 }
 
   /** Recebe a duração de um quadro; devolve true quando o degrau mudou. */
   frame(ms: number): boolean {

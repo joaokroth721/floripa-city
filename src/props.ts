@@ -2,11 +2,12 @@ import * as THREE from 'three'
 import { Walls } from './collision.ts'
 import { hash } from './buildings.ts'
 import { chunks } from './chunks.ts'
+import type { KindName, Street } from './street.ts'
 import { type Contact, inside, type P3, Solid, span } from './solid.ts'
 import type { MapData, Point } from './types.ts'
 
 const IRON = 0x26302f, WOOD = 0x9a6238, STONE = 0xc9c0b2
-type Maker = (s: Solid, x: number, y: number, dir: Point) => number
+type Maker = (s: Solid, x: number, y: number, dir: Point, look: number) => void
 
 /** Bola irregular de folhas ou flores. */
 function bush(s: Solid, x: number, y: number, z: number, r: number, color: number) {
@@ -15,7 +16,6 @@ function bush(s: Solid, x: number, y: number, z: number, r: number, color: numbe
     s.face([0, 1, 2].map((k) => [x + p.getX(i + k), y - p.getZ(i + k), z + p.getY(i + k) * 0.8] as P3), color)
 }
 
-/** Cada peça devolve o raio da sombra no chão. */
 const lamp: Maker = (s, x, y) => {
   s.cone(x, y, 0, 0.25, 0.2, 0.17, 8, IRON)
   s.cone(x, y, 0.25, 0.9, 0.11, 0.07, 8, IRON)
@@ -28,7 +28,6 @@ const lamp: Maker = (s, x, y) => {
     s.cone(x + d * 0.45, y, 3.66, 3.86, 0.19, 0, 6, IRON)
   }
   s.cone(x, y, 3.3, 3.6, 0.05, 0, 6, IRON)
-  return 0.5
 }
 const bench: Maker = (s, x, y, d) => {
   const n: Point = [-d[1], d[0]]
@@ -36,21 +35,17 @@ const bench: Maker = (s, x, y, d) => {
   for (const t of [-0.17, 0, 0.17]) s.box(x + n[0] * t, y + n[1] * t, d, 1.75, 0.13, 0.42, 0.47, WOOD)
   for (const z of [0.58, 0.76]) s.box(x + n[0] * 0.28, y + n[1] * 0.28, d, 1.75, 0.05, z, z + 0.13, WOOD)
   for (const e of [-0.7, 0.7]) s.box(x + d[0] * e + n[0] * 0.24, y + d[1] * e + n[1] * 0.24, d, 0.06, 0.05, 0.4, 0.9, IRON)
-  return 1.1
 }
-const planter: Maker = (s, x, y, d) => {
+const planter: Maker = (s, x, y, d, id) => {
   s.cone(x, y, 0, 0.55, 0.42, 0.56, 8, STONE)
   s.cone(x, y, 0.55, 0.63, 0.61, 0.61, 8, 0xddd5c8)
-  const id = hash([x, y])
   bush(s, x, y, 0.9, 0.5, 0x55803f)
   bush(s, x + d[0] * 0.25, y + d[1] * 0.25, 1.05, 0.34, 0x6d9a4a)
   for (let i = 0; i < 6; i++) bush(s, x + Math.cos(i + id) * 0.36, y + Math.sin(i + id) * 0.36, 1.05 + (i % 3) * 0.1, 0.09, [0xd9476a, 0xf0b63a, 0xe9e2d2][id % 3])
-  return 0.95
 }
 const bin: Maker = (s, x, y) => {
   s.cone(x, y, 0.08, 0.85, 0.2, 0.25, 9, 0x2f6d5b)
   s.cone(x, y, 0.85, 0.92, 0.28, 0.28, 9, IRON)
-  return 0.5
 }
 /** Banca de rua com toldo, sem marca nem títulos de verdade. */
 const kiosk: Maker = (s, x, y, d) => {
@@ -69,21 +64,31 @@ const kiosk: Maker = (s, x, y, d) => {
     const front: P3[] = [o[0], o[1], e[1], e[0]]
     s.face(front, 0xd9a13a); s.face([...front].reverse(), 0x9a6a2a)
   }
-  return 2
 }
 
-/** Mobiliário nas laterais do percurso: não tem colisão, então fica fora do caminho. */
-export function createProps(map: MapData, scene: THREE.Scene, contact: Contact): THREE.Group {
+/** Mobiliário nas laterais do percurso, fora do caminho principal. */
+export function createProps(map: MapData, scene: THREE.Scene, contact: Contact, street: Street): THREE.Group {
   const solid = new Solid(), walls = new Walls(map.buildings.map((b) => b.p)), { route } = map
   // O contorno inteiro barra as peças no vão do Mercado; os portões, nos lados curtos, também ficam livres.
   const gates = map.buildings.filter((b) => b.c).flatMap(({ p: [r] }) => r.map((a, i): [number, Point] => {
     const b = r[(i + 1) % r.length]
     return [span(a, b), [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]]
   }).sort((a, b) => a[0] - b[0]).slice(0, 2).map(([, mid]) => mid))
-  const order: [Maker, number][] = [[lamp, 0.6], [planter, 0.9], [bench, 0.9], [lamp, 0.6], [bin, 0.5], [bench, 0.9], [planter, 0.9]]
+  type Put = (p: Point, dir: Point) => void
+  const stand = (name: KindName, make: Maker, looks = 1): Put => (p, dir) => {
+    const look = hash(p) % looks
+    street.stand(name, p[0], p[1], dir, (s) => make(s, 0, 0, [1, 0], look), look)
+  }
+  const post = stand('poste', lamp), pot = stand('vaso', planter, 3), seat = stand('banco', bench), waste = stand('lixeira', bin)
+  const stall: Put = (p, dir) => {
+    kiosk(solid, p[0], p[1], dir, 0)
+    street.block(p[0], p[1], dir, 2.6, 1.7)
+    contact.spot(p[0], p[1], 2, 0.55)
+  }
+  const order: [Put, number][] = [[post, 0.6], [pot, 0.9], [seat, 0.9], [post, 0.6], [waste, 0.5], [seat, 0.9], [pot, 0.9]]
   // De 3,4 m do eixo para fora: os pedestres usam até 3 m de cada lado.
   const used: Point[] = map.trees.slice()
-  const place = (make: Maker, i: number, side: number, need: number, min: number, max: number): boolean => {
+  const place = (put: Put, i: number, side: number, need: number, min: number, max: number): boolean => {
     const a = route[i], b = route[Math.min(i + 1, route.length - 1)], l = span(a, b) || 1
     const dir: Point = [((b[0] - a[0]) / l) * side, ((b[1] - a[1]) / l) * side], n: Point = [-dir[1], dir[0]]
     for (let d = max; d >= min; d -= 0.2) {
@@ -92,18 +97,18 @@ export function createProps(map: MapData, scene: THREE.Scene, contact: Contact):
       if (map.roads.some(([ring, ...holes]) => inside(p, ring) && !holes.some((h) => inside(p, h)))) continue
       if (gates.some((q) => span(p, q) < 8)) continue
       if (used.some((q) => span(p, q) < need + 1.2)) continue
-      contact.spot(p[0], p[1], make(solid, p[0], p[1], dir), 0.55)
+      put(p, dir)
       used.push(p)
       return true
     }
     return false
   }
-  for (const [i, side] of [[4, 1], [19, -1]]) place(kiosk, i, side, 1.9, 5, 7)
+  for (const [i, side] of [[4, 1], [19, -1]]) place(stall, i, side, 1.9, 5, 7)
   let k = 0
   for (let i = 1; i < route.length - 2; i++) for (const side of [-1, 1]) {
     if ((i + (side > 0 ? 1 : 0)) % 2) continue
-    const [make, need] = order[k % order.length]
-    if (place(make, i, side, need, 3.4, 4.6)) k++
+    const [put, need] = order[k % order.length]
+    if (place(put, i, side, need, 3.4, 4.6)) k++
   }
   const all = chunks(solid.mesh(new THREE.MeshLambertMaterial({ vertexColors: true })), 60, 200)
   scene.add(all)

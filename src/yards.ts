@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { chunks } from './chunks.ts'
 import { type Contact, type P3, Solid } from './solid.ts'
+import type { Street } from './street.ts'
 import type { MapData, Point } from './types.ts'
 
 const WHITE = 0xe9e6df, STEEL = 0x8d979c, ROOF = 0xdfe3e2, FLOOR = 0xb9b1a4, DARK = 0x2f3438, GLASS = 0x2b3a44
@@ -59,7 +60,7 @@ function bus(s: Solid, x: number, y: number, a: number, id: number) {
 }
 
 /** Cobertura aberta sobre colunas, como nos terminais de ônibus. */
-function canopy(s: Solid, small: Solid, ring: Point[], h: number) {
+function canopy(s: Solid, small: Solid, ring: Point[], h: number, street: Street) {
   ring.forEach((a, i) => {
     const b = ring[(i + 1) % ring.length], length = Math.hypot(b[0] - a[0], b[1] - a[1])
     const side = (low: number, high: number, color: number) => s.face([[a[0], a[1], low], [b[0], b[1], low], [b[0], b[1], high], [a[0], a[1], high]], color)
@@ -71,10 +72,12 @@ function canopy(s: Solid, small: Solid, ring: Point[], h: number) {
     for (let k = 0; k < n; k++) {
       const t = (length * (k + 0.5)) / n, x = a[0] + dir[0] * t + into[0] * 1.6, y = a[1] + dir[1] * t + into[1] * 1.6
       small.cone(x, y, 0.16, h, 0.16, 0.16, 8, STEEL)
+      street.post(x, y, 0.17)
       small.box(x, y, into, 2.4, 0.14, h - 0.35, h - 0.1, STEEL)
       if (length > 20 && k % 2 === 0) {
         const bx = x + into[0] * 1.5, by = y + into[1] * 1.5
         small.box(bx, by, dir, 2.2, 0.45, 0.58, 0.66, 0x0b5d7a)
+        street.block(bx, by, dir, 2.2, 0.45, 0.57)
         for (const e of [-0.9, 0.9]) small.box(bx + dir[0] * e, by + dir[1] * e, dir, 0.08, 0.4, 0.16, 0.58, STEEL)
       }
     }
@@ -101,7 +104,7 @@ const plate = (rings: Point[][], y: number, color: number, down = false) => {
 }
 
 /** Pátios: vagas, carros e ônibus parados, terminais, faixas de pedestres, pontos e meio-fio. */
-export function createYards(map: MapData, scene: THREE.Scene, contact: Contact): THREE.Group[] {
+export function createYards(map: MapData, scene: THREE.Scene, contact: Contact, street: Street): THREE.Group[] {
   const paint = new Solid(), fleet = new Solid(), frame = new Solid(), small = new Solid()
   const line = (x: number, y: number, dir: Point, w: number, d: number, color = WHITE) => {
     const at = (i: number, j: number): P3 => [x + dir[0] * w * i - dir[1] * d * j, y + dir[1] * w * i + dir[0] * d * j, 0.105]
@@ -129,6 +132,8 @@ export function createYards(map: MapData, scene: THREE.Scene, contact: Contact):
   }
   for (const [x, y, a] of map.stops) {
     const [f, r] = axes(a)
+    street.block(x - f[0] * 0.65, y - f[1] * 0.65, r, 3.6, 0.1)
+    street.block(x - f[0] * 0.3, y - f[1] * 0.3, r, 2.6, 0.4, 0.42)
     small.box(x, y, r, 3.8, 1.5, 2.45, 2.55, 0x0b5d7a)
     small.box(x - f[0] * 0.65, y - f[1] * 0.65, r, 3.5, 0.06, 0.35, 2.2, 0x9fb7bf)
     for (const k of [-1.7, 1.7]) small.box(x + r[0] * k - f[0] * 0.65, y + r[1] * k - f[1] * 0.65, r, 0.09, 0.09, 0, 2.45, STEEL)
@@ -145,7 +150,7 @@ export function createYards(map: MapData, scene: THREE.Scene, contact: Contact):
 
   const roofs: THREE.BufferGeometry[] = []
   for (const { p, h } of map.canopies) {
-    canopy(frame, small, p[0], h)
+    canopy(frame, small, p[0], h, street)
     roofs.push(plate(p, h + 0.55, ROOF), plate(p, h, 0xc9cfce, true), plate(p, 0.16, FLOOR))
   }
 
