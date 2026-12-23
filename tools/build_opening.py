@@ -16,7 +16,7 @@ from shapely.geometry import LineString, Point, box
 from shapely.ops import linemerge, unary_union
 from shapely.strtree import STRtree
 
-from build_map import CENTER, FLOOR, KX, KY, ORIGIN, RADIUS, ROOT, WIDTHS, load, polygons
+from build_map import AREA, FLOOR, KX, KY, ORIGIN, ROOT, WIDTHS, load, polygons
 
 REGION = (-3200, -1300, 2200, 2100)  # x0, y0, x1, y1 em metros
 CELL = 40
@@ -66,8 +66,8 @@ def build_terrain(water, heads):
     samples = [source.at(xs + dx, ys + dy) for dx in range(-60, 61, 30) for dy in range(-60, 61, 30)]
     height = np.clip(np.percentile(samples, 35, axis=0) - 5, 0, None)
     # A área jogável ainda é plana; a transição é gradual.
-    far = np.hypot(xs - CENTER.x, ys - CENTER.y)
-    height *= np.clip((far - RADIUS - 20) / 260, 0, 1)
+    far = shapely.distance(shapely.points(xs, ys), AREA)
+    height *= np.clip((far - 45) / 240, 0, 1)
     # Nas cabeceiras o relevo grosseiro fica abaixo do tabuleiro: aterra até ele (aproximação).
     for hx, hy in heads:
         height = np.maximum(height, HEAD - 0.17 * np.hypot(xs - hx, ys - hy))
@@ -88,7 +88,7 @@ def terrain_at(grid, x, y):
 
 
 def build_boxes(grid, axis):
-    near = CENTER.buffer(RADIUS)
+    near = AREA
     # Só o que a câmera chega a ver: a cabeceira continental e a península do Centro.
     seen = unary_union([LineString([(-2150, 600), (-1700, 700)]).buffer(900), box(-1250, -300, 700, 1700)])
     area = box(*REGION).intersection(seen)

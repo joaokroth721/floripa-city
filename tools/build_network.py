@@ -8,7 +8,7 @@ from collections import Counter, defaultdict
 from shapely.geometry import LineString
 from shapely.ops import unary_union
 
-from build_map import CENTER, RADIUS, ROOT, city, load, market_walls, MARKET
+from build_map import AREA, ROOT, city, load, market_walls, MARKET
 from shapely.geometry import Polygon
 
 DRIVE = {"trunk": 13, "primary": 11, "secondary": 9, "tertiary": 8, "residential": 6.5, "unclassified": 6.5}  # largura
@@ -44,15 +44,23 @@ def network(classes, area, keep):
                 continue
             piece = points[start:i + 1]
             start = i
-            if area.contains(LineString(piece)) and LineString(piece).length > 0.5:
+            whole = LineString(piece)
+            if whole.length <= 0.5:
+                continue
+            if area.contains(whole):
                 edges.append((props, piece))
+            elif keep == "drive":
+                # Avenida que sai do mapa: fica a parte de dentro.
+                cut = whole.intersection(area)
+                edges += [(props, [(round(x, 1), round(y, 1)) for x, y in part.coords])
+                          for part in getattr(cut, "geoms", [cut]) if part.geom_type == "LineString" and part.length > 25]
     return edges
 
 
 def main():
-    area = CENTER.buffer(RADIUS - 5)
+    area = AREA.buffer(-5)
     solids = []
-    for b in city(CENTER.buffer(RADIUS)):
+    for b in city(AREA):
         solids += [Polygon(r[0], r[1:]) for r in market_walls(b["geom"])] if b["name"] == MARKET else [b["geom"]]
     solid = unary_union(solids)
 
@@ -69,13 +77,15 @@ def main():
         kind = props["class"]
         forward, backward = not denied(props, "forward"), not denied(props, "backward")
         # Mão única anda no meio; mão dupla, à direita do eixo.
-        offset = DRIVE[kind] / 4 if forward and backward else 0
+        both = forward and backward
+        # Avenida larga de mão única tem duas faixas.
+        offsets = [DRIVE[kind] / 4] if both else [-2.7, 2.7] if DRIVE[kind] >= 11 else [0]
         line = LineString(points)
-        lanes = [line.parallel_offset(offset, side) for side in ("left", "right")] if offset else [line]
-        if any(lane.distance(solid) < 1.15 for lane in lanes):
-            continue
-        roads.append({"a": node(points[0]), "b": node(points[-1]), "p": points, "v": SPEED[kind],
-                      "o": offset, "f": int(forward), "r": int(backward)})
+        for offset in offsets:
+            lanes = [line.parallel_offset(offset, side) for side in ("left", "right")] if offset else [line]
+            if all(lane.is_empty or lane.distance(solid) >= 1.15 for lane in lanes):
+                roads.append({"a": node(points[0]), "b": node(points[-1]), "p": points, "v": SPEED[kind],
+                              "o": offset, "f": int(forward), "r": int(backward)})
     walkable = solid.buffer(0.45)
     for props, points in network(WALK, area, "walk"):
         if not LineString(points).intersects(walkable):
