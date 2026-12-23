@@ -1,8 +1,12 @@
+import type { Bay } from './facades.ts'
+
 export type Point = [number, number]
 /** Contorno externo seguido dos furos. x = leste, y = norte, em metros. */
 export type Rings = Point[][]
-/** p = contorno, h = altura, k = altura conhecida, n = nome, c = paredes reais quando há passagem, s = 1 sem loja no térreo. */
-export interface Building { p: Rings; h: number; k: number; n?: string; c?: Rings[]; s?: number }
+/** Aparência pedida em tools/correcoes.toml, no lugar da sorteada. janelas e terreo: os dois vãos que se alternam. */
+export interface Fix { cor?: number; andares?: number; telhado?: 'telha' | 'platibanda' | 'laje'; janelas?: [Bay, Bay]; terreo?: [Bay, Bay] }
+/** p = contorno, h = altura, k = altura conhecida, n = nome, c = paredes reais quando há passagem, s = 1 sem loja no térreo, x = correção à mão. */
+export interface Building { p: Rings; h: number; k: number; n?: string; c?: Rings[]; s?: number; x?: Fix }
 export interface MapData {
   /** Retângulo que contém o mapa: oeste, sul, leste, norte. */
   bounds: [number, number, number, number]; area: Rings

@@ -1,6 +1,7 @@
 """Corta o mapa em quadrados: src/map/base.json, src/map/longe.json e src/map/quadras/*.json.
 
-Uso: python tools/cut_map.py (depois de build_map.py)
+Uso: python tools/cut_map.py (depois de build_map.py). Junta os bairros, aplica tools/correcoes.toml e só grava os
+quadrados em que algo mudou.
 
 base    o que o jogo precisa sempre: limites, percurso, nomes de rua, marcos e coberturas.
 longe   uma caixa por prédio e as árvores, por quadrado: a versão leve, vista de longe e no voo.
@@ -8,25 +9,16 @@ quadras o conteúdo completo de cada quadrado, no mesmo formato do mapa inteiro.
 """
 import json
 import math
-from pathlib import Path
 
 import shapely
 from shapely.geometry import MultiPolygon, Polygon, box
 from shapely.geometry.polygon import orient
 
-SIZE = 240  # metros; igual a SIZE em src/tiles.ts
-MAP = Path(__file__).resolve().parent.parent / "src" / "map"
+from correcoes import apply_fixes, middle, read_fixes
+from regioes import MAP, SIZE, MapError, cell_of, changed, read_regions, run, save, tile_of
+
 LAYERS = ("water", "green", "parking", "sand", "roads", "paved", "cobble", "blocks", "largo", "mosaic", "cycle")
 SPOTS = ("bays", "zebras", "stops", "buses", "taxis", "tents", "trees", "royal", "globes", "shade")
-
-
-def key(x, y):
-    return f"{math.floor(x / SIZE)}_{math.floor(y / SIZE)}"
-
-
-def middle(ring):
-    xs, ys = [p[0] for p in ring], [p[1] for p in ring]
-    return (min(xs) + max(xs)) / 2, (min(ys) + max(ys)) / 2
 
 
 def ring(coords):
@@ -63,72 +55,193 @@ def seen(building):
             int(fill > 0.93 and len(building["p"]) == 1)]
 
 
-def main():
-    city = json.loads((MAP / "centro.json").read_text())
-    tiles = {}
-    empty = lambda: {name: [] for name in ("area", *LAYERS, *SPOTS, "beds", "canopies", "buildings", "rim")} | {
+def empty():
+    return {name: [] for name in ("area", *LAYERS, *SPOTS, "beds", "canopies", "buildings", "rim")} | {
         "orla": {"lamps": [], "benches": [], "palms": []}}
+
+
+def slices(rings, cell=None):
+    """Os pedaços de um polígono em cada quadrado, ou só em um deles."""
+    shape = shapely.make_valid(Polygon(rings[0], rings[1:]))
+    if cell:
+        return [(cell, list(polygons(shape.intersection(cell_of(cell)))))]
+    west, south, east, north = shape.bounds
+    keys = [f"{i}_{j}" for i in range(math.floor(west / SIZE), math.floor(east / SIZE) + 1)
+            for j in range(math.floor(south / SIZE), math.floor(north / SIZE) + 1)]
+    shapely.prepare(shape)
+    return [(k, list(polygons(shape.intersection(cell_of(k))))) for k in keys if shape.intersects(cell_of(k))]
+
+
+def mend(pieces, key):
+    """Une o mesmo piso de dois bairros no quadrado da divisa, para não sobrar meio-fio nem fresta entre eles."""
+    shapes = [Polygon(p[0], p[1:]).buffer(0) for p in pieces]
+    whole = shapely.unary_union(shapes).buffer(0.2, join_style="mitre").buffer(-0.2, join_style="mitre")
+    return list(polygons(whole.intersection(cell_of(key))))
+
+
+def cut(cities):
+    """O conteúdo de cada quadrado e a versão leve dele."""
+    tiles, far = {}, {}
     tile = lambda k: tiles.setdefault(k, empty())
-
-    west, south, east, north = city["bounds"]
-    cells = [(i, j, box(i * SIZE, j * SIZE, (i + 1) * SIZE, (j + 1) * SIZE))
-             for i in range(math.floor(west / SIZE), math.floor(east / SIZE) + 1)
-             for j in range(math.floor(south / SIZE), math.floor(north / SIZE) + 1)]
-    tree = shapely.STRtree([c for *_, c in cells])
     for name in ("area", *LAYERS):
-        for rings in ([city["area"]] if name == "area" else city[name]):
-            shape = shapely.make_valid(Polygon(rings[0], rings[1:]))
-            for n in tree.query(shape, "intersects"):
-                i, j, cell = cells[n]
-                found = list(polygons(shape.intersection(cell)))
-                if found:
-                    tile(f"{i}_{j}")[name] += found
+        owners = {}
+        for n, city in enumerate(cities):
+            for rings in ([city["area"]] if name == "area" else city[name]):
+                for k, found in slices(rings):
+                    if found:
+                        tile(k)[name] += found
+                        owners.setdefault(k, set()).add(n)
+        for k, several in owners.items():
+            if len(several) > 1:
+                tiles[k][name] = mend(tiles[k][name], k)
 
-    for name in SPOTS:
-        for spot in city[name]:
-            tile(key(*spot[:2]))[name].append(spot)
-    for name, spots in city["orla"].items():
-        for spot in spots:
-            tile(key(*spot[:2]))["orla"][name].append(spot)
-    for bed in city["beds"]:
-        tile(key(*middle(bed[0])))["beds"].append(bed)
-    for canopy in city["canopies"]:
-        tile(key(*middle(canopy["p"][0])))["canopies"].append(canopy)
+    common = []
+    for city in cities:
+        for name in SPOTS:
+            for spot in city[name]:
+                tile(tile_of(*spot[:2]))[name].append(spot)
+        for name, spots in city["orla"].items():
+            for spot in spots:
+                tile(tile_of(*spot[:2]))["orla"][name].append(spot)
+        for bed in city["beds"]:
+            tile(tile_of(*middle(bed[0])))["beds"].append(bed)
+        for canopy in city["canopies"]:
+            tile(tile_of(*middle(canopy["p"][0])))["canopies"].append(canopy)
+        common += [{k: v for k, v in b.items() if k != "id"} for b in city["buildings"] if not b.get("n")]
 
-    common = [b for b in city["buildings"] if not b.get("n")]
-    homes = [key(*middle(b["p"][0])) for b in common]
+    homes = [tile_of(*middle(b["p"][0])) for b in common]
     boxes = [Polygon(b["p"][0]).envelope for b in common]
     near = shapely.STRtree(boxes)
-    far = {}
+    blank = lambda k: far.setdefault(k, {"boxes": [], "trees": []})
     for n, (building, home) in enumerate(zip(common, homes)):
         tile(home)["buildings"].append(building)
-        far.setdefault(home, {"boxes": [], "trees": []})["boxes"] += seen(building)
+        simple = seen(building)
+        if simple and "x" in building:  # aparência pedida à mão, pela ordem da caixa
+            blank(home).setdefault("looks", {})[str(len(blank(home)["boxes"]) // 8)] = building["x"]
+        blank(home)["boxes"] += simple
         # Vizinho de parede que mora em outro quadrado: decide onde não há janela.
         for m in near.query(boxes[n].buffer(0.7)):
-            if homes[m] != home and common[m] not in tile(home)["rim"]:
+            if homes[m] != home:
                 tile(home)["rim"].append({"p": common[m]["p"][:1], "h": common[m]["h"]})
-    for x, y in city["trees"] + city["shade"] + city["royal"]:
-        far.setdefault(key(x, y), {"boxes": [], "trees": []})["trees"] += [round(x), round(y)]
+    for city in cities:
+        for x, y in city["trees"] + city["shade"] + city["royal"]:
+            blank(tile_of(x, y))["trees"] += [round(x), round(y)]
+    for data in tiles.values():
+        data["rim"] = list({json.dumps(r): r for r in data["rim"]}.values())
+    return tiles, far
 
-    target = MAP / "quadras"
-    target.mkdir(exist_ok=True)
-    for old in target.glob("*.json"):
-        old.unlink()
-    write = lambda path, data: path.write_text(json.dumps(data, separators=(",", ":"), ensure_ascii=False))
-    for k, data in tiles.items():
-        rim = {json.dumps(r): r for r in data["rim"]}
-        write(target / f"{k}.json", data | {"rim": list(rim.values())})
-    keep = ("area", "limit", "coast", "pier", "route", "fig", "streets", "places", "canopies", "bays", "buses", "taxis", "tents")
+
+def base_of(cities, regions):
+    """O que o jogo precisa sempre. O percurso e o que é único vêm do Centro, o primeiro da lista."""
+    first = cities[0]
+    base = {k: first[k] for k in ("area", "limit", "coast", "pier", "route", "fig", "streets", "places", "canopies", "bays", "buses", "taxis", "tents")}
+    if len(cities) > 1:
+        from build_map import reach  # só aqui: build_map traz junto muito mais
+        for k in ("coast", "canopies", "bays", "buses", "taxis", "tents"):
+            base[k] = [v for city in cities for v in city[k]]
+        whole = shapely.unary_union([Polygon(c["area"][0], c["area"][1:]).buffer(0) for c in cities])
+        whole = whole.buffer(0.4, join_style="mitre").buffer(-0.4, join_style="mitre")
+        parts = sorted(polygons(whole), key=lambda r: -Polygon(r[0]).area)
+        if len(parts) > 1 and Polygon(parts[1][0]).area > 500:
+            raise MapError("há bairro que não encosta em nenhum outro: ninguém chegaria lá; reveja o contorno em tools/regioes.toml")
+        base["area"] = parts[0]
+        base["limit"] = reach(Polygon(parts[0][0], parts[0][1:]), shapely.unary_union([r.shape for r in regions]))
+        streets, places = {}, {}
+        for city in cities:
+            for s in city["streets"]:
+                streets.setdefault(s["n"], []).extend(s["l"])
+            for place in city["places"]:
+                places.setdefault(place["n"], place)
+        base["streets"] = [{"n": n, "l": l} for n, l in sorted(streets.items())]
+        base["places"] = [p for _, p in sorted(places.items())]
     # Bordas em metros inteiros e pares: o mapa da tela, a 1,5 ponto por metro, não mostra emenda entre quadrados.
     even = lambda v, up: (math.ceil if up else math.floor)(v / 2) * 2
-    write(MAP / "base.json", {k: city[k] for k in keep} | {
-        "bounds": [even(west, 0), even(south, 0), even(east, 1), even(north, 1)],
-        "buildings": [b for b in city["buildings"] if b.get("n")]})
-    write(MAP / "longe.json", far)
-    sizes = sorted((target / f"{k}.json").stat().st_size for k in tiles)
+    bounds = [pick(c["bounds"][i] for c in cities) for i, pick in enumerate((min, min, max, max))]
+    return base | {"bounds": [even(v, i > 1) for i, v in enumerate(bounds)],
+                   "buildings": [{k: v for k, v in b.items() if k != "id"} for c in cities for b in c["buildings"] if b.get("n")]}
+
+
+def plain(points):
+    """Contorno sem depender do ponto em que começa nem de vértices sobrando na linha do corte."""
+    on = lambda a, b, c: any(a[i] == b[i] == c[i] and a[i] % SIZE == 0 for i in (0, 1))
+    points = [p for i, p in enumerate(points) if not on(points[i - 1], p, points[(i + 1) % len(points)])]
+    start = min(range(len(points)), key=lambda i: points[i], default=0)
+    return points[start:] + points[:start]
+
+
+def essence(value, name=""):
+    """Para comparar dois quadrados pelo que desenham: ordem das listas e início dos contornos não contam."""
+    if name == "orla":
+        return {k: sorted(v) for k, v in value.items()}
+    if name in ("area", *LAYERS):
+        value = [[plain(rings[0]), *sorted(map(plain, rings[1:]))] for rings in value]
+    return sorted(value, key=json.dumps)
+
+
+def same(a, b):
+    return a.keys() == b.keys() and all(a[k] == b[k] or essence(a[k], k) == essence(b[k], k) for k in a)
+
+
+def splice(old, new, keys):
+    """O bairro old com o conteúdo dos quadrados keys trazido de new; o resto fica como está."""
+    old = json.loads(json.dumps(old))
+    new = json.loads(json.dumps(new))
+    left = [k for k in ("area", "limit", "coast", "pier", "route", "fig", "streets", "places") if old[k] != new[k]]
+    for key in keys:
+        for name in LAYERS:
+            pieces = [[p for rings in city[name] for _, found in slices(rings, key) for p in found] for city in (old, new)]
+            if essence(pieces[0], name) == essence(pieces[1], name):
+                continue
+            cell, keep, touched = cell_of(key), [], []
+            for rings in old[name]:
+                shape = shapely.make_valid(Polygon(rings[0], rings[1:]))
+                if shape.intersects(cell):
+                    touched.append(shape)
+                else:
+                    keep.append(rings)
+            whole = shapely.unary_union([s.difference(cell) for s in touched] + [Polygon(p[0], p[1:]).buffer(0) for p in pieces[1]])
+            old[name] = keep + list(polygons(whole))
+        lists = [(name, lambda v: v[:2]) for name in SPOTS] + [
+            ("beds", lambda v: middle(v[0])), ("canopies", lambda v: middle(v["p"][0])), ("buildings", lambda v: middle(v["p"][0]))]
+        for before, after, name, place in [(old, new, *v) for v in lists] + [(old["orla"], new["orla"], k, lambda v: v[:2]) for k in old["orla"]]:
+            home = lambda v: tile_of(*place(v)) == key
+            ours, theirs = [v for v in before[name] if home(v)], [v for v in after[name] if home(v)]
+            if sorted(ours, key=json.dumps) != sorted(theirs, key=json.dumps):
+                before[name] = [v for v in before[name] if not home(v)] + theirs
+    return old, left
+
+
+def read_city(region):
+    if not region.path.exists():
+        raise MapError(f"o bairro {region.name} está em tools/regioes.toml mas ainda não foi gerado: python tools/mapa.py --bairro {region.name}")
+    return json.loads(region.path.read_text())
+
+
+def finished():
+    """Os bairros como o jogo os vê, com as correções aplicadas."""
+    regions = read_regions()[0]
+    return apply_fixes([read_city(r) for r in regions], read_fixes()), regions
+
+
+def main():
+    cities, regions = finished()
+    tiles, far = cut(cities)
+    base = base_of(cities, regions)
+    folder = MAP / "quadras"
+    for path in folder.glob("*.json"):
+        if path.stem not in tiles:
+            path.unlink()
+            changed.append(path)
+    for k, data in tiles.items():
+        path = folder / f"{k}.json"
+        if not path.exists() or not same(json.loads(path.read_text()), json.loads(json.dumps(data))):
+            save(path, data)
+    save(MAP / "base.json", base)
+    save(MAP / "longe.json", far)
+    sizes = sorted((folder / f"{k}.json").stat().st_size for k in tiles)
     print(f"{len(tiles)} quadrados de {SIZE} m, {sum(sizes) // 1024} KB (maior {sizes[-1] // 1024} KB), "
           f"base {(MAP / 'base.json').stat().st_size // 1024} KB, longe {(MAP / 'longe.json').stat().st_size // 1024} KB")
 
 
 if __name__ == "__main__":
-    main()
+    run(main)

@@ -94,19 +94,27 @@ Fora do escopo por enquanto: multiplayer, polícia, Lagoa, praias, monetização
   - O resto aparece em versão leve, com a mesma cor, altura e fachada (`src/longe.ts`). Na abertura, o caminho do voo é montado com antecedência.
   - Paredes e mobiliário entram e saem junto com o quadrado. O que foi derrubado volta ao lugar quando o quadrado é montado de novo.
   - Marcos, costa, trapiche e o mobiliário do começo do percurso ficam sempre em cena.
-  - Depois de `tools/build_map.py`, rodar `tools/cut_map.py`: o jogo lê `base.json`, `longe.json` e `quadras/`; `centro.json` é a origem deles e serve aos testes.
+  - O jogo lê `base.json`, `longe.json` e `quadras/`. A origem deles é um arquivo por bairro (`centro.json` e, para os próximos, `bairros/`), que não vai para o jogo.
   - O minimapa e o mapa grande usam ladrilhos de 360 x 360 pixels, um por quadrado (`src/chart.ts`): são desenhados quando aparecem e só ficam
     os mais recentes (28 no celular, 48 no PC). De longe entra uma versão reduzida, com tamanho máximo fixo mesmo que a cidade cresça.
   - Ainda vão todos dentro do HTML. Para baixar cada quadrado à parte, basta tirar `eager` em `src/quadras.ts` e tratar a espera.
 - **Testes a cada mudança:** o GitHub roda build, testes de unidade, conferência dos arquivos do mapa e todos os `tests/*.e2e.mjs`
   (`.github/workflows/testes.yml`). Quando um roteiro falha, as telas ficam guardadas por 7 dias na página da execução.
+- **Mapa por partes e correções à mão: ferramentas prontas.** Um comando só, `python tools/mapa.py` (uso no `README.md`).
+  - Os bairros são contornos em `tools/regioes.toml`. Bairro novo entra no fim da lista: o que já é de um bairro de cima não muda, e só são regravados os quadrados que ele toca.
+  - No Centro, árvores e prédios inventados foram mantidos como estavam. Nos bairros novos, cada um depende só do lugar, e não do tamanho do mapa.
+  - Refazer um quadrado (`--quadras`) também pode regravar o vizinho, quando muda um prédio encostado na divisa: ele decide onde há janela.
+  - `tools/correcoes.toml` guarda o que foi conferido por foto ou visita: prédio (cor, altura, andares, telhado, vãos, sem loja, remover, acrescentar), árvore, poste e banco. Vale por cima do dado aberto, perto e ao longe, e sobrevive a cada nova geração. Se o alvo sumir, o comando para e diz qual foi.
+  - As alturas provisórias dos cinco marcos já estão lá. Ainda não há cor corrigida: nas fotos de referência não dá para ligar com certeza cada fachada ao prédio do mapa.
+  - Limites: altura corrigida só muda a estimativa dos vizinhos sem dado se for de um marco, e quando o bairro é gerado de novo; telha exige prédio de quatro cantos; de longe, o número de andares aparece pela altura.
+  - Bairro à beira-mar pede estender `[terreno].orla`; fora da área baixada, aumentar `BBOX` em `tools/fetch_overture.py`.
 - Falta medir os quadros por segundo em aparelhos reais: os testes automáticos rodam sem placa de vídeo.
 - Cores, janelas e boa parte das alturas são provisórias até a fase 3.
 
 ## Técnica
 
 - Three.js, TypeScript e Vite. Site estático, sem servidor.
-- Um script gera arquivos do mapa a partir dos dados abertos; o jogo só lê esses arquivos.
+- `tools/mapa.py` gera os arquivos do mapa a partir dos dados abertos e das correções à mão; o jogo só lê esses arquivos.
 - Coordenadas em metros, com origem no Centro.
 - Meta: 60 fps no PC e 30 fps em celular intermediário, medida a cada fase.
 

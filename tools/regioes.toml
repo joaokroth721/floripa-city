@@ -1,0 +1,76 @@
+# Bairros do jogo. Coordenadas em metros a partir de (-48.55, -27.6): [leste, norte].
+#
+# Para acrescentar um bairro: copie um bloco [[bairro]] para o FIM da lista e rode
+#   python tools/mapa.py --bairro nome
+# - A ordem importa: o que já é de um bairro de cima não muda. Por isso o contorno novo pode, e deve,
+#   passar um pouco por cima do vizinho: assim não sobra fresta entre os dois.
+# - Cada [[bairro.parte]] tem um contorno (lista de pontos) ou um círculo (centro e raio). As partes se somam
+#   e precisam se encostar. Uma parte também pode ser refeita sozinha: --bairro beira-mar.
+# - O bairro precisa caber em BBOX (tools/fetch_overture.py). Se for à beira-mar, estenda [terreno].orla.
+#
+# sorteio = "antigo" é só do Centro: mantém árvores e prédios inventados exatamente como já estão no jogo.
+# Nos outros, cada enfeite depende apenas do lugar onde está.
+
+[[bairro]]
+nome = "centro"
+titulo = "Centro"
+sorteio = "antigo"
+
+[[bairro.parte]]
+nome = "nucleo"
+centro = [-225, 280]
+raio = 420
+
+# Da Ponte Hercílio Luz e do Parque da Luz à Avenida Paulo Fontes, e as quadras do Colégio Catarinense.
+[[bairro.parte]]
+nome = "oeste"
+contorno = [
+  [-515, 565], [-420, 600], [-420, 1300], [-640, 1240], [-840, 1300], [-860, 1374.8], [-1019, 1305], [-1064, 1296],
+  [-1164, 1257], [-1219, 1228], [-1272, 1183], [-1321, 1107], [-1347, 1032], [-1350, 940], [-1418, 950],
+  [-1422, 843], [-1395, 841], [-1386, 830], [-1414, 780], [-1421, 743], [-1416, 697], [-1344, 625], [-1330, 616],
+  [-1300, 619], [-1262, 593], [-1229, 533], [-1214.3, 520], [-1110, 520], [-1026, 480], [-913, 498], [-845, 456],
+  [-625, 385],
+]
+
+# Hercílio Luz norte, Praça Getúlio Vargas e IFSC, até um pouco depois da Avenida Mauro Ramos, onde começa o morro.
+[[bairro.parte]]
+nome = "hercilio-luz-norte"
+contorno = [
+  [409, 870], [324, 870], [35, 915], [-70, 918], [-70, 640], [150, 280], [395, 392], [467, 435], [604.7, 257.2],
+  [690, 490], [700, 560], [860, 570], [870, 800], [722, 815], [724.7, 876.3],
+]
+
+# Hercílio Luz sul e Instituto Estadual de Educação.
+[[bairro.parte]]
+nome = "hercilio-luz-sul"
+contorno = [
+  [467, 435], [395, 392], [150, 280], [75, -5], [79, -9.2], [160, -70], [270, -130], [377, -48], [470.7, -51.9],
+  [580, 190], [604.7, 257.2],
+]
+
+# As quadras que ligam o núcleo à Beira-Mar.
+[[bairro.parte]]
+nome = "esteves-junior"
+contorno = [[-440, 600], [-60, 600], [-60, 1000], [-40, 1500], [-440, 1400]]
+
+[[bairro.parte]]
+nome = "beira-mar"
+contorno = [
+  [-860, 1150], [-640, 1230], [-420, 1290], [-120, 1380], [220, 1540], [220, 1840], [-60, 1840], [-250, 1690],
+  [-560, 1580], [-660, 1590], [-780, 1590], [-860, 1450],
+]
+
+[terreno]
+# Ao sul da Avenida Paulo Fontes fica o aterro, que é aberto de verdade.
+aterro = [[-900, 505], [-590, 378], [-300, 243], [-150, 172], [-60, 100], [60, -20], [60, -400], [-900, -400]]
+# Do lado do mar da Avenida Beira-Mar Norte só há orla: nada de prédio inventado.
+orla = [
+  [
+    [-1250, 1150], [-850, 1262], [-700, 1312], [-500, 1375], [-300, 1440], [-130, 1505], [0, 1562], [200, 1645],
+    [400, 1730], [400, 2300], [-1250, 2300],
+  ],
+  [
+    [-803, 1322], [-1104, 1219], [-1178, 1187], [-1215, 1160], [-1251, 1119], [-1268, 1094], [-1292, 1035],
+    [-1300, 963], [-1293, 922], [-1217, 652], [-1200, 612], [-1150, 545], [-1500, 400], [-1500, 1500], [-803, 1500],
+  ],
+]

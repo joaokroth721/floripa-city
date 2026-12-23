@@ -5,21 +5,23 @@ import { layer } from './facades.ts'
 import { crownShape, hip, matrix, roofMaterial, type Spot, unitBox, wallMaterial } from './outskirts.ts'
 import { once } from './shared.ts'
 import { corner, SIZE } from './tiles.ts'
+import type { Fix } from './types.ts'
 
 /** Quadrados por lado em cada malha: menos malhas, menos ordens de desenho. */
 const SPAN = 3
 
-type Far = Record<string, { boxes: number[]; trees: number[] }>
+/** looks: aparência corrigida à mão, pela ordem da caixa. */
+type Far = Record<string, { boxes: number[]; trees: number[]; looks?: Record<string, Fix> }>
 interface Sheet { mesh: THREE.InstancedMesh; tiles: Map<string, Spot[]>; stale: boolean }
 
 /** Caixas com a mesma cor, fachada e altura dos prédios de verdade, e copas simples. */
-function spots({ boxes, trees }: Far[string]): Spot[][] {
+function spots({ boxes, trees, looks }: Far[string]): Spot[][] {
   const blocks: Spot[] = [], roofs: Spot[] = [], crowns: Spot[] = []
   for (let i = 0; i < boxes.length; i += 8) {
     const [x, y, w, d, degrees, h, luck, plain] = boxes.slice(i, i + 8)
-    const { floors, style, color } = lookOf(luck, h), angle = (degrees * Math.PI) / 180
+    const { floors, style, color } = lookOf(luck, h, looks?.[i / 8]), angle = (degrees * Math.PI) / 180
     blocks.push({ at: matrix(x, y, -3, angle, w, h + 3, d), tint: color, look: [layer(style.upper[0]), layer(style.upper[1]), (luck % 97) / 97, style.period] })
-    if (plain && floors <= 4 && style.roof !== 'laje') {
+    if (plain && (style.roof === 'telha' || (floors <= 4 && style.roof === 'platibanda'))) {
       const long = w >= d, [a, b] = long ? [w, d] : [d, w], eave = style.roof === 'telha' ? 1.1 : -0.4
       roofs.push({ at: matrix(x, y, h - 0.05, long ? angle : angle + Math.PI / 2, a + eave, Math.min(4.5, b * (style.roof === 'telha' ? 0.27 : 0.15)), b + eave), tint: [0xffffff, 0xf0ded2, 0xe2cfc6][luck % 3] })
     }
@@ -41,7 +43,7 @@ export class FarCity {
     const shapes = [unitBox(), hip(), crownShape(1)]
     const materials = [wallMaterial(light), roofMaterial(1), once('copas ao longe', () => new THREE.MeshLambertMaterial({ vertexColors: true }))]
     const cells = new Map<string, Map<string, Spot[]>[]>()
-    for (const [key, value] of Object.entries(data as Far)) {
+    for (const [key, value] of Object.entries(data as unknown as Far)) {
       const [x, y] = corner(key), cell = `${Math.floor(x / SIZE / SPAN)}_${Math.floor(y / SIZE / SPAN)}`
       if (!cells.has(cell)) cells.set(cell, shapes.map(() => new Map()))
       spots(value).forEach((list, i) => list.length && cells.get(cell)![i].set(key, list))
