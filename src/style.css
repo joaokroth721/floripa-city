@@ -81,6 +81,7 @@ body:not(.playing) #where, body:not(.playing) #corner { opacity: 0; visibility: 
 #menu legend { padding: 0; margin-bottom: 8px; }
 #menu fieldset p { margin: 8px 0 0; font-size: 14px; }
 .choice { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.choice label:first-child { grid-column: 1 / -1; }
 .choice label { position: relative; }
 .choice input { position: absolute; inset: 0; opacity: 0; margin: 0; width: 100%; height: 100%; }
 .choice span { display: grid; place-content: center; min-height: 48px; border-radius: 24px; border: 2px solid #ffffff8c; }

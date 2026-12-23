@@ -10,6 +10,8 @@ export class Ambience {
   private nextBird = 2
   private walked = 0
   private level = 0.7
+  /** Últimos valores pedidos: repetir o mesmo a cada quadro só encheria a fila do áudio. */
+  private last = { speed: NaN, crowd: NaN }
 
   /** Só pode ser chamado a partir de um clique; onde o navegador recusar, o jogo segue mudo. */
   start() {
@@ -76,6 +78,9 @@ export class Ambience {
   /** speed em m/s, ou null fora do carro. */
   engine(speed: number | null) {
     if (this.context?.state !== 'running') return
+    const want = speed === null ? -1 : speed
+    if (Math.abs(want - this.last.speed) < 0.05) return
+    this.last.speed = want
     const now = this.context.currentTime, v = speed ?? 0
     this.motor!.amp.gain.setTargetAtTime(speed === null ? 0 : 0.045 + v * 0.002, now, 0.12)
     // Três marchas: o giro cai a cada troca.
@@ -114,7 +119,11 @@ export class Ambience {
   /** moved = metros andados no quadro; market = distância até o Mercado. */
   update(dt: number, moved: number, grounded: boolean, running: boolean, market: number) {
     if (this.context?.state !== 'running') return
-    this.crowd!.gain.setTargetAtTime(Math.max(0, 1 - market / 75) ** 1.5 * 0.8, this.context.currentTime, 0.4)
+    const near = Math.max(0, 1 - market / 75) ** 1.5 * 0.8
+    if (!(Math.abs(near - this.last.crowd) < 0.004)) {
+      this.last.crowd = near
+      this.crowd!.gain.setTargetAtTime(near, this.context.currentTime, 0.4)
+    }
     if ((this.nextBird -= dt) < 0) {
       this.nextBird = 3 + Math.random() * 8
       this.bird()

@@ -10,6 +10,7 @@ import { Life } from './life.ts'
 import { Menu } from './menu.ts'
 import { DURATION, openingKeys, sample, TITLE, type Vec3 } from './path.ts'
 import { Player } from './player.ts'
+import { Governor, ladder, type Level } from './quality.ts'
 import { LEVELS, load, type Settings } from './settings.ts'
 import { createWorld } from './world.ts'
 import type { MapData } from './types.ts'
@@ -61,6 +62,7 @@ const byId = (id: string) => document.getElementById(id)!
 
 function setStage(next: Stage) {
   stage = next
+  governor.rest()
   byId('start').hidden = next !== 'menu'
   byId('skip').hidden = next !== 'opening'
   byId('title').classList.remove('on')
@@ -139,22 +141,33 @@ function restart() {
 const suns: THREE.DirectionalLight[] = []
 world.scene.traverse((o) => { if (o instanceof THREE.DirectionalLight && o.castShadow) suns.push(o) })
 
+const steps = ladder(touch, devicePixelRatio), governor = new Governor(steps.length)
+let automatic = true, refresh = 1
+
+function tune({ ratio, shadow, every, reach }: Level) {
+  renderer.setPixelRatio(Math.min(devicePixelRatio, ratio))
+  for (const sun of suns) {
+    sun.castShadow = shadow > 0
+    sun.shadow.needsUpdate = true
+    if (!shadow || sun.shadow.mapSize.x === shadow) continue
+    sun.shadow.mapSize.set(shadow, shadow)
+    sun.shadow.map?.dispose()
+    sun.shadow.map = null // recriado no tamanho novo no próximo quadro
+  }
+  refresh = every
+  world.reach = reach
+  stale = true
+}
+
 function apply(settings: Settings) {
   input.sensitivity = settings.sensitivity
   input.invertY = settings.invertY
   ambience.volume(settings.volume)
   document.body.classList.toggle('no-minimap', !settings.minimap)
   byId('fps').hidden = !settings.fps
-  const { ratio, shadow } = LEVELS[settings.quality]
-  renderer.setPixelRatio(Math.min(devicePixelRatio, ratio))
-  for (const sun of suns) {
-    sun.castShadow = shadow > 0
-    if (!shadow || sun.shadow.mapSize.x === shadow) continue
-    sun.shadow.mapSize.set(shadow, shadow)
-    sun.shadow.map?.dispose()
-    sun.shadow.map = null // recriado no tamanho novo no próximo quadro
-  }
-  stale = true
+  hud.pace = settings.minimap ? touch ? 50 : 33 : Infinity
+  automatic = settings.quality === 'auto'
+  tune(settings.quality === 'auto' ? steps[governor.level] : LEVELS[settings.quality])
 }
 
 const bigmap = new BigMap(map, hud.chart,
@@ -181,7 +194,7 @@ const menu = new Menu({
     enter(true)
   },
   apply,
-}, bigmap, load(touch))
+}, bigmap, load())
 // Na abertura, o Esc que solta o mouse também conta como pular.
 document.addEventListener('pointerlockchange', () => {
   if (!document.pointerLockElement && document.hasFocus()) skip()
@@ -287,6 +300,8 @@ function show(dt: number) {
 
 function draw() {
   life.draw(camera)
+  // No carro, uma sombra atrasada tremeria debaixo dele.
+  world.every = life.driving ? 1 : refresh
   world.prepare(camera.position)
   renderer.render(world.scene, camera)
 }
@@ -294,7 +309,8 @@ function draw() {
 let last = performance.now()
 renderer.setAnimationLoop((now) => {
   // Em aparelho lento, vários passos curtos mantêm a física estável.
-  let rest = Math.min(0.25, Math.max(0, now - last) / 1000)
+  const gap = now - last
+  let rest = Math.min(0.25, Math.max(0, gap) / 1000)
   last = now
   // Em pausa nada anda, e só se redesenha quando a imagem mudou.
   if (menu.isOpen) {
@@ -302,8 +318,10 @@ renderer.setAnimationLoop((now) => {
     stale = false
     frames = 0
     counted = now
+    governor.rest()
     return
   }
+  if (automatic && stage !== 'menu' && governor.frame(gap)) tune(steps[governor.level])
   frames++
   if (now - counted > 500) {
     byId('fps').textContent = `${Math.round((frames * 1000) / (now - counted))} fps`
@@ -327,4 +345,4 @@ document.addEventListener('visibilitychange', () => {
 })
 
 // Usado pelos testes automáticos.
-Object.assign(window, { __game: { tick, show, draw, life, ambience, player, input, walls, map, renderer, camera, scene: world.scene, hud, bigmap, menu, suns, isDone: () => arrived, stage: () => stage, flight: () => flight } })
+Object.assign(window, { __game: { governor, tick, show, draw, life, ambience, player, input, walls, map, renderer, camera, scene: world.scene, hud, bigmap, menu, suns, isDone: () => arrived, stage: () => stage, flight: () => flight } })

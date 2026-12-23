@@ -16,17 +16,19 @@ const make = () => {
 
 test('opções: guarda o que é válido e corrige o resto', () => {
   const good = { volume: 0, sensitivity: 1.4, invertY: true, quality: 'baixa', minimap: false, fps: true }
-  assert.deepEqual(parse(JSON.stringify(good), false), good)
-  assert.deepEqual(parse('{"volume":-3,"sensitivity":99,"quality":"toString","fps":"sim","outra":1}', false), { ...defaults(false), volume: 0, sensitivity: 2.5 })
-  for (const raw of [null, '', '{', 'null', '3', '[]']) assert.deepEqual(parse(raw, true), defaults(true))
+  assert.deepEqual(parse(JSON.stringify(good)), good)
+  for (const quality of ['auto', 'baixa', 'media', 'alta']) assert.equal(parse(JSON.stringify({ quality })).quality, quality)
+  assert.equal(defaults().quality, 'auto')
+  assert.deepEqual(parse('{"volume":-3,"sensitivity":99,"quality":"toString","fps":"sim","outra":1}'), { ...defaults(), volume: 0, sensitivity: 2.5 })
+  for (const raw of [null, '', '{', 'null', '3', '[]']) assert.deepEqual(parse(raw), defaults())
 })
 
 test('opções: funciona com localStorage bloqueado', () => {
   const before = Object.getOwnPropertyDescriptor(globalThis, 'localStorage')
   Object.defineProperty(globalThis, 'localStorage', { configurable: true, get() { throw new Error('bloqueado') } })
   try {
-    assert.deepEqual(load(false), defaults(false))
-    save(defaults(false))
+    assert.deepEqual(load(), defaults())
+    save(defaults())
   } finally {
     if (before) Object.defineProperty(globalThis, 'localStorage', before)
     else delete (globalThis as { localStorage?: unknown }).localStorage
