@@ -1,7 +1,7 @@
 import type * as THREE from 'three'
 import { createCharacter } from './character.ts'
 import type { Walls } from './collision.ts'
-import type { Point } from './types.ts'
+import { type Point, within } from './types.ts'
 
 const RADIUS = 0.35
 const WALK = 2.6, RUN = 6.5, JUMP = 4.6, GRAVITY = 13
@@ -17,7 +17,7 @@ export class Player {
   private phase = 0
   private limbs: THREE.Object3D[]
 
-  constructor(public x: number, public y: number, private walls: Walls, private center: Point, private limit: number) {
+  constructor(public x: number, public y: number, private walls: Walls, private limit: Point[]) {
     ;({ body: this.body, limbs: this.limbs } = createCharacter())
     this.pose(0)
   }
@@ -35,8 +35,7 @@ export class Player {
     const before: Point = [this.x, this.y]
     const step = this.speed * dt
     ;[this.x, this.y] = this.walls.move(this.x, this.y, Math.sin(this.heading) * step, Math.cos(this.heading) * step, RADIUS)
-    const far = Math.hypot(this.x - this.center[0], this.y - this.center[1])
-    const outside = far > this.limit
+    const outside = !within(this.limit, this.x, this.y)
     if (outside) [this.x, this.y] = before
 
     if (intent.jump && this.height === 0) this.climb = JUMP

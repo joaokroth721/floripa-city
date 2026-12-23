@@ -1,9 +1,12 @@
 import * as THREE from 'three'
 import { createBuildings } from './buildings.ts'
+import { chunks, fade, SHADOW } from './chunks.ts'
 import { landmark } from './landmarks.ts'
 import { createProps } from './props.ts'
+import { createSeafront } from './seafront.ts'
 import { createScenery, HAZE, SUNSET } from './scenery.ts'
 import { Contact, contactMaterial } from './solid.ts'
+import { createLanes } from './lanes.ts'
 import { label, pavingTile, slabTile } from './textures.ts'
 import { createTrees } from './trees.ts'
 import type { Building, MapData, Rings } from './types.ts'
@@ -15,6 +18,7 @@ const LABELS: Record<string, string> = {
   'Palácio Cruz e Sousa': 'Palácio Cruz e Sousa',
 }
 
+/** Quanto mais alto o piso, mais cedo é desenhado: o que ele cobre não custa nada. */
 function flat(areas: Rings[], y: number, material: THREE.Material): THREE.Mesh {
   const shapes = areas.map((rings) => {
     const [outer, ...holes] = rings.map((r) => r.map(([a, b]) => new THREE.Vector2(a, b)))
@@ -24,6 +28,7 @@ function flat(areas: Rings[], y: number, material: THREE.Material): THREE.Mesh {
   })
   const mesh = new THREE.Mesh(new THREE.ShapeGeometry(shapes).rotateX(-Math.PI / 2), material)
   mesh.position.y = y
+  mesh.renderOrder = 2 - y * 10
   mesh.receiveShadow = true
   return mesh
 }
@@ -55,6 +60,13 @@ export interface World {
   beacon: THREE.Object3D
   /** Mantém sombras, céu e mar em volta de quem joga. mood: 1 = abertura, 0 = jogo. */
   update(x: number, y: number, camera: THREE.Vector3, time: number, mood: number): void
+  /** Além daqui a neblina já cobriu tudo: a câmera não precisa ver. */
+  far: number
+  /** Qualidade: a sombra é refeita a cada every quadros; reach encurta a distância dos enfeites. */
+  every: number
+  reach: number
+  /** Chamado uma vez por quadro, antes de desenhar. */
+  prepare(camera: THREE.Vector3): void
 }
 
 export function createWorld(map: MapData, light: boolean): World {
@@ -66,18 +78,22 @@ export function createWorld(map: MapData, light: boolean): World {
   const plain = (color: number) => new THREE.MeshLambertMaterial({ color })
   const detail = light ? 512 : 1024
   const slabs = slabTile(512), paving = pavingTile(detail)
-  slabs.repeat.setScalar(map.radius / 2)
+  slabs.repeat.setScalar(1 / 4)
   // O desenho do calçadão acompanha a direção da rua.
   const [from, to] = [map.route[0], map.route[map.route.length - 1]]
   paving.repeat.setScalar(1 / 3.2)
   paving.rotation = -Math.atan2(to[1] - from[1], to[0] - from[0])
-  const base = new THREE.Mesh(new THREE.CircleGeometry(map.radius, 64).rotateX(-Math.PI / 2).translate(map.center[0], 0, -map.center[1]), pavement(slabs))
-  base.receiveShadow = true
+  const base = flat([map.area], 0, pavement(slabs))
+  base.renderOrder = 2
   scene.add(base,
     flat(map.water, 0.03, plain(0x4d8fa3)),
     flat(map.green, 0.05, plain(0x8aa65c)),
+    flat(map.sand, 0.06, plain(0xe6d0a0)),
     flat(map.roads, 0.07, plain(0x6c6a6d)),
-    flat(map.paved, 0.09, pavement(paving)))
+    flat(map.paved, 0.09, pavement(paving)),
+    flat(map.cycle, 0.11, plain(0xa8543c)),
+    flat(map.pier, 0.13, plain(0x8a6242)))
+  createLanes(scene)
   const contact = new Contact()
   const common = map.buildings.filter((b) => {
     const model = landmark(b)
@@ -86,13 +102,13 @@ export function createWorld(map: MapData, light: boolean): World {
     for (const [ring] of b.c ?? [b.p]) contact.outline(ring)
     return false
   })
-  createBuildings(common, map.route, scene, light, contact)
+  const small = createBuildings(common, map.route, scene, light, contact)
   labels(map.buildings, scene)
   createTrees(map.trees, map.route, scene, contact)
-  createProps(map, scene, contact)
+  small.push(createProps(map, scene, contact), createSeafront(map, scene, contact))
   const shade = contact.mesh(contactMaterial(), false)
   shade.renderOrder = 1
-  scene.add(shade)
+  scene.add(chunks(shade, 200))
 
   const ambient = new THREE.HemisphereLight(0xcfe3f2, 0xb58f70, 1.9)
   scene.add(ambient)
@@ -103,6 +119,8 @@ export function createWorld(map: MapData, light: boolean): World {
   sun.shadow.camera.right = sun.shadow.camera.top = 70
   sun.shadow.camera.far = 400
   sun.shadow.normalBias = 0.25
+  sun.shadow.autoUpdate = false
+  sun.shadow.camera.layers.enable(SHADOW)
   scene.add(sun, sun.target)
 
   const beacon = new THREE.Group()
@@ -115,8 +133,10 @@ export function createWorld(map: MapData, light: boolean): World {
 
   const noon = new THREE.Vector3(-95, 105, 60).normalize(), golden = new THREE.Color(0xffa866), soft = new THREE.Color(0xffdcab)
   const mix = THREE.MathUtils.lerp
+  let frame = 0
+  const drawn = new THREE.Vector3(NaN)
   return {
-    scene, beacon,
+    scene, beacon, far: 9000, every: 1, reach: 1,
     update(x, y, camera, time, mood) {
       // Passos fixos evitam que as sombras tremam enquanto se anda.
       const sx = Math.round(x / 4) * 4, sz = -Math.round(y / 4) * 4
@@ -124,11 +144,21 @@ export function createWorld(map: MapData, light: boolean): World {
       sun.position.copy(noon).lerp(SUNSET, mood).normalize().multiplyScalar(155).add(sun.target.position)
       sun.color.copy(soft).lerp(golden, mood)
       ambient.intensity = mix(1.9, 1.35, mood)
-      fog.near = mix(light ? 110 : 140, 500, mood)
-      fog.far = mix(light ? 400 : 850, 7500, mood * mood)
+      // Na orla o ar abre: dá para ver o mar, a ponte e o continente.
+      const shore = THREE.MathUtils.smoothstep(y, 1150, 1400)
+      fog.near = mix(mix(light ? 110 : 140, 420, shore), 500, mood)
+      fog.far = mix(mix(light ? 400 : 850, light ? 2600 : 3600, shore), 7500, mood * mood)
       // No celular, a cidade distante sai de cena quando a neblina já a esconde.
-      scenery.distant.visible = !light || mood > 0
+      scenery.distant.visible = !light || mood > 0 || shore > 0
+      this.far = mood > 0 ? 9000 : fog.far * (light ? 1.02 : 1.4)
       scenery.update(camera, time, fog.near, fog.far)
+    },
+    prepare(camera) {
+      if (++frame % this.every === 0 || !drawn.equals(sun.position)) {
+        sun.shadow.needsUpdate = true
+        drawn.copy(sun.position)
+      }
+      fade(small, camera, this.reach)
     },
   }
 }

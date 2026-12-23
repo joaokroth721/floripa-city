@@ -64,9 +64,11 @@ export class Traffic {
         if (limit < 0.3) blocked = true
         want = Math.min(want, limit)
       }
-      for (const o of others) yield_(o.x, o.y, 0.3, 1.5)
+      // Além dessa distância ninguém faz o carro frear.
+      const far = (o: { x: number; y: number }) => Math.abs(o.x - car.x) + Math.abs(o.y - car.y) > 40
+      for (const o of others) if (!far(o)) yield_(o.x, o.y, 0.3, 1.5)
       if (car.force > 0) car.force -= dt
-      else for (const o of this.cars) if (o !== car) yield_(o.x, o.y, o.length / 2, 1.9)
+      else for (const o of this.cars) if (o !== car && !far(o)) yield_(o.x, o.y, o.length / 2, 1.9)
 
       // Nó de trânsito: depois de esperar, um dos carros passa.
       car.wait = blocked ? car.wait + dt : 0

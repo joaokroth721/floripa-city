@@ -1,4 +1,4 @@
-import { drawArrow, drawPin } from './hud.ts'
+import { drawArrow, drawPin, SCALE } from './hud.ts'
 import { Crowd, MapView, streetLabels, type StreetLabel } from './mapview.ts'
 import type { MapData, Point } from './types.ts'
 
@@ -27,7 +27,7 @@ export class BigMap {
 
   constructor(private map: MapData, private chart: HTMLCanvasElement, private read: () => Whereabouts,
     private mark: (point: Point | null) => void) {
-    this.view = new MapView(map.center, map.walkRadius)
+    this.view = new MapView(map.bounds, map.limit)
     this.streets = streetLabels(map.streets)
     this.landmarks = map.buildings.filter((b) => b.n && LANDMARKS[b.n]).map((b) => {
       const xs = b.p[0].map((p) => p[0]), ys = b.p[0].map((p) => p[1])
@@ -154,18 +154,17 @@ export class BigMap {
     const c = this.canvas.getContext('2d')!, v = this.view, { map } = this, me = this.read()
     const ratio = this.canvas.width / v.width
     c.setTransform(ratio, 0, 0, ratio, 0, 0)
-    c.fillStyle = '#e9dcc6'
+    c.fillStyle = '#4d8fa3'
     c.fillRect(0, 0, v.width, v.height)
-    const side = map.radius * 2 * v.scale
     c.imageSmoothingQuality = 'high'
-    c.drawImage(this.chart, ...v.toScreen([map.center[0] - map.radius, map.center[1] + map.radius]), side, side)
+    c.drawImage(this.chart, ...v.toScreen([map.bounds[0], map.bounds[3]]), this.chart.width / SCALE * v.scale, this.chart.height / SCALE * v.scale)
 
     // Fora do limite, o mapa fica apagado.
-    const [cx, cy] = v.toScreen(map.center), r = map.walkRadius * v.scale
+    const edge = () => { map.limit.forEach((p, i) => c[i ? 'lineTo' : 'moveTo'](...v.toScreen(p))); c.closePath() }
     c.fillStyle = '#17323d8c'
-    c.beginPath(); c.rect(0, 0, v.width, v.height); c.arc(cx, cy, r, 0, 7); c.fill('evenodd')
+    c.beginPath(); c.rect(0, 0, v.width, v.height); edge(); c.fill('evenodd')
     c.strokeStyle = '#fff'; c.lineWidth = 3; c.setLineDash([12, 8])
-    c.beginPath(); c.arc(cx, cy, r, 0, 7); c.stroke()
+    c.beginPath(); edge(); c.stroke()
     c.setLineDash([])
 
     this.names(c, me)

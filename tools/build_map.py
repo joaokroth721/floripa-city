@@ -224,6 +224,8 @@ def main():
             continue
         (walk if props["class"] == "pedestrian" else drive).append(line.buffer(width / 2, cap_style="round"))
         if name:
+            # Nome pelo qual todo mundo conhece a avenida.
+            name = name.replace("Avenida Jornalista Rubens de Arruda Ramos", "Avenida Beira-Mar Norte")
             streets.setdefault(name, []).append(line.intersection(area))
     roads = unary_union(drive).intersection(area).difference(solid)
     # O calçadão chega até as fachadas e cobre também os largos.
@@ -279,7 +281,41 @@ def main():
     corridor = LineString(route)
     blocked = [b["name"] or "?" for b in buildings if b["geom"].distance(corridor) < 0.6]
 
+    # Orla: postes e bancos ao longo da ciclovia, palmeiras no gramado, tudo de preenchimento.
+    coast = area.boundary.intersection(ocean.buffer(0.6))
+    coast = [part.simplify(0.4) for part in getattr(linemerge(coast) if coast.geom_type == "MultiLineString" else coast, "geoms", [coast]) if part.length > 2]
+    clear = unary_union([solid.buffer(1), roads.buffer(0.8), pier.buffer(1)])
+    beach = SEASIDE.intersection(ocean.buffer(160))
+    clear = clear.union(cycle).intersection(beach)
+    busy = (clear, clear.union(paved.intersection(beach)))
+    inner = area.intersection(beach).buffer(-1.5)
+    for shape in (*busy, inner):
+        shapely.prepare(shape)
+    shore = ocean.simplify(2).intersection(beach.buffer(200))
+    orla = {"lamps": [], "benches": [], "palms": []}
+    for line in [g for _, p, g in load("segment") if p["class"] == "cycleway" and g.intersects(SEASIDE) and g.length > 40]:
+        for kind, step, off in (("lamps", 30, 2.4), ("benches", 47, 4.2)):
+            for k in range(int(line.length // step)):
+                a, b = line.interpolate(k * step + 5), line.interpolate(k * step + 6)
+                n = math.hypot(b.x - a.x, b.y - a.y)
+                side = (-(b.y - a.y) / n, (b.x - a.x) / n)
+                # O lado positivo é sempre o do mar.
+                if shore.distance(Point(a.x + side[0] * 5, a.y + side[1] * 5)) > shore.distance(a):
+                    side = (-side[0], -side[1])
+                spot = Point(a.x + side[0] * off, a.y + side[1] * off)
+                if inner.contains(spot) and busy[kind == "palms"].distance(spot) > 0.3 and all(math.dist((spot.x, spot.y), o[:2]) > step * 0.6 for o in orla[kind]):
+                    orla[kind].append([round(spot.x, 1), round(spot.y, 1), round(math.atan2(side[0], side[1]), 2)])
+
+    lawns = inner.intersection(SEASIDE).difference(busy[1].buffer(1.2))
+    west, south, east, north = lawns.bounds
+    for i in range(int((east - west) / 12)):
+        for j in range(int((north - south) / 12)):
+            spot = Point(west + i * 12 + (i * 5 + j * 7) % 5, south + j * 12 + (i * 3 + j * 4) % 5)
+            if lawns.contains(spot) and all(spot.distance(t) > 5 for t in trees):
+                orla["palms"].append([round(spot.x, 1), round(spot.y, 1), 0])
+
     result = {
+        "coast": [[[round(x, 1), round(y, 1)] for x, y in c.coords] for c in coast], "orla": orla,
         "bounds": [round(v, 1) for v in area.bounds], "area": encode(area.simplify(0.3)),
         "limit": ring(max(polygons(area.buffer(-1.2).intersection(AREA.buffer(-32)).simplify(0.3)), key=lambda p: p.area).exterior.coords),
         "cycle": [encode(p) for p in polygons(cycle.simplify(0.15))], "sand": [encode(p) for p in polygons(sand.simplify(0.3), 15)],

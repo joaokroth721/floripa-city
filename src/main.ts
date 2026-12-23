@@ -15,7 +15,7 @@ import { DURATION, openingKeys, sample, TITLE, type Vec3 } from './path.ts'
 import { Player } from './player.ts'
 import { LEVELS, load, type Settings } from './settings.ts'
 import { createWorld } from './world.ts'
-import type { MapData, Point } from './types.ts'
+import { type MapData, type Point, within } from './types.ts'
 
 const map = data as unknown as MapData
 /** Contorno de um obstáculo redondo. */
@@ -33,7 +33,7 @@ const camera = new THREE.PerspectiveCamera(62, 1, 0.3, 9000)
 const start = map.route[0], next = map.route[3], goal = map.route[map.route.length - 1]
 const world = createWorld(map, touch)
 const walls = new Walls([...map.buildings.flatMap((b) => b.c ?? [b.p]), [ring(map.fig, 1.7)]])
-const player = new Player(start[0], start[1], walls, map.center, map.walkRadius)
+const player = new Player(start[0], start[1], walls, map.limit)
 const input = new Input(view)
 const hud = new Hud(map, goal)
 const life = new Life(walls, start, touch)
@@ -110,7 +110,6 @@ const mission = new Mission()
 try { mission.best = Number(localStorage.getItem('floripa-entregas')) || null } catch { /* sem gravação */ }
 const cast = mission.contacts.map((c) => ({ x: c.at[0], y: c.at[1], heading: c.facing, speed: 0, phase: 0, look: c.look, size: 1 }))
 const castView = new PeopleView(cast, !touch)
-castView.update(cast)
 world.scene.add(castView.group)
 let lines: string[] = []
 
@@ -268,8 +267,9 @@ function placeCamera(dt: number) {
   camera.lookAt(shot.look[0], shot.look[2], -shot.look[1])
   // No alto, afastar o plano próximo evita que as camadas do chão pisquem.
   const near = THREE.MathUtils.clamp(shot.eye[2] / 14, 0.3, 4)
-  if (Math.abs(near - camera.near) > 0.01) {
+  if (Math.abs(near - camera.near) > 0.01 || camera.far !== world.far) {
     camera.near = near
+    camera.far = world.far
     camera.updateProjectionMatrix()
   }
   world.update(player.x, player.y, camera.position, clock, mood)
@@ -293,7 +293,7 @@ function tick(dt: number) {
   if (car) {
     const before = [car.x, car.y]
     life.drive(dt, intent.y, intent.x)
-    outside = Math.hypot(car.x - map.center[0], car.y - map.center[1]) > map.walkRadius
+    outside = !within(map.limit, car.x, car.y)
     if (outside) {
       ;[car.x, car.y] = before
       car.speed *= -0.2
@@ -323,6 +323,11 @@ function tick(dt: number) {
     arrived = true
     if (mission.state === 'livre') hud.toast('Casa da Alfândega! Agora fale com Seu Nilo, no vão do Mercado.', 7)
   }
+}
+
+/** O que só precisa acontecer uma vez por quadro, por mais passos que a física dê. */
+function show(dt: number) {
+  const left = Math.hypot(goal[0] - player.x, goal[1] - player.y)
   // Antes da missão, o primeiro destino é só um passeio até a Alfândega.
   const walking = !arrived && mission.state === 'livre'
   const target = walking ? goal : mission.target.at
@@ -339,6 +344,13 @@ function tick(dt: number) {
   placeCamera(dt)
 }
 
+function draw() {
+  life.draw(camera)
+  castView.update(cast, life.sight)
+  world.prepare(camera.position)
+  renderer.render(world.scene, camera)
+}
+
 let last = performance.now()
 renderer.setAnimationLoop((now) => {
   // Em aparelho lento, vários passos curtos mantêm a física estável.
@@ -346,7 +358,7 @@ renderer.setAnimationLoop((now) => {
   last = now
   // Em pausa nada anda, e só se redesenha quando a imagem mudou.
   if (menu.isOpen) {
-    if (stale) renderer.render(world.scene, camera)
+    if (stale) draw()
     stale = false
     frames = 0
     counted = now
@@ -358,13 +370,14 @@ renderer.setAnimationLoop((now) => {
     frames = 0
     counted = now
   }
+  const spent = rest
   do {
     const dt = Math.min(rest, 0.05)
     tick(dt)
     rest -= dt
   } while (rest > 1e-4)
-  life.draw()
-  renderer.render(world.scene, camera)
+  show(spent)
+  draw()
 })
 
 document.addEventListener('visibilitychange', () => {
@@ -374,4 +387,4 @@ document.addEventListener('visibilitychange', () => {
 })
 
 // Usado pelos testes automáticos.
-Object.assign(window, { __game: { mission, life, ambience, player, input, walls, map, renderer, camera, scene: world.scene, hud, bigmap, menu, suns, isDone: () => arrived, stage: () => stage, flight: () => flight } })
+Object.assign(window, { __game: { mission, tick, show, draw, life, ambience, player, input, walls, map, renderer, camera, scene: world.scene, hud, bigmap, menu, suns, isDone: () => arrived, stage: () => stage, flight: () => flight } })

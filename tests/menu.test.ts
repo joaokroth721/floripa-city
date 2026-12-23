@@ -8,7 +8,7 @@ import type { MapData, Point } from '../src/types.ts'
 const map: MapData = JSON.parse(readFileSync(new URL('../src/map/centro.json', import.meta.url), 'utf8'))
 const close = (a: Point, b: Point) => assert.ok(Math.hypot(a[0] - b[0], a[1] - b[1]) < 1e-6, `${a} / ${b}`)
 const make = () => {
-  const view = new MapView([-225, 280], 230)
+  const view = new MapView([-455, 50, 5, 510], [[-455, 50], [5, 50], [5, 510], [-455, 510]])
   view.resize(960, 540)
   view.look([-300, 350], 2)
   return view
@@ -54,7 +54,7 @@ test('mapa: arrastar acompanha o dedo e não foge do Centro', () => {
   view.pan(30, -20)
   close(view.toMap(130, 80), held)
   view.pan(1e6, 1e6)
-  assert.ok(view.walkable([view.x, 280]) && view.x === -455 && view.y === 510)
+  assert.ok(view.walkable([-300, 280]) && !view.walkable([20, 280]) && view.x === -455 && view.y === 510)
 })
 
 test('nomes de rua: texto nunca de ponta-cabeça, em cima da própria rua', () => {

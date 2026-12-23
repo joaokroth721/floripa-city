@@ -5,7 +5,7 @@ const NEAR = 25, FAR = 125
 
 export interface Person {
   x: number; y: number; heading: number; speed: number; phase: number; look: number; size: number
-  leg: Leg; s: number; pace: number; side: number; rest: number
+  leg: Leg; s: number; pace: number; side: number; rest: number; retry: number
 }
 export interface Mover { x: number; y: number; heading: number; speed: number; length: number }
 
@@ -43,12 +43,17 @@ export class Crowd {
     p.pace = 0.9 + this.random() * 0.7
     p.side = (this.random() * 0.9 + 0.1) * (p.leg.edge.w ?? 1)
     p.speed = p.pace
-    p.rest = 0
+    p.rest = p.retry = 0
   }
 
   update(dt: number, x: number, y: number, cars: Mover[]) {
     for (const p of this.people) {
-      if (Math.hypot(p.x - x, p.y - y) > FAR) this.place(p, x, y, NEAR * 2)
+      if (Math.hypot(p.x - x, p.y - y) > FAR) {
+        // Onde não há caminho por perto, não adianta sortear a cada quadro.
+        if ((p.retry -= dt) > 0) continue
+        this.place(p, x, y, NEAR * 2)
+        p.retry = 1.5
+      }
       if (p.rest > 0) p.rest -= dt
       else {
         p.s += p.pace * dt
@@ -68,15 +73,13 @@ export class Crowd {
       const k = Math.max(0, room * (p.side + 0.4) - 0.4) / (p.side + 0.4)
       let tx = cx + (ox - cx) * k, ty = cy + (oy - cy) * k
 
-      const avoid = (ax: number, ay: number, reach: number) => {
-        const dx = p.x - ax, dy = p.y - ay, d = Math.hypot(dx, dy)
-        if (d < reach && d > 1e-3) {
-          tx += (dx / d) * (reach - d) * 1.6
-          ty += (dy / d) * (reach - d) * 1.6
-        }
+      const ax = p.x - x, ay = p.y - y, d = Math.hypot(ax, ay), reach = 1.1
+      if (d < reach && d > 1e-3) {
+        tx += (ax / d) * (reach - d) * 1.6
+        ty += (ay / d) * (reach - d) * 1.6
       }
-      avoid(x, y, 1.1)
       for (const c of cars) {
+        if (Math.abs(p.x - c.x) + Math.abs(p.y - c.y) > 32) continue
         const ahead = (p.x - c.x) * Math.sin(c.heading) + (p.y - c.y) * Math.cos(c.heading)
         const lateral = (p.x - c.x) * Math.cos(c.heading) - (p.y - c.y) * Math.sin(c.heading)
         // Sai da frente de um carro em movimento, para o lado em que já está.

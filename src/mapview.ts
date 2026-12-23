@@ -1,5 +1,5 @@
 /** Contas do mapa grande: posição, zoom e lugar dos nomes. Sem tela, para poder ser testado sozinho. */
-import type { Point } from './types.ts'
+import { type Point, within } from './types.ts'
 
 export const MAX_SCALE = 5
 
@@ -11,17 +11,19 @@ export class MapView {
   scale = 1
   width = 1
   height = 1
-  private center: Point
-  private radius: number
+  private bounds: number[]
+  private limit: Point[]
 
-  constructor(center: Point, radius: number) {
-    this.center = center
-    this.radius = radius
-    ;[this.x, this.y] = center
+  /** bounds: oeste, sul, leste, norte. limit: contorno da área de passeio. */
+  constructor(bounds: number[], limit: Point[]) {
+    this.bounds = bounds
+    this.limit = limit
+    this.x = (bounds[0] + bounds[2]) / 2
+    this.y = (bounds[1] + bounds[3]) / 2
   }
 
   /** Mais longe que isso, a área de passeio já cabe inteira. */
-  get minScale() { return Math.min(MAX_SCALE, Math.min(this.width, this.height) / (this.radius * 2.15)) }
+  get minScale() { return Math.min(MAX_SCALE, Math.min(this.width / (this.bounds[2] - this.bounds[0]), this.height / (this.bounds[3] - this.bounds[1])) * 0.95) }
 
   resize(width: number, height: number) {
     this.width = Math.max(1, width)
@@ -60,14 +62,14 @@ export class MapView {
   }
 
   walkable([x, y]: Point) {
-    return Math.hypot(x - this.center[0], y - this.center[1]) <= this.radius
+    return within(this.limit, x, y)
   }
 
   private clamp() {
     this.scale = Math.max(this.minScale, Math.min(MAX_SCALE, this.scale))
-    const [cx, cy] = this.center
-    this.x = Math.max(cx - this.radius, Math.min(cx + this.radius, this.x))
-    this.y = Math.max(cy - this.radius, Math.min(cy + this.radius, this.y))
+    const [west, south, east, north] = this.bounds
+    this.x = Math.max(west, Math.min(east, this.x))
+    this.y = Math.max(south, Math.min(north, this.y))
   }
 }
 

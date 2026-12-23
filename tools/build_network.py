@@ -8,7 +8,7 @@ from collections import Counter, defaultdict
 from shapely.geometry import LineString
 from shapely.ops import unary_union
 
-from build_map import AREA, ROOT, city, load, market_walls, MARKET
+from build_map import AREA, ROOT, WIDTHS, city, load, market_walls, MARKET
 from shapely.geometry import Polygon
 
 DRIVE = {"trunk": 13, "primary": 11, "secondary": 9, "tertiary": 8, "residential": 6.5, "unclassified": 6.5}  # largura
@@ -92,11 +92,26 @@ def main():
             paths.append({"a": node(points[0]), "b": node(points[-1]), "p": points,
                           "w": {"pedestrian": 3, "living_street": 2.2}.get(props["class"], 0.8)})
 
-    # Fica só o maior conjunto ligado de caminhos: ninguém nasce ilhado.
+    # Fora do calçadão, as pessoas andam pelas calçadas dos dois lados da rua.
+    for props, points in network({"residential", "tertiary", "secondary", "primary"}, area, "drive"):
+        line = LineString(points)
+        if line.length < 18 or line.centroid.y < 600:
+            continue
+        for side in ("left", "right"):
+            walkway = line.parallel_offset(WIDTHS[props["class"]] / 2 + 1.2, side)
+            if walkway.geom_type != "LineString" or walkway.length < 15 or walkway.intersects(walkable):
+                continue
+            coords = [(round(x, 1), round(y, 1)) for x, y in walkway.simplify(0.2).coords]
+            paths.append({"a": node(coords[0]), "b": node(coords[-1]), "p": coords, "w": 0.6})
+
+    # Ficam os conjuntos ligados de bom tamanho: ninguém nasce ilhado em um pedacinho.
     links = defaultdict(list)
     for e in paths:
         links[e["a"]].append(e["b"])
         links[e["b"]].append(e["a"])
+    size = defaultdict(float)
+    for e in paths:
+        size[e["a"]] += LineString(e["p"]).length
     best, seen = set(), set()
     for origin in links:
         if origin in seen:
@@ -108,7 +123,8 @@ def main():
                 group.add(n)
                 stack += links[n]
         seen |= group
-        best = max(best, group, key=len)
+        if sum(size[n] for n in group) > 15:
+            best |= group
     paths = [e for e in paths if e["a"] in best]
     target = ROOT / "src" / "map" / "malha.json"
     target.write_text(json.dumps({"roads": roads, "paths": paths}, separators=(",", ":")))
