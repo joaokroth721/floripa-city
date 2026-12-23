@@ -11,25 +11,26 @@ import { Deck } from './deck.ts'
 import { stairs } from './stairs.ts'
 import { Hud } from './hud.ts'
 import { Input } from './input.ts'
-import { figTree } from './landmarks.ts'
 import { Life } from './life.ts'
 import { clock as asTime, Mission } from './mission.ts'
 import { PeopleView } from './actors.ts'
 import { Menu } from './menu.ts'
 import { DURATION, openingKeys, sample, TITLE, type Vec3 } from './path.ts'
+import { earshot, FICHAS, furnish, locate, roofs, spot, trunks } from './places/index.ts'
 import { Player } from './player.ts'
 import { Governor, ladder, type Level } from './quality.ts'
 import { LEVELS, load, type Settings } from './settings.ts'
 import { parkedFleet, parkedWalls } from './yards.ts'
 import { createWorld } from './world.ts'
 import { Effects } from './effects.ts'
-import { CRATES, Crates } from './oranges.ts'
+import { Crates } from './oranges.ts'
 import { createRain } from './rain.ts'
 import { shared, Surfaces } from './surfaces.ts'
 import { Weather } from './weather.ts'
 import { type MapData, type Point, within } from './types.ts'
 
-const map = data as unknown as MapData
+/** O mapa e os lugares com ficha (src/places). */
+const map = furnish(data as unknown as MapData), places = locate(map)
 /** Contorno de um obstáculo redondo. */
 const ring = (at: Point, r: number) => Array.from({ length: 8 }, (_, i): Point => [at[0] + Math.cos(i * 0.785) * r, at[1] + Math.sin(i * 0.785) * r])
 const touch = matchMedia('(pointer: coarse)').matches
@@ -45,12 +46,12 @@ const camera = new THREE.PerspectiveCamera(62, 1, 0.3, 9000)
 const start = map.route[0], next = map.route[3], goal = map.route[map.route.length - 1]
 const deck = new Deck(opening.bridge as Point[], opening.bend as Point[])
 // As paredes dos outros prédios entram e saem com os quadrados da cidade.
-const walls = new Walls([...map.buildings.flatMap((b) => b.c ?? [b.p]), [ring(map.fig, 1.7)], [deck.walls()]])
-const world = createWorld(map, touch, walls), { city } = world
-const court = map.buildings.find((b) => b.n?.startsWith('Mercado'))!.p[0]
+const walls = new Walls([...map.buildings.flatMap((b) => b.c ?? [b.p]), trunks(places).map(({ at, r }) => ring(at, r)), [deck.walls()]])
+const world = createWorld(map, places, touch, walls), { city } = world
+/** Onde não chove: coberturas dos terminais e dos lugares, como o pano do vão do Mercado. */
+const dry = [...roofs(places), ...map.canopies.map(({ p }) => p[0])]
 /** Altura do chão desenhado. */
 const ground = (x: number, y: number) => 0.09 + stairs(x, y)
-const fig = figTree(map.fig, world.street)
 world.street.settle(walls, ground)
 const player = new Player(start[0], start[1], walls, map.limit, deck)
 const input = new Input(view)
@@ -60,14 +61,11 @@ const nearby = tileKeys.filter((key) => tileDistance(key, ...start) < 420).map(r
 const parking = new Walls([...parkedWalls(map), ...map.buildings.flatMap((b) => b.c ?? [b.p]), ...nearby.flatMap((t) => t.buildings.map((b) => b.p))])
 const life = new Life(walls, start, touch, parkedFleet(map), parking)
 const ambience = new Ambience()
-const market = map.buildings.find((b) => b.n?.startsWith('Mercado'))!.p[0]
-const marketCenter = [(market[0][0] + market[2][0]) / 2, (market[0][1] + market[2][1]) / 2]
 input.yaw = player.heading = Math.atan2(next[0] - start[0], next[1] - start[1])
-world.scene.add(player.body, life.group, fig)
+world.scene.add(player.body, life.group)
 world.beacon.position.set(goal[0], 0, -goal[1])
 const surfaces = new Surfaces(world.scene, touch), effects = new Effects(renderer), rain = createRain(touch ? 1400 : 2600), weather = new Weather()
-// No vão do Mercado, a alguns passos do Seu Nilo.
-const crates = new Crates(CRATES, 0.55, walls, ground)
+const pile = spot('mercado', 'caixotes'), crates = new Crates(pile.at, pile.facing, walls, ground)
 world.scene.add(rain.mesh, crates.group, crates.oranges.mesh)
 world.changed = (group, entered) => {
   if (entered) surfaces.adopt(group)
@@ -295,7 +293,7 @@ function apply(settings: Settings) {
   tune(settings.quality === 'auto' ? steps[governor.level] : LEVELS[settings.quality])
 }
 
-const bigmap = new BigMap(map, hud.chart,
+const bigmap = new BigMap(map, places, hud.chart,
   () => ({ x: player.x, y: player.y, heading: player.heading, goal: hud.goal, marker: hud.marker }),
   (point) => { hud.marker = point })
 bigmap.complete = () => { while (painting.length) hud.paint(readTile(painting.shift()!)) }
@@ -367,8 +365,7 @@ function placeCamera(dt: number) {
   }
   const falling = stage === 'playing' ? weather.rain : 0
   world.update(player.x, player.y, camera.position, clock, mood, falling)
-  // Coberturas dos terminais e o pano do vão do Mercado.
-  const covered = camera.position.y < 9 && [court, ...map.canopies.map(({ p }) => p[0])].some((roof) => within(roof, camera.position.x, -camera.position.z))
+  const covered = camera.position.y < 9 && dry.some((roof) => within(roof, camera.position.x, -camera.position.z))
   open += ((covered ? 0 : 1) - open) * Math.min(1, dt * 4)
   rain.set(falling * open)
   ambience.rain(falling * (0.5 + 0.5 * open))
@@ -426,7 +423,7 @@ function tick(dt: number) {
   // Na abertura a câmera está longe: o movimento do Mercado só aparece na chegada.
   const away = stage === 'playing' ? 0 : Math.max(0, DURATION - flight) * 12
   ambience.update(dt, car ? 0 : Math.hypot(player.x - from[0], player.y - from[1]), player.grounded, intent.run,
-    away + Math.hypot(player.x - marketCenter[0], player.y - marketCenter[1]))
+    away + earshot(places, 'feira', player.x, player.y))
   if (input.enabled && !arrived) elapsed += dt
 
   if (stage === 'playing' && byId('talk').hidden && mission.update(dt) === 'falhou')
@@ -445,12 +442,12 @@ function show(dt: number) {
   const walking = !arrived && mission.state === 'livre'
   const target = walking ? goal : mission.target.at
   if (hud.goal !== target) setGoal(target)
-  hud.objective(walking ? `Casa da Alfândega a ${Math.round(left)} m`
+  hud.objective(walking ? `${FICHAS.alfandega.short} a ${Math.round(left)} m`
     : `${mission.objective} (${Math.round(Math.hypot(target[0] - player.x, target[1] - player.y))} m)`)
   hud.countdown(mission.running ? `Gelo: ${asTime(mission.left)}` : '', mission.left < 45)
   if ((streetTimer -= dt) <= 0) {
     streetTimer = 0.4
-    hud.street(player.x, player.y, player.aloft ? 'Ponte Hercílio Luz' : '')
+    hud.street(player.x, player.y, player.aloft ? FICHAS.ponte.short : '')
   }
   hud.pin(player.x, player.y)
   hud.minimap(player.x, player.y, input.yaw, player.heading, true, life.parked)
@@ -466,14 +463,17 @@ function stream(now: number) {
   if (now - planned > 200) {
     planned = now
     const here: Focus = { x: player.x, y: player.y, reach: REACH }
-    if (stage === 'playing') city.focus([here])
-    else {
+    if (stage === 'playing') {
+      city.focus([here])
+      world.landmarks.focus([here])
+    } else {
       const keys = openingKeys(gameView(0)), path: Focus[] = []
       for (let t = Math.max(0, flight - 1.5); t < DURATION; t += 1.5) {
         const [x, y] = sample(keys, t).eye
         path.push({ x, y, reach: touch ? 170 : 260 })
       }
       city.focus([...path, here])
+      world.landmarks.focus([...path, here])
     }
   }
   // Parado no menu sobra tempo; em jogo, só uma fatia de cada quadro.
@@ -532,4 +532,4 @@ document.addEventListener('visibilitychange', () => {
 })
 
 // Usado pelos testes automáticos.
-Object.assign(window, { __game: { city, stream, deck, street: world.street, weather, effects, surfaces, crates, mission, governor, tick, show, draw, life, ambience, player, input, walls, map, renderer, camera, scene: world.scene, hud, bigmap, menu, suns, isDone: () => arrived, stage: () => stage, flight: () => flight } })
+Object.assign(window, { __game: { city, landmarks: world.landmarks, places, stream, deck, street: world.street, weather, effects, surfaces, crates, mission, governor, tick, show, draw, life, ambience, player, input, walls, map, renderer, camera, scene: world.scene, hud, bigmap, menu, suns, isDone: () => arrived, stage: () => stage, flight: () => flight } })

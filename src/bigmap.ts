@@ -1,16 +1,10 @@
 import opening from './map/abertura.json'
 import { drawArrow, drawPin, SCALE } from './hud.ts'
 import { Crowd, MapView, streetLabels, type StreetLabel } from './mapview.ts'
+import type { Place } from './places/index.ts'
 import type { MapData, Point } from './types.ts'
 
 const FONT = '"Trebuchet MS", "Segoe UI", system-ui, sans-serif'
-const LANDMARKS: Record<string, string> = {
-  'Mercado Público Aldírio Simões': 'Mercado Público',
-  'Casa da Alfândega': 'Casa da Alfândega',
-  'Catedral Metropolitana': 'Catedral',
-  'Palácio Cruz e Sousa': 'Palácio Cruz e Sousa',
-  'Teatro Álvaro de Carvalho': 'Teatro (TAC)',
-}
 const TAP = 8 // até quantos pixels de tremida ainda contam como toque
 
 export interface Whereabouts { x: number; y: number; heading: number; goal: Point | null; marker: Point | null }
@@ -22,23 +16,21 @@ export class BigMap {
   private remove = document.getElementById('map-remove') as HTMLButtonElement
   readonly view: MapView
   private streets: StreetLabel[]
-  private landmarks: { name: string; at: Point }[]
+  private landmarks: Place[]
+  /** Nomes do mapa que não têm ficha. */
+  private others: MapData['places']
   private bridge = opening.bridge as Point[]
   private touches = new Map<number, Point>()
   private travel = 0
   private queued = 0
 
-  constructor(private map: MapData, private chart: HTMLCanvasElement, private read: () => Whereabouts,
+  constructor(private map: MapData, places: Place[], private chart: HTMLCanvasElement, private read: () => Whereabouts,
     private mark: (point: Point | null) => void) {
     this.view = new MapView(map.bounds, map.limit)
     this.streets = streetLabels(map.streets)
-    this.landmarks = map.buildings.filter((b) => b.n && LANDMARKS[b.n]).map((b) => {
-      const xs = b.p[0].map((p) => p[0]), ys = b.p[0].map((p) => p[1])
-      return { name: LANDMARKS[b.n!], at: [(Math.min(...xs) + Math.max(...xs)) / 2, (Math.min(...ys) + Math.max(...ys)) / 2] }
-    })
+    this.landmarks = places.filter((p) => p.map)
+    this.others = map.places.filter(({ n }) => !places.some((p) => p.name === n))
     const c = this.canvas
-    const [west, head] = this.bridge
-    this.landmarks.push({ name: 'Ponte Hercílio Luz', at: [head[0] * 0.8 + west[0] * 0.2, head[1] * 0.8 + west[1] * 0.2] })
     c.addEventListener('pointerdown', (e) => this.down(e))
     c.addEventListener('pointermove', (e) => this.move(e))
     c.addEventListener('pointerup', (e) => this.up(e))
@@ -231,7 +223,7 @@ export class BigMap {
     // Os botões de zoom ficam por cima do canto direito.
     crowd.claim(v.width - 36, v.height - 92, Math.PI / 2, 168, 80)
     c.font = `700 16px ${FONT}`
-    for (const { name, at } of this.landmarks) {
+    for (const { short: name, at } of this.landmarks) {
       const [x, y] = v.toScreen(at), width = c.measureText(name).width
       // Desvia do personagem, do destino e do marcador.
       const free = [0, 26, -26, 44, -44].find((shift) => crowd.claim(x, y + shift, 0, width, 20))
@@ -239,7 +231,7 @@ export class BigMap {
     }
     // Os outros lugares só aparecem de perto e onde couberem.
     c.font = `700 13px ${FONT}`
-    if (v.scale > 0.9) for (const { n, at } of this.map.places) {
+    if (v.scale > 0.9) for (const { n, at } of this.others) {
       const [x, y] = v.toScreen(at)
       if (crowd.claim(x, y, 0, c.measureText(n).width, 16)) write(n, x, y, 0, '#fff', '#17323d')
     }

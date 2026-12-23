@@ -93,9 +93,16 @@ Fora do escopo por enquanto: multiplayer, polícia, Lagoa, praias, monetização
   - Só os quadrados até 320 m de quem joga (200 m no celular) ficam completos. São montados aos poucos entre os quadros e soltos, com a memória, quando ficam longe.
   - O resto aparece em versão leve, com a mesma cor, altura e fachada (`src/longe.ts`). Na abertura, o caminho do voo é montado com antecedência.
   - Paredes e mobiliário entram e saem junto com o quadrado. O que foi derrubado volta ao lugar quando o quadrado é montado de novo.
-  - Marcos, costa, trapiche e o mobiliário do começo do percurso ficam sempre em cena.
+  - Costa, trapiche e o mobiliário do começo do percurso ficam sempre em cena. Os marcos também, mas a mais de 800 m trocam para uma versão simples.
   - Depois de `tools/build_map.py`, rodar `tools/cut_map.py`: o jogo lê `base.json`, `longe.json` e `quadras/`; `centro.json` é a origem deles e serve aos testes.
   - Ainda vão todos dentro do HTML. Para baixar cada quadrado à parte, basta tirar `eager` em `src/quadras.ts` e tratar a espera.
+- **Ficha dos lugares** (`src/places`). Cada lugar tem uma ficha em `src/places/fichas.ts`; letreiro, mapa grande, som, chuva, escadaria, paredes e missão leem dela.
+  - Para criar um lugar, acrescentar uma ficha: a chave é o id, e `name` e `short` são obrigatórios. Os outros campos estão explicados em `src/places/ficha.ts`.
+  - Só um nome no mapa: `at` e `map: true`. Prédio com desenho próprio: `plot` (contorno e altura) e `model`; o prédio comum que estiver ali sai sozinho, de perto e de longe.
+  - Modelo novo: uma função em `MODELS`, no fim de `src/landmarks.ts`. A versão vista de longe é feita sozinha a partir dele.
+  - Missões apontam para o id e um ponto de encontro (`spots`), por exemplo `spot('mercado', 'vao')`.
+  - Prédio marcado com nome em `tools/build_map.py` precisa de ficha com modelo; `tests/places.test.ts` confere.
+  - Limite conhecido: os modelos ainda são todos construídos na carga (de 10 a 60 ms cada nesta máquina). Com dezenas de marcos, passar a construir só os que estiverem perto.
 - Falta medir os quadros por segundo em aparelhos reais: os testes automáticos rodam sem placa de vídeo.
 - Cores, janelas e boa parte das alturas são provisórias até a fase 3.
 
