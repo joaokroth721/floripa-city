@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import opening from './map/abertura.json'
 import groundUrl from './map/solo.webp'
+import { chunks } from './chunks.ts'
 import { concreteBridge, hercilioLuz } from './bridge.ts'
 import { windowTile } from './textures.ts'
 import type { Point } from './types.ts'
@@ -9,6 +10,8 @@ export const HAZE = 0xf3c9a0
 /** Direção do sol poente, a oeste-sudoeste, como no verão. */
 export const SUNSET = new THREE.Vector3(-0.845, 0.16, 0.51).normalize()
 const SEA = -1.6
+/** Lado dos blocos de prédios distantes, em metros. */
+const BLOCK = 600
 
 const skyColor = /* glsl */`
   uniform vec3 uHaze, uHigh, uGlow, uSun;
@@ -24,12 +27,15 @@ const colors = () => ({
   uGlow: { value: new THREE.Color(0xff9a4d) }, uSun: { value: SUNSET },
 })
 
-/** Céu e morros do horizonte acompanham a câmera e são desenhados antes de tudo. */
+/** Encosta a malha no fundo da cena: desenhada por último, só custa onde nada a cobre. */
+const behind = (depth: number) => `gl_Position.z = gl_Position.w * ${depth};`
+
+/** Céu e morros do horizonte acompanham a câmera e são desenhados depois de tudo. */
 function backdrop(): THREE.Group {
   const group = new THREE.Group()
   const dome = new THREE.Mesh(new THREE.SphereGeometry(400, 32, 20), new THREE.ShaderMaterial({
-    uniforms: colors(), side: THREE.BackSide, depthTest: false, depthWrite: false,
-    vertexShader: 'varying vec3 vDir; void main() { vDir = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    uniforms: colors(), side: THREE.BackSide, depthWrite: false,
+    vertexShader: 'varying vec3 vDir; void main() { vDir = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); gl_Position.z = gl_Position.w; }',
     fragmentShader: `${skyColor} varying vec3 vDir;
       void main() {
         vec3 d = normalize(vDir);
@@ -40,7 +46,7 @@ function backdrop(): THREE.Group {
         #include <colorspace_fragment>
       }`,
   }))
-  dome.renderOrder = -10
+  dome.renderOrder = 9
   group.add(dome)
   const layers = opening.horizon
   ;[layers[1], layers[0]].forEach((layer, order) => {
@@ -55,10 +61,13 @@ function backdrop(): THREE.Group {
     const g = new THREE.BufferGeometry()
     g.setAttribute('position', new THREE.Float32BufferAttribute(position, 3))
     g.setIndex(index)
-    const ring = new THREE.Mesh(g, new THREE.MeshBasicMaterial({
-      color: order ? 0x8f8a86 : 0xc3a797, side: THREE.DoubleSide, fog: false, depthTest: false, depthWrite: false,
-    }))
-    ring.renderOrder = -9 + order
+    const material = new THREE.MeshBasicMaterial({ color: order ? 0x8f8a86 : 0xc3a797, side: THREE.DoubleSide, fog: false })
+    material.onBeforeCompile = (shader) => {
+      shader.vertexShader = shader.vertexShader.replace('#include <project_vertex>', `#include <project_vertex>\n${behind(order ? 0.99998 : 0.99999)}`)
+    }
+    material.customProgramCacheKey = () => `morro${order}`
+    const ring = new THREE.Mesh(g, material)
+    ring.renderOrder = 8 - order
     group.add(ring)
   })
   group.traverse((o) => { o.frustumCulled = false })
@@ -108,10 +117,11 @@ function sea(): THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial> {
       }`,
   }))
   mesh.position.y = SEA
+  mesh.renderOrder = 6
   return mesh
 }
 
-function land(): THREE.Mesh {
+function land(): THREE.Object3D {
   const [x0, y0, x1, y1] = opening.region
   const cols = Math.round((x1 - x0) / opening.cell) + 1, rows = Math.round((y1 - y0) / opening.cell) + 1
   const position: number[] = [], uv: number[] = [], index: number[] = []
@@ -132,11 +142,12 @@ function land(): THREE.Mesh {
   map.colorSpace = THREE.SRGBColorSpace
   map.anisotropy = 8
   const mesh = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ map, alphaTest: 0.5 }))
+  mesh.renderOrder = 5
   mesh.position.y = -0.3 // logo abaixo do chão detalhado da área jogável
-  return mesh
+  return chunks(mesh, 1100)
 }
 
-function skyline(): THREE.InstancedMesh {
+function skyline(): THREE.Group {
   const data = opening.boxes, count = data.length / 7
   const material = new THREE.MeshLambertMaterial({ map: windowTile() })
   // Repete a janela conforme o tamanho de cada prédio; o telhado fica liso.
@@ -146,18 +157,31 @@ function skyline(): THREE.InstancedMesh {
       float run = abs(normal.x) > 0.5 ? size.z : size.x;
       vMapUv = abs(normal.y) > 0.5 ? vec2(0.1, 0.5) : uv * max(vec2(1.0), floor(vec2(run, size.y) / 3.2 + 0.5));`)
   }
-  const mesh = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0), material, count)
-  const m = new THREE.Matrix4(), q = new THREE.Quaternion(), c = new THREE.Color()
-  const palette = [0xe8e2d8, 0xd6d0c6, 0xcdbfa9, 0xdcd9d6, 0xbfc7cb, 0xe5d5bd, 0xe0c0a0]
+  const box = new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0)
+  // A face de baixo (a quarta das seis) nunca aparece.
+  const sides = box.index!.array
+  box.setIndex([...sides.slice(0, 18), ...sides.slice(24)])
+  const cells = new Map<string, number[]>()
   for (let i = 0; i < count; i++) {
-    const [x, y, w, d, angle, h, z] = data.slice(i * 7, i * 7 + 7)
-    q.setFromAxisAngle(THREE.Object3D.DEFAULT_UP, (angle * Math.PI) / 180)
-    m.compose(new THREE.Vector3(x, z - 3, -y), q, new THREE.Vector3(w, h + 3, d))
-    mesh.setMatrixAt(i, m)
-    mesh.setColorAt(i, c.set(h < 10 && i % 3 ? 0xc48a6a : palette[i % palette.length]))
+    const key = `${Math.floor(data[i * 7] / BLOCK)},${Math.floor(data[i * 7 + 1] / BLOCK)}`, cell = cells.get(key)
+    if (cell) cell.push(i)
+    else cells.set(key, [i])
   }
-  mesh.computeBoundingSphere()
-  return mesh
+  const m = new THREE.Matrix4(), q = new THREE.Quaternion(), c = new THREE.Color(), all = new THREE.Group()
+  const palette = [0xe8e2d8, 0xd6d0c6, 0xcdbfa9, 0xdcd9d6, 0xbfc7cb, 0xe5d5bd, 0xe0c0a0]
+  for (const list of cells.values()) {
+    const mesh = new THREE.InstancedMesh(box, material, list.length)
+    list.forEach((i, k) => {
+      const [x, y, w, d, angle, h, z] = data.slice(i * 7, i * 7 + 7)
+      q.setFromAxisAngle(THREE.Object3D.DEFAULT_UP, (angle * Math.PI) / 180)
+      m.compose(new THREE.Vector3(x, z - 3, -y), q, new THREE.Vector3(w, h + 3, d))
+      mesh.setMatrixAt(k, m)
+      mesh.setColorAt(k, c.set(h < 10 && i % 3 ? 0xc48a6a : palette[i % palette.length]))
+    })
+    mesh.computeBoundingSphere()
+    all.add(mesh)
+  }
+  return all
 }
 
 export interface Scenery {

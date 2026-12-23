@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { createBuildings } from './buildings.ts'
+import { chunks, fade, SHADOW } from './chunks.ts'
 import { landmark } from './landmarks.ts'
 import { createProps } from './props.ts'
 import { createScenery, HAZE, SUNSET } from './scenery.ts'
@@ -13,6 +14,7 @@ const LABELS: Record<string, string> = {
   'Casa da Alfândega': 'Casa da Alfândega',
 }
 
+/** Quanto mais alto o piso, mais cedo é desenhado: o que ele cobre não custa nada. */
 function flat(areas: Rings[], y: number, material: THREE.Material): THREE.Mesh {
   const shapes = areas.map((rings) => {
     const [outer, ...holes] = rings.map((r) => r.map(([a, b]) => new THREE.Vector2(a, b)))
@@ -22,6 +24,7 @@ function flat(areas: Rings[], y: number, material: THREE.Material): THREE.Mesh {
   })
   const mesh = new THREE.Mesh(new THREE.ShapeGeometry(shapes).rotateX(-Math.PI / 2), material)
   mesh.position.y = y
+  mesh.renderOrder = 2 - y * 10
   mesh.receiveShadow = true
   return mesh
 }
@@ -53,6 +56,13 @@ export interface World {
   beacon: THREE.Object3D
   /** Mantém sombras, céu e mar em volta de quem joga. mood: 1 = abertura, 0 = jogo. */
   update(x: number, y: number, camera: THREE.Vector3, time: number, mood: number): void
+  /** Além daqui a neblina já cobriu tudo: a câmera não precisa ver. */
+  far: number
+  /** Qualidade: a sombra é refeita a cada every quadros; reach encurta a distância dos enfeites. */
+  every: number
+  reach: number
+  /** Chamado uma vez por quadro, antes de desenhar. */
+  prepare(camera: THREE.Vector3): void
 }
 
 export function createWorld(map: MapData, light: boolean): World {
@@ -71,6 +81,7 @@ export function createWorld(map: MapData, light: boolean): World {
   paving.rotation = -Math.atan2(to[1] - from[1], to[0] - from[0])
   const base = new THREE.Mesh(new THREE.CircleGeometry(map.radius, 64).rotateX(-Math.PI / 2).translate(map.center[0], 0, -map.center[1]), pavement(slabs))
   base.receiveShadow = true
+  base.renderOrder = 2
   scene.add(base,
     flat(map.water, 0.03, plain(0x4d8fa3)),
     flat(map.green, 0.05, plain(0x8aa65c)),
@@ -84,13 +95,13 @@ export function createWorld(map: MapData, light: boolean): World {
     for (const [ring] of b.c ?? [b.p]) contact.outline(ring)
     return false
   })
-  createBuildings(common, map.route, scene, light, contact)
+  const small = createBuildings(common, map.route, scene, light, contact)
   labels(map.buildings, scene)
   createTrees(map.trees, map.route, scene, contact)
-  createProps(map, scene, contact)
+  small.push(createProps(map, scene, contact))
   const shade = contact.mesh(contactMaterial(), false)
   shade.renderOrder = 1
-  scene.add(shade)
+  scene.add(chunks(shade, 200))
 
   const ambient = new THREE.HemisphereLight(0xcfe3f2, 0xb58f70, 1.9)
   scene.add(ambient)
@@ -101,6 +112,8 @@ export function createWorld(map: MapData, light: boolean): World {
   sun.shadow.camera.right = sun.shadow.camera.top = 70
   sun.shadow.camera.far = 400
   sun.shadow.normalBias = 0.25
+  sun.shadow.autoUpdate = false
+  sun.shadow.camera.layers.enable(SHADOW)
   scene.add(sun, sun.target)
 
   const beacon = new THREE.Group()
@@ -113,8 +126,10 @@ export function createWorld(map: MapData, light: boolean): World {
 
   const noon = new THREE.Vector3(-95, 105, 60).normalize(), golden = new THREE.Color(0xffa866), soft = new THREE.Color(0xffdcab)
   const mix = THREE.MathUtils.lerp
+  let frame = 0
+  const drawn = new THREE.Vector3(NaN)
   return {
-    scene, beacon,
+    scene, beacon, far: 9000, every: 1, reach: 1,
     update(x, y, camera, time, mood) {
       // Passos fixos evitam que as sombras tremam enquanto se anda.
       const sx = Math.round(x / 4) * 4, sz = -Math.round(y / 4) * 4
@@ -126,7 +141,15 @@ export function createWorld(map: MapData, light: boolean): World {
       fog.far = mix(light ? 400 : 850, 7500, mood * mood)
       // No celular, a cidade distante sai de cena quando a neblina já a esconde.
       scenery.distant.visible = !light || mood > 0
+      this.far = mood > 0 ? 9000 : fog.far * (light ? 1.02 : 1.4)
       scenery.update(camera, time, fog.near, fog.far)
+    },
+    prepare(camera) {
+      if (++frame % this.every === 0 || !drawn.equals(sun.position)) {
+        sun.shadow.needsUpdate = true
+        drawn.copy(sun.position)
+      }
+      fade(small, camera, this.reach)
     },
   }
 }

@@ -1,10 +1,13 @@
 import * as THREE from 'three'
+import { casters, chunks } from './chunks.ts'
 import { type Bay, facadeMaterial, layer } from './facades.ts'
 import { type Contact, inside, offset, outward, type P3, Solid, span } from './solid.ts'
 import { roofTile } from './textures.ts'
 import type { Building, Point } from './types.ts'
 
 const BAY = 3.2
+/** Lado dos blocos da cidade, em metros. */
+const CELL = 240
 /** Relevo de fachada só perto da rua jogável; o resto da cidade fica na textura. */
 const NEAR = 55, STREET = 16
 const LOW = [0xf0cf8c, 0xe7a97c, 0xd4806a, 0xf2e8d3, 0x9fc4b2, 0xa9c3d8, 0xe9bdb4, 0xf6edd8, 0xd8b27a, 0xc7d3a4]
@@ -151,7 +154,7 @@ function pediment(a: Point, b: Point, z: number, color: number, solid: Solid) {
   }
 }
 
-function balcony(c: Point, dir: Point, n: Point, z: number, solid: Solid) {
+function balcony(c: Point, dir: Point, n: Point, z: number, solid: Solid, fine: Solid) {
   const w = 1.9, d = 0.62, iron = 0x2f3436
   const at = (s: number, t: number): Point => [c[0] + dir[0] * s + n[0] * t, c[1] + dir[1] * s + n[1] * t]
   const mid = at(0, d / 2)
@@ -162,7 +165,7 @@ function balcony(c: Point, dir: Point, n: Point, z: number, solid: Solid) {
   for (const s of [-w / 2 + 0.03, w / 2 - 0.03]) { const p = at(s, d / 2); solid.box(p[0], p[1], dir, 0.05, d, z + 0.88, z + 0.94, iron) }
   for (let i = 0; i <= 12; i++) { // balaústres de uma face só, vistos da rua
     const s = -w / 2 + (w * i) / 12, p = at(s - 0.018, d - 0.03), q = at(s + 0.018, d - 0.03)
-    solid.face([up(p, z), up(q, z), up(q, z + 0.9), up(p, z + 0.9)], iron)
+    fine.face([up(p, z), up(q, z), up(q, z + 0.9), up(p, z + 0.9)], iron)
   }
 }
 
@@ -195,19 +198,22 @@ function signTexture(): THREE.CanvasTexture {
   return texture
 }
 
-export function createBuildings(list: Building[], route: Point[], scene: THREE.Scene, light: boolean, contact: Contact) {
-  const walls = new Walls(), solid = new Solid(), tiles = new Solid(), signs = new Solid()
+/** Devolve os enfeites, que somem de longe. */
+export function createBuildings(list: Building[], route: Point[], scene: THREE.Scene, light: boolean, contact: Contact): THREE.Group[] {
+  // extras: o que é grande demais para sumir perto; fine: grades finas, que nem projetam sombra.
+  const walls = new Walls(), solid = new Solid(), extras = new Solid(), fine = new Solid(), tiles = new Solid(), signs = new Solid()
   const flats: THREE.BufferGeometry[] = []
   const boxes = list.map((b) => new THREE.Box2().setFromPoints(b.p[0].map((p) => new THREE.Vector2(...p))))
-  const point = new THREE.Vector2()
+  const neighbors = boxes.map((box, self) => {
+    const wide = box.clone().expandByScalar(0.6)
+    return list.map((_, i) => i).filter((i) => i !== self && boxes[i].intersectsBox(wide))
+  })
   /** Altura até onde a aresta está encostada em outro prédio, sem portas nem janelas. */
   const covered = (a: Point, b: Point, self: number) => [0.2, 0.5, 0.8].map((t) => {
     const p = lerp(a, b, t), n = outward(a, b)
     const q: Point = [p[0] + n[0] * 0.5, p[1] + n[1] * 0.5]
-    point.set(...q)
     let top = 0
-    for (let i = 0; i < list.length; i++)
-      if (i !== self && list[i].h > top && boxes[i].containsPoint(point) && inside(q, list[i].p[0])) top = list[i].h
+    for (const i of neighbors[self]) if (list[i].h > top && inside(q, list[i].p[0])) top = list[i].h
     return top
   }).sort((p, q) => p - q)[1]
   const toRoute = (p: Point) => Math.min(...route.map((r) => span(p, r)))
@@ -251,17 +257,17 @@ export function createBuildings(list: Building[], route: Point[], scene: THREE.S
           const shop = ground[other ? 1 : 0], roll = hash(at)
           const front = out(at, 0.05)
           if (floors > 1 && style.upper[(k + shift) % style.period === 0 ? 1 : 0] === 'sacada')
-            for (let f = 1; f < Math.min(floors, 4); f++) balcony(at, dir, n, tall * f, solid)
+            for (let f = 1; f < Math.min(floors, 4); f++) balcony(at, dir, n, tall * f, extras, fine)
           if (!['enrolar', 'vitrine', 'lojaModerna'].includes(shop)) continue
           const w = (length / bays) * 0.86
-          if (roll % 5 < 2) awning(at, dir, n, tall * 0.74, w, AWNING[(id + (roll % 2)) % 4], solid)
+          if (roll % 5 < 2) awning(at, dir, n, tall * 0.74, w, AWNING[(id + (roll % 2)) % 4], extras)
           if (roll % 5 < 3) {
             const s = sign++ % SIGNS.length, v = 1 - (s + 1) / SIGNS.length, z = tall * 0.775, hh = w * 0.125
             const p = lerp(front, [front[0] - dir[0], front[1] - dir[1]], w / 2), q = lerp(front, [front[0] + dir[0], front[1] + dir[1]], w / 2)
             signs.face([up(p, z), up(q, z), up(q, z + hh), up(p, z + hh)], 0xffffff, [[0, v], [1, v], [1, v + 1 / SIGNS.length], [0, v + 1 / SIGNS.length]])
           }
         }
-        if (style.roof === 'platibanda' && length > 6) pediment(a, c, b.h + 0.85, color, solid)
+        if (style.roof === 'platibanda' && length > 6) pediment(a, c, b.h + 0.85, color, extras)
         if (style === DECO || style.roof === 'laje') { // marquise
           const p = out(mid, 0.55)
           solid.box(p[0], p[1], dir, length, 1.1, tall - 0.12, tall + 0.08, 0xe4ddd0)
@@ -295,9 +301,16 @@ export function createBuildings(list: Building[], route: Point[], scene: THREE.S
       solid.face([0, 3, 6].map((k) => [p[i + k], -p[i + k + 2], p[i + k + 1]] as P3), 0xa39a8e)
   }
 
-  scene.add(
-    walls.mesh(facadeMaterial(light)),
-    solid.mesh(new THREE.MeshLambertMaterial({ vertexColors: true })),
-    tiles.mesh(new THREE.MeshLambertMaterial({ map: roofTile(), vertexColors: true })),
-    signs.mesh(new THREE.MeshLambertMaterial({ map: signTexture(), vertexColors: true }), false))
+  const paint = new THREE.MeshLambertMaterial({ vertexColors: true })
+  const [wall, block, roof, extra] = [walls.mesh(facadeMaterial(light)), solid.mesh(paint),
+    tiles.mesh(new THREE.MeshLambertMaterial({ map: roofTile(), vertexColors: true })), extras.mesh(paint)]
+  scene.add(casters([wall, block, roof, extra], 120))
+  // A sombra vem só dos blocos simples acima.
+  for (const m of [wall, block, roof, extra]) m.castShadow = false
+  scene.add(chunks(wall, CELL), chunks(block, CELL), chunks(roof, 420))
+  const small = [
+    chunks(extra, 60, 230), chunks(fine.mesh(paint, false), 60, 90),
+    chunks(signs.mesh(new THREE.MeshLambertMaterial({ map: signTexture(), vertexColors: true }), false), 1000, 150)]
+  scene.add(...small)
+  return small
 }
