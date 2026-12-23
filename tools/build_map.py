@@ -1,0 +1,165 @@
+"""Converte data/raw no mapa que o jogo lê (src/map/centro.json).
+
+Coordenadas em metros: x = leste, y = norte, origem em ORIGIN.
+Uso: python tools/build_map.py
+"""
+import json
+import math
+import statistics
+from pathlib import Path
+
+import shapely
+from shapely.geometry import LineString, MultiPolygon, Point, Polygon, shape
+from shapely.ops import linemerge, unary_union
+from shapely.strtree import STRtree
+
+ROOT = Path(__file__).resolve().parent.parent
+ORIGIN = (-48.55, -27.6)
+KX = 111320 * math.cos(math.radians(27.6))
+KY = 110800
+FLOOR = 3.2
+STREET = "Rua Conselheiro Mafra"
+MARKET, CUSTOMS = "Mercado Público Aldírio Simões", "Casa da Alfândega"
+CENTER, RADIUS = Point(-225, 280), 420   # o que é desenhado
+WALK_RADIUS = 230                        # até onde se anda
+WIDTHS = {"trunk": 14, "primary": 13, "secondary": 9, "tertiary": 8, "residential": 7,
+          "living_street": 7, "pedestrian": 9, "service": 4.5, "unclassified": 7}
+# Alturas provisórias, a conferir por foto na fase 3.
+MANUAL_HEIGHTS = {MARKET: 8.0, CUSTOMS: 9.5}
+
+
+def project(geometry):
+    return shapely.transform(
+        geometry, lambda c: (c - ORIGIN) * (KX, KY))
+
+
+def load(kind):
+    data = json.loads((ROOT / "data" / "raw" / f"{kind}.geojson").read_text())
+    for feature in data["features"]:
+        props = feature["properties"]
+        name = (props.get("names") or {}).get("primary") or ""
+        yield name, props, project(shape(feature["geometry"]))
+
+
+def polygons(geometry, min_area=1.0):
+    if geometry.is_empty:
+        return []
+    parts = getattr(geometry, "geoms", [geometry])
+    out = []
+    for part in parts:
+        if isinstance(part, MultiPolygon):
+            out += polygons(part, min_area)
+        elif isinstance(part, Polygon) and part.area >= min_area:
+            out.append(shapely.geometry.polygon.orient(part))
+    return out
+
+
+def ring(coords):
+    return [[round(x, 2), round(y, 2)] for x, y, *_ in list(coords)[:-1]]
+
+
+def encode(polygon):
+    return [ring(polygon.exterior.coords)] + [ring(h.coords) for h in polygon.interiors]
+
+
+def build_buildings(area):
+    items = []
+    for name, props, geometry in load("building"):
+        if not geometry.intersects(area):
+            continue
+        height = MANUAL_HEIGHTS.get(name) or props["height"]
+        if not height and props["num_floors"]:
+            height = props["num_floors"] * FLOOR + 0.6
+        for part in polygons(shapely.make_valid(geometry).simplify(0.25), 12):
+            items.append({"name": name, "height": height, "geom": part,
+                          "known": bool(props["height"] or props["num_floors"])})
+    # Fontes diferentes às vezes desenham o mesmo prédio: fica o de altura conhecida.
+    items.sort(key=lambda b: (not b["name"], not b["known"], -b["geom"].area))
+    kept, taken = [], []
+    for item in items:
+        near = [g for g in taken if g.intersects(item["geom"])]
+        if near:
+            rest = item["geom"].difference(unary_union(near))
+            if rest.area < 0.6 * item["geom"].area:
+                continue
+            parts = polygons(rest, 12)
+            if not parts:
+                continue
+            item["geom"] = max(parts, key=lambda p: p.area)
+        kept.append(item)
+        taken.append(item["geom"])
+    known = [b for b in kept if b["known"]]
+    tree = STRtree([b["geom"] for b in known])
+    for item in kept:
+        if item["height"]:
+            continue
+        around = [known[i]["height"] for i in tree.query(item["geom"].buffer(45), "intersects")]
+        guess = statistics.median_low(around) if around else 2 * FLOOR + 0.6
+        item["height"] = min(guess, 3 * FLOOR + 0.6) if item["geom"].area < 120 else guess
+    kept.sort(key=lambda b: (b["geom"].centroid.x, b["geom"].centroid.y))
+    return kept
+
+
+def main():
+    area = CENTER.buffer(RADIUS)
+    buildings = build_buildings(area)
+    solid = unary_union([b["geom"] for b in buildings])
+
+    drive, walk, streets, mafra = [], [], {}, []
+    for name, props, line in load("segment"):
+        if props["subtype"] != "road" or not line.intersects(area):
+            continue
+        if name == STREET:
+            mafra.append(line)
+        width = WIDTHS.get(props["class"])
+        if not width:
+            continue
+        (walk if props["class"] == "pedestrian" else drive).append(line.buffer(width / 2, cap_style="round"))
+        if name:
+            streets.setdefault(name, []).append(line.intersection(area))
+    roads = unary_union(drive).intersection(area).difference(solid)
+    paved = unary_union(walk).intersection(area).difference(solid).difference(roads)
+
+    green = [g for _, p, g in load("land_use") if p["subtype"] in ("park", "horticulture") and g.intersects(area)
+             and g.area < 60000 and g.geom_type.endswith("Polygon")]
+    green = unary_union(green).intersection(area).difference(unary_union([solid, roads, paved]))
+    water = unary_union([g for _, p, g in load("water") if g.geom_type.endswith("Polygon")]).intersection(area)
+    trees = [g for _, p, g in load("land") if p["class"] == "tree" and g.geom_type == "Point"
+             and g.within(area) and g.distance(solid) > 1.2]
+
+    route_line = linemerge(unary_union(mafra))
+    marks = {b["name"]: b["geom"] for b in buildings if b["name"] in (MARKET, CUSTOMS)}
+    ends = sorted((route_line.project(marks[n].centroid) for n in (MARKET, CUSTOMS)))
+    # Começa um pouco antes do Mercado e termina em frente à Alfândega.
+    direction = 1 if route_line.project(marks[CUSTOMS].centroid) > route_line.project(marks[MARKET].centroid) else -1
+    start = route_line.project(marks[MARKET].centroid) - direction * 75
+    goal = route_line.project(marks[CUSTOMS].centroid)
+    steps = max(2, round(abs(goal - start) / 6))
+    route = [route_line.interpolate(start + (goal - start) * i / steps) for i in range(steps + 1)]
+    corridor = LineString(route)
+    blocked = [b["name"] or "?" for b in buildings if b["geom"].distance(corridor) < 0.6]
+
+    result = {
+        "center": [CENTER.x, CENTER.y], "radius": RADIUS, "walkRadius": WALK_RADIUS,
+        "route": [[round(p.x, 2), round(p.y, 2)] for p in route],
+        "buildings": [{"p": encode(b["geom"]), "h": round(b["height"], 1), "k": int(b["known"]),
+                       **({"n": b["name"]} if b["name"] in (MARKET, CUSTOMS) else {})} for b in buildings],
+        "roads": [encode(p) for p in polygons(roads.simplify(0.15))],
+        "paved": [encode(p) for p in polygons(paved.simplify(0.15))],
+        "green": [encode(p) for p in polygons(green.simplify(0.3), 15)],
+        "water": [encode(p) for p in polygons(water.simplify(0.5), 15)],
+        "trees": [[round(t.x, 1), round(t.y, 1)] for t in trees],
+        "streets": [{"n": n, "l": [[[round(x), round(y)] for x, y, *_ in part.coords]
+                                   for g in lines for part in getattr(g, "geoms", [g]) if not part.is_empty]}
+                    for n, lines in sorted(streets.items())],
+    }
+    target = ROOT / "src" / "map" / "centro.json"
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text(json.dumps(result, ensure_ascii=False, separators=(",", ":")))
+    print(f"{len(buildings)} prédios ({sum(b['known'] for b in buildings)} com altura conhecida), "
+          f"{len(trees)} árvores, {len(result['green'])} áreas verdes, {len(result['water'])} de água, "
+          f"rota {corridor.length:.0f} m, bloqueios {blocked}, {target.stat().st_size // 1024} KB")
+
+
+if __name__ == "__main__":
+    main()

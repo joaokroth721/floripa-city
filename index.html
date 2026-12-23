@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Floripa City</title>
+<meta name="claude:search" content="Jogo 3D de mundo aberto no Centro de Florianópolis, em versão inicial. A pessoa caminha em terceira pessoa pelo calçadão da Rua Conselheiro Mafra, do Mercado Público à Casa da Alfândega, com teclado e mouse ou toque. Prédios simples em luz de fim de tarde.">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+</head>
+<body>
+<canvas id="view" aria-label="Vista do jogo"></canvas>
+<div id="hud">
+  <div id="where"><strong id="street">Rua Conselheiro Mafra</strong><span id="goal"></span></div>
+  <canvas id="minimap" aria-label="Minimapa"></canvas>
+  <p id="toast" role="status"></p>
+  <p id="credits">Mapa © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">colaboradores do OpenStreetMap</a>, <a href="https://docs.overturemaps.org/attribution/" target="_blank" rel="noopener">Overture Maps</a>, Google e Microsoft</p>
+</div>
+<div id="stick"><i></i></div>
+<div id="buttons"><button id="run" type="button">Correr</button><button id="jump" type="button">Pular</button></div>
+<section id="start">
+  <h1>Floripa City</h1>
+  <p>Vá a pé do Mercado Público à Casa da Alfândega.</p>
+  <dl class="keys">
+    <div><dt>W A S D</dt><dd>andar</dd></div>
+    <div><dt>Mouse</dt><dd>olhar</dd></div>
+    <div><dt>Shift</dt><dd>correr</dd></div>
+    <div><dt>Espaço</dt><dd>pular</dd></div>
+  </dl>
+  <p class="touch">Lado esquerdo da tela para andar, lado direito para olhar.</p>
+  <button id="play" type="button">Jogar</button>
+</section>
+<script type="module" src="/src/main.ts"></script>
+</body>
+</html>

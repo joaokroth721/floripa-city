@@ -51,6 +51,12 @@ Na fase 2, a ponte e a cidade ao fundo são versões simplificadas.
 
 Fora do escopo por enquanto: multiplayer, polícia, Lagoa, praias, monetização.
 
+### Andamento
+
+- **Fases 0 e 1: prontas para avaliação.** Percurso de 170 m, do início do Mercado à Alfândega, com passeio livre em um raio de 230 m.
+- Falta medir os quadros por segundo em aparelhos reais: os testes automáticos rodam sem placa de vídeo.
+- Cores, janelas e boa parte das alturas são provisórias até a fase 3.
+
 ## Técnica
 
 - Three.js, TypeScript e Vite. Site estático, sem servidor.

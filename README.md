@@ -1,0 +1,21 @@
+# Floripa City (nome provisório)
+
+Jogo de mundo aberto em Florianópolis, no navegador. O plano e as fases estão em [docs/PLANO.md](docs/PLANO.md).
+
+```bash
+npm install
+npm run dev        # jogar localmente
+npm test           # colisão e rota
+npm run build      # gera dist/index.html, um arquivo só
+npm run test:e2e   # joga o percurso no navegador (precisa do build e do Playwright)
+```
+
+Para refazer o mapa a partir dos dados abertos:
+
+```bash
+pip install -r tools/requirements.txt
+python tools/fetch_overture.py
+python tools/build_map.py
+```
+
+Dados do mapa: © colaboradores do OpenStreetMap e Overture Maps Foundation (ODbL), Google Open Buildings e Microsoft.
