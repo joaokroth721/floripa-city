@@ -6,7 +6,7 @@ const { chromium } = createRequire(import.meta.url)('playwright')
 
 mkdirSync('test-output/life', { recursive: true })
 const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] })
-const page = await browser.newPage({ viewport: { width: 960, height: 540 } })
+const page = await browser.newPage({ viewport: { width: 560, height: 315 } })
 const errors = []
 page.on('pageerror', (e) => errors.push(e.message))
 page.on('console', (m) => m.type() === 'error' && errors.push(m.text()))

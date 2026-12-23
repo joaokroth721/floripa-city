@@ -6,7 +6,7 @@ const { chromium, devices } = createRequire(import.meta.url)('playwright')
 
 mkdirSync('test-output/mission', { recursive: true })
 const { defaultBrowserType: _, ...phone } = devices['Pixel 7']
-for (const [name, options] of [['pc', { viewport: { width: 640, height: 360 } }], ['celular', { ...phone, deviceScaleFactor: 1 }]]) {
+for (const [name, options] of [['pc', { viewport: { width: 480, height: 270 } }], ['celular', { ...phone, deviceScaleFactor: 1 }]]) {
   const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] })
   const page = await browser.newPage(options), errors = []
   page.on('pageerror', (e) => errors.push(e.message))
