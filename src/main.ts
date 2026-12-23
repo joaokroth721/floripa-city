@@ -381,7 +381,7 @@ renderer.setAnimationLoop((now) => {
     governor.rest()
     return
   }
-  if (automatic && stage !== 'menu' && governor.frame(gap)) tune(steps[governor.level])
+  if (automatic && stage !== 'menu' && governor.frame(gap, stage === 'playing')) tune(steps[governor.level])
   frames++
   if (now - counted > 500) {
     byId('fps').textContent = `${Math.round((frames * 1000) / (now - counted))} fps`

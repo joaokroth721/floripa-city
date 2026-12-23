@@ -10,6 +10,8 @@ async function open(options = {}) {
   page.errors = []
   page.on('pageerror', (e) => page.errors.push(e.message))
   page.on('console', (m) => m.type() === 'error' && page.errors.push(m.text()))
+  // Com o mouse preso, o navegador sem tela acumula quadros até travar; só menu.e2e.mjs testa isso.
+  await page.addInitScript(() => { Element.prototype.requestPointerLock = undefined })
   await page.goto(new URL('../dist/index.html', import.meta.url).href)
   await page.waitForFunction(() => window.__game?.renderer.info.render.frame > 1)
   return page

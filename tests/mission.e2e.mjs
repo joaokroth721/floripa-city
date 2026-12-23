@@ -12,6 +12,8 @@ for (const [name, options] of [['pc', { viewport: { width: 480, height: 270 } }]
   page.on('pageerror', (e) => errors.push(e.message))
   page.on('console', (m) => m.type() === 'error' && errors.push(m.text()))
   const shot = (step) => page.screenshot({ path: `test-output/mission/${name}-${step}.png` })
+  // Com o mouse preso, o navegador sem tela acumula quadros até travar; só menu.e2e.mjs testa isso.
+  await page.addInitScript(() => { Element.prototype.requestPointerLock = undefined })
   await page.goto(new URL('../dist/index.html', import.meta.url).href)
   await page.waitForFunction(() => window.__game?.renderer.info.render.frame > 1)
   await page.click('#direct')
