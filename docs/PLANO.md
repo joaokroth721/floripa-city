@@ -98,6 +98,8 @@ Fora do escopo por enquanto: multiplayer, polícia, Lagoa, praias, monetização
   - O minimapa e o mapa grande usam ladrilhos de 360 x 360 pixels, um por quadrado (`src/chart.ts`): são desenhados quando aparecem e só ficam
     os mais recentes (28 no celular, 48 no PC). De longe entra uma versão reduzida, com tamanho máximo fixo mesmo que a cidade cresça.
   - Ainda vão todos dentro do HTML. Para baixar cada quadrado à parte, basta tirar `eager` em `src/quadras.ts` e tratar a espera.
+- **Testes a cada mudança:** o GitHub roda build, testes de unidade, conferência dos arquivos do mapa e todos os `tests/*.e2e.mjs`
+  (`.github/workflows/testes.yml`). Quando um roteiro falha, as telas ficam guardadas por 7 dias na página da execução.
 - Falta medir os quadros por segundo em aparelhos reais: os testes automáticos rodam sem placa de vídeo.
 - Cores, janelas e boa parte das alturas são provisórias até a fase 3.
 
