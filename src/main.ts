@@ -215,8 +215,9 @@ function placeCamera(dt: number) {
   camera.lookAt(shot.look[0], shot.look[2], -shot.look[1])
   // No alto, afastar o plano próximo evita que as camadas do chão pisquem.
   const near = THREE.MathUtils.clamp(shot.eye[2] / 14, 0.3, 4)
-  if (Math.abs(near - camera.near) > 0.01) {
+  if (Math.abs(near - camera.near) > 0.01 || camera.far !== world.far) {
     camera.near = near
+    camera.far = world.far
     camera.updateProjectionMatrix()
   }
   world.update(player.x, player.y, camera.position, clock, mood)
@@ -269,6 +270,11 @@ function tick(dt: number) {
     world.beacon.visible = false
     hud.toast(`Você chegou à Casa da Alfândega em ${Math.round(elapsed)} segundos.`, 7)
   }
+}
+
+/** O que só precisa acontecer uma vez por quadro, por mais passos que a física dê. */
+function show(dt: number) {
+  const left = Math.hypot(goal[0] - player.x, goal[1] - player.y)
   hud.objective(arrived ? 'Passeio livre pelo Centro' : `Casa da Alfândega a ${Math.round(left)} m`)
   if ((streetTimer -= dt) <= 0) {
     streetTimer = 0.4
@@ -279,6 +285,12 @@ function tick(dt: number) {
   placeCamera(dt)
 }
 
+function draw() {
+  life.draw(camera)
+  world.prepare(camera.position)
+  renderer.render(world.scene, camera)
+}
+
 let last = performance.now()
 renderer.setAnimationLoop((now) => {
   // Em aparelho lento, vários passos curtos mantêm a física estável.
@@ -286,7 +298,7 @@ renderer.setAnimationLoop((now) => {
   last = now
   // Em pausa nada anda, e só se redesenha quando a imagem mudou.
   if (menu.isOpen) {
-    if (stale) renderer.render(world.scene, camera)
+    if (stale) draw()
     stale = false
     frames = 0
     counted = now
@@ -298,13 +310,14 @@ renderer.setAnimationLoop((now) => {
     frames = 0
     counted = now
   }
+  const spent = rest
   do {
     const dt = Math.min(rest, 0.05)
     tick(dt)
     rest -= dt
   } while (rest > 1e-4)
-  life.draw()
-  renderer.render(world.scene, camera)
+  show(spent)
+  draw()
 })
 
 document.addEventListener('visibilitychange', () => {
@@ -314,4 +327,4 @@ document.addEventListener('visibilitychange', () => {
 })
 
 // Usado pelos testes automáticos.
-Object.assign(window, { __game: { life, ambience, player, input, walls, map, renderer, camera, scene: world.scene, hud, bigmap, menu, suns, isDone: () => arrived, stage: () => stage, flight: () => flight } })
+Object.assign(window, { __game: { tick, show, draw, life, ambience, player, input, walls, map, renderer, camera, scene: world.scene, hud, bigmap, menu, suns, isDone: () => arrived, stage: () => stage, flight: () => flight } })

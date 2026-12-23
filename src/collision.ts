@@ -1,7 +1,10 @@
 import type { Point, Rings } from './types.ts'
 
 type Segment = [number, number, number, number]
+/** seen: última consulta que já contou esta parede, que pode estar em várias células. */
+interface Wall { s: Segment; seen: number }
 const CELL = 8
+const key = (i: number, j: number) => (i + 32768) * 65536 + j + 32768
 
 /** Ponto do segmento mais próximo de (x, y). */
 export function closest(s: Segment, x: number, y: number): Point {
@@ -12,7 +15,10 @@ export function closest(s: Segment, x: number, y: number): Point {
 
 /** Paredes dos prédios em uma grade, para testar só o que está perto. */
 export class Walls {
-  private grid = new Map<string, Segment[]>()
+  private grid = new Map<number, Wall[]>()
+  /** Lista reaproveitada a cada consulta, para não criar lixo a cada quadro. */
+  private found: Wall[] = []
+  private turn = 0
 
   constructor(polygons: Rings[]) {
     for (const ring of polygons.flat()) {
@@ -24,21 +30,26 @@ export class Walls {
   }
 
   private add(s: Segment) {
+    const wall: Wall = { s, seen: 0 }
     const [x0, x1] = [Math.min(s[0], s[2]), Math.max(s[0], s[2])].map((v) => Math.floor(v / CELL))
     const [y0, y1] = [Math.min(s[1], s[3]), Math.max(s[1], s[3])].map((v) => Math.floor(v / CELL))
     for (let i = x0; i <= x1; i++) for (let j = y0; j <= y1; j++) {
-      const key = `${i},${j}`
-      const cell = this.grid.get(key)
-      if (cell) cell.push(s)
-      else this.grid.set(key, [s])
+      const cell = this.grid.get(key(i, j))
+      if (cell) cell.push(wall)
+      else this.grid.set(key(i, j), [wall])
     }
   }
 
-  private near(x: number, y: number, r: number): Set<Segment> {
-    const found = new Set<Segment>()
+  /** Vale até a próxima consulta. */
+  private near(x: number, y: number, r: number): Wall[] {
+    const { found } = this, turn = ++this.turn
+    found.length = 0
     for (let i = Math.floor((x - r) / CELL); i <= Math.floor((x + r) / CELL); i++)
       for (let j = Math.floor((y - r) / CELL); j <= Math.floor((y + r) / CELL); j++)
-        for (const s of this.grid.get(`${i},${j}`) ?? []) found.add(s)
+        for (const w of this.grid.get(key(i, j)) ?? []) if (w.seen !== turn) {
+          w.seen = turn
+          found.push(w)
+        }
     return found
   }
 
@@ -52,7 +63,7 @@ export class Walls {
       let free = false
       for (let pass = 0; pass < 4 && !free; pass++) {
         free = true
-        for (const s of this.near(x, y, r)) {
+        for (const { s } of this.near(x, y, r)) {
           const [cx, cy] = closest(s, x, y)
           const d = Math.hypot(x - cx, y - cy)
           if (d >= r - 1e-6) continue
@@ -71,7 +82,7 @@ export class Walls {
   /** Distância até a parede mais próxima, limitada a max. */
   clearance(x: number, y: number, max: number): number {
     let best = max
-    for (const s of this.near(x, y, max)) {
+    for (const { s } of this.near(x, y, max)) {
       const [cx, cy] = closest(s, x, y)
       best = Math.min(best, Math.hypot(x - cx, y - cy))
     }
@@ -83,7 +94,7 @@ export class Walls {
     let best = 1
     const dx = bx - ax, dy = by - ay
     const reach = Math.hypot(dx, dy) / 2
-    for (const s of this.near((ax + bx) / 2, (ay + by) / 2, reach)) {
+    for (const { s } of this.near((ax + bx) / 2, (ay + by) / 2, reach)) {
       const ex = s[2] - s[0], ey = s[3] - s[1]
       const det = dx * ey - dy * ex
       if (Math.abs(det) < 1e-9) continue

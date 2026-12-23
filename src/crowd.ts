@@ -68,15 +68,13 @@ export class Crowd {
       const k = Math.max(0, room * (p.side + 0.4) - 0.4) / (p.side + 0.4)
       let tx = cx + (ox - cx) * k, ty = cy + (oy - cy) * k
 
-      const avoid = (ax: number, ay: number, reach: number) => {
-        const dx = p.x - ax, dy = p.y - ay, d = Math.hypot(dx, dy)
-        if (d < reach && d > 1e-3) {
-          tx += (dx / d) * (reach - d) * 1.6
-          ty += (dy / d) * (reach - d) * 1.6
-        }
+      const ax = p.x - x, ay = p.y - y, d = Math.hypot(ax, ay), reach = 1.1
+      if (d < reach && d > 1e-3) {
+        tx += (ax / d) * (reach - d) * 1.6
+        ty += (ay / d) * (reach - d) * 1.6
       }
-      avoid(x, y, 1.1)
       for (const c of cars) {
+        if (Math.abs(p.x - c.x) + Math.abs(p.y - c.y) > 32) continue
         const ahead = (p.x - c.x) * Math.sin(c.heading) + (p.y - c.y) * Math.cos(c.heading)
         const lateral = (p.x - c.x) * Math.cos(c.heading) - (p.y - c.y) * Math.sin(c.heading)
         // Sai da frente de um carro em movimento, para o lado em que já está.

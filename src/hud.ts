@@ -18,7 +18,22 @@ export function drawPin(c: CanvasRenderingContext2D, size = 1) {
   c.beginPath(); c.moveTo(0, -13); c.lineTo(13, 0); c.lineTo(0, 13); c.lineTo(-13, 0); c.closePath(); c.stroke(); c.fill()
 }
 
+/** Só mexe na página quando o texto muda. */
+const written = new Map<string, string>()
+function write(id: string, text: string) {
+  if (written.get(id) === text) return
+  written.set(id, text)
+  byId(id).textContent = text
+}
+function hide(id: string, hidden: boolean) {
+  const e = byId(id)
+  if (e.hidden !== hidden) e.hidden = hidden
+}
+
 export class Hud {
+  /** Intervalo mínimo entre desenhos do minimapa, em ms; Infinity desliga. */
+  pace = 33
+  private drawn = -Infinity
   marker: Point | null = null
   readonly chart = document.createElement('canvas')
   private mini = byId<HTMLCanvasElement>('minimap')
@@ -60,25 +75,24 @@ export class Hud {
       const d = Math.hypot(x - cx, y - cy)
       if (d < best) [best, name] = [d, s.n]
     }
-    byId('street').textContent = name
+    write('street', name)
   }
 
   /** Ação disponível agora (vazio esconde) e velocidade em m/s, se houver. */
   action(text: string, speed: number | null) {
-    const button = byId('action'), gauge = byId('speed')
-    if (byId('action-label').textContent !== text) byId('action-label').textContent = text
-    button.hidden = !text
-    gauge.hidden = speed === null
-    if (speed !== null) gauge.textContent = `${Math.round(Math.abs(speed) * 3.6)} km/h`
+    write('action-label', text)
+    hide('action', !text)
+    hide('speed', speed === null)
+    if (speed !== null) write('speed', `${Math.round(Math.abs(speed) * 3.6)} km/h`)
   }
 
-  objective(text: string) { byId('goal').textContent = text }
+  objective(text: string) { write('goal', text) }
 
   /** Distância até o marcador; o texto some quando não há marcador. */
   pin(x: number, y: number) {
     const m = this.marker
-    byId('pin').hidden = !m
-    if (m) byId('pin').textContent = `Marcador a ${Math.round(Math.hypot(m[0] - x, m[1] - y))} m`
+    hide('pin', !m)
+    if (m) write('pin', `Marcador a ${Math.round(Math.hypot(m[0] - x, m[1] - y))} m`)
   }
 
   toast(text: string, seconds = 4) {
@@ -90,6 +104,9 @@ export class Hud {
   }
 
   minimap(x: number, y: number, yaw: number, heading: number, showGoal: boolean, cars: { x: number; y: number; heading: number }[] = []) {
+    const now = performance.now()
+    if (now - this.drawn < this.pace) return
+    this.drawn = now
     const c = this.mini.getContext('2d')!, half = 132, zoom = 0.9
     const [px, py] = this.pixel([x, y])
     c.setTransform(1, 0, 0, 1, 0, 0)

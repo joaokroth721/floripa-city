@@ -1,8 +1,8 @@
 import * as THREE from 'three'
 import net from './map/malha.json'
-import { CarsView, PeopleView } from './actors.ts'
+import { CarsView, PeopleView, Sight } from './actors.ts'
 import type { Walls } from './collision.ts'
-import { Crowd } from './crowd.ts'
+import { Crowd, type Mover } from './crowd.ts'
 import { drive, exitSpot, type Parked, parkedCars, pushFromCars } from './drive.ts'
 import type { Edge } from './network.ts'
 import { Traffic } from './traffic.ts'
@@ -17,13 +17,20 @@ export class Life {
   driving: Parked | null = null
   private walls: Walls
   private people: PeopleView
+  /** Listas fixas, para não montar outras a cada passo: todos os carros e quem o trânsito precisa respeitar. */
+  private vehicles: Mover[]
+  private me = { x: 0, y: 0 }
+  private afoot: { x: number; y: number }[]
   private cars: CarsView
+  private sight = new Sight()
 
   constructor(walls: Walls, start: Point, light: boolean) {
     this.walls = walls
     this.crowd = new Crowd(net.paths as Edge[], walls, light ? 38 : 70, ...start)
     this.traffic = new Traffic(net.roads as Edge[], light ? 16 : 26, ...start)
     this.parked = parkedCars(net.roads as Edge[], walls, start, light ? 10 : 16)
+    this.vehicles = [...this.traffic.cars, ...this.parked]
+    this.afoot = [...this.crowd.people, this.me]
     this.people = new PeopleView(this.crowd.people, !light)
     this.cars = new CarsView([...this.traffic.cars, ...this.parked], !light)
     this.group.add(this.people.group, this.cars.group)
@@ -60,17 +67,20 @@ export class Life {
   }
 
   /** Empurrão que impede quem está a pé de atravessar carros. */
-  push(x: number, y: number): Point { return pushFromCars(x, y, 0.35, [...this.traffic.cars, ...this.parked]) }
+  push(x: number, y: number): Point { return pushFromCars(x, y, 0.35, this.vehicles) }
 
   update(dt: number, x: number, y: number) {
-    const near = this.crowd.people.map((p) => ({ x: p.x, y: p.y }))
-    this.traffic.update(dt, x, y, [...near, ...(this.driving ? [] : [{ x, y }]), ...this.parked.filter((c) => c === this.driving)])
+    // Dirigindo, quem joga ocupa o lugar do próprio carro.
+    this.me.x = x
+    this.me.y = y
+    this.traffic.update(dt, x, y, this.afoot)
     this.crowd.update(dt, x, y, this.driving ? [...this.traffic.cars, this.driving] : this.traffic.cars)
   }
 
   /** Só desenha; roda uma vez por quadro. */
-  draw() {
-    this.people.update(this.crowd.people)
-    this.cars.update()
+  draw(camera: THREE.PerspectiveCamera) {
+    this.sight.aim(camera)
+    this.people.update(this.crowd.people, this.sight)
+    this.cars.update(this.sight)
   }
 }
