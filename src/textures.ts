@@ -12,17 +12,6 @@ function paint(w: number, h: number, draw: (c: CanvasRenderingContext2D) => void
   return texture
 }
 
-/** Um vão de fachada com janela; a cor da parede vem do prédio. */
-export const windowTile = () => paint(128, 128, (c) => {
-  c.fillStyle = '#fff'; c.fillRect(0, 0, 128, 128)
-  c.fillStyle = '#d9d3cc'; c.fillRect(0, 0, 128, 5)
-  c.fillStyle = '#f4f0ea'; c.fillRect(34, 22, 60, 82)
-  c.fillStyle = '#3d4f5c'; c.fillRect(40, 28, 48, 70)
-  c.fillStyle = '#7f97a3'; c.fillRect(40, 28, 48, 20)
-  c.fillStyle = '#f4f0ea'; c.fillRect(62, 28, 4, 70); c.fillRect(40, 58, 48, 4)
-  c.fillStyle = '#b9b0a6'; c.fillRect(30, 104, 68, 6)
-})
-
 /** Números pseudoaleatórios de sequência fixa, para ficar sempre igual. */
 const sequence = (seed: number) => () => (seed = (seed * 16807) % 2147483647) / 2147483647
 

@@ -25,7 +25,8 @@ test('a câmera não atravessa prédio nem chão', () => {
     assert.ok(!near, `prédio de ${near?.h} m em ${t}s, câmera a ${h.toFixed(1)} m`)
     for (let i = 0; i < far.boxes.length; i += 7) {
       const [cx, cy, w, d, angle, tall, base] = far.boxes.slice(i, i + 7)
-      if (h > base + tall + 1.5 || Math.hypot(x - cx, y - cy) > w + d) continue
+      // 2,8 m a mais pela casa de máquinas no alto dos prédios.
+      if (h > base + tall + 4.3 || Math.hypot(x - cx, y - cy) > w + d) continue
       const r = (angle * Math.PI) / 180, dx = x - cx, dy = y - cy
       const hit = Math.abs(dx * Math.cos(r) + dy * Math.sin(r)) < w / 2 + 1.5 && Math.abs(dy * Math.cos(r) - dx * Math.sin(r)) < d / 2 + 1.5
       assert.ok(!hit, `prédio distante de ${base + tall} m em ${t}s, câmera a ${h.toFixed(1)} m`)
