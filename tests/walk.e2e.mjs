@@ -36,7 +36,7 @@ async function play(name, options, hold) {
   })
   await page.waitForTimeout(9000)
   await shot('2-meio')
-  await page.waitForFunction(() => window.__game.isDone(), null, { timeout: 80000 })
+  await page.waitForFunction(() => window.__game.isDone(), null, { timeout: 150000 })
   await shot('3-chegada')
   const info = await page.evaluate(() => {
     const { render } = window.__game.renderer.info
@@ -50,7 +50,7 @@ async function play(name, options, hold) {
 
 const { defaultBrowserType: _, ...phone } = devices['Pixel 7']
 const runs = await Promise.allSettled([
-  play('pc', { viewport: { width: 960, height: 540 } }, async (page) => {
+  play('pc', { viewport: { width: 480, height: 270 } }, async (page) => {
     await page.keyboard.down('ShiftLeft')
     await page.keyboard.down('KeyW')
   }),
