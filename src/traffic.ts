@@ -23,8 +23,9 @@ export class Traffic {
 
   private place(car: Car, x: number, y: number, hidden: number) {
     let best = -Infinity
+    const legs = this.net.near(x, y, FAR)
     for (let i = 0; i < 40; i++) {
-      const leg = this.net.legs[Math.floor(this.random() * this.net.legs.length)]
+      const leg = legs[Math.floor(this.random() * legs.length)]
       if (leg.length < 12) continue
       const s = this.random() * leg.length, [px, py] = along(leg, s, leg.edge.o ?? 0), d = Math.hypot(px - x, py - y)
       const space = Math.min(30, ...this.cars.filter((c) => c !== car).map((c) => Math.hypot(c.x - px, c.y - py)))

@@ -4,18 +4,20 @@ import { type Contact, Solid } from './solid.ts'
 import type { Street } from './street.ts'
 import type { MapData, Point } from './types.ts'
 
-const STONE = 0x9d958a, WOOD = 0x8a6242, STEEL = 0xd6d8d6, DARK = 0x3b4045, BARK = 0x8d7458
+const STONE = 0x9d958a, WOOD = 0x8a6242, STEEL = 0xd6d8d6, DARK = 0x3b4045, WHITE = 0xe9ebe8, BLUE = 0x2f7fc0, BARK = 0x8d7458
 const LEAF = [0x5f8e4c, 0x6f9c50, 0x54803f]
 
 /** Folhas em arco: três segmentos que caem para fora. */
-function palm(s: Solid, x: number, y: number, id: number) {
-  const tall = 6.5 + (id % 5) * 0.55, lean = 0.5 + (id % 3) * 0.25, turn = id * 1.7
+export function palm(s: Solid, x: number, y: number, id: number, royal = false) {
+  const tall = royal ? 9.5 + (id % 4) * 0.7 : 6.5 + (id % 5) * 0.55, lean = royal ? 0.1 : 0.5 + (id % 3) * 0.25, turn = id * 1.7
   const at = (k: number): Point => [x + Math.cos(turn) * lean * k * k, y + Math.sin(turn) * lean * k * k]
-  for (let i = 0; i < 4; i++) {
-    const [a, b] = [at(i / 4), at((i + 1) / 4)]
-    s.cone((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (tall * i) / 4, (tall * (i + 1)) / 4 + 0.05, 0.2 - i * 0.02, 0.17 - i * 0.02, 6, BARK)
+  for (let i = 0; i < 8; i++) {
+    const [a, b] = [at(i / 8), at((i + 1) / 8)]
+    s.cone((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (tall * i) / 8, (tall * (i + 1)) / 8 + 0.05, (royal ? 0.28 : 0.2) - i * 0.01, (royal ? 0.275 : 0.19) - i * 0.01, 6, royal ? 0xc3bcae : BARK)
   }
   const top = at(1)
+  // Na imperial, o palmito verde fica entre o tronco e as folhas.
+  if (royal) s.cone(top[0], top[1], tall - 1.1, tall + 0.2, 0.2, 0.12, 6, 0x7fa350)
   for (let i = 0; i < 11; i++) {
     const a = turn + (i * Math.PI * 2) / 11, dx = Math.cos(a), dy = Math.sin(a), low = i % 2 ? 0.7 : 0
     const line: [number, number][] = [[0, tall], [1.2, tall + 0.7 - low * 0.6], [2.4, tall + 0.3 - low], [3.2, tall - 0.9 - low]]
@@ -47,10 +49,10 @@ export function createSeafront(map: MapData, scene: THREE.Scene, contact: Contac
       if (!wet || length < 1) return
       const dir: Point = [(b[0] - a[0]) / length, (b[1] - a[1]) / length]
       street.block(mid[0], mid[1], dir, length, 0.1, 1.16)
-      for (const h of [0.6, 1.1]) small.box(mid[0], mid[1], dir, length, 0.06, h, h + 0.06, STEEL)
+      for (const h of [0.35, 0.72, 1.1]) small.box(mid[0], mid[1], dir, length, 0.06, h, h + 0.06, STEEL)
       for (let k = 0; k <= n; k++) {
         const x = a[0] + dir[0] * (length * k) / n, y = a[1] + dir[1] * (length * k) / n
-        small.box(x, y, dir, 0.07, 0.07, 0.1, 1.16, STEEL)
+        small.box(x, y, dir, 0.16, 0.16, 0.1, 1.24, BLUE)
         if (k % 3 === 0) edge.cone(x, y, -3, 0, 0.22, 0.22, 6, 0x6f6a62)
       }
     })
@@ -59,9 +61,9 @@ export function createSeafront(map: MapData, scene: THREE.Scene, contact: Contac
   for (const [x, y, sea] of map.orla.lamps) {
     const out: Point = [Math.sin(sea), Math.cos(sea)]
     street.stand('posteOrla', x, y, out, (s) => {
-      s.cone(0, 0, 0, 0.5, 0.17, 0.12, 6, DARK)
-      s.cone(0, 0, 0.5, 8, 0.085, 0.055, 6, DARK)
-      s.box(0, 0, [1, 0], 2.6, 0.08, 7.9, 8, DARK)
+      s.cone(0, 0, 0, 0.5, 0.17, 0.12, 6, WHITE)
+      s.cone(0, 0, 0.5, 8, 0.1, 0.065, 6, WHITE)
+      s.box(0, 0, [1, 0], 2.6, 0.08, 7.9, 8, WHITE)
       for (const k of [-1, 1]) s.box(k * 1.3, 0, [1, 0], 0.62, 0.24, 7.8, 7.92, 0xf4ead0)
     })
   }

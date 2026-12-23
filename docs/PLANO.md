@@ -66,6 +66,23 @@ Fora do escopo por enquanto: multiplayer, polícia, Lagoa, praias, monetização
 - **Fase 5: pronta para avaliação.** Praça XV com a Velha Figueira, Catedral, Palácio Cruz e Sousa, trânsito e carros dirigíveis.
   - Beira-Mar Norte: cerca de 1 km de avenida, com orla, ciclovia, areia e Trapiche, ligada ao Centro pelas ruas Esteves Júnior e Othon Gama d'Eça.
   - Postes, bancos e palmeiras da orla são preenchimento. O terreno entre o Centro e a Beira-Mar é plano no jogo, embora na realidade suba cerca de 20 m.
+  - Lado leste do Centro: Avenida Hercílio Luz, Praça Getúlio Vargas, Teatro Álvaro de Carvalho, IEE e IFSC, até a Avenida Mauro Ramos. A área desenhada passou de 104 para 176 hectares.
+  - Lado oeste: Ponte Hercílio Luz, Parque da Luz, Rita Maria, orla oeste e as quadras da Rio Branco e do Colégio Catarinense. São 245 hectares desenhados no total.
+  - A ponte pode ser atravessada a pé até a cabeceira do continente. Como o chão do jogo é plano, o viaduto da ilha desce em rampa de 240 m até a rua; na realidade ele chega nivelado ao morro. O vão central e as torres não mudaram.
+  - A Rua Almirante Lamego fica interrompida para carros junto à rampa. O Elevado Carl Hoepcke é desenhado no chão.
+  - Parte dos prédios (2.264 de 4.745), as palmeiras da orla oeste e muitas árvores são preenchimento.
+  - Teatro: cor, vãos e qual ponta é a frente precisam de conferência por foto; por enquanto as duas pontas são iguais.
+- **Para completar o Centro, nesta ordem:**
+  1. Bocaiúva e Beiramar Shopping
+  2. Trompowsky e Presidente Coutinho
+  3. Tribunais e Prainha; Rodoviária e Parque Náutico; CentroSul (antes, rever `SHORE`, `sea()` e os viadutos)
+- **Marcos e pisos refeitos com as fotos de `docs/referencias-street-view`.** As fotos são só referência visual: nenhuma vira textura do jogo, e letreiros de lojas não são copiados.
+  - Mercado: torres com mirante escuro, andar de janelas sobre a boca larga com pilar, ameias, cobertura de ripas, mesas com toalha e bandeirinhas. Alfândega: óculos e portas com moldura de pedra, sete janelas com sacada, pilastras e vasos.
+  - Catedral: creme e branca, arco e relógio entre as torres, campanários de oito lados, no alto de uma escadaria em leque que se sobe a pé. Palácio: balaustrada com estátuas, esquadrias de madeira e ornamentos brancos.
+  - Pisos: paralelepípedo em volta do Mercado e da Alfândega, pedra portuguesa com ondas nos calçadões e na Praça XV, blocos na orla.
+  - Rua: tendas e ônibus azuis, táxis brancos e vermelhos, palmeiras-imperiais, postes de globo, muretas da Praça XV, Trapiche de postes azuis com o catamarã.
+  - Aproximado: medidas dos marcos, posição exata de tendas, táxis, palmeiras e postes, e o embasamento da Catedral (2,4 m; na realidade o terreno sobe). O braço oeste do transepto não está no mapa aberto.
+  - Falta usar: interior da Catedral, fiação e postes de luz das ruas residenciais, muros e jardins dos prédios da Bocaiúva, Almirante Lamego e Esteves Júnior.
 - **Visual em GLSL: pronto para avaliação.** Reboco, vidro, petit-pavé, asfalto, grama e folhas têm shader próprio (`src/surfaces.ts`).
   - Na qualidade alta do PC entram também sombras de canto, brilho e correção de cor (`src/effects.ts`). A automática desliga isso primeiro e, em aparelho fraco, volta aos materiais simples.
   - Tempo variável, sol ou chuva, nas opções. Com chuva, o chão reflete a rua; embaixo dos terminais não chove.
@@ -89,7 +106,7 @@ Fora do escopo por enquanto: multiplayer, polícia, Lagoa, praias, monetização
 | Ruas, prédios, comércios | Overture Maps, versão 2026-12-16 (inclui OpenStreetMap) | testado: 5.254 prédios e 1.727 segmentos de via no Centro |
 | Relevo | Terrain Tiles na AWS | testado: grosseiro e com valores errados na Lagoa; no Centro, tratar o trecho como quase plano |
 | Relevo detalhado | Geoportal da prefeitura | a verificar |
-| Fachadas | fotos próprias ou com licença livre | a coletar |
+| Fachadas | capturas do Street View, só como referência visual | 43 em `docs/referencias-street-view` |
 
 ## Cuidados
 

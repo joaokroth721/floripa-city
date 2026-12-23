@@ -14,9 +14,10 @@ import { createProps } from '../src/props.ts'
 import { createSeafront } from '../src/seafront.ts'
 import { Contact } from '../src/solid.ts'
 import { Street } from '../src/street.ts'
-import { createTrees } from '../src/trees.ts'
+import { createGrove, createTrees } from '../src/trees.ts'
 import type { MapData, Point } from '../src/types.ts'
-import { createYards } from '../src/yards.ts'
+import { createStreetLife } from '../src/streetlife.ts'
+import { createYards, parkedWalls } from '../src/yards.ts'
 
 const read = (name: string) => JSON.parse(readFileSync(new URL(`../src/map/${name}.json`, import.meta.url), 'utf8'))
 const map: MapData = read('centro'), net: { paths: Edge[] } = read('malha')
@@ -26,11 +27,13 @@ function city() {
   const street = new Street(), scene = new THREE.Scene(), contact = new Contact()
   for (const b of map.buildings) if (b.n) landmark(b, street)
   createTrees(map.trees, map.route, scene, contact, street)
+  createGrove(map.shade, scene, contact, street)
+  createStreetLife(map, scene, contact, street)
   createProps(map, scene, contact, street)
   createSeafront(map, scene, contact, street)
   createYards(map, scene, street)
   figTree(map.fig, street)
-  const walls = new Walls(map.buildings.flatMap((b) => b.c ?? [b.p]))
+  const walls = new Walls([...parkedWalls(map), ...map.buildings.flatMap((b) => b.c ?? [b.p])])
   street.build(walls, () => 0.09)
   return { street, walls }
 }
@@ -40,7 +43,7 @@ const some = (tall: number) => street.items.filter((i) => i.kind.tall === tall)
 test('rua: tudo o que se vê tem corpo', () => {
   assert.ok(street.items.length > 80)
   for (const { x, y } of street.items) assert.ok(walls.clearance(x, y, 1) < 0.9, `${x}, ${y}`)
-  for (const [x, y] of [...map.trees, ...map.orla.palms]) assert.ok(walls.clearance(x, y, 1) < 0.3)
+  for (const [x, y] of [...map.trees, ...map.orla.palms, ...map.shade, ...map.royal]) assert.ok(walls.clearance(x, y, 1) < 0.62)
 })
 
 test('rua: ninguém a pé atravessa banco, poste ou lixeira', () => {

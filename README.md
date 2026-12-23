@@ -16,6 +16,7 @@ Para refazer o mapa a partir dos dados abertos:
 pip install -r tools/requirements.txt
 python tools/fetch_overture.py
 python tools/build_map.py
+python tools/build_network.py
 python tools/build_opening.py
 ```
 

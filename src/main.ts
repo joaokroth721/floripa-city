@@ -2,8 +2,11 @@ import * as THREE from 'three'
 import './style.css'
 import { BigMap } from './bigmap.ts'
 import data from './map/centro.json'
+import opening from './map/abertura.json'
 import { Ambience } from './audio.ts'
 import { Walls } from './collision.ts'
+import { Deck } from './deck.ts'
+import { stairs } from './stairs.ts'
 import { Hud } from './hud.ts'
 import { Input } from './input.ts'
 import { figTree } from './landmarks.ts'
@@ -39,13 +42,14 @@ const camera = new THREE.PerspectiveCamera(62, 1, 0.3, 9000)
 
 const start = map.route[0], next = map.route[3], goal = map.route[map.route.length - 1]
 const world = createWorld(map, touch)
-const walls = new Walls([...parkedWalls(map), ...map.buildings.flatMap((b) => b.c ?? [b.p]), [ring(map.fig, 1.7)]])
-// O piso do vão do Mercado é 12 cm mais alto que o da rua.
+const deck = new Deck(opening.bridge as Point[], opening.bend as Point[])
+const walls = new Walls([...parkedWalls(map), ...map.buildings.flatMap((b) => b.c ?? [b.p]), [ring(map.fig, 1.7)], [deck.walls()]])
 const court = map.buildings.find((b) => b.n?.startsWith('Mercado'))!.p[0]
-const ground = (x: number, y: number) => within(court, x, y) ? 0.21 : 0.09
+/** Altura do chão desenhado. */
+const ground = (x: number, y: number) => 0.09 + stairs(x, y)
 const fig = figTree(map.fig, world.street)
 world.street.build(walls, ground)
-const player = new Player(start[0], start[1], walls, map.limit)
+const player = new Player(start[0], start[1], walls, map.limit, deck)
 const input = new Input(view)
 const hud = new Hud(map, goal)
 const life = new Life(walls, start, touch, parkedFleet(map))
@@ -173,6 +177,8 @@ function useCar() {
     if (!spot) return hud.toast(moving ? 'Pare o carro para descer.' : 'Não há espaço para descer aqui.', 2)
     ;[player.x, player.y] = spot
     player.body.visible = true
+  } else if (player.aloft) {
+    return
   } else if (talk()) {
     return
   } else if (life.enter(player.x, player.y)) {
@@ -193,7 +199,8 @@ function restart() {
   ;[player.x, player.y] = start
   input.yaw = player.heading = Math.atan2(next[0] - start[0], next[1] - start[1])
   input.pitch = 0.2
-  player.height = 0
+  player.height = player.floor = 0
+  player.aloft = false
   player.update(1, { x: 0, y: 0, run: false, jump: false }, input.yaw) // perde o embalo e o pulo
   arrived = false
   elapsed = 0
@@ -310,10 +317,10 @@ const WET_LOW = new THREE.Color(0x74808c), WET_HIGH = new THREE.Color(0x46525f)
 
 /** Câmera do jogo, atrás de quem joga. */
 function gameView(dt: number): { eye: Vec3; look: Vec3 } {
-  const eye = (life.driving ? 1.9 : 1.55) + player.height
+  const eye = (life.driving ? 1.9 : 1.55) + player.height + player.floor
   const flat = Math.cos(input.pitch), sin = Math.sin(input.yaw), cos = Math.cos(input.yaw)
   const full = life.driving ? 7.6 : 5.2
-  const free = walls.sight(player.x, player.y, player.x - sin * (full * flat + 0.5), player.y - cos * (full * flat + 0.5))
+  const free = player.aloft ? 1 : walls.sight(player.x, player.y, player.x - sin * (full * flat + 0.5), player.y - cos * (full * flat + 0.5))
   const room = Math.max(0.9, free * (full + 0.5) - 0.5)
   // Aproxima na hora para não atravessar parede; afasta devagar.
   distance = room < distance ? room : distance + (room - distance) * Math.min(1, dt * 4)
@@ -343,7 +350,8 @@ function placeCamera(dt: number) {
   }
   const falling = stage === 'playing' ? weather.rain : 0
   world.update(player.x, player.y, camera.position, clock, mood, falling)
-  const covered = map.canopies.some(({ p }) => within(p[0], camera.position.x, -camera.position.z))
+  // Coberturas dos terminais e o pano do vão do Mercado.
+  const covered = camera.position.y < 9 && [court, ...map.canopies.map(({ p }) => p[0])].some((roof) => within(roof, camera.position.x, -camera.position.z))
   open += ((covered ? 0 : 1) - open) * Math.min(1, dt * 4)
   rain.set(falling * open)
   ambience.rain(falling * (0.5 + 0.5 * open))
@@ -373,7 +381,7 @@ function tick(dt: number) {
     const before = [car.x, car.y]
     ambience.knock(world.street.strike(car, dt))
     life.drive(dt, intent.y, intent.x)
-    outside = !within(map.limit, car.x, car.y)
+    outside = !within(map.limit, car.x, car.y) || deck.blocks(car.x, car.y) || stairs(car.x, car.y) > 0
     if (outside) {
       ;[car.x, car.y] = before
       car.speed *= -0.2
@@ -383,19 +391,19 @@ function tick(dt: number) {
     if (Math.abs(car.speed) > 1 && performance.now() / 1000 - input.lastLook > 1) input.yaw += Math.sin(car.heading - input.yaw) * dt * 2.6
   } else {
     outside = player.update(dt, intent, input.yaw)
-    const [px, py] = life.push(player.x, player.y)
+    const [px, py] = player.aloft ? [0, 0] : life.push(player.x, player.y)
     if (px || py) [player.x, player.y] = walls.move(player.x, player.y, px, py, 0.35, player.height)
-    if (player.grounded && world.street.bump(player.x, player.y, player.heading, player.speed)) ambience.knock(4)
+    if (player.grounded && !player.aloft && world.street.bump(player.x, player.y, player.heading, player.speed)) ambience.knock(4)
   }
-  if (outside) hud.toast('Por enquanto o mapa vai até aqui.', 2)
-  life.update(dt, player.x, player.y)
-  ambience.knock(world.street.update(dt, car ? null : [player.x, player.y], life.vehicles))
+  if (outside) hud.toast(car && deck.blocks(car.x + Math.sin(car.heading) * 2, car.y + Math.cos(car.heading) * 2) ? 'A ponte é só para quem está a pé.' : 'Por enquanto o mapa vai até aqui.', 2)
+  life.update(dt, player.x, player.y, player.aloft)
+  ambience.knock(world.street.update(dt, car || player.aloft ? null : [player.x, player.y], life.vehicles))
   if (stage === 'playing') {
     weather.update(dt)
     finish()
     if (crates.step(dt, player.x, player.y, car ? 1.1 : 0.3)) hud.toast('Ih, as laranjas!', 3)
   }
-  hud.action(stage !== 'playing' ? '' : !byId('talk').hidden ? '' : car ? 'Descer' : mission.near(player.x, player.y) ? 'Conversar' : life.nearby(player.x, player.y) ? 'Entrar no carro' : '', car ? car.speed : null)
+  hud.action(stage !== 'playing' || player.aloft ? '' : !byId('talk').hidden ? '' : car ? 'Descer' : mission.near(player.x, player.y) ? 'Conversar' : life.nearby(player.x, player.y) ? 'Entrar no carro' : '', car ? car.speed : null)
   ambience.engine(car ? Math.abs(car.speed) : null)
   // Na abertura a câmera está longe: o movimento do Mercado só aparece na chegada.
   const away = stage === 'playing' ? 0 : Math.max(0, DURATION - flight) * 12
@@ -424,7 +432,7 @@ function show(dt: number) {
   hud.countdown(mission.running ? `Gelo: ${asTime(mission.left)}` : '', mission.left < 45)
   if ((streetTimer -= dt) <= 0) {
     streetTimer = 0.4
-    hud.street(player.x, player.y)
+    hud.street(player.x, player.y, player.aloft ? 'Ponte Hercílio Luz' : '')
   }
   hud.pin(player.x, player.y)
   hud.minimap(player.x, player.y, input.yaw, player.heading, true, life.parked)
@@ -479,4 +487,4 @@ document.addEventListener('visibilitychange', () => {
 })
 
 // Usado pelos testes automáticos.
-Object.assign(window, { __game: { street: world.street, weather, effects, surfaces, crates, mission, governor, tick, show, draw, life, ambience, player, input, walls, map, renderer, camera, scene: world.scene, hud, bigmap, menu, suns, isDone: () => arrived, stage: () => stage, flight: () => flight } })
+Object.assign(window, { __game: { deck, street: world.street, weather, effects, surfaces, crates, mission, governor, tick, show, draw, life, ambience, player, input, walls, map, renderer, camera, scene: world.scene, hud, bigmap, menu, suns, isDone: () => arrived, stage: () => stage, flight: () => flight } })

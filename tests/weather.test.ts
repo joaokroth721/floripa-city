@@ -36,7 +36,7 @@ test('laranjas: caem só com um esbarrão, ficam no Mercado e param', () => {
   const map: MapData = JSON.parse(readFileSync(new URL('../src/map/centro.json', import.meta.url), 'utf8'))
   const walls = new Walls(map.buildings.flatMap((b) => b.c ?? [b.p])), at = CRATES
   assert.ok(walls.clearance(...at, 2) >= 1, 'o caixote fica longe das paredes')
-  const crates = new Crates(at, 0.55, walls, () => 0.21), { oranges } = crates
+  const crates = new Crates(at, 0.55, walls, () => 0.09), { oranges } = crates
   assert.equal(crates.step(1 / 60, at[0] - 3, at[1], 0.3), false)
   assert.equal(oranges.count, 0)
   assert.equal(crates.step(1 / 60, at[0] - 0.6, at[1], 0.3), true)
@@ -49,7 +49,7 @@ test('laranjas: caem só com um esbarrão, ficam no Mercado e param', () => {
   }
   const p: Float32Array = Reflect.get(oranges, 'p')
   for (let i = 0; i < oranges.count; i++) {
-    assert.ok(p[i * 3 + 1] > 0.24 && p[i * 3 + 1] < 1, 'nem no ar, nem debaixo do chão')
+    assert.ok(p[i * 3 + 1] > 0.12 && p[i * 3 + 1] < 1, 'nem no ar, nem debaixo do chão')
     assert.ok(Math.hypot(p[i * 3] - at[0], p[i * 3 + 2] - at[1]) < 40)
   }
   assert.ok(Reflect.get(oranges, 'still') > 1, 'todas pararam')

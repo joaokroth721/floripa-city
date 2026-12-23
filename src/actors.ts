@@ -178,7 +178,7 @@ export class PeopleView {
 }
 
 /** Um veículo na rua ou parado no pátio. leg: só quem está no trânsito tem. */
-export type Drawn = Pick<Mover, 'x' | 'y' | 'heading' | 'speed' | 'length'> & { look: number; bus?: boolean; leg?: unknown }
+export type Drawn = Pick<Mover, 'x' | 'y' | 'heading' | 'speed' | 'length'> & { look: number; bus?: boolean; taxi?: boolean; leg?: unknown }
 
 /** Lataria e vidro refletem um céu de fim de tarde; as rodas giram e as da frente esterçam. */
 function bodywork() {

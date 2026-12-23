@@ -5,8 +5,9 @@ type Segment = [number, number, number, number]
 export interface Thing { ring: Point[]; top: number; on: boolean }
 /** seen: última consulta que já contou esta parede, que pode estar em várias células. */
 interface Wall { s: Segment; seen: number; thing?: Thing }
-/** Folga para subir em cima de alguma coisa. */
-const LIP = 0.06
+/** Folga para subir em cima de alguma coisa: muretas de até 30 cm se sobem andando, como um degrau. */
+const LIP = 0.06, STEP = 0.31
+const over = (height: number, top: number) => height >= top - (top <= STEP ? STEP : LIP)
 const CELL = 8
 const key = (i: number, j: number) => (i + 32768) * 65536 + j + 32768
 
@@ -71,7 +72,7 @@ export class Walls {
   support(x: number, y: number, height: number): number {
     let best = 0
     for (const { thing } of this.near(x, y, 1))
-      if (thing && thing.top > best && thing.top <= height + LIP && within(thing.ring, x, y)) best = thing.top
+      if (thing && thing.top > best && over(height, thing.top) && within(thing.ring, x, y)) best = thing.top
     return best
   }
 
@@ -86,7 +87,7 @@ export class Walls {
       for (let pass = 0; pass < 4 && !free; pass++) {
         free = true
         for (const { s, thing } of this.near(x, y, r)) {
-          if (thing && height >= thing.top - LIP) continue
+          if (thing && over(height, thing.top)) continue
           const [cx, cy] = closest(s, x, y)
           let d = Math.hypot(x - cx, y - cy)
           if (d >= r - 1e-6) continue
@@ -108,7 +109,7 @@ export class Walls {
   clearance(x: number, y: number, max: number, height = 0): number {
     let best = max
     for (const { s, thing } of this.near(x, y, max)) {
-      if (thing && height >= thing.top - LIP) continue
+      if (thing && over(height, thing.top)) continue
       const [cx, cy] = closest(s, x, y)
       best = Math.min(best, Math.hypot(x - cx, y - cy))
     }

@@ -24,19 +24,31 @@ function tuft(r: number, x: number, y: number, z: number): THREE.BufferGeometry 
   return g
 }
 
-export function createTrees(points: Point[], route: Point[], scene: THREE.Scene, contact: Contact, street: Street) {
-  for (const [x, y] of points) street.post(x, y, 0.27)
+/** Tronco com três galhos abertos até a copa. */
+function trunk(): THREE.BufferGeometry {
   const wood = new Solid(), bark = 0x7a6350
   wood.cone(0, 0, 0, 0.35, 0.34, 0.2, 7, bark)
   wood.cone(0, 0, 0.35, 2.6, 0.2, 0.13, 7, bark)
-  // Três galhos abertos até a copa.
   for (const [dx, dy] of [[0.9, -0.3], [-0.8, 0.5], [0.1, 0.8]]) for (const s of [0, 1]) {
     const w = 0.09, side: Point = s ? [-w, w] : [w, w]
     wood.face([[-side[0], -side[1], 2.3], [side[0], side[1], 2.3], [dx + side[0] / 2, dy + side[1] / 2, 3.9], [dx - side[0] / 2, dy - side[1] / 2, 3.9]], bark)
   }
-  const trunks = wood.geometry(), bare = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide })
-  const leaves = new THREE.MeshLambertMaterial({ vertexColors: true, name: 'folhas' })
-  const full = mergeGeometries([tuft(1.75, 0, 4.9, 0), tuft(1.35, 1.35, 4.1, 0.5), tuft(1.3, -1.1, 4.2, -0.8)])
+  return wood.geometry()
+}
+const crown = () => mergeGeometries([tuft(1.75, 0, 4.9, 0), tuft(1.35, 1.35, 4.1, 0.5), tuft(1.3, -1.1, 4.2, -0.8)])
+const barkMaterial = () => new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide })
+const leafMaterial = () => new THREE.MeshLambertMaterial({ vertexColors: true, name: 'folhas' })
+
+/** Bosque da Praça XV: copas altas e escuras que se tocam, com passagem livre por baixo. */
+export function createGrove(points: Point[], scene: THREE.Scene, contact: Contact, street: Street) {
+  for (const [x, y] of points) street.post(x, y, 0.6)
+  if (points.length) plant(points, trunk(), barkMaterial(), crown(), leafMaterial(), true, scene, contact, 2.3, [0x4f7d3e, 0x456f38, 0x5a8843, 0x3f6635])
+}
+
+export function createTrees(points: Point[], route: Point[], scene: THREE.Scene, contact: Contact, street: Street) {
+  for (const [x, y] of points) street.post(x, y, 0.27)
+  const trunks = trunk(), bare = barkMaterial()
+  const leaves = leafMaterial(), full = crown()
   const simple = tuft(2.3, 0, 4.7, 0)
   // Longe da rua a copa é um tufo só e não projeta sombra.
   const close = (p: Point) => route.some((r) => Math.hypot(p[0] - r[0], p[1] - r[1]) < 75)
@@ -50,15 +62,15 @@ export function createTrees(points: Point[], route: Point[], scene: THREE.Scene,
   for (const group of far.values()) plant(group, trunks, bare, simple, leaves, false, scene, contact)
 }
 
-function plant(points: Point[], wood: THREE.BufferGeometry, bare: THREE.Material, tufts: THREE.BufferGeometry, leaves: THREE.Material, near: boolean, scene: THREE.Scene, contact: Contact) {
+function plant(points: Point[], wood: THREE.BufferGeometry, bare: THREE.Material, tufts: THREE.BufferGeometry, leaves: THREE.Material, near: boolean, scene: THREE.Scene, contact: Contact, scale = 1, greens = [0x7faa50, 0x6b9a4c, 0x94ad55, 0x5f8e4c]) {
   const trunk = new THREE.InstancedMesh(wood, bare, points.length), crown = new THREE.InstancedMesh(tufts, leaves, points.length)
   const m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), c = new THREE.Color()
   points.forEach((p, i) => {
-    const id = hash(p), size = 0.85 + (id % 50) / 110
+    const id = hash(p), size = (0.85 + (id % 50) / 110) * scale
     m.compose(new THREE.Vector3(p[0], 0, -p[1]), q.setFromAxisAngle(up, id), new THREE.Vector3(size, size * (0.92 + (id % 7) / 30), size))
     trunk.setMatrixAt(i, m)
     crown.setMatrixAt(i, m)
-    crown.setColorAt(i, c.set([0x7faa50, 0x6b9a4c, 0x94ad55, 0x5f8e4c][id % 4]))
+    crown.setColorAt(i, c.set(greens[id % 4]))
     contact.spot(p[0], p[1], 1.1, 0.5)
   })
   trunk.castShadow = crown.castShadow = near

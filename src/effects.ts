@@ -95,10 +95,9 @@ export class Effects {
     eye.position.set(camera.position.x, 2 * y - camera.position.y, camera.position.z)
     eye.up.set(up.x, -up.y, up.z)
     eye.lookAt(eye.position.x + look.x, eye.position.y - look.y, eye.position.z + look.z)
-    eye.near = camera.near
-    eye.far = camera.far
-    eye.projectionMatrix.copy(camera.projectionMatrix)
-    eye.projectionMatrixInverse.copy(camera.projectionMatrixInverse)
+    // Longe, a poça só mostra céu: a cidade distante não precisa ser desenhada duas vezes.
+    Object.assign(eye, { fov: camera.fov, aspect: camera.aspect, view: camera.view, near: camera.near, far: Math.min(camera.far, 110) })
+    eye.updateProjectionMatrix()
     eye.updateMatrixWorld()
     shared.uMirrorAt.value.set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1).multiply(eye.projectionMatrix).multiply(eye.matrixWorldInverse)
     for (const o of hidden) o.visible = false

@@ -10,8 +10,8 @@ const BAY = 3.2
 const CELL = 240
 /** Relevo de fachada só perto da rua jogável; o resto da cidade fica na textura. */
 const NEAR = 55, STREET = 16
-const LOW = [0xf0cf8c, 0xe7a97c, 0xd4806a, 0xf2e8d3, 0x9fc4b2, 0xa9c3d8, 0xe9bdb4, 0xf6edd8, 0xd8b27a, 0xc7d3a4]
-const TALL = [0xe8e2d8, 0xd6d0c6, 0xcdbfa9, 0xdcd9d6, 0xbfc7cb, 0xe5d5bd]
+const LOW = [0xf0d79c, 0xe6b78e, 0xf4f1e8, 0xf2e8d3, 0xa8c6bb, 0xa9bfe0, 0xe3b3aa, 0xf6edd8, 0xe9cf8a, 0xd8d6cf, 0xc98573, 0xf1ede2]
+const TALL = [0xf0ede6, 0xe4ddd0, 0xd3c6b0, 0xe6e4e1, 0xc6cdd1, 0xeadcc6, 0xf3f1ec]
 const TRIM = 0xf5ecdb
 const AWNING = [[0xb8402f, 0xf3ead8], [0x2f6d5b, 0xf3ead8], [0x2b5d86, 0xf3ead8], [0xd99a2b, 0xf3ead8]]
 /** Palavras genéricas: nenhuma loja real. */
@@ -204,11 +204,18 @@ export function createBuildings(list: Building[], route: Point[], scene: THREE.S
   const walls = new Walls(), solid = new Solid(), extras = new Solid(), fine = new Solid(), tiles = new Solid(), signs = new Solid()
   const flats: THREE.BufferGeometry[] = []
   const boxes = list.map((b) => new THREE.Box2().setFromPoints(b.p[0].map((p) => new THREE.Vector2(...p))))
-  const neighbors = boxes.map((box, self) => {
-    const wide = box.clone().expandByScalar(0.6), found: number[] = []
-    for (let i = 0; i < boxes.length; i++) if (i !== self && boxes[i].intersectsBox(wide)) found.push(i)
-    return found
-  })
+  // Da esquerda para a direita, só se compara com quem ainda alcança o começo do prédio.
+  const neighbors: number[][] = boxes.map(() => [])
+  let open: number[] = []
+  for (const i of boxes.map((_, k) => k).sort((a, b) => boxes[a].min.x - boxes[b].min.x)) {
+    const wide = boxes[i].clone().expandByScalar(0.6)
+    open = open.filter((k) => boxes[k].max.x >= wide.min.x)
+    for (const k of open) if (boxes[k].intersectsBox(wide)) {
+      neighbors[i].push(k)
+      neighbors[k].push(i)
+    }
+    open.push(i)
+  }
   /** Altura até onde a aresta está encostada em outro prédio, sem portas nem janelas. */
   const covered = (a: Point, b: Point, self: number) => [0.2, 0.5, 0.8].map((t) => {
     const p = lerp(a, b, t), n = outward(a, b)
@@ -227,7 +234,9 @@ export function createBuildings(list: Building[], route: Point[], scene: THREE.S
     const style = floors > 4 ? pick(MODERN) : floors === 4 ? (id % 2 ? DECO : pick(ECLECTIC))
       : id % 5 < 2 ? pick(COLONIAL) : id % 5 < 4 ? pick(ECLECTIC) : DECO
     const color = pick(floors <= 4 ? LOW : TALL)
-    const ground = pick(style.ground), shift = id % style.period
+    // Escolas e hospitais: portas e janelas no lugar das lojas.
+    const window = style.upper.find((w) => w !== 'sacada')!
+    const ground: [Bay, Bay] = b.s ? ['portaReta', window] : pick(style.ground), shift = id % style.period
     const ring = corners(b.p[0]), quad = ring.length === 4
     const away = Math.min(...ring.map((p, i) => Math.min(toRoute(p), toRoute(lerp(p, ring[(i + 1) % ring.length], 0.5)))))
     const near = away < NEAR

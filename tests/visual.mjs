@@ -16,6 +16,32 @@ const views = {
   volta: [-199, 291.5, 301, 0.1],
   portao: [-229, 272, 301, 0.08],
   alto: [-240, 316, 301, 0.75],
+  teatro: [186, 527, 208, 0.02],
+  praca: [128, 512, 105, 0.02],
+  getulio: [352, 725, 340, 0.1],
+  hercilio: [400, 385, 62, 0.1],
+  iee: [250, 130, 110, 0.1],
+  mauroramos: [660, 600, 5, 0.1],
+  ifsc: [690, 690, 70, 0.1],
+  // Mesmos pontos das fotos em docs/referencias-street-view.
+  largo_norte: [-222, 268, 20, 0.02],
+  largo_leste: [-222, 268, 100, 0.02],
+  largo_oeste: [-215, 268, 285, 0.02],
+  vao_mercado: [-294, 311, 121, 0.02],
+  catedral: [50, 341, 15, -0.12],
+  escadaria: [45, 352, 25, -0.1],
+  palacio: [22, 318, 305, -0.12],
+  praca_xv: [30, 270, 200, 0.02],
+  felipe: [-150, 402, 300, 0.02],
+  trapiche: [-698.5, 1462, 345, 0.1],
+  ciclovia: [-400, 1436, 65, 0.05],
+  paulofontes: [-215, 222, 115, 0.05],
+  cabeceira: [-1140, 778, 255, 0.12],
+  ponte: [-1255, 790, 250, 0.05],
+  vao: [-1330, 733, 258, 0.1],
+  mirante: [-1290, 1000, 215, 0.05],
+  parque: [-1060, 800, 330, 0.1],
+  avenida: [-1225, 850, 195, 0.05],
 }
 const dir = 'test-output/visual'
 mkdirSync(dir, { recursive: true })
@@ -33,6 +59,8 @@ for (const [view, pose] of Object.entries(views)) {
   const frame = await page.evaluate(([x, y, deg, pitch]) => {
     const { player, input, renderer } = window.__game
     Object.assign(player, { x, y, heading: (deg * Math.PI) / 180 })
+    // A vista do vão é de cima da ponte.
+    player.aloft = x === -1330
     Object.assign(input, { yaw: (deg * Math.PI) / 180, pitch })
     return renderer.info.render.frame
   }, pose)

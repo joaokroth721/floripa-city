@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import { Walls } from '../src/collision.ts'
+import { BOTTOM, RISE, stairs, STEP } from '../src/stairs.ts'
 import type { MapData, Point, Rings } from '../src/types.ts'
 
 const square: Point[] = [[0, 0], [10, 0], [10, 10], [0, 10]]
@@ -33,8 +34,9 @@ const inside = (ring: Point[], x: number, y: number) => {
   return hit
 }
 
-test('a rota do Mercado à Alfândega está livre', () => {
+test('a rota do Mercado à Alfândega está livre, também de tendas e táxis', () => {
   const walls = new Walls(solids)
+  for (const p of map.route) for (const t of [...map.tents, ...map.taxis]) assert.ok(Math.hypot(p[0] - t[0], p[1] - t[1]) > 3.8, `obstáculo em ${t}`)
   for (const [x, y] of map.route) assert.ok(walls.clearance(x, y, 1) > 0.6, `${x}, ${y}`)
 })
 
@@ -56,11 +58,42 @@ test('caminhada aleatória nunca entra em prédio', () => {
   }
 })
 
+test('do Mercado chega-se a pé ao teatro, à Praça Getúlio Vargas, ao IEE e à Mauro Ramos', () => {
+  const walls = new Walls(solids), start = map.route[0].map(Math.round)
+  const seen = new Set([start.join()]), queue = [start]
+  for (let k = 0; k < queue.length; k++) {
+    const [x, y] = queue[k]
+    for (const [i, j] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const to = [x + i, y + j]
+      if (seen.has(to.join()) || !inside(map.limit, to[0], to[1]) || walls.clearance(to[0], to[1], 0.5) < 0.4) continue
+      seen.add(to.join())
+      queue.push(to)
+    }
+  }
+  const spots = { teatro: [142, 455], praça: [345, 740], hercílio: [505, 640], iee: [262, 105], ifsc: [690, 690], 'mauro ramos': [650, 500],
+    'cabeceira da ponte': [-1143, 773], 'parque da luz': [-1060, 800], mirante: [-1290, 1000], 'rita maria': [-969, 596] }
+  for (const [name, at] of Object.entries(spots)) assert.ok(seen.has(at.join()), name)
+})
+
 test('dá para atravessar o vão central do Mercado', () => {
   const walls = new Walls(solids)
   const [a, b, c, d] = map.buildings.find((v) => v.n?.startsWith('Mercado'))!.p[0]
   const middle = (p: Point, q: Point): Point => [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2]
   const ends = Math.hypot(a[0] - b[0], a[1] - b[1]) < Math.hypot(b[0] - c[0], b[1] - c[1]) ? [middle(a, b), middle(c, d)] : [middle(b, c), middle(d, a)]
+  // Um pilar divide cada boca: passa-se por um dos lados.
+  const long = Math.hypot(ends[1][0] - ends[0][0], ends[1][1] - ends[0][1]), dx = (ends[1][0] - ends[0][0]) / long, dy = (ends[1][1] - ends[0][1]) / long
+  for (const p of ends) { p[0] -= dy * 3; p[1] += dx * 3 }
   const [x, y] = walls.move(...ends[0], ends[1][0] - ends[0][0], ends[1][1] - ends[0][1], 0.35)
   assert.ok(Math.hypot(x - ends[1][0], y - ends[1][1]) < 0.5, `parou em ${x}, ${y}`)
+})
+
+test('a escadaria da Catedral sobe em degraus baixos até a porta', () => {
+  let last = 0
+  for (let d = BOTTOM + 1; d > 0.4; d -= 0.05) {
+    const h = stairs(57.8 - 0.41 * d, 372.5 - 0.912 * d)
+    assert.ok(h >= last - 1e-9 && h - last <= STEP + 1e-9, `${last} para ${h} a ${d} m`)
+    last = h
+  }
+  assert.ok(Math.abs(last - RISE) < 1e-9)
+  assert.equal(stairs(57.8 + 0.41 * 3, 372.5 + 0.912 * 3), 0)
 })

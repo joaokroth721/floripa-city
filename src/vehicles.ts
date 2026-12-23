@@ -454,10 +454,11 @@ const TAXI = 4, BUS = 5, STREET = [0, 2, 1, 0, 3, 0, 2, 1, 0, TAXI, 2]
 // Nas ruas de Santa Catarina quase tudo é branco, prata, cinza ou preto; as cores vivas são exceção.
 const PAINTS = [0xf0f1ef, 0xb4b9be, 0x3c4045, 0xf0f1ef, 0x9b1c1f, 0x14161a, 0x83898f, 0xe9eae8, 0x1f4b80, 0xb4b9be, 0x5b6066, 0xeceae2, 0x6d1a20].map((c) => new THREE.Color(c))
 
-type Any = { look: number; bus?: boolean; leg?: unknown }
-/** Modelo de um veículo, sempre o mesmo para o mesmo look. Táxi só roda no trânsito: parado, vira sedã. */
+type Any = { look: number; bus?: boolean; taxi?: boolean; leg?: unknown }
+/** Modelo de um veículo, sempre o mesmo para o mesmo look. Fora do trânsito e do ponto, táxi vira sedã. */
 export function modelOf(v: Any): number {
   if (v.bus) return BUS + Number((v.look >> 3) % 4 === 3)
+  if (v.taxi) return TAXI
   const id = STREET[v.look % STREET.length]
   return id === TAXI && !v.leg ? 1 : id
 }

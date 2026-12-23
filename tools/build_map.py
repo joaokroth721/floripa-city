@@ -24,21 +24,62 @@ FLOOR = 3.2
 STREET = "Rua Conselheiro Mafra"
 MARKET, CUSTOMS = "Mercado Público Aldírio Simões", "Casa da Alfândega"
 CATHEDRAL, PALACE, FIG = "Catedral Metropolitana", "Palácio Cruz e Sousa", "Velha Figueira"
-LANDMARKS = (MARKET, CUSTOMS, CATHEDRAL, PALACE)
+THEATRE = "Teatro Álvaro de Carvalho"
+LANDMARKS = (MARKET, CUSTOMS, CATHEDRAL, PALACE, THEATRE)
+CORE = Point(-225, 280).buffer(420)
+# Lado leste do Centro, até um pouco depois da Avenida Mauro Ramos, onde começa o morro.
+EAST = {
+    "Hercílio Luz norte, Praça Getúlio Vargas e IFSC": [
+        (409, 870), (324, 870), (35, 915), (-70, 918), (-70, 640), (150, 280), (395, 392), (467, 435), (604.7, 257.2),
+        (690, 490), (700, 560), (860, 570), (870, 800), (722, 815), (724.7, 876.3)],
+    "Hercílio Luz sul e Instituto Estadual de Educação": [
+        (467, 435), (395, 392), (150, 280), (75, -5), (79, -9.2), (160, -70), (270, -130), (377, -48), (470.7, -51.9),
+        (580, 190), (604.7, 257.2)],
+}
+# Lado oeste: da Ponte Hercílio Luz e do Parque da Luz à Avenida Paulo Fontes, e as quadras do Colégio Catarinense.
+WEST = Polygon([
+    (-515, 565), (-420, 600), (-420, 1300), (-640, 1240), (-840, 1300), (-860, 1374.8), (-1019, 1305), (-1064, 1296),
+    (-1164, 1257), (-1219, 1228), (-1272, 1183), (-1321, 1107), (-1347, 1032), (-1350, 940), (-1418, 950), (-1422, 843),
+    (-1395, 841), (-1386, 830), (-1414, 780), (-1421, 743), (-1416, 697), (-1344, 625), (-1330, 616), (-1300, 619),
+    (-1262, 593), (-1229, 533), (-1214.3, 520), (-1110, 520), (-1026, 480), (-913, 498), (-845, 456), (-625, 385)])
 # O que é desenhado em detalhe: o Centro, a faixa da Beira-Mar Norte e as quadras que ligam os dois.
 AREA = unary_union([
-    Point(-225, 280).buffer(420),
+    CORE, WEST, *[Polygon(p) for p in EAST.values()],
     Polygon([(-440, 600), (-60, 600), (-60, 1000), (-40, 1500), (-440, 1400)]),
     Polygon([(-860, 1150), (-640, 1230), (-420, 1290), (-120, 1380), (220, 1540), (220, 1840), (-60, 1840), (-250, 1690), (-560, 1580), (-660, 1590), (-780, 1590), (-860, 1450)]),
 ])
 # Do lado do mar da Avenida Beira-Mar Norte só há orla: nada de prédio inventado.
-SEASIDE = Polygon([(-1250, 1150), (-850, 1262), (-700, 1312), (-500, 1375), (-300, 1440), (-130, 1505), (0, 1562), (200, 1645), (400, 1730), (400, 2300), (-1250, 2300)])
+SEASIDE = Polygon([(-1250, 1150), (-850, 1262), (-700, 1312), (-500, 1375), (-300, 1440), (-130, 1505), (0, 1562), (200, 1645), (400, 1730), (400, 2300), (-1250, 2300)]).union(Polygon([
+    (-803, 1322), (-1104, 1219), (-1178, 1187), (-1215, 1160), (-1251, 1119), (-1268, 1094), (-1292, 1035), (-1300, 963), (-1293, 922),
+    (-1217, 652), (-1200, 612), (-1150, 545), (-1500, 400), (-1500, 1500), (-803, 1500)]))
+# Ponte Hercílio Luz: só a rampa encosta no chão; embaixo dela não se constrói nada.
+BRIDGE = LineString([(-1964.5, 598.5), (-1167.2, 767.9)])
+RAMP = LineString([BRIDGE.interpolate(BRIDGE.length - 20), BRIDGE.interpolate(BRIDGE.length)]).buffer(4.8, cap_style="flat")
 CANOPIES = ("TICEN - Plataforma", "Terminal Urbano Cidade")  # coberturas abertas, não prédios
 PIER = "Trapiche da Beira Mar"
+SQUARE, LARGO = "Praça XV de Novembro", "Largo São João Paulo II"
+# Transepto: x ao longo da fachada, y para os fundos, a partir do meio da frente. O dado aberto
+# só traz o braço leste; o oeste existe (visto de cima) e é tratado como simétrico.
+CATHEDRAL_FRONT, TRANSEPT = ((47.1, 377.3), (68.5, 367.7)), (16.9, 14.1, 27.3)
+# Desenho do piso do largo, aproximado: dois círculos ligados por faixas.
+ROSETTES, BANDS = [(57, 357), (97, 340)], [(28, 373.5), (57, 357), (97, 340), (120, 330)]
 WIDTHS = {"trunk": 14, "primary": 13, "secondary": 9, "tertiary": 8, "residential": 7,
           "living_street": 7, "pedestrian": 9, "service": 4.5, "unclassified": 7}
 # Alturas provisórias, a conferir por foto na fase 3.
-MANUAL_HEIGHTS = {MARKET: 8.0, CUSTOMS: 9.5, CATHEDRAL: 12.0, PALACE: 10.5}
+MANUAL_HEIGHTS = {MARKET: 8.0, CUSTOMS: 9.5, CATHEDRAL: 12.0, PALACE: 10.5, THEATRE: 11.0}
+# Nomes que aparecem no mapa, além dos marcos: os dos dados e como todo mundo chama.
+PLACES = {
+    "Parque da Luz": "Parque da Luz", "Praça da França": "Praça da França", "Praça Hercílio Luz": "Praça Hercílio Luz",
+    "Armazém Rita Maria": "Armazém Rita Maria", "Museu de Armas Major Lara Ribas": "Museu de Armas",
+    "Receita Federal": "Receita Federal", "Colégio Catarinense": "Colégio Catarinense", "Igreja de Santo Antônio": "Igreja de Santo Antônio",
+    "Lira Tênis Clube": "Lira Tênis Clube",
+    "Praça Getúlio Vargas": "Praça Getúlio Vargas", "Praça Olívio Amorim": "Praça Olívio Amorim",
+    "Instituto Estadual de Educação": "Instituto Estadual de Educação", "Instituto Federal de Santa Catarina": "IFSC",
+    "Capela do Divino Espírito Santo": "Capela do Divino", "Tribunal de Contas": "Tribunal de Contas",
+    "Quartel do Comando Geral da Polícia Militar": "Quartel da PM", "Clube Doze": "Clube Doze",
+    "Instituto Histórico e Geográfico": "Instituto Histórico", "Antiga Rodoviária de Florianópolis": "Antiga Rodoviária",
+    "Igreja Nossa Senhora do Rosário": "Igreja do Rosário",
+}
 
 
 def project(geometry):
@@ -72,6 +113,12 @@ def sea():
                         if p["class"] == "ocean" and g.geom_type.endswith("Polygon")])
 
 
+def wild():
+    """Mato e capim dentro da cidade; as matas grandes do morro ficam de fora."""
+    return [shapely.make_valid(g) for _, p, g in load("land") if p["class"] in ("wood", "scrub", "grassland")
+            and g.geom_type.endswith("Polygon") and g.area < 60000]
+
+
 def ring(coords):
     return [[round(x, 2), round(y, 2)] for x, y, *_ in list(coords)[:-1]]
 
@@ -81,7 +128,7 @@ def encode(polygon):
 
 
 def market_walls(outline):
-    """O Mercado sem o vão central (16,8 m) e sem os portões das pontas (8,4 m)."""
+    """O Mercado sem o vão central (16,8 m) e sem as bocas das pontas (14,4 m, com um pilar no meio)."""
     a, b, c, d = [np.array(p) for p in shapely.oriented_envelope(outline).exterior.coords[:4]]
     if np.linalg.norm(b - a) < np.linalg.norm(c - b):
         a, b, c = b, c, d
@@ -89,15 +136,55 @@ def market_walls(outline):
     length = np.linalg.norm(along)
     axis = lambda reach: LineString([middle - along / length * reach, middle + along / length * reach])
     court = axis(length / 2 - 9.5).buffer(8.4, cap_style="flat")
-    gates = axis(length / 2 + 2).buffer(4.2, cap_style="flat")
-    return [encode(p) for p in polygons(Polygon(outline.exterior).difference(court.union(gates)))]
+    gates = axis(length / 2 + 2).buffer(7.2, cap_style="flat")
+    # Pilar rente à fachada, no meio de cada boca.
+    pillars = axis(length / 2).buffer(0.45, cap_style="flat").difference(axis(length / 2 - 0.9).buffer(1, cap_style="flat"))
+    return [encode(p) for p in polygons(Polygon(outline.exterior).difference(court.union(gates)).union(pillars), 0.3)]
+
+
+INSTITUTIONS = {"school", "kindergarten", "university", "college", "hospital", "military", "religious"}
+
+
+def cathedral_steps():
+    """Escadaria em leque, com as medidas de src/stairs.ts."""
+    (ax, ay), (bx, by) = CATHEDRAL_FRONT
+    n = math.dist((ax, ay), (bx, by))
+    ux, uy, mx, my = (bx - ax) / n, (by - ay) / n, (ax + bx) / 2, (ay + by) / 2
+    fan = LineString([(mx - ux, my - uy), (mx + ux, my + uy)]).buffer(10.6)
+    front = Polygon([(mx + ux * i + uy * j, my + uy * i - ux * j) for i, j in ((-14, 0), (14, 0), (14, 14), (-14, 14))])
+    return fan.intersection(front)
+
+
+def transept():
+    (ax, ay), (bx, by) = CATHEDRAL_FRONT
+    width, (reach, near, far) = math.dist((ax, ay), (bx, by)), TRANSEPT
+    ux, uy = (bx - ax) / width, (by - ay) / width
+    return Polygon([((ax + bx) / 2 + ux * i - uy * j, (ay + by) / 2 + uy * i + ux * j)
+                    for i, j in ((-reach, near), (reach, near), (reach, far), (-reach, far))])
+
+
+def palace_garden():
+    """Jardim do Palácio: os canteiros do mapa e o terreno entre eles e o prédio."""
+    palace = next(shapely.make_valid(g) for n, _, g in load("building") if n == PALACE)
+    beds = [g for _, p, g in load("land_use") if p["class"] == "garden" and g.distance(palace) < 15]
+    return unary_union([palace, *beds]).convex_hull
+
+
+def mosaic(ground):
+    line, circles = LineString(BANDS), [Point(c) for c in ROSETTES]
+    bands = line.buffer(1.9, cap_style="flat").difference(line.buffer(1.3)).union(line.buffer(0.25))
+    bands = bands.difference(unary_union([c.buffer(4.9) for c in circles]))
+    rings = [c.buffer(r).difference(c.buffer(r - w)) for c in circles for r, w in ((4.9, 0.5), (3.5, 0.5))]
+    return unary_union([bands, *rings, *[c.buffer(1.6) for c in circles]]).intersection(ground)
 
 
 def build_buildings(area):
     items = []
     for name, props, geometry in load("building"):
-        if not geometry.intersects(area):
+        if not geometry.intersects(area) or geometry.intersects(BRIDGE.buffer(9)):
             continue
+        if name == CATHEDRAL:
+            geometry = geometry.union(transept())
         height = MANUAL_HEIGHTS.get(name) or props["height"]
         if not height and props["num_floors"]:
             height = props["num_floors"] * FLOOR + 0.6
@@ -139,7 +226,8 @@ def build_buildings(area):
 # Ao sul da Avenida Paulo Fontes fica o aterro, que é aberto de verdade.
 SHORE = Polygon([(-900, 505), (-590, 378), (-300, 243), (-150, 172), (-60, 100), (60, -20), (60, -400), (-900, -400)])
 OPEN = {"park", "pedestrian", "plaza", "pitch", "recreation_ground", "garden", "playground", "school", "kindergarten",
-        "university", "parking", "bus_station", "platform", "motorcycle_parking"}
+        "university", "parking", "bus_station", "platform", "motorcycle_parking",
+        "college", "hospital", "military", "religious", "residential", "track", "dog_park", "flowerbed", "grass"}
 
 
 def infill(area, buildings, lots_seed=5):
@@ -148,7 +236,7 @@ def infill(area, buildings, lots_seed=5):
     São preenchimento: seguem a rua mais próxima e a altura da vizinhança, não prédios reais.
     """
     solid = unary_union([b["geom"] for b in buildings])
-    spare, fronts = [SHORE, SEASIDE], []
+    spare, fronts = [SHORE, SEASIDE, BRIDGE.buffer(14)], []
     for name, props, line in load("segment"):
         if props["subtype"] != "road" or not line.intersects(area):
             continue
@@ -161,9 +249,13 @@ def infill(area, buildings, lots_seed=5):
     for kind in ("land_use", "infrastructure"):
         spare += [shapely.make_valid(g) for _, p, g in load(kind)
                   if (p["class"] in OPEN or p["subtype"] == "park") and g.geom_type.endswith("Polygon") and g.intersects(area)]
+    spare += [g for g in wild() if g.intersects(area)]
     spare += [g.buffer(1.8) for _, p, g in load("land") if p["class"] == "tree" and g.within(area)]
     # Em volta (e no vão) dos marcos não se inventa nada.
     spare += [Polygon(b["geom"].exterior).buffer(10) for b in buildings if b["name"] in LANDMARKS]
+    yard = palace_garden()
+    # A oeste do jardim há prédios de verdade: a folga maior é só para os fundos.
+    spare += [yard.buffer(3), yard.buffer(18).intersection(box(-47, 300, 20, 400))]
     free = area.buffer(-6).difference(unary_union(spare + [solid.buffer(0.02)]))
     free = free.buffer(-1.6, join_style="mitre").buffer(1.6, join_style="mitre").intersection(free)
 
@@ -256,11 +348,13 @@ def city(area):
 def main():
     ocean = sea()
     pier = unary_union([shapely.make_valid(g) for n, _, g in load("infrastructure") if n == PIER and g.area > 1])
+    # O contorno do mapa é cerca de 2 m mais largo que o deque.
+    pier = pier.buffer(-1.3, join_style="mitre")
     area = max(polygons(AREA.difference(ocean).union(pier.buffer(1))), key=lambda p: p.area)
     everything = city(area)
     canopies = [b for b in everything if b["name"].startswith(CANOPIES)]
     buildings = [b for b in everything if b not in canopies]
-    solid = unary_union([b["geom"] for b in buildings])
+    solid = unary_union([b["geom"] for b in buildings] + [RAMP])
 
     major, minor, walk, streets, mafra = [], [], [], {}, []
     # Corredores internos de estacionamento fazem parte do pátio, não são rua.
@@ -273,7 +367,8 @@ def main():
         if name == STREET:
             mafra.append(line)
         width = WIDTHS.get(props["class"])
-        if not width or aisle(props, line):
+        # O tabuleiro da ponte é desenhado pelo jogo, não no chão.
+        if not width or aisle(props, line) or line.within(BRIDGE.buffer(20)) and "Ponte" in name and line.length > 100:
             continue
         if props["class"] == "pedestrian":
             walk.append(line.buffer(width / 2, cap_style="round"))
@@ -310,8 +405,11 @@ def main():
     parking = parking.intersection(area).difference(unary_union([solid, roads, paved]))
     lots = parking.difference(terminal)
 
-    green = [g for _, p, g in load("land_use") if p["subtype"] in ("park", "horticulture") and g.intersects(area)
+    green = [g for _, p, g in load("land_use") if (p["subtype"] in ("park", "horticulture") or p["class"] in ("grass", "pitch")) and g.intersects(area)
              and g.area < 60000 and g.geom_type.endswith("Polygon")]
+    green += [g for g in wild() if g.intersects(area)]
+    garden = palace_garden()
+    green.append(garden)
     # O que sobra do aterro vira gramado.
     green += [SHORE, SEASIDE]
     # Entre a rua e o gramado fica uma calçada de placas.
@@ -320,21 +418,52 @@ def main():
     sand = sand.intersection(area).difference(unary_union([solid, roads, paved]))
     cycle = unary_union([g.buffer(1.3) for _, p, g in load("segment") if p["class"] == "cycleway" and g.intersects(area)])
     cycle = cycle.intersection(area).difference(unary_union([solid, roads, pier]))
-    pier = pier.buffer(0.5).intersection(area)
+    pier = pier.buffer(1.05, join_style="mitre").intersection(area)
     green = unary_union(green).intersection(area).difference(unary_union([kerb, paved]))
     water = unary_union([g for _, p, g in load("water") if g.geom_type.endswith("Polygon")]).intersection(area)
     trees = [g for _, p, g in load("land") if p["class"] == "tree" and g.geom_type == "Point"
-             and g.within(area) and g.distance(solid) > 1.2]
+             and g.within(area) and g.distance(solid) > 1.2 and not roads.contains(g)]
     fig = next(g for n, _, g in load("land") if n == FIG)
     trees = [t for t in trees if t.distance(fig) > 1]
+    # A Praça XV é um bosque de copas altas e fechadas: posições de preenchimento, fora dos caminhos.
+    square = unary_union([shapely.make_valid(g) for n, _, g in load("land_use") if n == SQUARE])
+    trees = [t for t in trees if not square.contains(t)]
+    grove = square.buffer(-2.5).difference(unary_union([solid.buffer(2.5), paved.buffer(0.7), roads.buffer(2), fig.buffer(17)]))
+    shade = []
+    west, south, east, north = square.bounds
+    for i in range(int((east - west) / 2.5)):
+        for j in range(int((north - south) / 2.5)):
+            spot = Point(west + i * 2.5 + (i * 7 + j * 5) % 3 * 0.6, south + j * 2.5 + (i * 3 + j * 11) % 3 * 0.6)
+            if grove.contains(spot) and all(spot.distance(t) > 8.5 for t in shade):
+                shade.append(spot)
     # Praças arborizadas: os dados têm poucas árvores, o resto é preenchimento.
-    lawn = parks.intersection(area).difference(unary_union([solid.buffer(3), paved.buffer(1.2), roads.buffer(1.5), fig.buffer(15)]))
+    lawn = parks.union(unary_union([g for g in wild() if g.intersects(area)])).difference(square).union(garden).intersection(area).difference(unary_union([solid.buffer(3), paved.buffer(1.2), roads.buffer(1.5), fig.buffer(15)]))
     west, south, east, north = area.bounds
     for i in range(int((east - west) / 9)):
         for j in range(int((north - south) / 9)):
             spot = Point(west + i * 9 + (i * 7 + j * 5) % 4, south + j * 9 + (i * 3 + j * 11) % 4)
             if lawn.contains(spot) and all(spot.distance(t) > 6 for t in trees):
                 trees.append(spot)
+
+    # A Hercílio Luz é arborizada: árvores no canteiro entre as duas pistas, de preenchimento.
+    avenue = unary_union([g for n, p, g in load("segment") if n == "Avenida Hercílio Luz" and p["class"] in WIDTHS and g.intersects(area)])
+    median = avenue.buffer(14).buffer(-13.5).intersection(area).difference(unary_union([solid.buffer(2), roads.buffer(1)]))
+    for part in getattr(avenue, "geoms", [avenue]):
+        for k in range(int(part.length // 5)):
+            a, b = part.interpolate(k * 5), part.interpolate(k * 5 + 1)
+            for side in (-1, 1):
+                for off in (6, 7.5, 9):
+                    spot = Point(a.x - (b.y - a.y) * off * side, a.y + (b.x - a.x) * off * side)
+                    if median.contains(spot) and all(spot.distance(t) > 9 for t in trees):
+                        trees.append(spot)
+
+    places = {}
+    for kind in ("building", "land_use"):
+        for n, _, g in load(kind):
+            if n in PLACES and area.contains(g.centroid) and g.area > 100:
+                places[PLACES[n]] = [round(g.centroid.x), round(g.centroid.y)]
+
+    trees = [t for t in trees if t.distance(BRIDGE) > 11]
 
     route_line = linemerge(unary_union(mafra))
     marks = {b["name"]: b["geom"] for b in buildings if b["name"] in (MARKET, CUSTOMS)}
@@ -381,6 +510,10 @@ def main():
             if lawns.contains(spot) and all(spot.distance(t) > 5 for t in trees):
                 orla["palms"].append([round(spot.x, 1), round(spot.y, 1), 0])
 
+    # Escolas, hospitais, quartéis e igrejas não têm loja no térreo.
+    grounds = unary_union([shapely.make_valid(g) for _, p, g in load("land_use") if p["class"] in INSTITUTIONS and g.geom_type.endswith("Polygon")])
+    shapely.prepare(grounds)
+    orla = {kind: [o for o in spots if Point(o[:2]).distance(BRIDGE) > 9] for kind, spots in orla.items()}
     lines = [(p, g) for _, p, g in load("segment") if p["subtype"] == "road" and g.intersects(area)]
     lanes = [(WIDTHS[p["class"]], g) for p, g in lines if p["class"] in WIDTHS and p["class"] != "pedestrian"]
     near_lane = STRtree([g for _, g in lanes])
@@ -438,8 +571,46 @@ def main():
         spot = rim.interpolate(k * 8)
         if spot.y < 420 and ground.contains(spot):
             trees.append(spot)
+    largo = unary_union([shapely.make_valid(g) for n, _, g in load("land_use") if n == LARGO]).intersection(paved)
+    # Pisos conferidos por foto: paralelepípedo em volta do Mercado e da Alfândega, blocos na orla e no resto do largo.
+    marks_ = {b["name"]: b["geom"] for b in buildings if b["name"] in (MARKET, CUSTOMS)}
+    customs_square = unary_union([shapely.make_valid(g) for n, _, g in load("land_use") if n == "Largo da Alfândega"])
+    around = unary_union(list(marks_.values())).convex_hull.buffer(13)
+    court = Polygon(marks_[MARKET].exterior).buffer(-0.5).difference(unary_union([Polygon(r[0]) for r in market_walls(marks_[MARKET])]))
+    cobble = paved.intersection(around).union(court)
+    blocks = paved.intersection(SEASIDE.union(customs_square)).difference(cobble)
+    petit = paved.difference(unary_union([cobble, blocks]))
+
+    # Mobiliário visto nas fotos; as posições exatas são aproximadas.
+    # O caminho do jogador pela Conselheiro Mafra fica livre.
+    busy_ = unary_union([solid.buffer(1.4), unary_union(mafra).buffer(3), roads.buffer(0.6), cathedral_steps().buffer(1.5), fig.buffer(3)])
+    def along(line, step, start=0):
+        for k in range(int((line.length - start) // step)):
+            a, b = line.interpolate(start + k * step), line.interpolate(start + k * step + 0.5)
+            yield a, math.atan2(b.x - a.x, b.y - a.y)
+    tents = []
+    for row in (LineString([(67, 337.6), (88, 325)]), LineString([(-221, 305), (-226, 313)]), LineString([(-330, 284), (-300, 267)])):
+        for spot, angle in along(row, 3.7):
+            if paved.union(largo).contains(spot.buffer(1.4)) and not busy_.intersects(spot.buffer(1.5)):
+                tents.append([round(spot.x, 1), round(spot.y, 1), round(angle, 2)])
+    fontes = LineString([(-160, 179), (-181, 192), (-210, 211), (-235, 226), (-255, 238), (-334, 285)])
+    taxis = [[round(p.x, 1), round(p.y, 1), round(a, 2)] for p, a in along(fontes.parallel_offset(5.6, "right"), 5.6, 14)][:7]
+    south = LineString([(-487, 333), (-459, 322), (-414, 303), (-380, 287), (-268, 225), (-215, 195), (-169, 161), (-137, 123)])
+    royal = [p for p, _ in along(south.parallel_offset(10.5, "right"), 9)] + [p for p, _ in along(south.parallel_offset(17, "right"), 9, 4)]
+    royal = [[round(p.x, 1), round(p.y, 1)] for p in royal if area.contains(p) and solid.distance(p) > 2 and roads.distance(p) > 1.2 and parking.distance(p) > 0.8]
+    trees = [t for t in trees if all(math.dist((t.x, t.y), r) > 5 for r in royal)]
+    # Praça XV: postes de globo ao lado dos caminhos.
+    globes = []
+    for edge in polygons(paved.intersection(square.buffer(-1)).buffer(0.7), 5):
+        for spot, _ in along(edge.exterior, 15):
+            if square.contains(spot) and not busy_.contains(spot) and not paved.contains(spot) and all(math.dist((spot.x, spot.y), g) > 11 for g in globes):
+                globes.append([round(spot.x, 1), round(spot.y, 1)])
+    beds = green.intersection(square)
 
     result = {
+        "cobble": [encode(p) for p in polygons(cobble.simplify(0.15))], "blocks": [encode(p) for p in polygons(blocks.simplify(0.15))],
+        "tents": tents, "taxis": taxis, "royal": royal, "globes": globes, "beds": [encode(p) for p in polygons(beds.simplify(0.25), 6)],
+        "places": [{"n": n, "at": at} for n, at in sorted(places.items())],
         "parking": [encode(p) for p in polygons(parking.simplify(0.2), 10)], "bays": bays, "zebras": zebras, "stops": stops, "buses": buses,
         "canopies": [{"p": encode(b["geom"].simplify(0.4)), "h": 5.2} for b in canopies],
         "coast": [[[round(x, 1), round(y, 1)] for x, y in c.coords] for c in coast], "orla": orla,
@@ -449,14 +620,17 @@ def main():
         "pier": [encode(p) for p in polygons(pier.simplify(0.1))],
         "fig": [round(fig.x, 1), round(fig.y, 1)],
         "route": [[round(p.x, 2), round(p.y, 2)] for p in route],
-        "buildings": [{"p": encode(b["geom"]), "h": round(b["height"], 1), "k": int(b["known"]),
+        "buildings": [{"p": encode(b["geom"]), "h": round(b["height"], 1), "k": int(b["known"]), **({"s": 1} if grounds.contains(b["geom"].centroid) else {}),
                        **({"n": b["name"]} if b["name"] in LANDMARKS else {}),
                        **({"c": market_walls(b["geom"])} if b["name"] == MARKET else {})} for b in buildings],
         "roads": [encode(p) for p in polygons(roads.simplify(0.15))],
-        "paved": [encode(p) for p in polygons(paved.simplify(0.15))],
+        "paved": [encode(p) for p in polygons(petit.simplify(0.15))],
         "green": [encode(p) for p in polygons(green.simplify(0.3), 15)],
         "water": [encode(p) for p in polygons(water.simplify(0.5), 15)],
         "trees": [[round(t.x, 1), round(t.y, 1)] for t in trees],
+        "shade": [[round(t.x, 1), round(t.y, 1)] for t in shade],
+        "largo": [encode(p) for p in polygons(largo.simplify(0.1))],
+        "mosaic": [encode(p) for p in polygons(mosaic(largo).simplify(0.03), 0.3)],
         "streets": [{"n": n, "l": [[[round(x), round(y)] for x, y, *_ in part.coords]
                                    for g in lines for part in getattr(g, "geoms", [g]) if not part.is_empty]}
                     for n, lines in sorted(streets.items())],

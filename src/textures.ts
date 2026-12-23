@@ -15,12 +15,12 @@ function paint(w: number, h: number, draw: (c: CanvasRenderingContext2D) => void
 /** Números pseudoaleatórios de sequência fixa, para ficar sempre igual. */
 const sequence = (seed: number) => () => (seed = (seed * 16807) % 2147483647) / 2147483647
 
-/**
- * Petit-pavé: pedrinhas claras e escuras assentadas à mão, 3,2 m de lado.
- * O desenho em losangos é genérico, até conferirmos o piso real por foto.
- */
-export const pavingTile = (size: number) => paint(size, size, (c) => {
-  const n = 46, cell = size / n, next = sequence(7)
+/** Pedras por lado do ladrilho; o relevo em surfaces.ts usa as mesmas. */
+export const PAVING = 72
+
+/** Petit-pavé: pedrinhas claras assentadas à mão, com uma onda escura, como na Praça XV e na Felipe Schmidt. 6,4 m de lado. */
+export const pavingTile = (size: number, wavy = true) => paint(size, size, (c) => {
+  const n = PAVING, cell = size / n, next = sequence(7)
   c.fillStyle = '#8b8177'; c.fillRect(0, 0, size, size)
   // Cantos deslocados e repetidos na borda, para emendar sem costura.
   const shift = Array.from({ length: n * n }, () => [(next() - 0.5) * 0.36, (next() - 0.5) * 0.36])
@@ -30,9 +30,9 @@ export const pavingTile = (size: number) => paint(size, size, (c) => {
   }
   const light = ['#ded6c8', '#d5ccbd', '#e6dfd2', '#cdc3b4', '#d9cfc4'], dark = ['#4d4a4d', '#5a5557', '#434145', '#625a58']
   for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
-    const u = Math.abs((i + 0.5) / n - 0.5) * 2, v = Math.abs((j + 0.5) / n - 0.5) * 2
-    const d = u + v, edge = Math.abs(d - 1)
-    const black = edge < 0.085 || d < 0.3 || d > 1.7 || Math.abs(d - 0.55) < 0.035 || Math.abs(d - 1.45) < 0.035
+    const u = (i + 0.5) / n, v = (j + 0.5) / n
+    const wave = 0.5 + 0.17 * Math.sin(u * Math.PI * 2) + 0.03 * Math.sin(u * Math.PI * 4)
+    const black = wavy && Math.abs(v - wave) < 0.05 + 0.025 * Math.cos(u * Math.PI * 2)
     const from = black ? dark : light
     c.fillStyle = from[Math.floor(next() * from.length)]
     const q = [corner(i, j), corner(i + 1, j), corner(i + 1, j + 1), corner(i, j + 1)]
@@ -41,6 +41,33 @@ export const pavingTile = (size: number) => paint(size, size, (c) => {
     c.beginPath()
     q.forEach(([x, y], k) => c[k ? 'lineTo' : 'moveTo'](mx + (x - mx) * 0.86, my + (y - my) * 0.86))
     c.fill()
+  }
+})
+
+/** Paralelepípedos gastos, com musgo nas juntas, 3 m de lado. */
+export const cobbleTile = (size: number) => paint(size, size, (c) => {
+  const rows = 20, h = size / rows, next = sequence(31)
+  c.fillStyle = '#6f6a4e'; c.fillRect(0, 0, size, size)
+  for (let j = 0; j < rows; j++) {
+    const n = 13, w = size / n, slide = (j % 2) * w * 0.5
+    for (let i = 0; i < n; i++) {
+      const x = i * w + slide, y = j * h, dx = next() * w * 0.12, dy = next() * h * 0.14
+      c.fillStyle = ['#a59b8a', '#b1a693', '#988f80', '#a8a094', '#bbae98', '#8f877b'][Math.floor(next() * 6)]
+      // A pedra que passa da borda continua do outro lado.
+      for (const at of [x, x - size]) {
+        c.beginPath(); c.roundRect(at + 1.5 + dx / 2, y + 1.5 + dy / 2, w - 3.5 - dx, h - 3.5 - dy, h * 0.2); c.fill()
+      }
+    }
+  }
+})
+
+/** Blocos de concreto em amarração, como no calçadão da orla, 2 m de lado. */
+export const blockTile = () => paint(256, 256, (c) => {
+  const next = sequence(17), rows = 16, h = 256 / rows, w = 32
+  c.fillStyle = '#8d8069'; c.fillRect(0, 0, 256, 256)
+  for (let j = 0; j < rows; j++) for (let i = 0; i <= 8; i++) {
+    c.fillStyle = ['#c0ae90', '#b8a688', '#c8b799', '#b3a081'][(i * 3 + j * 5 + Math.floor(next() * 2)) % 4]
+    c.fillRect(i * w - (j % 2) * w / 2 + 1, j * h + 1, w - 2, h - 2)
   }
 })
 

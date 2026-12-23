@@ -1,11 +1,12 @@
 import * as THREE from 'three'
+import { PAVING } from './textures.ts'
 
 /**
  * Superfícies com GLSL próprio sobre o material simples do Three: reboco, vidro, petit-pavé, asfalto e folhas.
  * Quem cria um material dá a ele um destes nomes; os demais ficam como estão.
  */
-const NAMES = ['calcada', 'lajota', 'asfalto', 'grama', 'fachada', 'reboco', 'folhas']
-const FLOORS = ['calcada', 'lajota', 'asfalto', 'grama']
+const NAMES = ['calcada', 'pedra', 'lajota', 'asfalto', 'grama', 'fachada', 'reboco', 'folhas']
+const FLOORS = ['calcada', 'pedra', 'lajota', 'asfalto', 'grama']
 
 /** plain = material simples; dry = trabalhado; wet = trabalhado e molhado; mirror = molhado com reflexo da cena. */
 export type Finish = 'plain' | 'dry' | 'wet' | 'mirror'
@@ -26,6 +27,10 @@ const SLAB = 'vec2 tilt = (sfNoise(vSpot.xz * 9.0).yz * 0.12 + sfNoise(vSpot.xz 
 /** Inclinação e brilho de cada piso. near: some de longe, para não cintilar. */
 const FLOOR: Record<string, string> = {
   calcada: 'vec4 relief = texture2D(uRelief, vMapUv); vec2 tilt = (uTurn * (relief.xy * 2.0 - 1.0)) * near; float gloss = relief.z;',
+  // Paralelepípedo e blocos: o claro e escuro do próprio desenho serve de altura.
+  pedra: `float here = dot(sampledDiffuseColor.rgb, vec3(0.33)), texel = 1.5 / 512.0;
+    vec2 lift = vec2(dot(texture2D(map, vMapUv + vec2(texel, 0.0)).rgb, vec3(0.33)), dot(texture2D(map, vMapUv + vec2(0.0, texel)).rgb, vec3(0.33))) - here;
+    vec2 tilt = (uTurn * lift * 1.6 + sfNoise(vSpot.xz * 21.0).yz * 0.12) * near; float gloss = smoothstep(0.12, 0.3, here) * 0.7;`,
   lajota: SLAB,
   asfalto: 'vec2 tilt = sfNoise(vSpot.xz * 38.0).yz * 0.22 * near; float gloss = 0.3;',
   grama: 'vec3 tuft = sfNoise(vSpot.xz * 5.0); vec2 tilt = (tuft.yz * 0.2 + sfNoise(vSpot.xz * 23.0).yz * 0.25) * near; float gloss = 0.0; diffuseColor.rgb *= 0.86 + 0.28 * tuft.x;',
@@ -119,7 +124,7 @@ export const shared = {
 
 /** Mapa de relevo do petit-pavé, com as mesmas pedras de pavingTile: inclinação em xy e brilho em z. */
 function paveRelief(size: number): THREE.DataTexture {
-  const n = 46, cell = size / n
+  const n = PAVING, cell = size / n
   let seed = 7
   const next = () => (seed = (seed * 16807) % 2147483647) / 2147483647
   const shift = Array.from({ length: n * n }, () => [(next() - 0.5) * 0.36, (next() - 0.5) * 0.36])
@@ -166,12 +171,12 @@ function finish(base: THREE.MeshLambertMaterial, how: Finish, relief: () => THRE
   m.onBeforeCompile = (shader, renderer) => {
     old.call(m, shader, renderer)
     Object.assign(shader.uniforms, shared)
-    if (kind === 'calcada') {
+    if (kind === 'calcada' || kind === 'pedra') {
       base.map!.updateMatrix()
       const e = base.map!.matrix.elements, size = Math.hypot(e[0], e[1])
       // Transposta: leva a inclinação da textura girada de volta para o mapa.
       shader.uniforms.uTurn = { value: new THREE.Matrix2().set(e[0] / size, e[1] / size, e[3] / size, e[4] / size) }
-      shader.uniforms.uRelief = { value: relief() }
+      if (kind === 'calcada') shader.uniforms.uRelief = { value: relief() }
     }
     const sway = leaf ? `
       vec4 root = modelMatrix * LEAF_ROOT * vec4(0.0, 0.0, 0.0, 1.0);

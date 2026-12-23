@@ -68,8 +68,9 @@ def build_terrain(water, heads):
     # A área jogável ainda é plana; a transição é gradual.
     far = shapely.distance(shapely.points(xs, ys), AREA)
     height *= np.clip((far - 45) / 240, 0, 1)
-    # Nas cabeceiras o relevo grosseiro fica abaixo do tabuleiro: aterra até ele (aproximação).
-    for hx, hy in heads:
+    # Na cabeceira do continente o relevo grosseiro fica abaixo do tabuleiro: aterra até ele (aproximação).
+    # Na ilha, a ponte desce em rampa até a rua, que é plana.
+    for hx, hy in heads[:1]:
         height = np.maximum(height, HEAD - 0.17 * np.hypot(xs - hx, ys - hy))
     shapely.prepare(water)
     height[shapely.contains_xy(water, xs, ys)] = 0
@@ -169,6 +170,15 @@ def build_horizon():
     return layers
 
 
+def bridge_axis(path):
+    """Eixo reto do vão, prolongado para oeste, e a curva do viaduto do continente (bend)."""
+    turn, end = path[-3], path[-1]
+    length = sum(math.dist(p, q) for p, q in zip(path, path[1:]))
+    reach = math.dist(turn, end)
+    start = [round(end[i] - (end[i] - turn[i]) / reach * length, 1) for i in (0, 1)]
+    return {"bridge": [start, end], "bend": path[:-2]}
+
+
 def main():
     lines = {name: [] for name in (BRIDGE, *DECKS)}
     for name, props, line in load("segment"):
@@ -181,18 +191,18 @@ def main():
     region = box(*REGION)
     water = unary_union([shapely.make_valid(g).intersection(region) for _, p, g in load("water")
                          if g.geom_type.endswith("Polygon") and p["class"] == "ocean"])
-    grid = build_terrain(water, (axis.coords[0], axis.coords[-1]))
+    grid = build_terrain(water, sorted((axis.coords[0], axis.coords[-1])))
     boxes = build_boxes(grid, axis)
     size = build_ground(water)
     result = {
-        "bridge": [west_first(axis.coords)[0], west_first(axis.coords)[-1]],
+        **bridge_axis(west_first(axis.coords)),
         "decks": [west_first(d.simplify(1).coords) for d in decks],
         "region": REGION, "cell": CELL, "terrain": grid.ravel().tolist(),
         "boxes": boxes, "horizon": build_horizon(),
     }
     target = ROOT / "src" / "map" / "abertura.json"
     target.write_text(json.dumps(result, separators=(",", ":")))
-    ends = [round(terrain_at(grid, *p)) for p in result["bridge"]]
+    ends = [round(terrain_at(grid, *p)) for p in (axis.coords[0], axis.coords[-1])]
     print(f"{len(boxes) // 7} prédios distantes, relevo até {grid.max()} m, cabeceiras a {ends} m, "
           f"{target.stat().st_size // 1024} KB + textura {size // 1024} KB, ponte {result['bridge']}")
 

@@ -27,7 +27,7 @@ export function createScenery(scene: THREE.Scene, area: Point[], light: boolean,
     solid.traverse((o) => { if (o instanceof THREE.InstancedMesh && !o.userData.flat) o.castShadow = on })
   }
   const city = createOutskirts(area, light, () => { cast(casting); ready() })
-  solid.add(city, hercilioLuz(opening.bridge as Point[]), ...opening.decks.map((d) => concreteBridge(d as Point[])))
+  solid.add(city, hercilioLuz(opening.bridge as Point[], opening.bend as Point[]), ...opening.decks.map((d) => concreteBridge(d as Point[])))
   distant.add(sky.sea, solid, harbor.group)
   scene.add(sky.backdrop, distant)
   harbor.update(0)

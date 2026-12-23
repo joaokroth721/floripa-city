@@ -1,8 +1,8 @@
 export type Point = [number, number]
 /** Contorno externo seguido dos furos. x = leste, y = norte, em metros. */
 export type Rings = Point[][]
-/** p = contorno, h = altura, k = altura conhecida, n = nome, c = paredes reais quando há passagem. */
-export interface Building { p: Rings; h: number; k: number; n?: string; c?: Rings[] }
+/** p = contorno, h = altura, k = altura conhecida, n = nome, c = paredes reais quando há passagem, s = 1 sem loja no térreo. */
+export interface Building { p: Rings; h: number; k: number; n?: string; c?: Rings[]; s?: number }
 export interface MapData {
   /** Retângulo que contém o mapa: oeste, sul, leste, norte. */
   bounds: [number, number, number, number]; area: Rings
@@ -19,6 +19,14 @@ export interface MapData {
   orla: { lamps: number[][]; benches: number[][]; palms: number[][] }
   route: Point[]; fig: Point
   buildings: Building[]; roads: Rings[]; paved: Rings[]; green: Rings[]; water: Rings[]
+  /** Pisos: paralelepípedo, blocos de concreto e, em paved, pedra portuguesa. */
+  cobble: Rings[]; blocks: Rings[]
+  /** Tendas e táxis (x, y, rumo), palmeiras-imperiais, postes de globo e canteiros da Praça XV. */
+  tents: number[][]; taxis: number[][]; royal: Point[]; globes: Point[]; beds: Rings[]
+  /** Lugares com nome no mapa, além dos marcos. */
+  places: { n: string; at: Point }[]
+  /** Árvores altas da Praça XV; o piso do largo da Catedral e o desenho dele. */
+  shade: Point[]; largo: Rings[]; mosaic: Rings[]
   trees: Point[]; streets: { n: string; l: Point[][] }[]
 }
 

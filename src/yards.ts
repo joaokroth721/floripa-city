@@ -20,13 +20,15 @@ export function footprint([x, y, a]: number[], length: number, width: number): P
 
 /** Paredes dos carros, ônibus e colunas parados. */
 export function parkedWalls(map: MapData): Point[][][] {
-  return [...map.bays.filter((b) => b[3]).map((b) => [footprint(b, 3.9, 1.7)]), ...map.buses.map((b) => [footprint(b, 10.4, 2.4)])]
+  return [...map.bays.filter((b) => b[3]).map((b) => [footprint(b, 3.9, 1.7)]), ...map.buses.map((b) => [footprint(b, 10.4, 2.4)]),
+    ...map.taxis.map((t) => [footprint(t, 3.9, 1.7)]), ...map.tents.map((t) => [footprint(t, 2.4, 2.2)])]
 }
 
 /** Carros e ônibus parados nos pátios; quem desenha é CarsView. */
 export function parkedFleet(map: MapData): Drawn[] {
   return [
     ...map.bays.flatMap(([x, y, a, full], i): Drawn[] => full ? [{ x, y, heading: a + (i % 7 === 0 ? Math.PI : 0), speed: 0, length: 4.2, look: i * 7 + (i >> 3) }] : []),
+    ...map.taxis.map(([x, y, heading], i): Drawn => ({ x, y, heading, speed: 0, length: 4.2, look: i, taxi: true })),
     ...map.buses.map(([x, y, heading], i): Drawn => ({ x, y, heading, speed: 0, length: 10.4, look: i * 8, bus: true })),
   ]
 }

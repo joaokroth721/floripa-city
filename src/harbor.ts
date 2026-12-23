@@ -1,7 +1,8 @@
 import * as THREE from 'three'
 import opening from './map/abertura.json'
 import { SEA } from './atmosphere.ts'
-import { DECK, deckHeight } from './bridge.ts'
+import { deckHeight } from './bridge.ts'
+import { curve, Deck, rise } from './deck.ts'
 import { type P3, Solid } from './solid.ts'
 import type { Point } from './types.ts'
 
@@ -74,9 +75,13 @@ export function createHarbor(light: boolean): { group: THREE.Group; update(time:
     const length = line.slice(1).reduce((sum, p, i) => sum + Math.hypot(p[0] - line[i][0], p[1] - line[i][1]), 0)
     lanes.push({ line, length, z: (d) => z(d, length), way, side })
   }
-  const steel = opening.bridge as Point[]
-  add(steel, () => DECK + 0.25, 1, -2)
-  add(steel, () => DECK + 0.25, -1, 2)
+  // Na Hercílio Luz os carros seguem a curva do continente e a rampa da ilha.
+  const ends = opening.bridge as Point[], bend = opening.bend as Point[], old = new Deck(ends, bend), { start, until } = curve(ends, bend)
+  const whole = Math.hypot(ends[1][0] - ends[0][0], ends[1][1] - ends[0][1]), steel: Point[] = []
+  for (let s = start; s < until; s += 20) steel.push(old.at(whole - s, 0))
+  steel.push(old.at(whole - until, 0), old.at(0, 0))
+  add(steel, (d, total) => rise(total - d) + 0.1, 1, -2)
+  add(steel, (d, total) => rise(total - d) + 0.1, -1, 2)
   opening.decks.forEach((deck, i) => { for (const side of [-4.5, 0, 4.5]) add(deck as Point[], (d, total) => deckHeight(d, total) + 1.25, i ? -1 : 1, side) })
   const each = light ? 5 : 11, cars = new THREE.InstancedMesh(car(), paint, lanes.length * each)
   cars.frustumCulled = false
