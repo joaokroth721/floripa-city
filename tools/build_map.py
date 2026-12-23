@@ -8,6 +8,7 @@ import math
 import statistics
 from pathlib import Path
 
+import numpy as np
 import shapely
 from shapely.geometry import LineString, MultiPolygon, Point, Polygon, shape
 from shapely.ops import linemerge, unary_union
@@ -60,6 +61,19 @@ def ring(coords):
 
 def encode(polygon):
     return [ring(polygon.exterior.coords)] + [ring(h.coords) for h in polygon.interiors]
+
+
+def market_walls(outline):
+    """O Mercado sem o vão central (16,8 m) e sem os portões das pontas (8,4 m)."""
+    a, b, c, d = [np.array(p) for p in shapely.oriented_envelope(outline).exterior.coords[:4]]
+    if np.linalg.norm(b - a) < np.linalg.norm(c - b):
+        a, b, c = b, c, d
+    middle, along, across = (a + c) / 2, b - a, c - b
+    length = np.linalg.norm(along)
+    axis = lambda reach: LineString([middle - along / length * reach, middle + along / length * reach])
+    court = axis(length / 2 - 9.5).buffer(8.4, cap_style="flat")
+    gates = axis(length / 2 + 2).buffer(4.2, cap_style="flat")
+    return [encode(p) for p in polygons(Polygon(outline.exterior).difference(court.union(gates)))]
 
 
 def build_buildings(area):
@@ -143,7 +157,8 @@ def main():
         "center": [CENTER.x, CENTER.y], "radius": RADIUS, "walkRadius": WALK_RADIUS,
         "route": [[round(p.x, 2), round(p.y, 2)] for p in route],
         "buildings": [{"p": encode(b["geom"]), "h": round(b["height"], 1), "k": int(b["known"]),
-                       **({"n": b["name"]} if b["name"] in (MARKET, CUSTOMS) else {})} for b in buildings],
+                       **({"n": b["name"]} if b["name"] in (MARKET, CUSTOMS) else {}),
+                       **({"c": market_walls(b["geom"])} if b["name"] == MARKET else {})} for b in buildings],
         "roads": [encode(p) for p in polygons(roads.simplify(0.15))],
         "paved": [encode(p) for p in polygons(paved.simplify(0.15))],
         "green": [encode(p) for p in polygons(green.simplify(0.3), 15)],

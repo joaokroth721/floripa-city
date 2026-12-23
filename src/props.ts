@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import { Walls } from './collision.ts'
 import { hash } from './buildings.ts'
-import { type Contact, type P3, Solid } from './solid.ts'
+import { type Contact, type P3, Solid, span } from './solid.ts'
 import type { MapData, Point } from './types.ts'
 
 const IRON = 0x26302f, WOOD = 0x9a6238, STONE = 0xc9c0b2
@@ -74,15 +74,21 @@ const kiosk: Maker = (s, x, y, d) => {
 /** Mobiliário nas laterais do percurso: não tem colisão, então fica fora do caminho. */
 export function createProps(map: MapData, scene: THREE.Scene, contact: Contact) {
   const solid = new Solid(), walls = new Walls(map.buildings.map((b) => b.p)), { route } = map
+  // O contorno inteiro barra as peças no vão do Mercado; os portões, nos lados curtos, também ficam livres.
+  const gates = map.buildings.filter((b) => b.c).flatMap(({ p: [r] }) => r.map((a, i): [number, Point] => {
+    const b = r[(i + 1) % r.length]
+    return [span(a, b), [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]]
+  }).sort((a, b) => a[0] - b[0]).slice(0, 2).map(([, mid]) => mid))
   const order: [Maker, number][] = [[lamp, 0.6], [planter, 0.9], [bench, 0.9], [lamp, 0.6], [bin, 0.5], [bench, 0.9], [planter, 0.9]]
   const used: Point[] = map.trees.slice()
   const place = (make: Maker, i: number, side: number, need: number, min: number, max: number): boolean => {
-    const a = route[i], b = route[Math.min(i + 1, route.length - 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1
+    const a = route[i], b = route[Math.min(i + 1, route.length - 1)], l = span(a, b) || 1
     const dir: Point = [((b[0] - a[0]) / l) * side, ((b[1] - a[1]) / l) * side], n: Point = [-dir[1], dir[0]]
     for (let d = max; d >= min; d -= 0.2) {
       const p: Point = [a[0] + n[0] * d, a[1] + n[1] * d]
       if (walls.sight(a[0], a[1], p[0], p[1]) < 1 || walls.clearance(p[0], p[1], need) < need) continue
-      if (used.some((q) => Math.hypot(q[0] - p[0], q[1] - p[1]) < need + 1.2)) continue
+      if (gates.some((q) => span(p, q) < 8)) continue
+      if (used.some((q) => span(p, q) < need + 1.2)) continue
       contact.spot(p[0], p[1], make(solid, p[0], p[1], dir), 0.55)
       used.push(p)
       return true

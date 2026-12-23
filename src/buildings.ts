@@ -32,12 +32,6 @@ const MODERN: Style[] = [
   { ground: [['lojaModerna', 'vitrine']], upper: ['faixa', 'faixa'], roof: 'laje', period: 2 },
   { ground: [['lojaModerna', 'enrolar']], upper: ['persiana', 'aluminio'], roof: 'laje', period: 2 },
 ]
-// Aproximações até a modelagem por fotos, na fase 3.
-const NAMED: Record<string, { color: number; style: Style }> = {
-  'Mercado Público Aldírio Simões': { color: 0xf3b740, style: { ground: [['arcada', 'arcada']], upper: ['arco', 'arco'], roof: 'telha', period: 2 } },
-  'Casa da Alfândega': { color: 0xf1dcae, style: { ground: [['portaArco', 'portaArco']], upper: ['arco', 'arco'], roof: 'platibanda', period: 2 } },
-}
-
 export const hash = (p: Point) => Math.abs(Math.round(p[0] * 73.13 + p[1] * 191.7))
 const lerp = (a: Point, b: Point, t: number): Point => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]
 const up = (p: Point, z: number): P3 => [p[0], p[1], z]
@@ -102,24 +96,6 @@ function tiled(q: Point[], z: number, eaves: number[], pitch: number, tiles: Sol
     const j = (i + 1) % 4
     extra.face([up(a, eave - 0.14), up(o[j], eave - 0.14), up(o[j], eave + 0.02), up(a, eave + 0.02)], 0x9a5a3c)
     extra.face([up(q[i], eave - 0.14), up(q[j], eave - 0.14), up(o[j], eave - 0.14), up(a, eave - 0.14)], 0xe9dcc6)
-  })
-}
-
-/** Telhado em anel, para prédio de pátio com contornos de mesmo número de cantos. */
-function courtyard(outer: Point[], hole: Point[], z: number, pitch: number, tiles: Solid, extra: Solid) {
-  const inner = [...hole].reverse()
-  const from = inner.reduce((best, p, i) => span(p, outer[0]) < span(inner[best], outer[0]) ? i : best, 0)
-  const ring = outer.map((_, i) => inner[(i + from) % inner.length])
-  const o = offset(outer, outer.map(() => 0.6)), n = outer.length
-  outer.forEach((_, i) => {
-    const j = (i + 1) % n, mid = (k: number) => lerp(o[k], ring[k], 0.5)
-    const width = Math.min(span(o[i], ring[i]), span(o[j], ring[j])) * 0.35
-    const eave = z - 0.6 * pitch, ridge = eave + Math.min(3.2, width * pitch), l = span(o[i], o[j])
-    const slope = Math.hypot(width, ridge - eave)
-    tiles.face([up(o[i], eave), up(o[j], eave), up(mid(j), ridge), up(mid(i), ridge)], 0xffffff, [[0, 0], [l, 0], [l - width, slope], [width, slope]])
-    tiles.face([up(ring[j], eave), up(ring[i], eave), up(mid(i), ridge), up(mid(j), ridge)], 0xffffff, [[0, 0], [l, 0], [l, slope], [0, slope]])
-    extra.face([up(o[i], eave - 0.16), up(o[j], eave - 0.16), up(o[j], eave + 0.02), up(o[i], eave + 0.02)], 0x9a5a3c)
-    extra.face([up(outer[i], eave - 0.16), up(outer[j], eave - 0.16), up(o[j], eave - 0.16), up(o[i], eave - 0.16)], 0xe9dcc6)
   })
 }
 
@@ -229,23 +205,28 @@ export function createBuildings(list: Building[], route: Point[], scene: THREE.S
     const p = lerp(a, b, t), n = outward(a, b)
     const q: Point = [p[0] + n[0] * 0.5, p[1] + n[1] * 0.5]
     point.set(...q)
-    return Math.max(0, ...list.map((o, i) => i !== self && boxes[i].containsPoint(point) && inside(q, o.p[0]) ? o.h : 0))
+    let top = 0
+    for (let i = 0; i < list.length; i++)
+      if (i !== self && list[i].h > top && boxes[i].containsPoint(point) && inside(q, list[i].p[0])) top = list[i].h
+    return top
   }).sort((p, q) => p - q)[1]
   const toRoute = (p: Point) => Math.min(...route.map((r) => span(p, r)))
   let sign = 0
 
   list.forEach((b, self) => {
-    const id = hash(b.p[0][0]), named = b.n ? NAMED[b.n] : undefined
+    const id = hash(b.p[0][0])
     const floors = Math.max(1, Math.round((b.h - 0.5) / 3.2)), tall = b.h / floors
     const pick = <T>(from: T[]) => from[(id >> 2) % from.length]
-    const style = named?.style ?? (floors > 4 ? pick(MODERN) : floors === 4 ? (id % 2 ? DECO : pick(ECLECTIC))
-      : id % 5 < 2 ? pick(COLONIAL) : id % 5 < 4 ? pick(ECLECTIC) : DECO)
-    const color = named?.color ?? pick(floors <= 4 ? LOW : TALL)
+    const style = floors > 4 ? pick(MODERN) : floors === 4 ? (id % 2 ? DECO : pick(ECLECTIC))
+      : id % 5 < 2 ? pick(COLONIAL) : id % 5 < 4 ? pick(ECLECTIC) : DECO
+    const color = pick(floors <= 4 ? LOW : TALL)
     const ground = pick(style.ground), shift = id % style.period
     const ring = corners(b.p[0]), quad = ring.length === 4
-    const near = Math.min(...ring.map((p, i) => Math.min(toRoute(p), toRoute(lerp(p, ring[(i + 1) % ring.length], 0.5))))) < NEAR
-    const tileRoof = style.roof === 'telha' && (quad || b.p.length > 1)
+    const away = Math.min(...ring.map((p, i) => Math.min(toRoute(p), toRoute(lerp(p, ring[(i + 1) % ring.length], 0.5)))))
+    const near = away < NEAR
+    const tileRoof = style.roof === 'telha' && quad && b.p.length === 1
 
+    if (away < 110) contact.outline(ring)
     b.p.forEach((full, r) => {
       const outline = r ? full : ring
       outline.forEach((a, i) => {
@@ -256,7 +237,6 @@ export function createBuildings(list: Building[], route: Point[], scene: THREE.S
         const eave = tileRoof ? b.h : 0
         const plain: [Bay, Bay, number, number] = ['liso', 'liso', 0, 2]
         const n = outward(a, c), out = (p: Point, d: number): Point => [p[0] + n[0] * d, p[1] + n[1] * d]
-        if (!r) contact.strip(a, c, out(a, 1.1), out(c, 1.1), 0.5)
         if (hidden) walls.wall(a, c, 0, tall * hidden, length / BAY, hidden, color, plain, hidden < floors ? 0 : eave)
         else walls.wall(a, c, 0, tall, bays, 1, color, [...ground, shift, 2], floors > 1 ? 0 : eave)
         const from = Math.max(1, hidden)
@@ -272,7 +252,7 @@ export function createBuildings(list: Building[], route: Point[], scene: THREE.S
           const front = out(at, 0.05)
           if (floors > 1 && style.upper[(k + shift) % style.period === 0 ? 1 : 0] === 'sacada')
             for (let f = 1; f < Math.min(floors, 4); f++) balcony(at, dir, n, tall * f, solid)
-          if (named || !['enrolar', 'vitrine', 'lojaModerna'].includes(shop)) continue
+          if (!['enrolar', 'vitrine', 'lojaModerna'].includes(shop)) continue
           const w = (length / bays) * 0.86
           if (roll % 5 < 2) awning(at, dir, n, tall * 0.74, w, AWNING[(id + (roll % 2)) % 4], solid)
           if (roll % 5 < 3) {
@@ -290,8 +270,7 @@ export function createBuildings(list: Building[], route: Point[], scene: THREE.S
     })
 
     const open = ring.map((a, i) => covered(a, ring[(i + 1) % ring.length], self) < b.h - 1)
-    if (b.p.length > 1 && tileRoof) courtyard(b.p[0], b.p[1], b.h, 0.5, tiles, solid)
-    else if (tileRoof) tiled(ring, b.h, open.map((f) => f ? 0.55 : -0.01), 0.52, tiles, solid, near, color)
+    if (tileRoof) tiled(ring, b.h, open.map((f) => f ? 0.55 : -0.01), 0.52, tiles, solid, near, color)
     else if (quad && floors <= 4 && style.roof === 'platibanda') tiled(ring, b.h, ring.map(() => -0.23), 0.3, tiles, solid, false, color)
     else {
       const shape = new THREE.Shape(ring.map((p) => new THREE.Vector2(...p)))

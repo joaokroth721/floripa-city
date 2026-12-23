@@ -2,7 +2,7 @@ import * as THREE from 'three'
 
 /** Vãos de fachada desenhados: cada um é uma camada da textura, de 3,2 m de lado. */
 export const BAYS = [
-  'liso', 'portaArco', 'portaReta', 'enrolar', 'vitrine', 'lojaModerna', 'arcada',
+  'liso', 'portaArco', 'portaReta', 'enrolar', 'vitrine', 'lojaModerna',
   'guilhotina', 'veneziana', 'arco', 'sacada', 'deco', 'aluminio', 'persiana', 'faixa',
 ] as const
 export type Bay = (typeof BAYS)[number]
@@ -155,22 +155,6 @@ const DRAW: Record<Bay, (s: Sheet) => void> = {
     s.bars('#3c4044', 5, 27, 90, 73, 4, 1, 1.6); s.fill('solto', '#3c4044', rect(5, 44, 90, 1.8))
     s.recess(hole, 27)
   },
-  arcada(s) {
-    const hole = s.opening({ x: 20, y: 20, w: 60, h: 80, rise: 28, trim: 6, color: '#f6ecd6' })
-    s.within(hole, () => {
-      s.fill('solto', s.fade(40, 100, '#6d4a2c', '#2f2019'), rect(20, 20, 60, 80))
-      s.glass(rect(20, 18, 60, 31), 18, 49)
-      for (let i = 0; i <= 6; i++) { // raios da bandeira
-        const a = Math.PI + (i * Math.PI) / 6, p = new Path2D()
-        p.moveTo(49, 48); p.lineTo(50 + Math.cos(a) * 34, 48 + Math.sin(a) * 34); p.lineTo(51 + Math.cos(a) * 34, 48.8 + Math.sin(a) * 34); p.lineTo(51, 49)
-        s.fill('solto', GREEN, p)
-      }
-      s.fill('solto', GREEN, rect(20, 47, 60, 3))
-      s.leaf(GREEN, 20, 50, 13, 50, false); s.leaf(GREEN, 67, 50, 13, 50, false)
-    })
-    s.fill('solto', '#fff8e8', rect(47, 13, 6, 9))
-    s.recess(hole, 20)
-  },
   guilhotina(s) {
     const hole = s.opening({ x: 34, y: 22, w: 32, h: 54, rise: 5, trim: 4 })
     s.within(hole, () => { s.glass(rect(34, 20, 32, 56), 22, 76); s.bars('#f7f0e2', 34, 22, 32, 54, 3, 6, 1.1); s.fill('solto', '#f7f0e2', rect(34, 48, 32, 2.4)) })
@@ -231,7 +215,7 @@ const DRAW: Record<Bay, (s: Sheet) => void> = {
     s.recess(hole, 26); s.sill(0, 72, 100)
   },
 }
-const STREET: Bay[] = ['portaArco', 'portaReta', 'enrolar', 'vitrine', 'lojaModerna', 'arcada']
+const STREET: Bay[] = ['portaArco', 'portaReta', 'enrolar', 'vitrine', 'lojaModerna']
 
 function bayTexture(size: number): THREE.DataArrayTexture {
   const data = new Uint8Array(size * size * 4 * BAYS.length)

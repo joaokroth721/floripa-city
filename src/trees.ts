@@ -14,7 +14,7 @@ function tuft(r: number, x: number, y: number, z: number): THREE.BufferGeometry 
     v.multiplyScalar(bump)
     v.y *= 0.78
     p.setXYZ(i, v.x + x, v.y + y, v.z + z)
-    const lit = THREE.MathUtils.smoothstep(v.y + y, 2.6, 5.8), inner = 0.42 + 0.75 * lit
+    const lit = THREE.MathUtils.smoothstep(v.y + y, 2.6, 5.8), inner = 0.55 + 0.7 * lit
     color.push(inner * (0.92 + 0.2 * lit), inner, inner * 0.8)
   }
   g.setAttribute('color', new THREE.Float32BufferAttribute(color, 3))
@@ -37,7 +37,7 @@ export function createTrees(points: Point[], route: Point[], scene: THREE.Scene,
   const full = mergeGeometries([tuft(1.75, 0, 4.9, 0), tuft(1.35, 1.35, 4.1, 0.5), tuft(1.3, -1.1, 4.2, -0.8)])
   const simple = tuft(2.3, 0, 4.7, 0)
   // Longe da rua a copa é um tufo só e não projeta sombra.
-  const close = (p: Point) => route.some((r) => Math.hypot(p[0] - r[0], p[1] - r[1]) < 90)
+  const close = (p: Point) => route.some((r) => Math.hypot(p[0] - r[0], p[1] - r[1]) < 75)
   for (const near of [true, false]) {
     const group = points.filter((p) => close(p) === near)
     if (group.length) plant(group, trunks, bare, near ? full : simple, leaves, near, scene, contact)
@@ -52,7 +52,7 @@ function plant(points: Point[], wood: THREE.BufferGeometry, bare: THREE.Material
     m.compose(new THREE.Vector3(p[0], 0, -p[1]), q.setFromAxisAngle(up, id), new THREE.Vector3(size, size * (0.92 + (id % 7) / 30), size))
     trunk.setMatrixAt(i, m)
     crown.setMatrixAt(i, m)
-    crown.setColorAt(i, c.set([0x6f9a48, 0x5c8a45, 0x86a350, 0x4f7d44][id % 4]))
+    crown.setColorAt(i, c.set([0x7faa50, 0x6b9a4c, 0x94ad55, 0x5f8e4c][id % 4]))
     contact.spot(p[0], p[1], 1.1, 0.5)
   })
   trunk.castShadow = crown.castShadow = near

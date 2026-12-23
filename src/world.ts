@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { createBuildings } from './buildings.ts'
+import { landmark } from './landmarks.ts'
 import { createProps } from './props.ts'
 import { createScenery, HAZE, SUNSET } from './scenery.ts'
 import { Contact, contactMaterial } from './solid.ts'
@@ -29,7 +30,7 @@ function labels(list: Building[], scene: THREE.Scene) {
   for (const b of list) if (b.n) {
     const sprite = label(LABELS[b.n])
     const mid = new THREE.Box2().setFromPoints(b.p[0].map((p) => new THREE.Vector2(...p))).getCenter(new THREE.Vector2())
-    sprite.position.set(mid.x, b.h + 5, -mid.y)
+    sprite.position.set(mid.x, b.h + 9, -mid.y)
     scene.add(sprite)
   }
 }
@@ -76,7 +77,14 @@ export function createWorld(map: MapData, light: boolean): World {
     flat(map.roads, 0.07, plain(0x6c6a6d)),
     flat(map.paved, 0.09, pavement(paving)))
   const contact = new Contact()
-  createBuildings(map.buildings, map.route, scene, light, contact)
+  const common = map.buildings.filter((b) => {
+    const model = landmark(b)
+    if (!model) return true
+    scene.add(model)
+    for (const [ring] of b.c ?? [b.p]) contact.outline(ring)
+    return false
+  })
+  createBuildings(common, map.route, scene, light, contact)
   labels(map.buildings, scene)
   createTrees(map.trees, map.route, scene, contact)
   createProps(map, scene, contact)

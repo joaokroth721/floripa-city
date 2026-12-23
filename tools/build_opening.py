@@ -20,7 +20,7 @@ from build_map import CENTER, FLOOR, KX, KY, ORIGIN, RADIUS, ROOT, WIDTHS, load,
 
 REGION = (-3200, -1300, 2200, 2100)  # x0, y0, x1, y1 em metros
 CELL = 40
-PIXEL = 2.5
+PIXEL = 2
 BRIDGE = "Ponte Hercílio Luz"
 DECKS = ("Ponte Governador Pedro Ivo Campos", "Ponte Governador Colombo Machado Salles")
 HEAD = 28  # altitude do terreno nas pontas da ponte

@@ -70,9 +70,12 @@ export class Solid {
 
 /** Escurece o chão junto às paredes e aos objetos: sombra de contato, sem custo de luz. */
 export class Contact extends Solid {
-  strip(a: Point, b: Point, a2: Point, b2: Point, dark: number) {
+  outline(ring: Point[]) {
     const z = 0.115
-    this.face([[a[0], a[1], z], [a2[0], a2[1], z], [b2[0], b2[1], z], [b[0], b[1], z]], 0x1c1420, undefined, [dark, 0, 0, dark])
+    ring.forEach((a, i) => {
+      const b = ring[(i + 1) % ring.length], n = outward(a, b), x = n[0] * 1.1, y = n[1] * 1.1
+      this.face([[a[0], a[1], z], [a[0] + x, a[1] + y, z], [b[0] + x, b[1] + y, z], [b[0], b[1], z]], 0x1c1420, undefined, [0.5, 0, 0, 0.5])
+    })
   }
   spot(x: number, y: number, r: number, dark: number) {
     const at = (i: number): P3 => [x + Math.cos(i * Math.PI / 5) * r, y + Math.sin(i * Math.PI / 5) * r, 0.12]

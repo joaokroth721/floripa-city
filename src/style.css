@@ -2,7 +2,7 @@
 html, body { margin: 0; height: 100%; overflow: hidden; background: #f3c9a0; }
 body { font: 16px/1.45 "Trebuchet MS", "Segoe UI", system-ui, sans-serif; color: #fff; touch-action: none; user-select: none; -webkit-user-select: none; }
 #view { position: fixed; inset: 0; width: 100%; height: 100%; display: block; cursor: grab; }
-#hud { position: fixed; inset: 0; pointer-events: none; text-shadow: 0 1px 3px #2a1a30cc; }
+#hud { position: fixed; inset: 0; z-index: 1; pointer-events: none; text-shadow: 0 1px 3px #2a1a30cc; }
 #where { position: absolute; top: 16px; left: 16px; right: 170px; display: grid; }
 #where strong { font-size: 20px; line-height: 1.2; }
 #minimap { position: absolute; top: 16px; right: 16px; width: 132px; height: 132px; border-radius: 50%; border: 3px solid #fff; background: #e9dcc6; }

@@ -73,11 +73,11 @@ export const slabTile = (size: number) => paint(size, size, (c) => {
 export const roofTile = () => paint(256, 256, (c) => {
   const next = sequence(5), cols = 8, rows = 5, w = 256 / cols, h = 256 / rows
   for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) {
-    const tone = ['#b9623f', '#c26d47', '#ad5638', '#a85c40', '#c97a52', '#9b5239'][Math.floor(next() * 6)]
+    const tone = ['#cf7048', '#d87b50', '#c4633f', '#c06c4a', '#dc8a5e', '#b3603f'][Math.floor(next() * 6)]
     const x = i * w, y = j * h
     c.fillStyle = tone; c.fillRect(x, y, w, h)
     const g = c.createLinearGradient(x, 0, x + w, 0)
-    g.addColorStop(0, '#2a0f08b0'); g.addColorStop(0.22, '#2a0f0800'); g.addColorStop(0.45, '#ffd9a840'); g.addColorStop(0.75, '#2a0f0810'); g.addColorStop(1, '#2a0f08b0')
+    g.addColorStop(0, '#2a0f0888'); g.addColorStop(0.22, '#2a0f0800'); g.addColorStop(0.45, '#ffd9a840'); g.addColorStop(0.75, '#2a0f0810'); g.addColorStop(1, '#2a0f0888')
     c.fillStyle = g; c.fillRect(x, y, w, h)
     c.fillStyle = '#2a0f0880'; c.fillRect(x, y + h - 5, w, 5)
     c.fillStyle = '#ffe0b830'; c.fillRect(x + 4, y + h - 9, w - 8, 4)

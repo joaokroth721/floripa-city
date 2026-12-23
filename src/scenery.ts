@@ -17,7 +17,7 @@ const skyColor = /* glsl */`
     float toward = max(dot(normalize(vec3(d.x, 0.0, d.z)), normalize(vec3(uSun.x, 0.0, uSun.z))), 0.0);
     vec3 low = mix(uHaze, uGlow, pow(toward, 5.0) * 0.75);
     vec3 c = mix(low, uHigh, smoothstep(0.0, 0.62, h));
-    return c + uGlow * pow(max(dot(d, uSun), 0.0), 60.0) * 0.55;
+    return c + uGlow * pow(max(dot(d, uSun), 0.0), 90.0) * 0.8;
   }`
 const colors = () => ({
   uHaze: { value: new THREE.Color(HAZE) }, uHigh: { value: new THREE.Color(0x5b93bd) },
@@ -34,7 +34,7 @@ function backdrop(): THREE.Group {
       void main() {
         vec3 d = normalize(vDir);
         vec3 c = skyColor(d);
-        c = mix(c, vec3(3.2, 2.5, 1.6), smoothstep(0.9992, 0.99955, dot(d, uSun)));
+        c = mix(c, vec3(3.2, 2.5, 1.6), smoothstep(0.9993, 0.9998, dot(d, uSun)));
         gl_FragColor = vec4(c, 1.0);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
@@ -71,19 +71,30 @@ function sea(): THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial> {
     vertexShader: 'varying vec3 vPos; void main() { vec4 w = modelMatrix * vec4(position, 1.0); vPos = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
     fragmentShader: `${skyColor}
       uniform float uTime, uNear, uFar; varying vec3 vPos;
-      vec2 wave(vec2 p, vec2 dir, float size, float speed) {
-        return dir * cos(dot(p, dir) * 6.2832 / size + uTime * speed);
+      float hash(vec2 p) { p = fract(p * vec2(0.1031, 0.1030)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }
+      // Inclinação de um ruído suave: ondas sem repetição visível.
+      vec2 slope(vec2 p) {
+        vec2 i = floor(p), f = fract(p);
+        vec2 u = f * f * (3.0 - 2.0 * f), du = 6.0 * f * (1.0 - f);
+        float a = hash(i), b = hash(i + vec2(1, 0)), c = hash(i + vec2(0, 1)), d = hash(i + vec2(1, 1));
+        return du * vec2(mix(b - a, d - c, u.y), mix(c - a, d - b, u.x));
+      }
+      // Cada escala anda em uma direção.
+      vec2 swell(vec2 p, float angle, float size, float speed) {
+        mat2 m = mat2(cos(angle), sin(angle), -sin(angle), cos(angle));
+        vec2 g = slope(m * p / size + vec2(uTime * speed, uTime * speed * 0.3));
+        return g * m;
       }
       void main() {
         vec3 view = vPos - cameraPosition;
         float dist = length(view);
         vec3 d = view / dist;
-        vec2 p = vPos.xz + 1.5 * vec2(sin(vPos.z * 0.11 + uTime * 0.3), sin(vPos.x * 0.13));
+        vec2 p = vPos.xz;
         // Ondas menores somem com a distância, senão cintilam.
-        vec2 s = wave(p, vec2(0.8, 0.6), 23.0, 0.9) * 0.035
-          + wave(p, vec2(-0.45, 0.89), 11.0, 1.4) * 0.045 * smoothstep(1400.0, 200.0, dist)
-          + wave(p, vec2(0.98, -0.2), 5.3, 2.0) * 0.06 * smoothstep(600.0, 80.0, dist)
-          + wave(p, vec2(0.3, 0.95), 2.3, 2.9) * 0.07 * smoothstep(220.0, 20.0, dist);
+        vec2 s = swell(p, 0.4, 19.0, 0.10) * 0.05 * smoothstep(3000.0, 500.0, dist)
+          + swell(p, 1.3, 7.0, 0.22) * 0.09 * smoothstep(1100.0, 150.0, dist)
+          + swell(p, 2.1, 2.7, 0.45) * 0.13 * smoothstep(420.0, 40.0, dist)
+          + swell(p, 0.9, 1.0, 0.8) * 0.14 * smoothstep(130.0, 10.0, dist);
         vec3 n = normalize(vec3(-s.x, 1.0, -s.y));
         vec3 r = reflect(d, n);
         r.y = abs(r.y);

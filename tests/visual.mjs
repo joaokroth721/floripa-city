@@ -14,6 +14,7 @@ const views = {
   lojas: [-262, 327, 60, 0.05],
   alfandega: [-206, 293, 135, 0.1],
   volta: [-199, 291.5, 301, 0.1],
+  portao: [-229, 272, 301, 0.08],
   alto: [-240, 316, 301, 0.75],
 }
 const dir = 'test-output/visual'
