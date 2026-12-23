@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import { Walls } from './collision.ts'
 import { hash } from './buildings.ts'
-import { type Contact, type P3, Solid, span } from './solid.ts'
+import { type Contact, inside, type P3, Solid, span } from './solid.ts'
 import type { MapData, Point } from './types.ts'
 
 const IRON = 0x26302f, WOOD = 0x9a6238, STONE = 0xc9c0b2
@@ -80,6 +80,7 @@ export function createProps(map: MapData, scene: THREE.Scene, contact: Contact) 
     return [span(a, b), [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]]
   }).sort((a, b) => a[0] - b[0]).slice(0, 2).map(([, mid]) => mid))
   const order: [Maker, number][] = [[lamp, 0.6], [planter, 0.9], [bench, 0.9], [lamp, 0.6], [bin, 0.5], [bench, 0.9], [planter, 0.9]]
+  // De 3,4 m do eixo para fora: os pedestres usam até 3 m de cada lado.
   const used: Point[] = map.trees.slice()
   const place = (make: Maker, i: number, side: number, need: number, min: number, max: number): boolean => {
     const a = route[i], b = route[Math.min(i + 1, route.length - 1)], l = span(a, b) || 1
@@ -87,6 +88,7 @@ export function createProps(map: MapData, scene: THREE.Scene, contact: Contact) 
     for (let d = max; d >= min; d -= 0.2) {
       const p: Point = [a[0] + n[0] * d, a[1] + n[1] * d]
       if (walls.sight(a[0], a[1], p[0], p[1]) < 1 || walls.clearance(p[0], p[1], need) < need) continue
+      if (map.roads.some(([ring, ...holes]) => inside(p, ring) && !holes.some((h) => inside(p, h)))) continue
       if (gates.some((q) => span(p, q) < 8)) continue
       if (used.some((q) => span(p, q) < need + 1.2)) continue
       contact.spot(p[0], p[1], make(solid, p[0], p[1], dir), 0.55)
@@ -95,12 +97,12 @@ export function createProps(map: MapData, scene: THREE.Scene, contact: Contact) 
     }
     return false
   }
-  for (const [i, side] of [[4, 1], [19, -1]]) place(kiosk, i, side, 1.9, 4.2, 7)
+  for (const [i, side] of [[4, 1], [19, -1]]) place(kiosk, i, side, 1.9, 5, 7)
   let k = 0
   for (let i = 1; i < route.length - 2; i++) for (const side of [-1, 1]) {
     if ((i + (side > 0 ? 1 : 0)) % 2) continue
     const [make, need] = order[k % order.length]
-    if (place(make, i, side, need, 2.1, 4)) k++
+    if (place(make, i, side, need, 3.4, 4.6)) k++
   }
   scene.add(solid.mesh(new THREE.MeshLambertMaterial({ vertexColors: true })))
 }
