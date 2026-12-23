@@ -52,13 +52,6 @@ export const pavingTile = () => paint(256, 256, (c) => {
   }
 })
 
-export const sky = () => paint(4, 256, (c) => {
-  const g = c.createLinearGradient(0, 0, 0, 256)
-  g.addColorStop(0, '#4f8fc0'); g.addColorStop(0.32, '#a9c6cf')
-  g.addColorStop(0.47, '#f6d3a4'); g.addColorStop(1, '#f3c9a0')
-  c.fillStyle = g; c.fillRect(0, 0, 4, 256)
-})
-
 export function label(text: string): THREE.Sprite {
   const map = paint(1024, 160, (c) => {
     c.font = 'bold 84px "Trebuchet MS", "Segoe UI", sans-serif'

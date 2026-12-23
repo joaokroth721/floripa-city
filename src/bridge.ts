@@ -1,0 +1,141 @@
+import * as THREE from 'three'
+import type { Point } from './types.ts'
+
+// Medidas da Ponte Hercílio Luz: vão central de 340 m, torres de 74 m. O resto é aproximado.
+const SPAN = 340, TOWER = 74, DECK = 30, HALF = 4.8
+const SILVER = 0xaab0b5, CONCRETE = 0xb7aea2
+
+type P3 = [number, number, number] // ao longo da ponte, altura, lado
+
+/** Barras retas entre dois pontos, todas em uma única malha instanciada. */
+class Bars {
+  private list: { a: THREE.Vector3; b: THREE.Vector3; w: number; h: number }[] = []
+
+  add(a: P3, b: P3, w: number, h = w) {
+    this.list.push({ a: new THREE.Vector3(...a), b: new THREE.Vector3(...b), w, h })
+  }
+
+  mesh(color: number): THREE.InstancedMesh {
+    const mesh = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshLambertMaterial({ color }), this.list.length)
+    const basis = new THREE.Matrix4(), x = new THREE.Vector3(), y = new THREE.Vector3(), z = new THREE.Vector3()
+    this.list.forEach(({ a, b, w, h }, i) => {
+      x.subVectors(b, a)
+      const length = x.length()
+      x.divideScalar(length)
+      z.crossVectors(x, Math.abs(x.y) > 0.99 ? new THREE.Vector3(1, 0, 0) : THREE.Object3D.DEFAULT_UP).normalize()
+      y.crossVectors(z, x)
+      basis.makeBasis(x.clone().multiplyScalar(length), y.clone().multiplyScalar(h), z.clone().multiplyScalar(w))
+      basis.setPosition((a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2)
+      mesh.setMatrixAt(i, basis)
+    })
+    mesh.computeBoundingSphere()
+    return mesh
+  }
+}
+
+function place(group: THREE.Group, from: Point, to: Point) {
+  group.position.set(from[0], 0, -from[1])
+  group.rotation.y = Math.atan2(to[1] - from[1], to[0] - from[0])
+}
+
+export function hercilioLuz([from, to]: Point[]): THREE.Group {
+  const length = Math.hypot(to[0] - from[0], to[1] - from[1])
+  const west = 222, east = west + SPAN, mid = (west + east) / 2
+  const steel = new Bars(), stone = new Bars(), road = new Bars()
+
+  // Corrente de barras de olhal: no miolo do vão ela é a própria corda superior da treliça.
+  const chain = (s: number) => DECK + 9 + (TOWER - DECK - 9) * ((s - mid) / (SPAN / 2)) ** 2
+  const quarter = SPAN / 4
+  const top = (s: number) => {
+    const d = Math.abs(s - mid)
+    if (d <= quarter) return chain(s)
+    return chain(mid + quarter) + (DECK + 6 - chain(mid + quarter)) * ((d - quarter) / quarter)
+  }
+
+  road.add([0, DECK, 0], [length, DECK, 0], HALF * 2 - 0.6, 0.5)
+  for (const side of [-HALF, HALF]) {
+    steel.add([0, DECK + 1.3, side], [length, DECK + 1.3, side], 0.15)
+    steel.add([0, DECK - 0.4, side], [length, DECK - 0.4, side], 0.5, 0.8)
+    const panels = 32, step = SPAN / panels
+    for (let i = 0; i < panels; i++) {
+      const a = west + i * step, b = a + step
+      steel.add([a, top(a), side], [b, top(b), side], 0.6, 0.8)
+      steel.add([a, DECK, side], [a, top(a), side], 0.35)
+      steel.add(i % 2 ? [a, top(a), side] : [a, DECK, side], i % 2 ? [b, DECK, side] : [b, top(b), side], 0.35)
+      if (Math.abs((a + b) / 2 - mid) > quarter) {
+        steel.add([a, chain(a), side], [b, chain(b), side], 0.6, 1)
+        steel.add([a, top(a), side], [a, chain(a), side], 0.14)
+      }
+    }
+    // Treliça sob o tabuleiro nos viadutos de acesso.
+    for (const [a0, a1] of [[0, west], [east, length]]) {
+      const n = Math.round((a1 - a0) / 9), w = (a1 - a0) / n
+      steel.add([a0, DECK - 5, side], [a1, DECK - 5, side], 0.4)
+      for (let i = 0; i < n; i++) {
+        const a = a0 + i * w
+        steel.add([a, DECK - 5, side], [a, DECK, side], 0.25)
+        steel.add([a, i % 2 ? DECK : DECK - 5, side], [a + w, i % 2 ? DECK - 5 : DECK, side], 0.25)
+      }
+    }
+    steel.add([west, TOWER, side], [west - 128, DECK, side], 0.6, 1)
+    steel.add([east, TOWER, side], [east + 128, DECK, side], 0.6, 1)
+  }
+
+  for (const s of [west, east]) {
+    for (const side of [-1, 1]) {
+      const n = side * (HALF + 1.2)
+      steel.add([s, 4, n], [s, 40, n], 1.8, 2.6)
+      steel.add([s, 40, n], [s, TOWER, n], 1.5, 2)
+      steel.add([s, TOWER, n], [s, TOWER + 4, n], 0.5)
+      stone.add([s, -3, n], [s, 4.5, n], 6, 8)
+    }
+    const levels = [5, 17, 28, 40, 51, 62, TOWER - 1]
+    levels.forEach((h, i) => {
+      steel.add([s, h, -HALF - 1.2], [s, h, HALF + 1.2], 0.7, 0.9)
+      const up = levels[i + 1]
+      // Entre 28 e 40 m fica a passagem dos carros.
+      if (!up || h === 28) return
+      steel.add([s, h, -HALF - 1.2], [s, up, HALF + 1.2], 0.35)
+      steel.add([s, h, HALF + 1.2], [s, up, -HALF - 1.2], 0.35)
+    })
+  }
+
+  for (const [a0, a1] of [[0, west], [east, length]]) {
+    const n = Math.round((a1 - a0) / 32)
+    for (let i = a0 === 0 ? 0 : 1; i < n + (a0 === 0 ? 0 : 1); i++) {
+      const s = a0 + ((a1 - a0) * i) / n
+      for (const side of [-1, 1]) steel.add([s, -2, side * (HALF + 2)], [s, DECK - 5, side * HALF], 0.8)
+      for (let h = 0; h < 24; h += 8) {
+        steel.add([s, h, -HALF - 1.6], [s, h + 8, HALF + 1], 0.25)
+        steel.add([s, h, HALF + 1.6], [s, h + 8, -HALF - 1], 0.25)
+      }
+    }
+  }
+  stone.add([-6, DECK - 3.4, 0], [2, DECK - 3.4, 0], 13, 7)
+  stone.add([length - 2, DECK - 3.4, 0], [length + 6, DECK - 3.4, 0], 13, 7)
+
+  const group = new THREE.Group()
+  group.add(steel.mesh(SILVER), stone.mesh(CONCRETE), road.mesh(0x6c6a6d))
+  place(group, from, to)
+  return group
+}
+
+/** As duas pontes de concreto ao sul, só como pano de fundo. */
+export function concreteBridge(line: Point[]): THREE.Object3D {
+  const bars = new Bars()
+  const total = line.slice(1).reduce((sum, p, i) => sum + Math.hypot(p[0] - line[i][0], p[1] - line[i][1]), 0)
+  const height = (d: number) => 1.5 + 13 * Math.min(1, d / 260, (total - d) / 260)
+  let gone = 0
+  for (let i = 1; i < line.length; i++) {
+    const [a, b] = [line[i - 1], line[i]]
+    const length = Math.hypot(b[0] - a[0], b[1] - a[1]), pieces = Math.ceil(length / 45)
+    const at = (k: number): P3 => [a[0] + ((b[0] - a[0]) * k) / pieces, height(gone + (length * k) / pieces), -(a[1] + ((b[1] - a[1]) * k) / pieces)]
+    for (let k = 0; k < pieces; k++) {
+      const p = at(k)
+      bars.add(p, at(k + 1), 16, 2.4)
+      bars.add([p[0], -3, p[2]], p, 7, 3)
+    }
+    gone += length
+  }
+  return bars.mesh(CONCRETE)
+}

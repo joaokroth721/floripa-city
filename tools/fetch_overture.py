@@ -1,4 +1,4 @@
-"""Baixa os dados abertos do Centro de Florianópolis (Overture Maps) para data/raw.
+"""Baixa os dados abertos do Centro de Florianópolis e das pontes (Overture Maps) para data/raw.
 
 Uso: pip install -r tools/requirements.txt && python tools/fetch_overture.py [tipo ...]
 """
@@ -14,7 +14,7 @@ import pyarrow.parquet as pq
 import shapely
 
 RELEASE = "2026-12-16.0"
-BBOX = (-48.568, -27.602, -48.540, -27.583)  # oeste, sul, leste, norte
+BBOX = (-48.600, -27.614, -48.528, -27.572)  # oeste, sul, leste, norte
 RAW = Path(__file__).resolve().parent.parent / "data" / "raw"
 COMMON = ["id", "bbox", "geometry", "names", "subtype", "class", "sources"]
 TYPES = {

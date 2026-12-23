@@ -1,10 +1,10 @@
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
-import { label, pavingTile, shopTile, sky, windowTile } from './textures.ts'
+import { createScenery, HAZE, SUNSET } from './scenery.ts'
+import { label, pavingTile, shopTile, windowTile } from './textures.ts'
 import type { Building, MapData, Point, Rings } from './types.ts'
 
 const BAY = 3.2
-const HAZE = 0xf3c9a0
 const LOW = [0xf2d9a0, 0xe9b98a, 0xd98f7a, 0xf0e6d2, 0xa9c4b8, 0xb7cbd9, 0xe8c4bd, 0xf4ecd8, 0xc9b28f]
 const TALL = [0xe8e2d8, 0xd6d0c6, 0xcdbfa9, 0xdcd9d6, 0xbfc7cb, 0xe5d5bd]
 const NAMED: Record<string, { color: number; short: string }> = {
@@ -116,17 +116,21 @@ function trees(points: Point[], scene: THREE.Scene) {
   scene.add(trunk, crown)
 }
 
-export interface World { scene: THREE.Scene; sun: THREE.DirectionalLight; beacon: THREE.Object3D; follow(x: number, y: number): void }
+export interface World {
+  scene: THREE.Scene
+  beacon: THREE.Object3D
+  /** Mantém sombras, céu e mar em volta de quem joga. mood: 1 = abertura, 0 = jogo. */
+  update(x: number, y: number, camera: THREE.Vector3, time: number, mood: number): void
+}
 
-export function createWorld(map: MapData, shadowSize: number): World {
+export function createWorld(map: MapData, light: boolean): World {
   const scene = new THREE.Scene()
-  scene.fog = new THREE.Fog(HAZE, 110, 400)
-  const dome = new THREE.Mesh(new THREE.SphereGeometry(700, 24, 16),
-    new THREE.MeshBasicMaterial({ map: sky(), side: THREE.BackSide, fog: false, depthWrite: false }))
-  scene.add(dome)
+  const fog = new THREE.Fog(HAZE)
+  scene.fog = fog
+  const scenery = createScenery(scene)
 
   const plain = (color: number) => new THREE.MeshLambertMaterial({ color })
-  const base = new THREE.Mesh(new THREE.CircleGeometry(900, 48).rotateX(-Math.PI / 2), plain(0xc2b8aa))
+  const base = new THREE.Mesh(new THREE.CircleGeometry(map.radius, 64).rotateX(-Math.PI / 2).translate(map.center[0], 0, -map.center[1]), plain(0xc2b8aa))
   base.receiveShadow = true
   const paving = pavingTile()
   paving.repeat.set(1 / 3, 1 / 3)
@@ -138,10 +142,11 @@ export function createWorld(map: MapData, shadowSize: number): World {
   buildings(map.buildings, scene)
   trees(map.trees, scene)
 
-  scene.add(new THREE.HemisphereLight(0xcfe3f2, 0xb58f70, 1.9))
+  const ambient = new THREE.HemisphereLight(0xcfe3f2, 0xb58f70, 1.9)
+  scene.add(ambient)
   const sun = new THREE.DirectionalLight(0xffdcab, 2.6)
   sun.castShadow = true
-  sun.shadow.mapSize.set(shadowSize, shadowSize)
+  sun.shadow.mapSize.set(light ? 1024 : 2048, light ? 1024 : 2048)
   sun.shadow.camera.left = sun.shadow.camera.bottom = -70
   sun.shadow.camera.right = sun.shadow.camera.top = 70
   sun.shadow.camera.far = 400
@@ -156,14 +161,22 @@ export function createWorld(map: MapData, shadowSize: number): World {
   beacon.add(glow, disc)
   scene.add(beacon)
 
+  const noon = new THREE.Vector3(-95, 105, 60).normalize(), golden = new THREE.Color(0xffa866), soft = new THREE.Color(0xffdcab)
+  const mix = THREE.MathUtils.lerp
   return {
-    scene, sun, beacon,
-    follow(x, y) {
+    scene, beacon,
+    update(x, y, camera, time, mood) {
       // Passos fixos evitam que as sombras tremam enquanto se anda.
       const sx = Math.round(x / 4) * 4, sz = -Math.round(y / 4) * 4
       sun.target.position.set(sx, 0, sz)
-      sun.position.set(sx - 95, 105, sz + 60)
-      dome.position.set(x, 0, -y)
+      sun.position.copy(noon).lerp(SUNSET, mood).normalize().multiplyScalar(155).add(sun.target.position)
+      sun.color.copy(soft).lerp(golden, mood)
+      ambient.intensity = mix(1.9, 1.35, mood)
+      fog.near = mix(light ? 110 : 140, 500, mood)
+      fog.far = mix(light ? 400 : 850, 7500, mood * mood)
+      // No celular, a cidade distante sai de cena quando a neblina já a esconde.
+      scenery.distant.visible = !light || mood > 0
+      scenery.update(camera, time, fog.near, fog.far)
     },
   }
 }

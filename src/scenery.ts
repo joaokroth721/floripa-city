@@ -1,0 +1,173 @@
+import * as THREE from 'three'
+import opening from './map/abertura.json'
+import groundUrl from './map/solo.webp'
+import { concreteBridge, hercilioLuz } from './bridge.ts'
+import { windowTile } from './textures.ts'
+import type { Point } from './types.ts'
+
+export const HAZE = 0xf3c9a0
+/** Direção do sol poente, a oeste-sudoeste, como no verão. */
+export const SUNSET = new THREE.Vector3(-0.845, 0.16, 0.51).normalize()
+const SEA = -1.6
+
+const skyColor = /* glsl */`
+  uniform vec3 uHaze, uHigh, uGlow, uSun;
+  vec3 skyColor(vec3 d) {
+    float h = max(d.y, 0.0);
+    float toward = max(dot(normalize(vec3(d.x, 0.0, d.z)), normalize(vec3(uSun.x, 0.0, uSun.z))), 0.0);
+    vec3 low = mix(uHaze, uGlow, pow(toward, 5.0) * 0.75);
+    vec3 c = mix(low, uHigh, smoothstep(0.0, 0.62, h));
+    return c + uGlow * pow(max(dot(d, uSun), 0.0), 60.0) * 0.55;
+  }`
+const colors = () => ({
+  uHaze: { value: new THREE.Color(HAZE) }, uHigh: { value: new THREE.Color(0x5b93bd) },
+  uGlow: { value: new THREE.Color(0xff9a4d) }, uSun: { value: SUNSET },
+})
+
+/** Céu e morros do horizonte acompanham a câmera e são desenhados antes de tudo. */
+function backdrop(): THREE.Group {
+  const group = new THREE.Group()
+  const dome = new THREE.Mesh(new THREE.SphereGeometry(400, 32, 20), new THREE.ShaderMaterial({
+    uniforms: colors(), side: THREE.BackSide, depthTest: false, depthWrite: false,
+    vertexShader: 'varying vec3 vDir; void main() { vDir = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    fragmentShader: `${skyColor} varying vec3 vDir;
+      void main() {
+        vec3 d = normalize(vDir);
+        vec3 c = skyColor(d);
+        c = mix(c, vec3(3.2, 2.5, 1.6), smoothstep(0.9992, 0.99955, dot(d, uSun)));
+        gl_FragColor = vec4(c, 1.0);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }`,
+  }))
+  dome.renderOrder = -10
+  group.add(dome)
+  const layers = opening.horizon
+  ;[layers[1], layers[0]].forEach((layer, order) => {
+    const position: number[] = [], index: number[] = []
+    layer.forEach((slope, i) => {
+      const a = (i / layer.length) * Math.PI * 2
+      const x = Math.sin(a) * 380, z = -Math.cos(a) * 380
+      position.push(x, -12, z, x, slope * 380, z)
+      const n = i * 2, m = ((i + 1) % layer.length) * 2
+      index.push(n, n + 1, m, m, n + 1, m + 1)
+    })
+    const g = new THREE.BufferGeometry()
+    g.setAttribute('position', new THREE.Float32BufferAttribute(position, 3))
+    g.setIndex(index)
+    const ring = new THREE.Mesh(g, new THREE.MeshBasicMaterial({
+      color: order ? 0x8f8a86 : 0xc3a797, side: THREE.DoubleSide, fog: false, depthTest: false, depthWrite: false,
+    }))
+    ring.renderOrder = -9 + order
+    group.add(ring)
+  })
+  group.traverse((o) => { o.frustumCulled = false })
+  return group
+}
+
+function sea(): THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial> {
+  const mesh = new THREE.Mesh(new THREE.CircleGeometry(9000, 48).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({
+    uniforms: { ...colors(), uTime: { value: 0 }, uNear: { value: 1 }, uFar: { value: 2 } },
+    vertexShader: 'varying vec3 vPos; void main() { vec4 w = modelMatrix * vec4(position, 1.0); vPos = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
+    fragmentShader: `${skyColor}
+      uniform float uTime, uNear, uFar; varying vec3 vPos;
+      vec2 wave(vec2 p, vec2 dir, float size, float speed) {
+        return dir * cos(dot(p, dir) * 6.2832 / size + uTime * speed);
+      }
+      void main() {
+        vec3 view = vPos - cameraPosition;
+        float dist = length(view);
+        vec3 d = view / dist;
+        vec2 p = vPos.xz + 1.5 * vec2(sin(vPos.z * 0.11 + uTime * 0.3), sin(vPos.x * 0.13));
+        // Ondas menores somem com a distância, senão cintilam.
+        vec2 s = wave(p, vec2(0.8, 0.6), 23.0, 0.9) * 0.035
+          + wave(p, vec2(-0.45, 0.89), 11.0, 1.4) * 0.045 * smoothstep(1400.0, 200.0, dist)
+          + wave(p, vec2(0.98, -0.2), 5.3, 2.0) * 0.06 * smoothstep(600.0, 80.0, dist)
+          + wave(p, vec2(0.3, 0.95), 2.3, 2.9) * 0.07 * smoothstep(220.0, 20.0, dist);
+        vec3 n = normalize(vec3(-s.x, 1.0, -s.y));
+        vec3 r = reflect(d, n);
+        r.y = abs(r.y);
+        float f = 0.06 + 0.94 * pow(1.0 - max(dot(-d, n), 0.0), 4.0);
+        vec3 c = mix(vec3(0.02, 0.10, 0.13), skyColor(r), clamp(f, 0.0, 0.85));
+        c += vec3(1.0, 0.62, 0.3) * pow(max(dot(r, uSun), 0.0), 260.0) * 2.2;
+        c = mix(c, skyColor(normalize(vec3(d.x, 0.0, d.z))), smoothstep(uNear, uFar, dist));
+        gl_FragColor = vec4(c, 1.0);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }`,
+  }))
+  mesh.position.y = SEA
+  return mesh
+}
+
+function land(): THREE.Mesh {
+  const [x0, y0, x1, y1] = opening.region
+  const cols = Math.round((x1 - x0) / opening.cell) + 1, rows = Math.round((y1 - y0) / opening.cell) + 1
+  const position: number[] = [], uv: number[] = [], index: number[] = []
+  for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) {
+    position.push(x0 + i * opening.cell, opening.terrain[j * cols + i], -(y0 + j * opening.cell))
+    uv.push(i / (cols - 1), j / (rows - 1))
+    if (i < cols - 1 && j < rows - 1) {
+      const n = j * cols + i
+      index.push(n, n + 1, n + cols, n + cols, n + 1, n + cols + 1)
+    }
+  }
+  const g = new THREE.BufferGeometry()
+  g.setAttribute('position', new THREE.Float32BufferAttribute(position, 3))
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2))
+  g.setIndex(index)
+  g.computeVertexNormals()
+  const map = new THREE.TextureLoader().load(groundUrl)
+  map.colorSpace = THREE.SRGBColorSpace
+  map.anisotropy = 8
+  const mesh = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ map, alphaTest: 0.5 }))
+  mesh.position.y = -0.3 // logo abaixo do chão detalhado da área jogável
+  return mesh
+}
+
+function skyline(): THREE.InstancedMesh {
+  const data = opening.boxes, count = data.length / 7
+  const material = new THREE.MeshLambertMaterial({ map: windowTile() })
+  // Repete a janela conforme o tamanho de cada prédio; o telhado fica liso.
+  material.onBeforeCompile = (shader) => {
+    shader.vertexShader = shader.vertexShader.replace('#include <uv_vertex>', `#include <uv_vertex>
+      vec3 size = vec3(length(instanceMatrix[0]), length(instanceMatrix[1]), length(instanceMatrix[2]));
+      float run = abs(normal.x) > 0.5 ? size.z : size.x;
+      vMapUv = abs(normal.y) > 0.5 ? vec2(0.1, 0.5) : uv * max(vec2(1.0), floor(vec2(run, size.y) / 3.2 + 0.5));`)
+  }
+  const mesh = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0), material, count)
+  const m = new THREE.Matrix4(), q = new THREE.Quaternion(), c = new THREE.Color()
+  const palette = [0xe8e2d8, 0xd6d0c6, 0xcdbfa9, 0xdcd9d6, 0xbfc7cb, 0xe5d5bd, 0xe0c0a0]
+  for (let i = 0; i < count; i++) {
+    const [x, y, w, d, angle, h, z] = data.slice(i * 7, i * 7 + 7)
+    q.setFromAxisAngle(THREE.Object3D.DEFAULT_UP, (angle * Math.PI) / 180)
+    m.compose(new THREE.Vector3(x, z - 3, -y), q, new THREE.Vector3(w, h + 3, d))
+    mesh.setMatrixAt(i, m)
+    mesh.setColorAt(i, c.set(h < 10 && i % 3 ? 0xc48a6a : palette[i % palette.length]))
+  }
+  mesh.computeBoundingSphere()
+  return mesh
+}
+
+export interface Scenery {
+  /** Partes que só a abertura precisa; em celular somem depois dela. */
+  distant: THREE.Group
+  update(camera: THREE.Vector3, time: number, near: number, far: number): void
+}
+
+export function createScenery(scene: THREE.Scene): Scenery {
+  const back = backdrop(), water = sea(), distant = new THREE.Group()
+  distant.add(water, land(), skyline(), hercilioLuz(opening.bridge as Point[]),
+    ...opening.decks.map((d) => concreteBridge(d as Point[])))
+  scene.add(back, distant)
+  return {
+    distant,
+    update(camera, time, near, far) {
+      back.position.copy(camera)
+      const u = water.material.uniforms
+      u.uTime.value = time
+      u.uNear.value = near
+      u.uFar.value = far
+    },
+  }
+}

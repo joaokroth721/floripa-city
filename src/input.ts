@@ -52,6 +52,7 @@ export class Input {
   }
 
   private move(e: PointerEvent) {
+    if (!this.enabled) return
     if (e.pointerId === this.stick.id) {
       const dx = e.clientX - this.stick.ox, dy = e.clientY - this.stick.oy
       const scale = 1 / Math.max(STICK, Math.hypot(dx, dy))

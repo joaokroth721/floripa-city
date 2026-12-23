@@ -1,2 +1,4 @@
 pyarrow
 shapely>=2
+numpy
+pillow
