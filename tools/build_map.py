@@ -22,7 +22,7 @@ FLOOR = 3.2
 STREET = "Rua Conselheiro Mafra"
 MARKET, CUSTOMS = "Mercado Público Aldírio Simões", "Casa da Alfândega"
 CENTER, RADIUS = Point(-225, 280), 420   # o que é desenhado
-WALK_RADIUS = 230                        # até onde se anda
+WALK_RADIUS = 385                        # até onde se anda
 WIDTHS = {"trunk": 14, "primary": 13, "secondary": 9, "tertiary": 8, "residential": 7,
           "living_street": 7, "pedestrian": 9, "service": 4.5, "unclassified": 7}
 # Alturas provisórias, a conferir por foto na fase 3.

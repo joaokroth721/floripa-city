@@ -1,0 +1,110 @@
+"""Malha por onde andam carros e pessoas: src/map/malha.json.
+
+Uso: python tools/build_network.py (depois de fetch_overture.py)
+"""
+import json
+from collections import Counter, defaultdict
+
+from shapely.geometry import LineString
+from shapely.ops import unary_union
+
+from build_map import CENTER, RADIUS, ROOT, build_buildings, load, market_walls, MARKET
+from shapely.geometry import Polygon
+
+DRIVE = {"trunk": 13, "primary": 11, "secondary": 9, "tertiary": 8, "residential": 6.5, "unclassified": 6.5}  # largura
+SPEED = {"trunk": 14, "primary": 12, "secondary": 9, "tertiary": 8, "residential": 6, "unclassified": 6}  # m/s
+WALK = {"pedestrian", "footway", "living_street"}
+
+
+def denied(props, heading):
+    """Só conta a proibição que vale para carros."""
+    for rule in props.get("access_restrictions") or []:
+        when = rule.get("when") or {}
+        modes = when.get("mode")
+        if rule["access_type"] == "denied" and when.get("heading") == heading and (not modes or "motor_vehicle" in modes):
+            return True
+    return False
+
+
+def network(classes, area, keep):
+    """Trechos entre cruzamentos. Só há cruzamento onde as vias dividem um vértice: viaduto não conta."""
+    lines = []
+    for name, props, line in load("segment"):
+        if props["subtype"] != "road" or props["class"] not in classes or not line.intersects(area) or "Ponte" in name:
+            continue
+        if keep == "drive" and denied(props, None):
+            continue
+        lines.append((props, [(round(x, 1), round(y, 1)) for x, y, *_ in line.coords]))
+    uses = Counter(p for _, points in lines for p in set(points))
+    edges = []
+    for props, points in lines:
+        start = 0
+        for i in range(1, len(points)):
+            if i < len(points) - 1 and uses[points[i]] < 2:
+                continue
+            piece = points[start:i + 1]
+            start = i
+            if area.contains(LineString(piece)) and LineString(piece).length > 0.5:
+                edges.append((props, piece))
+    return edges
+
+
+def main():
+    area = CENTER.buffer(RADIUS - 5)
+    solids = []
+    for b in build_buildings(CENTER.buffer(RADIUS)):
+        solids += [Polygon(r[0], r[1:]) for r in market_walls(b["geom"])] if b["name"] == MARKET else [b["geom"]]
+    solid = unary_union(solids)
+
+    nodes, index = [], {}
+
+    def node(p):
+        if p not in index:
+            index[p] = len(nodes)
+            nodes.append(p)
+        return index[p]
+
+    roads, paths = [], []
+    for props, points in network(DRIVE, area, "drive"):
+        kind = props["class"]
+        forward, backward = not denied(props, "forward"), not denied(props, "backward")
+        # Mão única anda no meio; mão dupla, à direita do eixo.
+        offset = DRIVE[kind] / 4 if forward and backward else 0
+        line = LineString(points)
+        lanes = [line.parallel_offset(offset, side) for side in ("left", "right")] if offset else [line]
+        if any(lane.distance(solid) < 1.15 for lane in lanes):
+            continue
+        roads.append({"a": node(points[0]), "b": node(points[-1]), "p": points, "v": SPEED[kind],
+                      "o": offset, "f": int(forward), "r": int(backward)})
+    walkable = solid.buffer(0.45)
+    for props, points in network(WALK, area, "walk"):
+        if not LineString(points).intersects(walkable):
+            paths.append({"a": node(points[0]), "b": node(points[-1]), "p": points,
+                          "w": {"pedestrian": 3, "living_street": 2.2}.get(props["class"], 0.8)})
+
+    # Fica só o maior conjunto ligado de caminhos: ninguém nasce ilhado.
+    links = defaultdict(list)
+    for e in paths:
+        links[e["a"]].append(e["b"])
+        links[e["b"]].append(e["a"])
+    best, seen = set(), set()
+    for origin in links:
+        if origin in seen:
+            continue
+        group, stack = set(), [origin]
+        while stack:
+            n = stack.pop()
+            if n not in group:
+                group.add(n)
+                stack += links[n]
+        seen |= group
+        best = max(best, group, key=len)
+    paths = [e for e in paths if e["a"] in best]
+    target = ROOT / "src" / "map" / "malha.json"
+    target.write_text(json.dumps({"roads": roads, "paths": paths}, separators=(",", ":")))
+    km = lambda edges: sum(LineString(e["p"]).length for e in edges) / 1000
+    print(f"{len(roads)} trechos de rua ({km(roads):.1f} km), {len(paths)} caminhos ({km(paths):.1f} km), {target.stat().st_size // 1024} KB")
+
+
+if __name__ == "__main__":
+    main()

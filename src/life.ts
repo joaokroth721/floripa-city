@@ -1,0 +1,76 @@
+import * as THREE from 'three'
+import net from './map/malha.json'
+import { CarsView, PeopleView } from './actors.ts'
+import type { Walls } from './collision.ts'
+import { Crowd } from './crowd.ts'
+import { drive, exitSpot, type Parked, parkedCars, pushFromCars } from './drive.ts'
+import type { Edge } from './network.ts'
+import { Traffic } from './traffic.ts'
+import type { Point } from './types.ts'
+
+/** Pedestres, trânsito e o carro de quem joga. */
+export class Life {
+  readonly group = new THREE.Group()
+  readonly crowd: Crowd
+  readonly traffic: Traffic
+  readonly parked: Parked[]
+  driving: Parked | null = null
+  private walls: Walls
+  private people: PeopleView
+  private cars: CarsView
+
+  constructor(walls: Walls, start: Point, light: boolean) {
+    this.walls = walls
+    this.crowd = new Crowd(net.paths as Edge[], walls, light ? 38 : 70, ...start)
+    this.traffic = new Traffic(net.roads as Edge[], light ? 16 : 26, ...start)
+    this.parked = parkedCars(net.roads as Edge[], walls, start, light ? 10 : 16)
+    this.people = new PeopleView(this.crowd.people, !light)
+    this.cars = new CarsView([...this.traffic.cars, ...this.parked], !light)
+    this.group.add(this.people.group, this.cars.group)
+  }
+
+  /** Carro estacionado ao alcance da mão. */
+  nearby(x: number, y: number): Parked | null {
+    let best = 3.2, found: Parked | null = null
+    for (const c of this.parked) {
+      const d = Math.hypot(c.x - x, c.y - y)
+      if (d < best) [best, found] = [d, c]
+    }
+    return found
+  }
+
+  enter(x: number, y: number) { return (this.driving = this.nearby(x, y)) }
+
+  /** Desce do carro; devolve onde a pessoa fica, ou null se não couber ou ainda estiver rápido. */
+  leave(): Point | null {
+    const car = this.driving
+    if (!car || Math.abs(car.speed) > 3) return null
+    const spot = exitSpot(car, this.walls)
+    if (spot) {
+      car.speed = 0
+      this.driving = null
+    }
+    return spot
+  }
+
+  drive(dt: number, gas: number, wheel: number) {
+    const car = this.driving!
+    drive(car, gas, wheel, dt, this.walls, [...this.traffic.cars, ...this.parked.filter((c) => c !== car)])
+    return car
+  }
+
+  /** Empurrão que impede quem está a pé de atravessar carros. */
+  push(x: number, y: number): Point { return pushFromCars(x, y, 0.35, [...this.traffic.cars, ...this.parked]) }
+
+  update(dt: number, x: number, y: number) {
+    const near = this.crowd.people.map((p) => ({ x: p.x, y: p.y }))
+    this.traffic.update(dt, x, y, [...near, ...(this.driving ? [] : [{ x, y }]), ...this.parked.filter((c) => c === this.driving)])
+    this.crowd.update(dt, x, y, this.driving ? [...this.traffic.cars, this.driving] : this.traffic.cars)
+  }
+
+  /** Só desenha; roda uma vez por quadro. */
+  draw() {
+    this.people.update(this.crowd.people)
+    this.cars.update()
+  }
+}

@@ -19,7 +19,7 @@ RAW = Path(__file__).resolve().parent.parent / "data" / "raw"
 COMMON = ["id", "bbox", "geometry", "names", "subtype", "class", "sources"]
 TYPES = {
     "building": ("buildings", COMMON + ["height", "num_floors"]),
-    "segment": ("transportation", COMMON),
+    "segment": ("transportation", COMMON + ["access_restrictions"]),
     "land": ("base", COMMON),
     "land_use": ("base", COMMON),
     "water": ("base", COMMON),
