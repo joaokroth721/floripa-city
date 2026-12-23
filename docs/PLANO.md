@@ -64,6 +64,15 @@ Fora do escopo por enquanto: multiplayer, polícia, Lagoa, praias, monetização
 - **Fase 5: pronta para avaliação.** Praça XV com a Velha Figueira, Catedral, Palácio Cruz e Sousa, trânsito e carros dirigíveis.
   - Beira-Mar Norte: cerca de 1 km de avenida, com orla, ciclovia, areia e Trapiche, ligada ao Centro pelas ruas Esteves Júnior e Othon Gama d'Eça.
   - Postes, bancos e palmeiras da orla são preenchimento. O terreno entre o Centro e a Beira-Mar é plano no jogo, embora na realidade suba cerca de 20 m.
+  - Lado leste do Centro: Avenida Hercílio Luz, Praça Getúlio Vargas, Teatro Álvaro de Carvalho, IEE e IFSC, até a Avenida Mauro Ramos. A área desenhada passou de 104 para 176 hectares.
+  - Parte dos prédios (1.701 de 3.549) e as árvores do canteiro da Hercílio Luz são preenchimento. O terreno segue plano, e na realidade sobe em direção ao morro.
+  - Teatro: cor, vãos e qual ponta é a frente precisam de conferência por foto; por enquanto as duas pontas são iguais.
+- **Para completar o Centro, nesta ordem:**
+  1. Ponte Hercílio Luz, Parque da Luz e Rita Maria (antes, baixar o aterro da cabeceira em `build_opening.py`)
+  2. Bocaiúva e Beiramar Shopping
+  3. Trompowsky e Presidente Coutinho
+  4. Colégio Catarinense e Rio Branco oeste
+  5. Tribunais e Prainha; Rodoviária e Parque Náutico; CentroSul (antes, rever `SHORE`, `sea()` e os viadutos)
 - Falta medir os quadros por segundo em aparelhos reais: os testes automáticos rodam sem placa de vídeo.
 - Cores, janelas e boa parte das alturas são provisórias até a fase 3.
 

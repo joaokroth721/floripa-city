@@ -28,9 +28,10 @@ export class Crowd {
 
   private place(p: Person, x: number, y: number, near: number) {
     let best = Infinity
+    const legs = this.net.near(x, y, FAR)
     // Sorteia alguns lugares e aceita o primeiro na faixa certa de distância.
     for (let i = 0; i < 60 && best > 0; i++) {
-      const leg = this.net.legs[Math.floor(this.random() * this.net.legs.length)], s = this.random() * leg.length
+      const leg = legs[Math.floor(this.random() * legs.length)], s = this.random() * leg.length
       const [px, py] = along(leg, s, 0), d = Math.hypot(px - x, py - y)
       const miss = d < near ? near - d + FAR : Math.max(0, d - FAR * 0.8)
       if (miss < best) {

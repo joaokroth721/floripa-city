@@ -16,6 +16,7 @@ const LABELS: Record<string, string> = {
   'Casa da Alfândega': 'Casa da Alfândega',
   'Catedral Metropolitana': 'Catedral',
   'Palácio Cruz e Sousa': 'Palácio Cruz e Sousa',
+  'Teatro Álvaro de Carvalho': 'Teatro (TAC)',
 }
 
 /** Quanto mais alto o piso, mais cedo é desenhado: o que ele cobre não custa nada. */

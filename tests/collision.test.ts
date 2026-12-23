@@ -56,6 +56,22 @@ test('caminhada aleatória nunca entra em prédio', () => {
   }
 })
 
+test('do Mercado chega-se a pé ao teatro, à Praça Getúlio Vargas, ao IEE e à Mauro Ramos', () => {
+  const walls = new Walls(solids), start = map.route[0].map(Math.round)
+  const seen = new Set([start.join()]), queue = [start]
+  for (let k = 0; k < queue.length; k++) {
+    const [x, y] = queue[k]
+    for (const [i, j] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const to = [x + i, y + j]
+      if (seen.has(to.join()) || !inside(map.limit, to[0], to[1]) || walls.clearance(to[0], to[1], 0.5) < 0.4) continue
+      seen.add(to.join())
+      queue.push(to)
+    }
+  }
+  const spots = { teatro: [142, 455], praça: [345, 740], hercílio: [505, 640], iee: [262, 105], ifsc: [690, 690], 'mauro ramos': [650, 500] }
+  for (const [name, at] of Object.entries(spots)) assert.ok(seen.has(at.join()), name)
+})
+
 test('dá para atravessar o vão central do Mercado', () => {
   const walls = new Walls(solids)
   const [a, b, c, d] = map.buildings.find((v) => v.n?.startsWith('Mercado'))!.p[0]

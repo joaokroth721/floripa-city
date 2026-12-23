@@ -1,8 +1,8 @@
 export type Point = [number, number]
 /** Contorno externo seguido dos furos. x = leste, y = norte, em metros. */
 export type Rings = Point[][]
-/** p = contorno, h = altura, k = altura conhecida, n = nome, c = paredes reais quando há passagem. */
-export interface Building { p: Rings; h: number; k: number; n?: string; c?: Rings[] }
+/** p = contorno, h = altura, k = altura conhecida, n = nome, c = paredes reais quando há passagem, s = 1 sem loja no térreo. */
+export interface Building { p: Rings; h: number; k: number; n?: string; c?: Rings[]; s?: number }
 export interface MapData {
   /** Retângulo que contém o mapa: oeste, sul, leste, norte. */
   bounds: [number, number, number, number]; area: Rings
@@ -12,6 +12,8 @@ export interface MapData {
   orla: { lamps: number[][]; benches: number[][]; palms: number[][] }
   route: Point[]; fig: Point
   buildings: Building[]; roads: Rings[]; paved: Rings[]; green: Rings[]; water: Rings[]
+  /** Lugares com nome no mapa, além dos marcos. */
+  places: { n: string; at: Point }[]
   trees: Point[]; streets: { n: string; l: Point[][] }[]
 }
 

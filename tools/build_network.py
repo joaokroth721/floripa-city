@@ -8,7 +8,7 @@ from collections import Counter, defaultdict
 from shapely.geometry import LineString
 from shapely.ops import unary_union
 
-from build_map import AREA, ROOT, WIDTHS, city, load, market_walls, MARKET
+from build_map import AREA, CORE, ROOT, WIDTHS, city, load, market_walls, MARKET
 from shapely.geometry import Polygon
 
 DRIVE = {"trunk": 13, "primary": 11, "secondary": 9, "tertiary": 8, "residential": 6.5, "unclassified": 6.5}  # largura
@@ -95,7 +95,7 @@ def main():
     # Fora do calçadão, as pessoas andam pelas calçadas dos dois lados da rua.
     for props, points in network({"residential", "tertiary", "secondary", "primary"}, area, "drive"):
         line = LineString(points)
-        if line.length < 18 or line.centroid.y < 600:
+        if line.length < 18 or (line.centroid.y < 600 and CORE.contains(line.centroid)):
             continue
         for side in ("left", "right"):
             walkway = line.parallel_offset(WIDTHS[props["class"]] / 2 + 1.2, side)

@@ -3,7 +3,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import type { Building, Point } from './types.ts'
 
 // Versões aproximadas, a conferir com fotos: proporções, cores e número de vãos.
-const PAINT = { market: 0xeeb23e, customs: 0xe9cf98, trim: 0xf7f1e4, tile: 0xb5613f, wood: 0x2f5a4a, dark: 0x2b2a2c, stone: 0xa79c8d, floor: 0xb9a892, church: 0xf1e7d0, palace: 0xe7a3a0, slate: 0x8d8780 }
+const PAINT = { market: 0xeeb23e, customs: 0xe9cf98, trim: 0xf7f1e4, tile: 0xb5613f, wood: 0x2f5a4a, dark: 0x2b2a2c, stone: 0xa79c8d, floor: 0xb9a892, church: 0xf1e7d0, palace: 0xe7a3a0, slate: 0x8d8780, theatre: 0xe6b98a }
 
 /** Junta peças coloridas em uma malha só. */
 class Kit {
@@ -322,9 +322,37 @@ export function figTree(at: Point): THREE.Group {
   return group
 }
 
+/** Teatro Álvaro de Carvalho: dois pavimentos e frontão. Falta conferir qual é a frente: as duas pontas são iguais. */
+function theatre(L: number, W: number, H: number): THREE.Mesh {
+  const kit = new Kit(), c = PAINT.theatre, x = L / 2, z = W / 2, half = H * 0.5
+  block(kit, -x, x, -z, z, H, c, 3)
+  kit.box(-x - 0.12, x + 0.12, half - 0.15, half + 0.15, -z - 0.12, z + 0.12, PAINT.trim)
+  const gable = (w: number, rise: number) => {
+    const s = new THREE.Shape()
+    s.moveTo(-w, 0); s.lineTo(w, 0); s.lineTo(0, rise); s.lineTo(-w, 0)
+    return s
+  }
+  const walls: [number, number, number, number][] = [[x, z - 1, x, -z + 1], [-x, -z + 1, -x, z - 1]]
+  walls.forEach((wall, i) => {
+    const e = i ? -1 : 1
+    row(kit, wall, 3, 1.7, 3.8, 0.2, PAINT.wood)
+    row(kit, wall, 3, 1.5, 3, half + 0.6, PAINT.dark)
+    const turn = new THREE.Matrix4().makeRotationY((e * Math.PI) / 2).setPosition(e * (x - 0.8), H + 0.1, 0)
+    kit.add(slab(gable(z + 0.2, 3.2), 1), PAINT.trim, turn)
+    kit.add(slab(gable(z - 1, 2.4), 1.1).translate(0, 0.3, 0), c, turn)
+    for (const pz of [-z + 0.4, z - 0.4]) kit.box(e > 0 ? x : -x - 0.2, e > 0 ? x + 0.2 : -x, 0.6, H - 1.2, pz - 0.35, pz + 0.35, PAINT.trim)
+  })
+  for (const wall of [[-x + 1, z, x - 1, z], [x - 1, -z, -x + 1, -z]] as [number, number, number, number][]) {
+    row(kit, wall, 4, 1.4, 3, 1, PAINT.dark)
+    row(kit, wall, 4, 1.4, 2.8, half + 0.6, PAINT.dark)
+  }
+  return kit.mesh()
+}
+
 const MODELS: Record<string, (L: number, W: number, H: number) => THREE.Mesh> = {
   'Mercado Público Aldírio Simões': market,
   'Casa da Alfândega': customs,
+  'Teatro Álvaro de Carvalho': theatre,
 }
 
 /** Modelo próprio do prédio, encaixado no contorno do mapa, ou null se não houver. */

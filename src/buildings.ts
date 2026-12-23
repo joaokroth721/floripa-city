@@ -204,11 +204,18 @@ export function createBuildings(list: Building[], route: Point[], scene: THREE.S
   const walls = new Walls(), solid = new Solid(), extras = new Solid(), fine = new Solid(), tiles = new Solid(), signs = new Solid()
   const flats: THREE.BufferGeometry[] = []
   const boxes = list.map((b) => new THREE.Box2().setFromPoints(b.p[0].map((p) => new THREE.Vector2(...p))))
-  const neighbors = boxes.map((box, self) => {
-    const wide = box.clone().expandByScalar(0.6), found: number[] = []
-    for (let i = 0; i < boxes.length; i++) if (i !== self && boxes[i].intersectsBox(wide)) found.push(i)
-    return found
-  })
+  // Da esquerda para a direita, só se compara com quem ainda alcança o começo do prédio.
+  const neighbors: number[][] = boxes.map(() => [])
+  let open: number[] = []
+  for (const i of boxes.map((_, k) => k).sort((a, b) => boxes[a].min.x - boxes[b].min.x)) {
+    const wide = boxes[i].clone().expandByScalar(0.6)
+    open = open.filter((k) => boxes[k].max.x >= wide.min.x)
+    for (const k of open) if (boxes[k].intersectsBox(wide)) {
+      neighbors[i].push(k)
+      neighbors[k].push(i)
+    }
+    open.push(i)
+  }
   /** Altura até onde a aresta está encostada em outro prédio, sem portas nem janelas. */
   const covered = (a: Point, b: Point, self: number) => [0.2, 0.5, 0.8].map((t) => {
     const p = lerp(a, b, t), n = outward(a, b)
@@ -227,7 +234,9 @@ export function createBuildings(list: Building[], route: Point[], scene: THREE.S
     const style = floors > 4 ? pick(MODERN) : floors === 4 ? (id % 2 ? DECO : pick(ECLECTIC))
       : id % 5 < 2 ? pick(COLONIAL) : id % 5 < 4 ? pick(ECLECTIC) : DECO
     const color = pick(floors <= 4 ? LOW : TALL)
-    const ground = pick(style.ground), shift = id % style.period
+    // Escolas e hospitais: portas e janelas no lugar das lojas.
+    const window = style.upper.find((w) => w !== 'sacada')!
+    const ground: [Bay, Bay] = b.s ? ['portaReta', window] : pick(style.ground), shift = id % style.period
     const ring = corners(b.p[0]), quad = ring.length === 4
     const away = Math.min(...ring.map((p, i) => Math.min(toRoute(p), toRoute(lerp(p, ring[(i + 1) % ring.length], 0.5)))))
     const near = away < NEAR

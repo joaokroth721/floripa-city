@@ -8,6 +8,7 @@ const LANDMARKS: Record<string, string> = {
   'Casa da Alfândega': 'Casa da Alfândega',
   'Catedral Metropolitana': 'Catedral',
   'Palácio Cruz e Sousa': 'Palácio Cruz e Sousa',
+  'Teatro Álvaro de Carvalho': 'Teatro (TAC)',
 }
 const TAP = 8 // até quantos pixels de tremida ainda contam como toque
 
@@ -221,6 +222,12 @@ export class BigMap {
       // Desvia do personagem, do destino e do marcador.
       const free = [0, 26, -26, 44, -44].find((shift) => crowd.claim(x, y + shift, 0, width, 20))
       write(name, x, y + (free ?? 26), 0, '#fff', '#17323d')
+    }
+    // Os outros lugares só aparecem de perto e onde couberem.
+    c.font = `700 13px ${FONT}`
+    if (v.scale > 0.9) for (const { n, at } of this.map.places) {
+      const [x, y] = v.toScreen(at)
+      if (crowd.claim(x, y, 0, c.measureText(n).width, 16)) write(n, x, y, 0, '#fff', '#17323d')
     }
     c.font = `600 14px ${FONT}`
     for (const { name, length, anchors } of this.streets) {

@@ -16,6 +16,13 @@ const views = {
   volta: [-199, 291.5, 301, 0.1],
   portao: [-229, 272, 301, 0.08],
   alto: [-240, 316, 301, 0.75],
+  teatro: [186, 527, 208, 0.02],
+  praca: [128, 512, 105, 0.02],
+  getulio: [352, 725, 340, 0.1],
+  hercilio: [400, 385, 62, 0.1],
+  iee: [250, 130, 110, 0.1],
+  mauroramos: [660, 600, 5, 0.1],
+  ifsc: [690, 690, 70, 0.1],
 }
 const dir = 'test-output/visual'
 mkdirSync(dir, { recursive: true })

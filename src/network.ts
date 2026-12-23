@@ -41,6 +41,15 @@ export class Network {
     }
   }
 
+  /** Trechos que passam a até r metros do ponto; se não houver nenhum, todos. */
+  near(x: number, y: number, r: number): Leg[] {
+    const found = this.legs.filter(({ points, length }) => {
+      const [a, b] = points[points.length >> 1]
+      return Math.hypot(a - x, b - y) < r + length
+    })
+    return found.length ? found : this.legs
+  }
+
   /** Próximo trecho ao acaso; só volta pelo mesmo caminho se não houver outro (e se puder). */
   next(leg: Leg, random: () => number, back: boolean): Leg | null {
     const all = this.out.get(leg.to) ?? [], onward = all.filter((l) => l.id !== leg.id)
