@@ -19,6 +19,10 @@ export interface MapData {
   orla: { lamps: number[][]; benches: number[][]; palms: number[][] }
   route: Point[]; fig: Point
   buildings: Building[]; roads: Rings[]; paved: Rings[]; green: Rings[]; water: Rings[]
+  /** Pisos: paralelepípedo, blocos de concreto e, em paved, pedra portuguesa. */
+  cobble: Rings[]; blocks: Rings[]
+  /** Tendas e táxis (x, y, rumo), palmeiras-imperiais, postes de globo e canteiros da Praça XV. */
+  tents: number[][]; taxis: number[][]; royal: Point[]; globes: Point[]; beds: Rings[]
   /** Lugares com nome no mapa, além dos marcos. */
   places: { n: string; at: Point }[]
   /** Árvores altas da Praça XV; o piso do largo da Catedral e o desenho dele. */

@@ -19,11 +19,12 @@ export function footprint([x, y, a]: number[], length: number, width: number): P
 
 /** Paredes dos carros, ônibus e colunas parados. */
 export function parkedWalls(map: MapData): Point[][][] {
-  return [...map.bays.filter((b) => b[3]).map((b) => [footprint(b, 3.9, 1.7)]), ...map.buses.map((b) => [footprint(b, 10.4, 2.4)])]
+  return [...map.bays.filter((b) => b[3]).map((b) => [footprint(b, 3.9, 1.7)]), ...map.buses.map((b) => [footprint(b, 10.4, 2.4)]),
+    ...map.taxis.map((t) => [footprint(t, 3.9, 1.7)]), ...map.tents.map((t) => [footprint(t, 2.4, 2.2)])]
 }
 
 /** Carro simples para estacionamentos: poucas faces, lido bem a partir de 5 m. */
-function sedan(s: Solid, x: number, y: number, a: number, paint: number) {
+export function sedan(s: Solid, x: number, y: number, a: number, paint: number, taxi = false) {
   const [f, r] = axes(a)
   const at = (z: number, side: number, h: number): P3 => [x + f[0] * z + r[0] * side, y + f[1] * z + r[1] * side, h]
   // Perfil: frente positiva. Cada par vira uma faixa de lado a lado.
@@ -33,7 +34,11 @@ function sedan(s: Solid, x: number, y: number, a: number, paint: number) {
       s.face([at(z1, -w1, h1), at(z1, w1, h1), at(z0, w0, h0), at(z0, -w0, h0)], color(i))
     }
   }
-  strip([[1.95, 0.3, 0.82], [1.95, 0.72, 0.82], [0.95, 0.92, 0.82], [0.2, 1.42, 0.62], [-1.3, 1.42, 0.62], [-1.8, 0.95, 0.82], [-1.95, 0.3, 0.82]], (i) => i === 3 || i === 5 ? GLASS : paint)
+  strip([[1.95, 0.3, 0.82], [1.95, 0.72, 0.82], [0.95, 0.92, 0.82], [0.2, 1.42, 0.62], [-1.3, 1.42, 0.62], [-1.8, 0.95, 0.82], [-1.95, 0.3, 0.82]], (i) => i === 3 || i === 5 ? GLASS : taxi && i !== 4 ? 0xd23a34 : paint)
+  if (taxi) {
+    s.box(x, y, f, 0.5, 0.22, 1.42, 1.56, 0xf4f0dc)
+    for (const k of [-1, 1]) for (let i = 0; i < 9; i++) s.box(x + f[0] * (i * 0.4 - 1.6) + r[0] * k * 0.825, y + f[1] * (i * 0.4 - 1.6) + r[1] * k * 0.825, f, 0.2, 0.02, i % 2 ? 0.72 : 0.64, i % 2 ? 0.8 : 0.72, 0x24508f)
+  }
   for (const k of [-1, 1]) {
     const body: P3[] = [at(1.95, k * 0.82, 0.3), at(1.95, k * 0.82, 0.72), at(0.95, k * 0.82, 0.92), at(-1.8, k * 0.82, 0.95), at(-1.95, k * 0.82, 0.3)]
     const cabin: P3[] = [at(0.95, k * 0.82, 0.92), at(0.2, k * 0.62, 1.42), at(-1.3, k * 0.62, 1.42), at(-1.8, k * 0.82, 0.95)]
@@ -49,8 +54,8 @@ function sedan(s: Solid, x: number, y: number, a: number, paint: number) {
 const point = (p: P3): [number, number] => [p[0], p[1]]
 
 function bus(s: Solid, x: number, y: number, a: number, id: number) {
-  const [f, r] = axes(a), stripe = [0x0b5d7a, 0xd9a02c, 0x3f7f5a][id % 3]
-  s.box(x, y, f, 10.4, 2.4, 0.4, 1.35, 0xf2f2f0)
+  const [f, r] = axes(a), stripe = [0x1a4f96, 0xe9e9e6, 0x1a4f96][id % 3]
+  s.box(x, y, f, 10.4, 2.4, 0.4, 1.35, 0x1f6fc4)
   s.box(x, y, f, 10.42, 2.42, 0.7, 0.95, stripe)
   s.box(x, y, f, 10.3, 2.32, 1.35, 2.45, GLASS)
   s.box(x, y, f, 10.4, 2.4, 2.45, 2.95, 0xf2f2f0)

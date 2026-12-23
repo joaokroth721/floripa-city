@@ -1,4 +1,4 @@
-// Sobe a Ponte Hercílio Luz a pé pela cabeceira da ilha e volta, no PC e no celular.
+// Sobe a escadaria da Catedral e a Ponte Hercílio Luz a pé pela cabeceira da ilha e volta, no PC e no celular.
 // Uso: npm run build && node tests/bridge.e2e.mjs
 import assert from 'node:assert/strict'
 import { mkdirSync } from 'node:fs'
@@ -22,6 +22,16 @@ for (const [name, options] of [['pc', { viewport: { width: 480, height: 270 } }]
     input.yaw = Math.atan2(b[0] - a[0], b[1] - a[1])
     input.lastLook = Infinity
   }, side)
+  // Primeiro, a escadaria da Catedral: sobe-se até a porta.
+  await page.evaluate(() => {
+    const { player, input } = window.__game
+    ;[player.x, player.y] = [52.4, 360.6]
+    input.yaw = Math.atan2(0.41, 0.912)
+    input.lastLook = Infinity
+  })
+  await page.keyboard.down('KeyW')
+  await page.waitForFunction(() => window.__game.player.floor > 2.35, null, { timeout: 60000 })
+  await page.keyboard.up('KeyW')
   await page.evaluate(() => { const { deck, player } = window.__game; [player.x, player.y] = deck.at(-4, 0) })
   await face(1)
   await page.keyboard.down('ShiftLeft')

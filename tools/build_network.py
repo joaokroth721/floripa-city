@@ -1,14 +1,14 @@
 """Malha por onde andam carros e pessoas: src/map/malha.json.
 
-Uso: python tools/build_network.py (depois de fetch_overture.py)
+Uso: python tools/build_network.py (depois de build_map.py)
 """
 import json
 from collections import Counter, defaultdict
 
-from shapely.geometry import LineString
+from shapely.geometry import LineString, Point
 from shapely.ops import unary_union
 
-from build_map import AREA, CANOPIES, CORE, RAMP, ROOT, WIDTHS, city, load, market_walls, MARKET
+from build_map import AREA, CANOPIES, CORE, RAMP, ROOT, WIDTHS, city, load, market_walls, MARKET, cathedral_steps
 from shapely.geometry import Polygon
 
 DRIVE = {"trunk": 13, "primary": 11, "secondary": 9, "tertiary": 8, "residential": 6.5, "unclassified": 6.5}  # largura
@@ -64,7 +64,7 @@ def main():
         if b["name"].startswith(CANOPIES):
             continue
         solids += [Polygon(r[0], r[1:]) for r in market_walls(b["geom"])] if b["name"] == MARKET else [b["geom"]]
-    solid = unary_union(solids + [RAMP])
+    solid = unary_union(solids + [RAMP, cathedral_steps()] + [Point(x, y).buffer(1.6) for x, y, _ in json.loads((ROOT / "src" / "map" / "centro.json").read_text())["tents"]])
 
     nodes, index = [], {}
 

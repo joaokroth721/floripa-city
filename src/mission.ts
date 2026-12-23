@@ -11,7 +11,7 @@ export const NILO: Contact = { id: 'nilo', name: 'Seu Nilo', at: [-271, 299.5], 
 export const CLIENTS: Contact[] = [
   { id: 'zenaide', name: 'Dona Zenaide', at: [-186, 246], facing: 0.55, look: 14 },
   { id: 'didi', name: 'Seu Didi', at: [22, 263.5], facing: -0.6, look: 35 },
-  { id: 'marlene', name: 'Dona Marlene', at: [55, 366], facing: 3.55, look: 6 },
+  { id: 'marlene', name: 'Dona Marlene', at: [50, 359.5], facing: 3.55, look: 6 },
 ]
 const PLACES = ['no Largo da Alfândega', 'na Velha Figueira', 'em frente à Catedral']
 const THANKS: string[][] = [

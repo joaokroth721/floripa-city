@@ -231,7 +231,7 @@ function bodywork() {
 export class CarsView {
   readonly group = new THREE.Group()
   private fleets: { cars: Drawn[]; near: Slots; far: Slots; shadow: Slots | null }[]
-  private paints = PAINTS.map((c) => new THREE.Color(c)); private white = new THREE.Color(0xf2f2f0)
+  private paints = PAINTS.map((c) => new THREE.Color(c)); private blue = new THREE.Color(0x1f6fc4)
 
   constructor(cars: Drawn[], shadow: boolean) {
     const material = bodywork()
@@ -254,7 +254,7 @@ export class CarsView {
       for (const v of cars) {
         const away = sight.to(v.x, 1, -v.y, v.length / 2 + 2)
         if (away > 900) continue
-        const slots = away < CAR_VIEW.fine ? near : far, c = v.bus ? this.white : this.paints[v.look % PAINTS.length]
+        const slots = away < CAR_VIEW.fine ? near : far, c = v.bus ? this.blue : this.paints[v.look % PAINTS.length]
         slots.extra[0].setXYZ(slots.add(v.x, 0.08, -v.y, v.heading, 1), c.r, c.g, c.b)
         if (shadow && away < CAR_VIEW.shadow) shadow.add(v.x, 0.08, -v.y, v.heading, 1)
       }

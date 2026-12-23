@@ -74,11 +74,13 @@ Fora do escopo por enquanto: multiplayer, polícia, Lagoa, praias, monetização
   1. Bocaiúva e Beiramar Shopping
   2. Trompowsky e Presidente Coutinho
   3. Tribunais e Prainha; Rodoviária e Parque Náutico; CentroSul (antes, rever `SHORE`, `sea()` e os viadutos)
-- **Formas dos marcos revistas** com vistas aéreas, só como referência visual; a geometria vem dos dados abertos ou é aproximada.
-  - Mercado com cobertura no vão, lanternins e torreões junto aos portões; Palácio com alas e jardim; Catedral em cruz; Alfândega com três telhados.
-  - Praça XV com copas altas (posições de preenchimento), piso do largo da Catedral (desenho aproximado) e curva do viaduto continental da ponte.
-  - O braço oeste do transepto não está no mapa aberto: foi feito simétrico ao leste.
-  - Fachadas, cores e alturas ainda precisam de fotos da rua.
+- **Marcos e pisos refeitos com as fotos de `docs/referencias-street-view`.** As fotos são só referência visual: nenhuma vira textura do jogo, e letreiros de lojas não são copiados.
+  - Mercado: torres com mirante escuro, andar de janelas sobre a boca larga com pilar, ameias, cobertura de ripas, mesas com toalha e bandeirinhas. Alfândega: óculos e portas com moldura de pedra, sete janelas com sacada, pilastras e vasos.
+  - Catedral: creme e branca, arco e relógio entre as torres, campanários de oito lados, no alto de uma escadaria em leque que se sobe a pé. Palácio: balaustrada com estátuas, esquadrias de madeira e ornamentos brancos.
+  - Pisos: paralelepípedo em volta do Mercado e da Alfândega, pedra portuguesa com ondas nos calçadões e na Praça XV, blocos na orla.
+  - Rua: tendas e ônibus azuis, táxis brancos e vermelhos, palmeiras-imperiais, postes de globo, muretas da Praça XV, Trapiche de postes azuis com o catamarã.
+  - Aproximado: medidas dos marcos, posição exata de tendas, táxis, palmeiras e postes, e o embasamento da Catedral (2,4 m; na realidade o terreno sobe). O braço oeste do transepto não está no mapa aberto.
+  - Falta usar: interior da Catedral, fiação e postes de luz das ruas residenciais, muros e jardins dos prédios da Bocaiúva, Almirante Lamego e Esteves Júnior.
 - Falta medir os quadros por segundo em aparelhos reais: os testes automáticos rodam sem placa de vídeo.
 - Cores, janelas e boa parte das alturas são provisórias até a fase 3.
 
@@ -96,7 +98,7 @@ Fora do escopo por enquanto: multiplayer, polícia, Lagoa, praias, monetização
 | Ruas, prédios, comércios | Overture Maps, versão 2026-12-16 (inclui OpenStreetMap) | testado: 5.254 prédios e 1.727 segmentos de via no Centro |
 | Relevo | Terrain Tiles na AWS | testado: grosseiro e com valores errados na Lagoa; no Centro, tratar o trecho como quase plano |
 | Relevo detalhado | Geoportal da prefeitura | a verificar |
-| Fachadas | fotos próprias ou com licença livre | a coletar |
+| Fachadas | capturas do Street View, só como referência visual | 43 em `docs/referencias-street-view` |
 
 ## Cuidados
 

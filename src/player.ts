@@ -2,6 +2,7 @@ import type * as THREE from 'three'
 import { createCharacter } from './character.ts'
 import type { Walls } from './collision.ts'
 import type { Deck } from './deck.ts'
+import { stairs } from './stairs.ts'
 import { type Point, within } from './types.ts'
 
 const RADIUS = 0.35
@@ -53,7 +54,9 @@ export class Player {
     }
     const floor = this.aloft ? this.deck!.floor(this.x, this.y) : null
     this.aloft = floor !== null
-    this.floor = floor ?? 0
+    // Nos degraus o corpo sobe aos poucos, sem tranco.
+    this.floor = floor ?? this.floor + (stairs(this.x, this.y) - this.floor) * Math.min(1, dt * 16)
+    if (this.floor < 0.005) this.floor = 0
 
     if (intent.jump && this.height === 0) this.climb = JUMP
     this.climb -= GRAVITY * dt

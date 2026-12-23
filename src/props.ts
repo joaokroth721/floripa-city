@@ -15,19 +15,26 @@ function bush(s: Solid, x: number, y: number, z: number, r: number, color: numbe
     s.face([0, 1, 2].map((k) => [x + p.getX(i + k), y - p.getZ(i + k), z + p.getY(i + k) * 0.8] as P3), color)
 }
 
+/** Globo leitoso de poste. */
+function globe(s: Solid, x: number, y: number, z: number) {
+  const g = new THREE.IcosahedronGeometry(0.19, 1), p = g.getAttribute('position'), glow = new THREE.Color(0xfff3dc).multiplyScalar(1.25)
+  for (let i = 0; i < p.count; i += 3) s.face([0, 1, 2].map((k) => [x + p.getX(i + k), y - p.getZ(i + k), z + p.getY(i + k)] as P3), glow)
+}
+
 /** Cada peça devolve o raio da sombra no chão. */
-const lamp: Maker = (s, x, y) => {
+export const lamp: Maker = (s, x, y) => {
   s.cone(x, y, 0, 0.25, 0.2, 0.17, 8, IRON)
   s.cone(x, y, 0.25, 0.9, 0.11, 0.07, 8, IRON)
   s.cone(x, y, 0.9, 3.3, 0.05, 0.04, 6, IRON)
-  for (const d of [-1, 1]) { // dois lampiões em braços curtos
-    s.box(x + d * 0.24, y, [1, 0], 0.5, 0.04, 3.2, 3.25, IRON)
-    s.cone(x + d * 0.45, y, 3.25, 3.32, 0.06, 0.1, 6, IRON)
-    const glow = new THREE.Color(0xffd9a0).multiplyScalar(1.7)
-    s.cone(x + d * 0.45, y, 3.32, 3.66, 0.09, 0.15, 6, glow)
-    s.cone(x + d * 0.45, y, 3.66, 3.86, 0.19, 0, 6, IRON)
+  // Quatro globos em braços curvos e um no alto, como na Felipe Schmidt.
+  for (let k = 0; k < 4; k++) {
+    const a = k * Math.PI / 2, dx = Math.cos(a), dy = Math.sin(a)
+    s.box(x + dx * 0.24, y + dy * 0.24, [dx, dy], 0.5, 0.05, 3.05, 3.11, IRON)
+    s.cone(x + dx * 0.46, y + dy * 0.46, 3.11, 3.2, 0.05, 0.09, 6, IRON)
+    globe(s, x + dx * 0.46, y + dy * 0.46, 3.36)
   }
-  s.cone(x, y, 3.3, 3.6, 0.05, 0, 6, IRON)
+  s.cone(x, y, 3.3, 3.5, 0.05, 0.09, 6, IRON)
+  globe(s, x, y, 3.68)
   return 0.5
 }
 const bench: Maker = (s, x, y, d) => {

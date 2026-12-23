@@ -6,6 +6,7 @@ import opening from './map/abertura.json'
 import { Ambience } from './audio.ts'
 import { Walls } from './collision.ts'
 import { Deck } from './deck.ts'
+import { stairs } from './stairs.ts'
 import { Hud } from './hud.ts'
 import { Input } from './input.ts'
 import { figTree } from './landmarks.ts'
@@ -321,7 +322,7 @@ function tick(dt: number) {
   if (car) {
     const before = [car.x, car.y]
     life.drive(dt, intent.y, intent.x)
-    outside = !within(map.limit, car.x, car.y) || deck.blocks(car.x, car.y)
+    outside = !within(map.limit, car.x, car.y) || deck.blocks(car.x, car.y) || stairs(car.x, car.y) > 0
     if (outside) {
       ;[car.x, car.y] = before
       car.speed *= -0.2

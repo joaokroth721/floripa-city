@@ -2,13 +2,14 @@ import * as THREE from 'three'
 import { createBuildings } from './buildings.ts'
 import { chunks, fade, SHADOW } from './chunks.ts'
 import { landmark } from './landmarks.ts'
+import { createStreetLife } from './streetlife.ts'
 import { createProps } from './props.ts'
 import { createSeafront } from './seafront.ts'
 import { createScenery, HAZE, SUNSET } from './scenery.ts'
 import { Contact, contactMaterial } from './solid.ts'
 import { createLanes } from './lanes.ts'
 import { createYards } from './yards.ts'
-import { asphaltTile, grassTile, label, pavingTile, slabTile } from './textures.ts'
+import { asphaltTile, blockTile, cobbleTile, grassTile, label, pavingTile, slabTile } from './textures.ts'
 import { createGrove, createTrees } from './trees.ts'
 import type { Building, MapData, Rings } from './types.ts'
 
@@ -39,7 +40,7 @@ function labels(list: Building[], scene: THREE.Scene) {
   for (const b of list) if (b.n) {
     const sprite = label(LABELS[b.n])
     const mid = new THREE.Box2().setFromPoints(b.p[0].map((p) => new THREE.Vector2(...p))).getCenter(new THREE.Vector2())
-    sprite.position.set(mid.x, b.n.startsWith('Catedral') ? 33 : b.h + 9, -mid.y)
+    sprite.position.set(mid.x, b.n.startsWith('Catedral') ? 37 : b.n.startsWith('Mercado') ? 20 : b.h + 9, -mid.y)
     scene.add(sprite)
   }
 }
@@ -87,7 +88,13 @@ export function createWorld(map: MapData, light: boolean): World {
   slabs.repeat.setScalar(1 / 4)
   // O desenho do calçadão acompanha a direção da rua.
   const [from, to] = [map.route[0], map.route[map.route.length - 1]]
-  paving.repeat.setScalar(1 / 3.2)
+  paving.repeat.setScalar(1 / 6.4)
+  const stones = pavingTile(512, false)
+  stones.repeat.setScalar(1 / 6.4)
+  const cobble = cobbleTile(detail), blocks = blockTile()
+  cobble.repeat.setScalar(1 / 3)
+  cobble.rotation = 0.55
+  blocks.repeat.setScalar(1 / 2)
   paving.rotation = -Math.atan2(to[1] - from[1], to[0] - from[0])
   const base = flat([map.area], 0, pavement(slabs))
   base.renderOrder = 2
@@ -98,10 +105,12 @@ export function createWorld(map: MapData, light: boolean): World {
     flat(map.sand, 0.06, plain(0xe6d0a0)),
     flat(map.roads, 0.07, pavement(asphalt)),
     flat(map.paved, 0.09, pavement(paving)),
-    flat(map.largo, 0.1, plain(0xc9bfae)),
+    flat(map.cobble, 0.09, pavement(cobble)),
+    flat(map.blocks, 0.09, pavement(blocks)),
+    flat(map.largo, 0.1, pavement(stones)),
     flat(map.mosaic, 0.115, plain(0x6b625a)),
-    flat(map.cycle, 0.11, plain(0xa8543c)),
-    flat(map.pier, 0.13, plain(0x8a6242)))
+    flat(map.cycle, 0.11, plain(0xb8443a)),
+    flat(map.pier, 0.13, plain(0xc4a08c)))
   createLanes(scene)
   const contact = new Contact()
   const common = map.buildings.filter((b) => {
@@ -115,7 +124,7 @@ export function createWorld(map: MapData, light: boolean): World {
   labels(map.buildings, scene)
   createTrees(map.trees, map.route, scene, contact)
   createGrove(map.shade, scene, contact)
-  small.push(createProps(map, scene, contact), createSeafront(map, scene, contact), ...createYards(map, scene, contact))
+  small.push(createProps(map, scene, contact), createStreetLife(map, scene, contact), createSeafront(map, scene, contact), ...createYards(map, scene, contact))
   const shade = contact.mesh(contactMaterial(), false)
   shade.renderOrder = 1
   scene.add(chunks(shade, 200))
