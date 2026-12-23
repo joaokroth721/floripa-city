@@ -57,6 +57,8 @@ Fora do escopo por enquanto: multiplayer, polícia, Lagoa, praias, monetização
 - **Fase 2: pronta para avaliação.** Voo de 25 s da água, por cima da Ponte Hercílio Luz, até o Mercado, sem corte.
   - Posição e comprimento da ponte vêm do mapa; vão central de 340 m e torres de 74 m. O resto da estrutura é aproximado.
   - 3.143 prédios distantes em blocos, relevo do entorno e morros do horizonte a partir de dados de altitude.
+  - Refino do voo pelas fotos aéreas e da orla em `referencias-street-view` (só como referência): nuvens, mar da baía, sombras longas, fachadas e telhados
+    nos prédios distantes, mata e casario nos morros, barcos, gaivotas e carros nas pontes. Árvores, casas dos morros, cores e barcos são preenchimento.
   - O terreno junto às cabeceiras da ponte foi elevado à mão, porque o dado de relevo é grosseiro.
 - **Fase 3: pronta para avaliação.** Mercado (vão aberto), Alfândega, fachadas, telhados, calçadão, mobiliário, som, menu, mapa e opções.
   - Quadras sem dados foram completadas com prédios inventados no estilo do entorno.

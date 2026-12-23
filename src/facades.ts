@@ -217,7 +217,12 @@ const DRAW: Record<Bay, (s: Sheet) => void> = {
 }
 const STREET: Bay[] = ['portaArco', 'portaReta', 'enrolar', 'vitrine', 'lojaModerna']
 
-function bayTexture(size: number): THREE.DataArrayTexture {
+let shared: THREE.DataArrayTexture | undefined
+
+/** A mesma textura serve à cidade jogável e à distante. */
+export function bayTexture(light: boolean): THREE.DataArrayTexture {
+  if (shared) return shared
+  const size = light ? 256 : 512
   const data = new Uint8Array(size * size * 4 * BAYS.length)
   const sheet = new Sheet(size)
   BAYS.forEach((bay, i) => {
@@ -237,7 +242,7 @@ function bayTexture(size: number): THREE.DataArrayTexture {
   texture.generateMipmaps = true
   texture.anisotropy = 8
   texture.needsUpdate = true
-  return texture
+  return shared = texture
 }
 
 /**
@@ -246,7 +251,7 @@ function bayTexture(size: number): THREE.DataArrayTexture {
  */
 export function facadeMaterial(light: boolean): THREE.Material {
   const material = new THREE.MeshLambertMaterial({ vertexColors: true })
-  const bays = { value: bayTexture(light ? 256 : 512) }
+  const bays = { value: bayTexture(light) }
   material.onBeforeCompile = (shader) => {
     shader.uniforms.uBays = bays
     shader.vertexShader = `attribute vec4 aLook; attribute float aTop; attribute vec2 aBay;

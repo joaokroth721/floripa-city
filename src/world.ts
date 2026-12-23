@@ -4,7 +4,8 @@ import { chunks, fade, SHADOW } from './chunks.ts'
 import { landmark } from './landmarks.ts'
 import { createProps } from './props.ts'
 import { createSeafront } from './seafront.ts'
-import { createScenery, HAZE, SUNSET } from './scenery.ts'
+import { HAZE, matchFogToSky } from './atmosphere.ts'
+import { createScenery } from './scenery.ts'
 import { Contact, contactMaterial } from './solid.ts'
 import { createLanes } from './lanes.ts'
 import { createYards } from './yards.ts'
@@ -71,10 +72,11 @@ export interface World {
 }
 
 export function createWorld(map: MapData, light: boolean): World {
+  matchFogToSky()
   const scene = new THREE.Scene()
   const fog = new THREE.Fog(HAZE)
   scene.fog = fog
-  const scenery = createScenery(scene)
+  const scenery = createScenery(scene, map.area[0], light, () => drawn.set(NaN, 0, 0))
 
   const plain = (color: number) => new THREE.MeshLambertMaterial({ color })
   const detail = light ? 512 : 1024
@@ -116,6 +118,7 @@ export function createWorld(map: MapData, light: boolean): World {
   shade.renderOrder = 1
   scene.add(chunks(shade, 200))
 
+  const drawn = new THREE.Vector3(NaN, 0, 0)
   const ambient = new THREE.HemisphereLight(0xcfe3f2, 0xb58f70, 1.9)
   scene.add(ambient)
   const sun = new THREE.DirectionalLight(0xffdcab, 2.6)
@@ -137,19 +140,33 @@ export function createWorld(map: MapData, light: boolean): World {
   beacon.add(glow, disc)
   scene.add(beacon)
 
-  const noon = new THREE.Vector3(-95, 105, 60).normalize(), golden = new THREE.Color(0xffa866), soft = new THREE.Color(0xffdcab)
+  // No voo a luz vem mais do alto e de lado que o sol que se vê: assim as sombras aparecem e não cobrem a cidade toda.
+  const low = new THREE.Vector3(-0.3, 0.42, 0.86).normalize(), flown = { eye: new THREE.Vector3(-560, 0, -430), reach: light ? 70 : 560 }
+  const noon = new THREE.Vector3(-95, 105, 60).normalize(), golden = new THREE.Color(0xffba80), soft = new THREE.Color(0xffdcab)
   const mix = THREE.MathUtils.lerp
-  let frame = 0, flown = false
-  const drawn = new THREE.Vector3(NaN)
+  let frame = 0, used = false, wide = 0
   return {
     scene, beacon, far: 9000, every: 1, reach: 1,
     update(x, y, camera, time, mood) {
       // Passos fixos evitam que as sombras tremam enquanto se anda.
       const sx = Math.round(x / 4) * 4, sz = -Math.round(y / 4) * 4
       sun.target.position.set(sx, 0, sz)
-      sun.position.copy(noon).lerp(SUNSET, mood).normalize().multiplyScalar(155).add(sun.target.position)
+      // De longe a sombra cobre o Centro inteiro; na descida ela se fecha em volta de quem joga.
+      if (!light) sun.target.position.lerp(flown.eye, mood)
+      const reach = mix(70, flown.reach, mood)
+      if (reach !== wide) {
+        const box = sun.shadow.camera
+        wide = reach
+        box.left = box.bottom = -reach
+        box.right = box.top = reach
+        box.far = 400 + (reach - 70) * 3
+        box.updateProjectionMatrix()
+        sun.shadow.normalBias = 0.25 * Math.sqrt(reach / 70)
+      }
+      scenery.cast(!light && mood > 0)
+      sun.position.copy(noon).lerp(low, mood).normalize().multiplyScalar(155 + (reach - 70) * 1.5).add(sun.target.position)
       sun.color.copy(soft).lerp(golden, mood)
-      ambient.intensity = mix(1.9, 1.35, mood)
+      ambient.intensity = mix(1.9, 1.15, mood)
       // Na orla o ar abre: dá para ver o mar, a ponte e o continente.
       const shore = THREE.MathUtils.smoothstep(y, 1150, 1400)
       fog.near = mix(mix(light ? 110 : 140, 420, shore), 500, mood)
@@ -157,14 +174,14 @@ export function createWorld(map: MapData, light: boolean): World {
       // No celular, a cidade distante sai de cena quando a neblina já a esconde.
       const distant = !light || mood > 0 || shore > 0
       // Só depois do voo: devolver a memória a cada ida à orla daria um tranco na volta.
-      if (mood > 0) flown = true
-      else if (flown && !distant) {
+      if (mood > 0) used = true
+      else if (used && !distant) {
         scenery.release()
-        flown = false
+        used = false
       }
       scenery.distant.visible = distant
       this.far = mood > 0 ? 9000 : fog.far * (light ? 1.02 : 1.4)
-      scenery.update(camera, time, fog.near, fog.far)
+      scenery.update(camera, time, fog.near, fog.far, mood > 0)
     },
     prepare(camera) {
       // De longe, no voo, basta refazer a sombra quando o sol anda.
