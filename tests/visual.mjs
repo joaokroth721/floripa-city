@@ -1,0 +1,53 @@
+// Fotografa pontos fixos da rua para comparar o visual antes e depois de uma mudança.
+// Uso: npm run build && node tests/visual.mjs depois [arquivo.html] [celular] [ponto,ponto]
+import { mkdirSync, writeFileSync } from 'node:fs'
+import { createRequire } from 'node:module'
+import { pathToFileURL } from 'node:url'
+const { chromium } = createRequire(import.meta.url)('playwright')
+
+const [name = 'depois', file = 'dist/index.html', device = 'pc', only] = process.argv.slice(2)
+// x, y, direção do olhar em graus (0 = norte, 90 = leste), inclinação da câmera
+const views = {
+  inicio: [-313, 361.7, 121, 0.12],
+  meio: [-262, 330, 121, 0.05],
+  mercado: [-236, 312, 268, 0.1],
+  lojas: [-262, 327, 60, 0.05],
+  alfandega: [-206, 293, 135, 0.1],
+  volta: [-199, 291.5, 301, 0.1],
+  alto: [-240, 316, 301, 0.75],
+}
+const dir = 'test-output/visual'
+mkdirSync(dir, { recursive: true })
+const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] })
+const page = await browser.newPage({ viewport: { width: 960, height: 540 }, hasTouch: device === 'celular', isMobile: device === 'celular' })
+page.on('pageerror', (e) => console.error('ERRO', e.message))
+page.on('console', (m) => m.type() === 'error' && console.error(m.text().slice(0, 900)))
+await page.goto(pathToFileURL(file).href)
+await page.waitForFunction(() => window.__game?.renderer.info.render.frame > 1)
+await page.click('#direct')
+for (const [view, pose] of Object.entries(views)) {
+  if (only && !only.split(',').includes(view)) continue
+  const frame = await page.evaluate(([x, y, deg, pitch]) => {
+    const { player, input, renderer } = window.__game
+    Object.assign(player, { x, y, heading: (deg * Math.PI) / 180 })
+    Object.assign(input, { yaw: (deg * Math.PI) / 180, pitch })
+    return renderer.info.render.frame
+  }, pose)
+  await page.waitForFunction((n) => window.__game.renderer.info.render.frame > n + 8, frame)
+  const shot = await page.evaluate(() => {
+    const { player, camera, renderer } = window.__game
+    const t = performance.now()
+    renderer.render(player.body.parent, camera)
+    const url = renderer.domElement.toDataURL('image/png')
+    const { triangles, calls } = renderer.info.render
+    return { url, info: { triangles, calls, ms: Math.round(performance.now() - t) } }
+  })
+  writeFileSync(`${dir}/${view}-${name}.png`, Buffer.from(shot.url.split(',')[1], 'base64'))
+  console.log(view.padEnd(10), JSON.stringify(shot.info))
+}
+if (process.env.PESOS) console.log(await page.evaluate(() => window.__game.player.body.parent.children.flatMap((o) => {
+  const list = []
+  o.traverse((m) => m.geometry && list.push((m.geometry.index ?? m.geometry.attributes.position).count / 3 * (m.count ?? 1) * (m.castShadow ? 2 : 1)))
+  return list.map(Math.round)
+}).filter((n) => n > 500).join(' ')))
+await browser.close()

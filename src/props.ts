@@ -1,0 +1,100 @@
+import * as THREE from 'three'
+import { Walls } from './collision.ts'
+import { hash } from './buildings.ts'
+import { type Contact, type P3, Solid } from './solid.ts'
+import type { MapData, Point } from './types.ts'
+
+const IRON = 0x26302f, WOOD = 0x9a6238, STONE = 0xc9c0b2
+type Maker = (s: Solid, x: number, y: number, dir: Point) => number
+
+/** Bola irregular de folhas ou flores. */
+function bush(s: Solid, x: number, y: number, z: number, r: number, color: number) {
+  const g = new THREE.IcosahedronGeometry(r, 0), p = g.getAttribute('position')
+  for (let i = 0; i < p.count; i += 3)
+    s.face([0, 1, 2].map((k) => [x + p.getX(i + k), y - p.getZ(i + k), z + p.getY(i + k) * 0.8] as P3), color)
+}
+
+/** Cada peça devolve o raio da sombra no chão. */
+const lamp: Maker = (s, x, y) => {
+  s.cone(x, y, 0, 0.25, 0.2, 0.17, 8, IRON)
+  s.cone(x, y, 0.25, 0.9, 0.11, 0.07, 8, IRON)
+  s.cone(x, y, 0.9, 3.3, 0.05, 0.04, 6, IRON)
+  for (const d of [-1, 1]) { // dois lampiões em braços curtos
+    s.box(x + d * 0.24, y, [1, 0], 0.5, 0.04, 3.2, 3.25, IRON)
+    s.cone(x + d * 0.45, y, 3.25, 3.32, 0.06, 0.1, 6, IRON)
+    const glow = new THREE.Color(0xffd9a0).multiplyScalar(1.7)
+    s.cone(x + d * 0.45, y, 3.32, 3.66, 0.09, 0.15, 6, glow)
+    s.cone(x + d * 0.45, y, 3.66, 3.86, 0.19, 0, 6, IRON)
+  }
+  s.cone(x, y, 3.3, 3.6, 0.05, 0, 6, IRON)
+  return 0.5
+}
+const bench: Maker = (s, x, y, d) => {
+  const n: Point = [-d[1], d[0]]
+  for (const e of [-0.7, 0.7]) s.box(x + d[0] * e, y + d[1] * e, d, 0.08, 0.5, 0, 0.42, IRON)
+  for (const t of [-0.17, 0, 0.17]) s.box(x + n[0] * t, y + n[1] * t, d, 1.75, 0.13, 0.42, 0.47, WOOD)
+  for (const z of [0.58, 0.76]) s.box(x + n[0] * 0.28, y + n[1] * 0.28, d, 1.75, 0.05, z, z + 0.13, WOOD)
+  for (const e of [-0.7, 0.7]) s.box(x + d[0] * e + n[0] * 0.24, y + d[1] * e + n[1] * 0.24, d, 0.06, 0.05, 0.4, 0.9, IRON)
+  return 1.1
+}
+const planter: Maker = (s, x, y, d) => {
+  s.cone(x, y, 0, 0.55, 0.42, 0.56, 8, STONE)
+  s.cone(x, y, 0.55, 0.63, 0.61, 0.61, 8, 0xddd5c8)
+  const id = hash([x, y])
+  bush(s, x, y, 0.9, 0.5, 0x55803f)
+  bush(s, x + d[0] * 0.25, y + d[1] * 0.25, 1.05, 0.34, 0x6d9a4a)
+  for (let i = 0; i < 6; i++) bush(s, x + Math.cos(i + id) * 0.36, y + Math.sin(i + id) * 0.36, 1.05 + (i % 3) * 0.1, 0.09, [0xd9476a, 0xf0b63a, 0xe9e2d2][id % 3])
+  return 0.95
+}
+const bin: Maker = (s, x, y) => {
+  s.cone(x, y, 0.08, 0.85, 0.2, 0.25, 9, 0x2f6d5b)
+  s.cone(x, y, 0.85, 0.92, 0.28, 0.28, 9, IRON)
+  return 0.5
+}
+/** Banca de rua com toldo, sem marca nem títulos de verdade. */
+const kiosk: Maker = (s, x, y, d) => {
+  const n: Point = [-d[1], d[0]], at = (a: number, b: number): Point => [x + d[0] * a + n[0] * b, y + d[1] * a + n[1] * b]
+  s.box(x, y, d, 2.6, 1.7, 0, 2.35, 0x2f6d5b)
+  s.box(x, y, d, 3, 2.1, 2.35, 2.5, 0xe9dfca)
+  for (const side of [-1, 1]) {
+    const f: Point = [d[0] * -side, d[1] * -side], c = at(0, side * 0.86)
+    s.box(c[0], c[1], d, 2.2, 0.06, 0.9, 2.1, 0x3a2b22)
+    for (let r = 0; r < 3; r++) for (let i = 0; i < 7; i++) {
+      const p = at(-0.93 + i * 0.31, side * 0.91)
+      s.box(p[0], p[1], d, 0.24, 0.03, 0.96 + r * 0.38, 1.27 + r * 0.38, [0xd9573f, 0xf0e2c4, 0x3f7f8c, 0xe5ab3c, 0x8a5a86][(i * 3 + r * 2) % 5])
+    }
+    const e: P3[] = [-1.4, 1.4].map((a) => [c[0] + f[0] * a, c[1] + f[1] * a, 2.3])
+    const o = e.map(([a, b]): P3 => [a + n[0] * side * 0.8, b + n[1] * side * 0.8, 1.98])
+    const front: P3[] = [o[0], o[1], e[1], e[0]]
+    s.face(front, 0xd9a13a); s.face([...front].reverse(), 0x9a6a2a)
+  }
+  return 2
+}
+
+/** Mobiliário nas laterais do percurso: não tem colisão, então fica fora do caminho. */
+export function createProps(map: MapData, scene: THREE.Scene, contact: Contact) {
+  const solid = new Solid(), walls = new Walls(map.buildings.map((b) => b.p)), { route } = map
+  const order: [Maker, number][] = [[lamp, 0.6], [planter, 0.9], [bench, 0.9], [lamp, 0.6], [bin, 0.5], [bench, 0.9], [planter, 0.9]]
+  const used: Point[] = map.trees.slice()
+  const place = (make: Maker, i: number, side: number, need: number, min: number, max: number): boolean => {
+    const a = route[i], b = route[Math.min(i + 1, route.length - 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1
+    const dir: Point = [((b[0] - a[0]) / l) * side, ((b[1] - a[1]) / l) * side], n: Point = [-dir[1], dir[0]]
+    for (let d = max; d >= min; d -= 0.2) {
+      const p: Point = [a[0] + n[0] * d, a[1] + n[1] * d]
+      if (walls.sight(a[0], a[1], p[0], p[1]) < 1 || walls.clearance(p[0], p[1], need) < need) continue
+      if (used.some((q) => Math.hypot(q[0] - p[0], q[1] - p[1]) < need + 1.2)) continue
+      contact.spot(p[0], p[1], make(solid, p[0], p[1], dir), 0.55)
+      used.push(p)
+      return true
+    }
+    return false
+  }
+  for (const [i, side] of [[4, 1], [19, -1]]) place(kiosk, i, side, 1.9, 4.2, 7)
+  let k = 0
+  for (let i = 1; i < route.length - 2; i++) for (const side of [-1, 1]) {
+    if ((i + (side > 0 ? 1 : 0)) % 2) continue
+    const [make, need] = order[k % order.length]
+    if (place(make, i, side, need, 2.1, 4)) k++
+  }
+  scene.add(solid.mesh(new THREE.MeshLambertMaterial({ vertexColors: true })))
+}
