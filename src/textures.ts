@@ -23,32 +23,64 @@ export const windowTile = () => paint(128, 128, (c) => {
   c.fillStyle = '#b9b0a6'; c.fillRect(30, 104, 68, 6)
 })
 
-/** Térreo: porta de loja de um lado, vitrine do outro. */
-export const shopTile = () => paint(256, 128, (c) => {
-  c.fillStyle = '#fff'; c.fillRect(0, 0, 256, 128)
-  c.fillStyle = '#d9d3cc'; c.fillRect(0, 0, 256, 8)
-  c.fillStyle = '#4a4440'; c.fillRect(22, 30, 84, 98)
-  c.fillStyle = '#8d8780'
-  for (let y = 32; y < 74; y += 7) c.fillRect(24, y, 80, 4)
-  c.fillStyle = '#efe6d6'; c.fillRect(144, 30, 92, 78)
-  c.fillStyle = '#51636b'; c.fillRect(150, 36, 80, 66)
-  c.fillStyle = '#8ba0a6'; c.fillRect(150, 36, 80, 16)
-  c.fillStyle = '#a39a90'; c.fillRect(0, 120, 22, 8); c.fillRect(106, 120, 150, 8)
+/** Números pseudoaleatórios de sequência fixa, para ficar sempre igual. */
+const sequence = (seed: number) => () => (seed = (seed * 16807) % 2147483647) / 2147483647
+
+/**
+ * Petit-pavé: pedrinhas claras e escuras assentadas à mão, 3,2 m de lado.
+ * O desenho em losangos é genérico, até conferirmos o piso real por foto.
+ */
+export const pavingTile = (size: number) => paint(size, size, (c) => {
+  const n = 46, cell = size / n, next = sequence(7)
+  c.fillStyle = '#8b8177'; c.fillRect(0, 0, size, size)
+  // Cantos deslocados e repetidos na borda, para emendar sem costura.
+  const shift = Array.from({ length: n * n }, () => [(next() - 0.5) * 0.36, (next() - 0.5) * 0.36])
+  const corner = (i: number, j: number) => {
+    const s = shift[(j % n) * n + (i % n)]
+    return [(i + s[0]) * cell, (j + s[1]) * cell]
+  }
+  const light = ['#ded6c8', '#d5ccbd', '#e6dfd2', '#cdc3b4', '#d9cfc4'], dark = ['#4d4a4d', '#5a5557', '#434145', '#625a58']
+  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+    const u = Math.abs((i + 0.5) / n - 0.5) * 2, v = Math.abs((j + 0.5) / n - 0.5) * 2
+    const d = u + v, edge = Math.abs(d - 1)
+    const black = edge < 0.085 || d < 0.3 || d > 1.7 || Math.abs(d - 0.55) < 0.035 || Math.abs(d - 1.45) < 0.035
+    const from = black ? dark : light
+    c.fillStyle = from[Math.floor(next() * from.length)]
+    const q = [corner(i, j), corner(i + 1, j), corner(i + 1, j + 1), corner(i, j + 1)]
+    // Emenda: as pedras da última fileira usam os cantos da primeira.
+    const mx = (q[0][0] + q[2][0]) / 2, my = (q[0][1] + q[2][1]) / 2
+    c.beginPath()
+    q.forEach(([x, y], k) => c[k ? 'lineTo' : 'moveTo'](mx + (x - mx) * 0.86, my + (y - my) * 0.86))
+    c.fill()
+  }
 })
 
-/** Calçadão de pedra portuguesa: losangos claros e escuros. */
-export const pavingTile = () => paint(256, 256, (c) => {
-  c.fillStyle = '#cfc6b8'; c.fillRect(0, 0, 256, 256)
-  c.fillStyle = '#7f7873'
-  c.beginPath(); c.moveTo(128, 20); c.lineTo(236, 128); c.lineTo(128, 236); c.lineTo(20, 128); c.fill()
-  c.fillStyle = '#cfc6b8'
-  c.beginPath(); c.moveTo(128, 62); c.lineTo(194, 128); c.lineTo(128, 194); c.lineTo(62, 128); c.fill()
-  // Falhas entre as pedras, com sequência fixa para ficar sempre igual.
-  let seed = 7
-  const next = () => (seed = (seed * 16807) % 2147483647) / 2147483647
-  for (let i = 0; i < 2600; i++) {
-    c.fillStyle = next() > 0.5 ? '#ffffff22' : '#00000022'
-    c.fillRect(next() * 256, next() * 256, 5, 5)
+/** Lajotas de concreto para o restante do chão, 4 m de lado. */
+export const slabTile = (size: number) => paint(size, size, (c) => {
+  const n = 5, cell = size / n, next = sequence(23)
+  c.fillStyle = '#8f867b'; c.fillRect(0, 0, size, size)
+  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+    c.fillStyle = ['#bdb3a5', '#b6ac9f', '#c3b9ab', '#b0a79b'][Math.floor(next() * 4)]
+    c.fillRect(i * cell + 1.5, j * cell + 1.5, cell - 3, cell - 3)
+  }
+  for (let i = 0; i < 3000; i++) {
+    c.fillStyle = next() > 0.5 ? '#ffffff1c' : '#2a1a1018'
+    c.fillRect(next() * size, next() * size, 1 + next() * 3, 1 + next() * 3)
+  }
+})
+
+/** Telha capa e canal, 2 m de lado; v sobe a água do telhado. */
+export const roofTile = () => paint(256, 256, (c) => {
+  const next = sequence(5), cols = 8, rows = 5, w = 256 / cols, h = 256 / rows
+  for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) {
+    const tone = ['#cf7048', '#d87b50', '#c4633f', '#c06c4a', '#dc8a5e', '#b3603f'][Math.floor(next() * 6)]
+    const x = i * w, y = j * h
+    c.fillStyle = tone; c.fillRect(x, y, w, h)
+    const g = c.createLinearGradient(x, 0, x + w, 0)
+    g.addColorStop(0, '#2a0f0888'); g.addColorStop(0.22, '#2a0f0800'); g.addColorStop(0.45, '#ffd9a840'); g.addColorStop(0.75, '#2a0f0810'); g.addColorStop(1, '#2a0f0888')
+    c.fillStyle = g; c.fillRect(x, y, w, h)
+    c.fillStyle = '#2a0f0880'; c.fillRect(x, y + h - 5, w, 5)
+    c.fillStyle = '#ffe0b830'; c.fillRect(x + 4, y + h - 9, w - 8, 4)
   }
 })
 

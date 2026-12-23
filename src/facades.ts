@@ -1,0 +1,274 @@
+import * as THREE from 'three'
+
+/** Vãos de fachada desenhados: cada um é uma camada da textura, de 3,2 m de lado. */
+export const BAYS = [
+  'liso', 'portaArco', 'portaReta', 'enrolar', 'vitrine', 'lojaModerna',
+  'guilhotina', 'veneziana', 'arco', 'sacada', 'deco', 'aluminio', 'persiana', 'faixa',
+] as const
+export type Bay = (typeof BAYS)[number]
+export const layer = (bay: Bay) => BAYS.indexOf(bay)
+
+/** muro recebe a cor do prédio; solto mantém a própria; vidro reflete o céu. */
+type Kind = 'muro' | 'solto' | 'vidro'
+const MASK: Record<Kind, string> = { muro: '#fff', solto: '#808080', vidro: '#000' }
+
+const rect = (x: number, y: number, w: number, h: number) => { const p = new Path2D(); p.rect(x, y, w, h); return p }
+/** Retângulo com o topo em arco de altura rise. */
+function arch(x: number, y: number, w: number, h: number, rise: number) {
+  const p = new Path2D()
+  p.moveTo(x, y + h); p.lineTo(x, y + rise)
+  if (rise) p.ellipse(x + w / 2, y + rise, w / 2, rise, 0, Math.PI, 2 * Math.PI)
+  else p.lineTo(x + w, y)
+  p.lineTo(x + w, y + h); p.closePath()
+  return p
+}
+
+interface Opening { x: number; y: number; w: number; h: number; rise?: number; trim?: number; color?: string }
+
+/** Desenha em uma grade de 100 x 100, com a base do andar em y = 100. */
+class Sheet {
+  readonly paint: CanvasRenderingContext2D
+  readonly mask: CanvasRenderingContext2D
+  constructor(readonly size: number) {
+    [this.paint, this.mask] = [0, 1].map(() => {
+      const canvas = document.createElement('canvas')
+      canvas.width = canvas.height = size
+      const c = canvas.getContext('2d', { willReadFrequently: true })!
+      c.scale(size / 100, size / 100)
+      return c
+    })
+  }
+  fill(kind: Kind, color: string | CanvasGradient, path: Path2D) {
+    this.paint.fillStyle = color; this.paint.fill(path)
+    this.mask.fillStyle = MASK[kind]; this.mask.fill(path)
+  }
+  shade(path: Path2D, color: string | CanvasGradient = '#1c142033') { this.paint.fillStyle = color; this.paint.fill(path) }
+  fade(y0: number, y1: number, from: string, to: string) {
+    const g = this.paint.createLinearGradient(0, y0, 0, y1)
+    g.addColorStop(0, from); g.addColorStop(1, to)
+    return g
+  }
+  wall() {
+    this.fill('muro', '#fff', rect(0, 0, 100, 100))
+    // Reboco levemente manchado, com sequência fixa.
+    let seed = 11
+    const next = () => (seed = (seed * 16807) % 2147483647) / 2147483647
+    for (let i = 0; i < 90; i++) this.shade(rect(next() * 100, next() * 100, 3 + next() * 14, 0.6 + next() * 2.5), next() > 0.5 ? '#ffffff14' : '#3a2a200c')
+  }
+  plinth() { this.fill('solto', '#8f867c', rect(0, 91, 100, 9)); this.shade(rect(0, 91, 100, 1), '#fff5') }
+  /** Moldura e fundo escuro de um vão; devolve o contorno do vazio. */
+  opening({ x, y, w, h, rise = 0, trim = 4, color = '#f7f0e2' }: Opening) {
+    this.shade(arch(x - trim - 1, y - trim + 1.5, w + trim * 2 + 3, h + trim, rise + trim))
+    this.fill('solto', color, arch(x - trim, y - trim, w + trim * 2, h + trim, rise ? rise + trim : 0))
+    const hole = arch(x, y, w, h, rise)
+    this.fill('solto', '#2b211f', hole)
+    return hole
+  }
+  glass(path: Path2D, y0: number, y1: number) { this.fill('vidro', this.fade(y0, y1, '#1b262d', '#46565c'), path) }
+  within(path: Path2D, draw: () => void) {
+    for (const c of [this.paint, this.mask]) { c.save(); c.clip(path) }
+    draw()
+    for (const c of [this.paint, this.mask]) c.restore()
+  }
+  bars(color: string, x: number, y: number, w: number, h: number, cols: number, rows: number, t = 1.3) {
+    for (let i = 1; i < cols; i++) this.fill('solto', color, rect(x + (w * i) / cols - t / 2, y, t, h))
+    for (let i = 1; i < rows; i++) this.fill('solto', color, rect(x, y + (h * i) / rows - t / 2, w, t))
+  }
+  /** Folha de madeira com ripas ou almofadas. */
+  leaf(color: string, x: number, y: number, w: number, h: number, slats: boolean) {
+    this.fill('solto', color, rect(x, y, w, h))
+    if (slats) for (let k = y + 2.5; k < y + h - 2; k += 2.6) { this.shade(rect(x + 1.6, k, w - 3.2, 1.2), '#0005'); this.shade(rect(x + 1.6, k + 1.2, w - 3.2, 0.5), '#fff3') }
+    else for (let k = 0; k < 3; k++) {
+      const top = y + 2.5 + (k * (h - 3)) / 3, tall = (h - 3) / 3 - 2.5
+      this.shade(rect(x + 2, top, w - 4, tall), '#0004'); this.shade(rect(x + 3, top + 1, w - 5, tall - 1), '#ffffff2e')
+    }
+    this.shade(rect(x + w - 0.6, y, 0.6, h), '#0006')
+  }
+  sill(x: number, y: number, w: number) {
+    this.fill('solto', '#efe6d6', rect(x, y, w, 3)); this.shade(rect(x + 1, y + 3, w, 2.4))
+  }
+  /** Escurece o alto do vão, como sombra da própria parede. */
+  recess(path: Path2D, y: number) { this.within(path, () => this.shade(rect(0, y, 100, 9), this.fade(y, y + 9, '#0009', '#0000'))) }
+}
+
+const GREEN = '#3f6b54', BLUE = '#3d6488', BROWN = '#7a4a2e'
+const DRAW: Record<Bay, (s: Sheet) => void> = {
+  liso: () => {},
+  portaArco(s) {
+    const hole = s.opening({ x: 27, y: 25, w: 46, h: 75, rise: 20, trim: 5 })
+    s.within(hole, () => {
+      s.glass(rect(27, 20, 46, 28), 20, 48)
+      for (const x of [34, 42, 50, 58, 66]) s.fill('solto', GREEN, rect(x - 0.7, 20, 1.4, 28))
+      s.fill('solto', GREEN, rect(27, 46, 46, 3))
+      s.leaf(GREEN, 27, 49, 23, 51, false); s.leaf(GREEN, 50, 49, 23, 51, false)
+    })
+    s.recess(hole, 25)
+  },
+  portaReta(s) {
+    const hole = s.opening({ x: 29, y: 27, w: 42, h: 73, trim: 6, color: '#cfc3b0' })
+    s.leaf(BROWN, 29, 40, 21, 60, false); s.leaf(BROWN, 50, 40, 21, 60, false)
+    s.glass(rect(30, 28, 40, 11), 28, 39); s.bars(BROWN, 30, 28, 40, 11, 5, 1)
+    s.recess(hole, 27)
+  },
+  enrolar(s) {
+    const hole = s.opening({ x: 12, y: 30, w: 76, h: 70, trim: 3, color: '#d8cfc0' })
+    // Interior iluminado com prateleiras, sob a porta de aço meio aberta.
+    s.fill('solto', s.fade(48, 100, '#a97b45', '#4d3524'), rect(14, 46, 72, 54))
+    const goods = ['#d9573f', '#e9b84a', '#4f8f8b', '#efe3cf', '#7a5a8a', '#6f9a4e']
+    for (let r = 0; r < 3; r++) {
+      for (let i = 0; i < 12; i++) s.fill('solto', goods[(i * 5 + r * 3) % 6], rect(16 + i * 5.8, 53 + r * 12 + ((i * 7) % 4), 4.6, 9 - ((i * 7) % 4)))
+      s.fill('solto', '#5c3d27', rect(14, 62 + r * 12, 72, 1.6))
+    }
+    s.shade(rect(14, 46, 72, 54), '#1a0f0a66')
+    s.fill('solto', '#9a9a98', rect(12, 30, 76, 17))
+    for (let y = 31; y < 46; y += 2.4) { s.shade(rect(12, y, 76, 1), '#0004'); s.shade(rect(12, y + 1, 76, 0.6), '#fff4') }
+    s.recess(hole, 30)
+  },
+  vitrine(s) {
+    const hole = s.opening({ x: 10, y: 30, w: 80, h: 56, trim: 3, color: '#5b4636' })
+    s.fill('solto', s.fade(30, 86, '#8d6a48', '#c9a578'), rect(11, 31, 78, 54))
+    // Prateleiras com potes, caixas e tecidos.
+    const goods = ['#c9513c', '#f0e2c6', '#3f7f7c', '#e0a63c', '#8a5674', '#6d934d', '#b9793f']
+    for (let r = 0; r < 3; r++) {
+      const floor = 53 + r * 15.5
+      for (let i = 0, x = 14; x < 80; i++) {
+        const w = 4 + ((i * 5 + r * 3) % 4) * 1.6, h = 5 + ((i * 7 + r * 5) % 5) * 1.3
+        s.fill('solto', goods[(i * 3 + r * 2) % 7], i % 3 === 1 ? arch(x, floor - h, w, h, w / 2.4) : rect(x, floor - h, w, h))
+        s.shade(rect(x + w - 1, floor - h + 1.5, 1, h - 1.5), '#0003')
+        x += w + 1.6
+      }
+      s.fill('solto', '#7a5233', rect(11, floor, 78, 1.8)); s.shade(rect(11, floor + 1.8, 78, 2), '#0004')
+    }
+    s.shade(hole, '#14202a40')
+    // Uma faixa de vidro em cima reflete o céu.
+    s.glass(rect(11, 31, 78, 10), 31, 41)
+    s.bars('#5b4636', 10, 30, 80, 56, 2, 1, 2)
+    s.fill('solto', '#7b6a5a', rect(7, 86, 86, 14)); s.shade(rect(7, 86, 86, 1.5), '#fff4')
+    s.recess(hole, 30)
+  },
+  lojaModerna(s) {
+    const hole = s.opening({ x: 5, y: 27, w: 90, h: 73, trim: 2, color: '#55585c' })
+    s.fill('solto', s.fade(27, 100, '#e6c892', '#8a7356'), rect(6, 28, 88, 72))
+    for (let i = 0; i < 5; i++) s.fill('solto', ['#c8553d', '#f1e7d3', '#588b8b', '#e0b04c', '#8c6a9c'][i], rect(11 + i * 17, 66 - (i % 3) * 5, 11, 34))
+    s.shade(hole, '#1a2a3466')
+    s.glass(rect(6, 28, 88, 17), 28, 45)
+    s.bars('#3c4044', 5, 27, 90, 73, 4, 1, 1.6); s.fill('solto', '#3c4044', rect(5, 44, 90, 1.8))
+    s.recess(hole, 27)
+  },
+  guilhotina(s) {
+    const hole = s.opening({ x: 34, y: 22, w: 32, h: 54, rise: 5, trim: 4 })
+    s.within(hole, () => { s.glass(rect(34, 20, 32, 56), 22, 76); s.bars('#f7f0e2', 34, 22, 32, 54, 3, 6, 1.1); s.fill('solto', '#f7f0e2', rect(34, 48, 32, 2.4)) })
+    s.recess(hole, 22)
+    s.shade(rect(15, 24, 15, 54)); s.shade(rect(71, 24, 16, 54))
+    s.leaf(GREEN, 14, 22, 15.5, 54, true); s.leaf(GREEN, 70.5, 22, 15.5, 54, true)
+    s.sill(29, 76, 42)
+  },
+  veneziana(s) {
+    const hole = s.opening({ x: 30, y: 22, w: 40, h: 54, trim: 5 })
+    s.glass(rect(31, 23, 38, 12), 23, 35); s.bars(BLUE, 31, 23, 38, 12, 4, 1)
+    s.leaf(BLUE, 30, 36, 20, 40, true); s.leaf(BLUE, 50, 36, 20, 40, true)
+    s.recess(hole, 22)
+    s.sill(23, 76, 54)
+  },
+  arco(s) {
+    const hole = s.opening({ x: 32, y: 20, w: 36, h: 58, rise: 17, trim: 5 })
+    s.within(hole, () => { s.glass(rect(32, 18, 36, 60), 18, 78); s.bars('#e9dfcb', 32, 38, 36, 40, 2, 2, 2); s.fill('solto', '#e9dfcb', rect(32, 36, 36, 2.6)) })
+    s.fill('solto', '#fffaf0', rect(46.5, 12, 7, 10)); s.shade(rect(53.5, 14, 1.4, 8))
+    s.recess(hole, 20)
+    s.sill(25, 78, 50)
+    s.fill('solto', '#e6dcc8', rect(32, 84, 36, 9)); s.shade(rect(34, 86, 32, 5), '#0002')
+  },
+  sacada(s) {
+    const hole = s.opening({ x: 31, y: 18, w: 38, h: 82, rise: 6, trim: 5 })
+    s.within(hole, () => {
+      s.glass(rect(31, 16, 38, 84), 16, 100)
+      s.bars('#efe6d6', 31, 18, 38, 82, 4, 5, 1.6); s.fill('solto', '#efe6d6', rect(48.5, 30, 3, 70)); s.fill('solto', '#efe6d6', rect(31, 78, 38, 22)); s.fill('solto', '#efe6d6', rect(31, 29, 38, 3))
+    })
+    s.fill('solto', '#fffaf0', rect(23, 8, 54, 4)); s.shade(rect(24, 12, 54, 2))
+    s.recess(hole, 18)
+  },
+  deco(s) {
+    for (const y of [12, 16, 20]) { s.shade(rect(0, y, 100, 1.4), '#0002'); s.shade(rect(0, y + 1.4, 100, 0.8), '#fff6') }
+    const hole = s.opening({ x: 16, y: 30, w: 68, h: 44, trim: 3 })
+    s.glass(rect(16, 30, 68, 44), 30, 74); s.bars('#8a5a3a', 16, 30, 68, 44, 4, 3, 1.7)
+    s.recess(hole, 30); s.sill(11, 74, 78)
+  },
+  aluminio(s) {
+    const hole = s.opening({ x: 18, y: 28, w: 64, h: 42, trim: 1.5, color: '#b9bcbd' })
+    s.glass(rect(18, 28, 64, 42), 28, 70)
+    s.fill('solto', '#d8cdbd', rect(20, 29, 13, 40)); s.shade(rect(26, 29, 1, 40), '#0002')
+    s.bars('#c9cccd', 18, 28, 64, 42, 4, 1, 1.5); s.recess(hole, 28); s.sill(16, 70, 68)
+    s.fill('solto', '#dcdcd8', rect(62, 78, 20, 13)); for (let y = 80; y < 90; y += 2) s.shade(rect(64, y, 12, 1), '#0004')
+    s.shade(rect(63, 91, 20, 3))
+    s.shade(rect(0, 0, 100, 3), '#0002')
+  },
+  persiana(s) {
+    const hole = s.opening({ x: 18, y: 28, w: 64, h: 42, trim: 1.5, color: '#b9bcbd' })
+    s.glass(rect(18, 28, 64, 42), 28, 70)
+    s.fill('solto', '#e4dccd', rect(18, 28, 32, 25)); for (let y = 30; y < 52; y += 2.2) s.shade(rect(18, y, 32, 0.8), '#0003')
+    s.bars('#c9cccd', 18, 28, 64, 42, 2, 1, 1.8); s.recess(hole, 28); s.sill(16, 70, 68)
+    s.shade(rect(0, 0, 100, 3), '#0002')
+  },
+  faixa(s) {
+    const hole = s.opening({ x: 0, y: 26, w: 100, h: 46, trim: 0.1, color: '#777' })
+    s.glass(rect(0, 26, 100, 46), 26, 72); s.bars('#a9adaf', 0, 26, 100, 46, 3, 1, 1.4); s.fill('solto', '#a9adaf', rect(0, 26, 1, 46))
+    s.recess(hole, 26); s.sill(0, 72, 100)
+  },
+}
+const STREET: Bay[] = ['portaArco', 'portaReta', 'enrolar', 'vitrine', 'lojaModerna']
+
+function bayTexture(size: number): THREE.DataArrayTexture {
+  const data = new Uint8Array(size * size * 4 * BAYS.length)
+  const sheet = new Sheet(size)
+  BAYS.forEach((bay, i) => {
+    sheet.wall()
+    if (STREET.includes(bay)) sheet.plinth()
+    DRAW[bay](sheet)
+    const color = sheet.paint.getImageData(0, 0, size, size).data
+    const mask = sheet.mask.getImageData(0, 0, size, size).data
+    for (let k = 3; k < color.length; k += 4) color[k] = mask[k - 3]
+    data.set(color, i * color.length)
+  })
+  const texture = new THREE.DataArrayTexture(data, size, size, BAYS.length)
+  texture.colorSpace = THREE.SRGBColorSpace
+  texture.wrapS = texture.wrapT = THREE.RepeatWrapping
+  texture.magFilter = THREE.LinearFilter
+  texture.minFilter = THREE.LinearMipmapLinearFilter
+  texture.generateMipmaps = true
+  texture.anisotropy = 8
+  texture.needsUpdate = true
+  return texture
+}
+
+/**
+ * Um material para todas as paredes. aLook = vão principal, vão alternado, deslocamento e período;
+ * aTop = altura do beiral, que escurece a parede logo abaixo (0 = sem beiral).
+ */
+export function facadeMaterial(light: boolean): THREE.Material {
+  const material = new THREE.MeshLambertMaterial({ vertexColors: true })
+  const bays = { value: bayTexture(light ? 256 : 512) }
+  material.onBeforeCompile = (shader) => {
+    shader.uniforms.uBays = bays
+    shader.vertexShader = `attribute vec4 aLook; attribute float aTop; attribute vec2 aBay;
+      flat varying vec4 vLook; varying float vTop; varying vec2 vBay; varying vec3 vAt, vOut;
+      ${shader.vertexShader}`.replace('#include <begin_vertex>', `#include <begin_vertex>
+      vLook = aLook; vTop = aTop; vBay = aBay; vAt = position; vOut = normal;`)
+    shader.fragmentShader = `uniform mediump sampler2DArray uBays;
+      flat varying vec4 vLook; varying float vTop; varying vec2 vBay; varying vec3 vAt, vOut;
+      ${shader.fragmentShader}`
+      .replace('#include <color_fragment>', `
+        float column = floor(vBay.x), other = step(mod(column + vLook.z, vLook.w), 0.5);
+        vec4 bay = texture(uBays, vec3(vBay.x, -vBay.y, mix(vLook.x, vLook.y, other)));
+        diffuseColor.rgb = bay.rgb * mix(vec3(1.0), vColor.rgb, clamp(bay.a * 2.0 - 1.0, 0.0, 1.0));
+        diffuseColor.rgb *= mix(0.62, 1.0, smoothstep(-0.2, 1.6, vAt.y));
+        if (vTop > 0.0) diffuseColor.rgb *= mix(1.0, 0.6, smoothstep(vTop - 1.3, vTop, vAt.y));`)
+      .replace('#include <emissivemap_fragment>', `
+        float glass = clamp(1.0 - bay.a * 2.0, 0.0, 1.0);
+        vec3 ray = normalize(vAt - cameraPosition), bounce = reflect(ray, vOut);
+        // Reflexo barato: casario escuro embaixo, céu quente no horizonte e azul no alto.
+        vec3 sky = mix(vec3(0.85, 0.55, 0.36), vec3(0.20, 0.40, 0.60), smoothstep(0.08, 0.7, bounce.y));
+        sky = mix(vec3(0.10, 0.08, 0.08), sky, smoothstep(0.02, 0.2, bounce.y + 0.05 * sin(bounce.x * 23.0)));
+        totalEmissiveRadiance += glass * sky * (0.13 + 0.7 * pow(1.0 - abs(dot(ray, vOut)), 3.0));`)
+  }
+  return material
+}
