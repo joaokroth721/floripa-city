@@ -10,7 +10,7 @@ export interface Scenery {
   /** Partes que só a abertura precisa; em celular somem depois dela. */
   distant: THREE.Group
   /** moving: há voo ou menu, e vale a pena mover barcos, aves e carros das pontes. */
-  update(camera: THREE.Vector3, time: number, near: number, far: number, moving: boolean): void
+  update(camera: THREE.Vector3, time: number, near: number, far: number, moving: boolean, rain: number): void
   /** Liga as sombras da cidade distante, só durante o voo. */
   cast(on: boolean): void
   /** Devolve a memória de vídeo das partes distantes; se voltarem a aparecer, são enviadas de novo. */
@@ -33,8 +33,8 @@ export function createScenery(scene: THREE.Scene, area: Point[], light: boolean,
   harbor.update(0)
   return {
     distant,
-    update(camera, time, near, far, moving) {
-      sky.update(camera, time, near, far)
+    update(camera, time, near, far, moving, rain) {
+      sky.update(camera, time, near, far, rain)
       harbor.group.visible = moving
       if (moving) harbor.update(time)
       // No jogo, o que a neblina já cobriu por inteiro não vai para a placa de vídeo.

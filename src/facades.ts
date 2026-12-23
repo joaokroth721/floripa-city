@@ -29,8 +29,10 @@ interface Opening { x: number; y: number; w: number; h: number; rise?: number; t
 class Sheet {
   readonly paint: CanvasRenderingContext2D
   readonly mask: CanvasRenderingContext2D
-  constructor(readonly size: number) {
-    [this.paint, this.mask] = [0, 1].map(() => {
+  readonly size: number
+  constructor(size: number) {
+    this.size = size
+    ;[this.paint, this.mask] = [0, 1].map(() => {
       const canvas = document.createElement('canvas')
       canvas.width = canvas.height = size
       const c = canvas.getContext('2d', { willReadFrequently: true })!
@@ -250,7 +252,7 @@ export function bayTexture(light: boolean): THREE.DataArrayTexture {
  * aTop = altura do beiral, que escurece a parede logo abaixo (0 = sem beiral).
  */
 export function facadeMaterial(light: boolean): THREE.Material {
-  const material = new THREE.MeshLambertMaterial({ vertexColors: true })
+  const material = new THREE.MeshLambertMaterial({ vertexColors: true, name: 'fachada' })
   const bays = { value: bayTexture(light) }
   material.onBeforeCompile = (shader) => {
     shader.uniforms.uBays = bays

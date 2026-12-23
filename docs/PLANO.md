@@ -66,6 +66,12 @@ Fora do escopo por enquanto: multiplayer, polícia, Lagoa, praias, monetização
 - **Fase 5: pronta para avaliação.** Praça XV com a Velha Figueira, Catedral, Palácio Cruz e Sousa, trânsito e carros dirigíveis.
   - Beira-Mar Norte: cerca de 1 km de avenida, com orla, ciclovia, areia e Trapiche, ligada ao Centro pelas ruas Esteves Júnior e Othon Gama d'Eça.
   - Postes, bancos e palmeiras da orla são preenchimento. O terreno entre o Centro e a Beira-Mar é plano no jogo, embora na realidade suba cerca de 20 m.
+- **Visual em GLSL: pronto para avaliação.** Reboco, vidro, petit-pavé, asfalto, grama e folhas têm shader próprio (`src/surfaces.ts`).
+  - Na qualidade alta do PC entram também sombras de canto, brilho e correção de cor (`src/effects.ts`). A automática desliga isso primeiro e, em aparelho fraco, volta aos materiais simples.
+  - Tempo variável, sol ou chuva, nas opções. Com chuva, o chão reflete a rua; embaixo dos terminais não chove.
+- **Física da rua: pronta para avaliação.** Bancos, postes, árvores, bancas, mesas, colunas e guarda-corpos têm corpo (`src/street.ts`).
+  - Dá para subir nos bancos. De carro, postes, bancos, vasos e lixeiras tombam conforme a velocidade; correndo, dá para derrubar lixeiras.
+  - Os caixotes de laranja no vão do Mercado caem com um esbarrão.
 - Falta medir os quadros por segundo em aparelhos reais: os testes automáticos rodam sem placa de vídeo.
 - Cores, janelas e boa parte das alturas são provisórias até a fase 3.
 

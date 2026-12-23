@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { chunks } from './chunks.ts'
 import { type Contact, Solid } from './solid.ts'
+import type { Street } from './street.ts'
 import type { MapData, Point } from './types.ts'
 
 const STONE = 0x9d958a, WOOD = 0x8a6242, STEEL = 0xd6d8d6, DARK = 0x3b4045, BARK = 0x8d7458
@@ -28,7 +29,7 @@ function palm(s: Solid, x: number, y: number, id: number) {
 }
 
 /** Muro de arrimo, trapiche e mobiliário da Beira-Mar. Devolve o que pode sumir de longe. */
-export function createSeafront(map: MapData, scene: THREE.Scene, contact: Contact): THREE.Group {
+export function createSeafront(map: MapData, scene: THREE.Scene, contact: Contact, street: Street): THREE.Group {
   const edge = new Solid(), small = new Solid()
   const wall = (a: Point, b: Point, low: number, high: number, color: number) => {
     edge.face([[a[0], a[1], low], [b[0], b[1], low], [b[0], b[1], high], [a[0], a[1], high]], color)
@@ -45,6 +46,7 @@ export function createSeafront(map: MapData, scene: THREE.Scene, contact: Contac
       wall(a, b, -0.45, 0.13, 0x6f4e36)
       if (!wet || length < 1) return
       const dir: Point = [(b[0] - a[0]) / length, (b[1] - a[1]) / length]
+      street.block(mid[0], mid[1], dir, length, 0.1, 1.16)
       for (const h of [0.6, 1.1]) small.box(mid[0], mid[1], dir, length, 0.06, h, h + 0.06, STEEL)
       for (let k = 0; k <= n; k++) {
         const x = a[0] + dir[0] * (length * k) / n, y = a[1] + dir[1] * (length * k) / n
@@ -56,22 +58,26 @@ export function createSeafront(map: MapData, scene: THREE.Scene, contact: Contac
 
   for (const [x, y, sea] of map.orla.lamps) {
     const out: Point = [Math.sin(sea), Math.cos(sea)]
-    small.cone(x, y, 0, 0.5, 0.17, 0.12, 6, DARK)
-    small.cone(x, y, 0.5, 8, 0.085, 0.055, 6, DARK)
-    small.box(x, y, out, 2.6, 0.08, 7.9, 8, DARK)
-    for (const s of [-1, 1]) small.box(x + out[0] * s * 1.3, y + out[1] * s * 1.3, out, 0.62, 0.24, 7.8, 7.92, 0xf4ead0)
-    contact.spot(x, y, 0.5, 0.4)
+    street.stand('posteOrla', x, y, out, (s) => {
+      s.cone(0, 0, 0, 0.5, 0.17, 0.12, 6, DARK)
+      s.cone(0, 0, 0.5, 8, 0.085, 0.055, 6, DARK)
+      s.box(0, 0, [1, 0], 2.6, 0.08, 7.9, 8, DARK)
+      for (const k of [-1, 1]) s.box(k * 1.3, 0, [1, 0], 0.62, 0.24, 7.8, 7.92, 0xf4ead0)
+    })
   }
   for (const [x, y, sea] of map.orla.benches) {
-    const along: Point = [Math.cos(sea), -Math.sin(sea)], back: Point = [-Math.sin(sea), -Math.cos(sea)]
-    small.box(x, y, along, 1.8, 0.45, 0.42, 0.5, WOOD)
-    small.box(x + back[0] * 0.25, y + back[1] * 0.25, along, 1.8, 0.07, 0.55, 0.95, WOOD)
-    for (const s of [-0.7, 0.7]) small.box(x + along[0] * s, y + along[1] * s, along, 0.1, 0.42, 0, 0.42, DARK)
-    contact.spot(x, y, 1, 0.4)
+    const along: Point = [Math.cos(sea), -Math.sin(sea)], east: Point = [1, 0]
+    // O encosto fica do lado de terra.
+    street.stand('bancoOrla', x, y, along, (s) => {
+      s.box(0, 0, east, 1.8, 0.45, 0.42, 0.5, WOOD)
+      s.box(0, -0.25, east, 1.8, 0.07, 0.55, 0.95, WOOD)
+      for (const k of [-0.7, 0.7]) s.box(k, 0, east, 0.1, 0.42, 0, 0.42, DARK)
+    })
   }
   map.orla.palms.forEach(([x, y], i) => {
     palm(small, x, y, i * 7 + Math.abs(Math.round(x)))
     contact.spot(x, y, 0.9, 0.45)
+    street.post(x, y, 0.22)
   })
 
   const material = new THREE.MeshLambertMaterial({ vertexColors: true })

@@ -1,8 +1,12 @@
-import type { Point, Rings } from './types.ts'
+import { type Point, type Rings, within } from './types.ts'
 
 type Segment = [number, number, number, number]
+/** Coisa da rua (banco, poste, tronco): barra quem está abaixo do topo, mas não a visão da câmera. on: ainda no lugar. */
+export interface Thing { ring: Point[]; top: number; on: boolean }
 /** seen: última consulta que já contou esta parede, que pode estar em várias células. */
-interface Wall { s: Segment; seen: number }
+interface Wall { s: Segment; seen: number; thing?: Thing }
+/** Folga para subir em cima de alguma coisa. */
+const LIP = 0.06
 const CELL = 8
 const key = (i: number, j: number) => (i + 32768) * 65536 + j + 32768
 
@@ -29,8 +33,18 @@ export class Walls {
     }
   }
 
-  private add(s: Segment) {
-    const wall: Wall = { s, seen: 0 }
+  /** Acrescenta uma coisa da rua, com contorno convexo. */
+  thing(ring: Point[], top: number): Thing {
+    const thing: Thing = { ring, top, on: true }
+    ring.forEach((a, i) => {
+      const b = ring[(i + 1) % ring.length]
+      this.add([a[0], a[1], b[0], b[1]], thing)
+    })
+    return thing
+  }
+
+  private add(s: Segment, thing?: Thing) {
+    const wall: Wall = { s, seen: 0, thing }
     const [x0, x1] = [Math.min(s[0], s[2]), Math.max(s[0], s[2])].map((v) => Math.floor(v / CELL))
     const [y0, y1] = [Math.min(s[1], s[3]), Math.max(s[1], s[3])].map((v) => Math.floor(v / CELL))
     for (let i = x0; i <= x1; i++) for (let j = y0; j <= y1; j++) {
@@ -40,21 +54,29 @@ export class Walls {
     }
   }
 
-  /** Vale até a próxima consulta. */
-  private near(x: number, y: number, r: number): Wall[] {
+  /** Paredes perto de um ponto. A lista vale até a próxima consulta. */
+  near(x: number, y: number, r: number): Wall[] {
     const { found } = this, turn = ++this.turn
     found.length = 0
     for (let i = Math.floor((x - r) / CELL); i <= Math.floor((x + r) / CELL); i++)
       for (let j = Math.floor((y - r) / CELL); j <= Math.floor((y + r) / CELL); j++)
-        for (const w of this.grid.get(key(i, j)) ?? []) if (w.seen !== turn) {
+        for (const w of this.grid.get(key(i, j)) ?? []) if (w.seen !== turn && (!w.thing || w.thing.on)) {
           w.seen = turn
           found.push(w)
         }
     return found
   }
 
-  /** Move um círculo, deslizando nas paredes. */
-  move(x: number, y: number, dx: number, dy: number, r: number): Point {
+  /** Altura do que há debaixo dos pés de quem está a height do chão: 0 na rua, o assento em cima de um banco. */
+  support(x: number, y: number, height: number): number {
+    let best = 0
+    for (const { thing } of this.near(x, y, 1))
+      if (thing && thing.top > best && thing.top <= height + LIP && within(thing.ring, x, y)) best = thing.top
+    return best
+  }
+
+  /** Move um círculo, deslizando nas paredes. height: altura dos pés, que passam por cima do que for mais baixo. */
+  move(x: number, y: number, dx: number, dy: number, r: number, height = 0): Point {
     const steps = Math.max(1, Math.ceil(Math.hypot(dx, dy) / (r * 0.5)))
     for (let n = 0; n < steps; n++) {
       const from: Point = [x, y]
@@ -63,26 +85,30 @@ export class Walls {
       let free = false
       for (let pass = 0; pass < 4 && !free; pass++) {
         free = true
-        for (const { s } of this.near(x, y, r)) {
+        for (const { s, thing } of this.near(x, y, r)) {
+          if (thing && height >= thing.top - LIP) continue
           const [cx, cy] = closest(s, x, y)
-          const d = Math.hypot(x - cx, y - cy)
+          let d = Math.hypot(x - cx, y - cy)
           if (d >= r - 1e-6) continue
           free = false
           if (d < 1e-9) return from
+          // Quem foi parar dentro de uma coisa sai pelo lado mais próximo.
+          if (thing && within(thing.ring, x, y)) d = -d
           x = cx + ((x - cx) / d) * r
           y = cy + ((y - cy) / d) * r
         }
       }
       // Canto apertado demais: fica onde estava.
-      if (!free && this.clearance(x, y, r) < r * 0.9) return from
+      if (!free && this.clearance(x, y, r, height) < r * 0.9) return from
     }
     return [x, y]
   }
 
   /** Distância até a parede mais próxima, limitada a max. */
-  clearance(x: number, y: number, max: number): number {
+  clearance(x: number, y: number, max: number, height = 0): number {
     let best = max
-    for (const { s } of this.near(x, y, max)) {
+    for (const { s, thing } of this.near(x, y, max)) {
+      if (thing && height >= thing.top - LIP) continue
       const [cx, cy] = closest(s, x, y)
       best = Math.min(best, Math.hypot(x - cx, y - cy))
     }
@@ -94,7 +120,8 @@ export class Walls {
     let best = 1
     const dx = bx - ax, dy = by - ay
     const reach = Math.hypot(dx, dy) / 2
-    for (const { s } of this.near((ax + bx) / 2, (ay + by) / 2, reach)) {
+    for (const { s, thing } of this.near((ax + bx) / 2, (ay + by) / 2, reach)) {
+      if (thing) continue
       const ex = s[2] - s[0], ey = s[3] - s[1]
       const det = dx * ey - dy * ex
       if (Math.abs(det) < 1e-9) continue

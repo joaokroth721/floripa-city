@@ -12,7 +12,9 @@ export class Player {
   readonly body: THREE.Group
   heading = 0
   height = 0
-  private speed = 0
+  /** Pés em alguma coisa: chão, banco ou mesa. */
+  grounded = true
+  speed = 0
   private climb = 0
   private phase = 0
   private limbs: THREE.Object3D[]
@@ -34,14 +36,16 @@ export class Player {
     }
     const before: Point = [this.x, this.y]
     const step = this.speed * dt
-    ;[this.x, this.y] = this.walls.move(this.x, this.y, Math.sin(this.heading) * step, Math.cos(this.heading) * step, RADIUS)
+    ;[this.x, this.y] = this.walls.move(this.x, this.y, Math.sin(this.heading) * step, Math.cos(this.heading) * step, RADIUS, this.height)
     const outside = !within(this.limit, this.x, this.y)
     if (outside) [this.x, this.y] = before
 
-    if (intent.jump && this.height === 0) this.climb = JUMP
+    if (intent.jump && this.grounded) this.climb = JUMP
+    const ground = this.walls.support(this.x, this.y, this.height)
     this.climb -= GRAVITY * dt
-    this.height = Math.max(0, this.height + this.climb * dt)
-    if (this.height === 0) this.climb = 0
+    this.height = Math.max(ground, this.height + this.climb * dt)
+    this.grounded = this.height === ground && this.climb <= 0
+    if (this.grounded) this.climb = 0
 
     this.phase += Math.hypot(this.x - before[0], this.y - before[1]) * (this.speed > 4 ? 2.1 : 3.4)
     this.pose(Math.min(1, this.speed / RUN))
@@ -49,7 +53,7 @@ export class Player {
   }
 
   private pose(effort: number) {
-    const swing = this.height > 0 ? 0.5 : Math.sin(this.phase) * Math.min(1, effort * 1.9) * (0.45 + effort * 0.4)
+    const swing = !this.grounded ? 0.5 : Math.sin(this.phase) * Math.min(1, effort * 1.9) * (0.45 + effort * 0.4)
     ;[swing, -swing, -swing * 0.8, swing * 0.8].forEach((a, i) => { this.limbs[i].rotation.x = a })
     this.body.position.set(this.x, 0.09 + this.height + Math.abs(Math.cos(this.phase)) * 0.05 * effort, -this.y)
     this.body.rotation.set(-0.12 * effort, -this.heading, 0, 'YXZ')

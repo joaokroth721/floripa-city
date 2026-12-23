@@ -49,7 +49,8 @@ test('qualidade automática: aba parada e pausa não contam', () => {
 test('qualidade automática: degraus só ficam mais leves', () => {
   for (const [touch, screen] of [[true, 3], [false, 1], [false, 2]] as const) {
     const l = ladder(touch, screen)
-    l.slice(1).forEach((b, i) => assert.ok(b.ratio <= l[i].ratio && b.shadow <= l[i].shadow && b.reach <= l[i].reach))
+    l.slice(1).forEach((b, i) => assert.ok(b.ratio <= l[i].ratio && b.shadow <= l[i].shadow && b.reach <= l[i].reach && [b.fine, b.mirror, b.screen].every((on, k) => !on || [l[i].fine, l[i].mirror, l[i].screen][k])))
+    assert.equal(l[0].screen, !touch)
     assert.ok(l.every((b) => b.ratio <= screen && b.ratio >= 0.6))
   }
 })
