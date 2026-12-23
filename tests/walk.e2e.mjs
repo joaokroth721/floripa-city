@@ -19,7 +19,7 @@ async function play(name, options, hold) {
   await page.goto(page_url)
   await page.waitForFunction(() => window.__game?.renderer.info.render.frame > 2)
   await shot('1-inicio')
-  await page.click('#play')
+  await page.click('#direct')
   await hold(page, context)
   // Só a direção do olhar é automática; o movimento vem dos controles de verdade.
   await page.evaluate(() => {

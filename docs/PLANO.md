@@ -54,6 +54,10 @@ Fora do escopo por enquanto: multiplayer, polícia, Lagoa, praias, monetização
 ### Andamento
 
 - **Fases 0 e 1: prontas para avaliação.** Percurso de 170 m, do início do Mercado à Alfândega, com passeio livre em um raio de 230 m.
+- **Fase 2: pronta para avaliação.** Voo de 25 s da água, por cima da Ponte Hercílio Luz, até o Mercado, sem corte.
+  - Posição e comprimento da ponte vêm do mapa; vão central de 340 m e torres de 74 m. O resto da estrutura é aproximado.
+  - 3.143 prédios distantes em blocos, relevo do entorno e morros do horizonte a partir de dados de altitude.
+  - O terreno junto às cabeceiras da ponte foi elevado à mão, porque o dado de relevo é grosseiro.
 - Falta medir os quadros por segundo em aparelhos reais: os testes automáticos rodam sem placa de vídeo.
 - Cores, janelas e boa parte das alturas são provisórias até a fase 3.
 

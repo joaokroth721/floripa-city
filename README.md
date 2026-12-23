@@ -7,7 +7,7 @@ npm install
 npm run dev        # jogar localmente
 npm test           # colisão e rota
 npm run build      # gera dist/index.html, um arquivo só
-npm run test:e2e   # joga o percurso no navegador (precisa do build e do Playwright)
+npm run test:e2e   # joga o percurso e a abertura no navegador (precisa do build e do Playwright)
 ```
 
 Para refazer o mapa a partir dos dados abertos:
@@ -16,6 +16,7 @@ Para refazer o mapa a partir dos dados abertos:
 pip install -r tools/requirements.txt
 python tools/fetch_overture.py
 python tools/build_map.py
+python tools/build_opening.py
 ```
 
-Dados do mapa: © colaboradores do OpenStreetMap e Overture Maps Foundation (ODbL), Google Open Buildings e Microsoft.
+Dados do mapa: © colaboradores do OpenStreetMap e Overture Maps Foundation (ODbL), Google Open Buildings e Microsoft. Relevo: Terrain Tiles (Mapzen/AWS).
