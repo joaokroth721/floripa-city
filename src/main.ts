@@ -6,6 +6,7 @@ import { Ambience } from './audio.ts'
 import { Walls } from './collision.ts'
 import { Hud } from './hud.ts'
 import { Input } from './input.ts'
+import { Life } from './life.ts'
 import { Menu } from './menu.ts'
 import { DURATION, openingKeys, sample, TITLE, type Vec3 } from './path.ts'
 import { Player } from './player.ts'
@@ -30,11 +31,12 @@ const walls = new Walls(map.buildings.flatMap((b) => b.c ?? [b.p]))
 const player = new Player(start[0], start[1], walls, map.center, map.walkRadius)
 const input = new Input(view)
 const hud = new Hud(map, goal)
+const life = new Life(walls, start, touch)
 const ambience = new Ambience()
 const market = map.buildings.find((b) => b.n?.startsWith('Mercado'))!.p[0]
 const marketCenter = [(market[0][0] + market[2][0]) / 2, (market[0][1] + market[2][1]) / 2]
 input.yaw = player.heading = Math.atan2(next[0] - start[0], next[1] - start[1])
-world.scene.add(player.body)
+world.scene.add(player.body, life.group)
 world.beacon.position.set(goal[0], 0, -goal[1])
 
 type Stage = 'menu' | 'opening' | 'playing'
@@ -99,8 +101,29 @@ addEventListener('keydown', (e) => {
   }
 })
 
+/** Entra no carro estacionado mais próximo, ou desce do atual. */
+function useCar() {
+  if (stage !== 'playing' || menu.isOpen) return
+  if (life.driving) {
+    const moving = Math.abs(life.driving.speed) > 3, spot = life.leave()
+    if (!spot) return hud.toast(moving ? 'Pare o carro para descer.' : 'Não há espaço para descer aqui.', 2)
+    ;[player.x, player.y] = spot
+    player.body.visible = true
+  } else if (life.enter(player.x, player.y)) {
+    player.body.visible = false
+    input.pitch = 0.2
+  }
+}
+byId('action').addEventListener('click', useCar)
+addEventListener('keydown', (e) => {
+  if (e.code === 'KeyE' && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) useCar()
+})
+
 /** Volta ao Mercado, com o percurso zerado. */
 function restart() {
+  if (life.driving) life.driving.speed = 0
+  life.driving = null
+  player.body.visible = true
   ;[player.x, player.y] = start
   input.yaw = player.heading = Math.atan2(next[0] - start[0], next[1] - start[1])
   input.pitch = 0.2
@@ -152,8 +175,9 @@ const menu = new Menu({
   },
   restart,
   replay() {
+    // O voo termina atrás de quem joga: só há caminho livre conferido até o começo do percurso.
+    restart()
     flight = 0
-    veil()
     enter(true)
   },
   apply,
@@ -165,9 +189,9 @@ document.addEventListener('pointerlockchange', () => {
 
 /** Câmera do jogo, atrás de quem joga. */
 function gameView(dt: number): { eye: Vec3; look: Vec3 } {
-  const eye = 1.55 + player.height
+  const eye = (life.driving ? 1.9 : 1.55) + player.height
   const flat = Math.cos(input.pitch), sin = Math.sin(input.yaw), cos = Math.cos(input.yaw)
-  const full = 5.2
+  const full = life.driving ? 7.6 : 5.2
   const free = walls.sight(player.x, player.y, player.x - sin * (full * flat + 0.5), player.y - cos * (full * flat + 0.5))
   const room = Math.max(0.9, free * (full + 0.5) - 0.5)
   // Aproxima na hora para não atravessar parede; afasta devagar.
@@ -207,14 +231,35 @@ function tick(dt: number) {
   }
   const intent = input.enabled ? input.read() : { x: 0, y: 0, run: false, jump: false }
   const moving = Math.hypot(intent.x, intent.y) > 0.1
-  if (moving && intent.y > -0.2 && performance.now() / 1000 - input.lastLook > 1.5 && document.pointerLockElement !== view) {
+  if (!life.driving && moving && intent.y > -0.2 && performance.now() / 1000 - input.lastLook > 1.5 && document.pointerLockElement !== view) {
     input.yaw += Math.sin(player.heading - input.yaw) * dt * 1.1
   }
   const from = [player.x, player.y]
-  if (player.update(dt, intent, input.yaw)) hud.toast('Por enquanto o mapa vai até aqui.', 2)
+  const car = life.driving
+  let outside = false
+  if (car) {
+    const before = [car.x, car.y]
+    life.drive(dt, intent.y, intent.x)
+    outside = Math.hypot(car.x - map.center[0], car.y - map.center[1]) > map.walkRadius
+    if (outside) {
+      ;[car.x, car.y] = before
+      car.speed *= -0.2
+    }
+    ;[player.x, player.y, player.heading] = [car.x, car.y, car.heading]
+    // A câmera volta para trás do carro quando ninguém está mexendo nela.
+    if (Math.abs(car.speed) > 1 && performance.now() / 1000 - input.lastLook > 1) input.yaw += Math.sin(car.heading - input.yaw) * dt * 2.6
+  } else {
+    outside = player.update(dt, intent, input.yaw)
+    const [px, py] = life.push(player.x, player.y)
+    if (px || py) [player.x, player.y] = walls.move(player.x, player.y, px, py, 0.35)
+  }
+  if (outside) hud.toast('Por enquanto o mapa vai até aqui.', 2)
+  life.update(dt, player.x, player.y)
+  hud.action(stage !== 'playing' ? '' : car ? 'Descer' : life.nearby(player.x, player.y) ? 'Entrar no carro' : '', car ? car.speed : null)
+  ambience.engine(car ? Math.abs(car.speed) : null)
   // Na abertura a câmera está longe: o movimento do Mercado só aparece na chegada.
   const away = stage === 'playing' ? 0 : Math.max(0, DURATION - flight) * 12
-  ambience.update(dt, Math.hypot(player.x - from[0], player.y - from[1]), player.height === 0, intent.run,
+  ambience.update(dt, car ? 0 : Math.hypot(player.x - from[0], player.y - from[1]), player.height === 0, intent.run,
     away + Math.hypot(player.x - marketCenter[0], player.y - marketCenter[1]))
   if (input.enabled && !arrived) elapsed += dt
 
@@ -230,7 +275,7 @@ function tick(dt: number) {
     hud.street(player.x, player.y)
   }
   hud.pin(player.x, player.y)
-  hud.minimap(player.x, player.y, input.yaw, player.heading, !arrived)
+  hud.minimap(player.x, player.y, input.yaw, player.heading, !arrived, life.parked)
   placeCamera(dt)
 }
 
@@ -258,6 +303,7 @@ renderer.setAnimationLoop((now) => {
     tick(dt)
     rest -= dt
   } while (rest > 1e-4)
+  life.draw()
   renderer.render(world.scene, camera)
 })
 
@@ -268,4 +314,4 @@ document.addEventListener('visibilitychange', () => {
 })
 
 // Usado pelos testes automáticos.
-Object.assign(window, { __game: { ambience, player, input, walls, map, renderer, camera, scene: world.scene, hud, bigmap, menu, suns, isDone: () => arrived, stage: () => stage, flight: () => flight } })
+Object.assign(window, { __game: { life, ambience, player, input, walls, map, renderer, camera, scene: world.scene, hud, bigmap, menu, suns, isDone: () => arrived, stage: () => stage, flight: () => flight } })

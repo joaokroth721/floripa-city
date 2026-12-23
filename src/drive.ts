@@ -24,7 +24,7 @@ export function parkedCars(edges: Edge[], walls: Walls, near: Point, count: numb
   const chosen: Parked[] = []
   for (const spot of spots) {
     if (chosen.length >= count) break
-    if (chosen.every((c) => Math.hypot(c.x - spot.x, c.y - spot.y) > 17)) chosen.push({ ...spot, look: 3 + chosen.length * 5 })
+    if (chosen.every((c) => Math.hypot(c.x - spot.x, c.y - spot.y) > 26)) chosen.push({ ...spot, look: 3 + chosen.length * 5 })
   }
   return chosen
 }

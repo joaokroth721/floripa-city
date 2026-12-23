@@ -10,7 +10,8 @@ from pathlib import Path
 
 import numpy as np
 import shapely
-from shapely.geometry import LineString, MultiPolygon, Point, Polygon, shape
+import shapely.affinity
+from shapely.geometry import LineString, MultiPolygon, Point, Polygon, box, shape
 from shapely.ops import linemerge, unary_union
 from shapely.strtree import STRtree
 
@@ -114,9 +115,79 @@ def build_buildings(area):
     return kept
 
 
+# Ao sul da Avenida Paulo Fontes fica o aterro, que é aberto de verdade.
+SHORE = Polygon([(-900, 505), (-590, 378), (-300, 243), (-150, 172), (-60, 100), (60, -20), (60, -400), (-900, -400)])
+OPEN = {"park", "pedestrian", "plaza", "pitch", "recreation_ground", "garden", "playground", "school", "kindergarten",
+        "university", "parking", "bus_station", "platform", "motorcycle_parking"}
+
+
+def infill(area, buildings, lots_seed=5):
+    """Inventa prédios onde a quadra tem frente para a rua e os dados não trazem nada.
+
+    São preenchimento: seguem a rua mais próxima e a altura da vizinhança, não prédios reais.
+    """
+    solid = unary_union([b["geom"] for b in buildings])
+    spare, fronts = [SHORE], []
+    for name, props, line in load("segment"):
+        if props["subtype"] != "road" or not line.intersects(area):
+            continue
+        kind = props["class"]
+        width = WIDTHS.get(kind, 2)
+        # Calçada de 2,4 m nas ruas; no calçadão, a fachada fica logo depois do piso.
+        spare.append(line.buffer(width / 2 + (1.2 if kind == "pedestrian" else 2.4 if kind in WIDTHS and kind != "service" else 0.8)))
+        if kind in WIDTHS and kind != "service":
+            fronts.append(line)
+    for kind in ("land_use", "infrastructure"):
+        spare += [shapely.make_valid(g) for _, p, g in load(kind)
+                  if (p["class"] in OPEN or p["subtype"] == "park") and g.geom_type.endswith("Polygon") and g.intersects(area)]
+    spare += [g.buffer(1.8) for _, p, g in load("land") if p["class"] == "tree" and g.within(area)]
+    # Em volta (e no vão) dos marcos não se inventa nada.
+    spare += [Polygon(b["geom"].exterior).buffer(10) for b in buildings if b["name"] in (MARKET, CUSTOMS)]
+    free = area.buffer(-6).difference(unary_union(spare + [solid.buffer(0.02)]))
+    free = free.buffer(-1.6, join_style="mitre").buffer(1.6, join_style="mitre").intersection(free)
+
+    tree, known = STRtree(fronts), [b for b in buildings if b["known"]]
+    near = STRtree([b["geom"] for b in known])
+    made = []
+    for block in polygons(free, 40):
+        center = block.representative_point()
+        street = fronts[tree.nearest(center)]
+        at = street.project(center)
+        a, b = street.interpolate(max(0, at - 5)), street.interpolate(min(street.length, at + 5))
+        angle = math.degrees(math.atan2(b.y - a.y, b.x - a.x))
+        flat = shapely.affinity.rotate(block, -angle, origin=center)
+        x0, y0, x1, y1 = flat.bounds
+        columns = max(1, round((x1 - x0) / 9.5))
+        rows = max(1, round((y1 - y0) / 15))
+        for i in range(columns):
+            for j in range(rows):
+                cell = box(x0 + (x1 - x0) * i / columns, y0 + (y1 - y0) * j / rows,
+                           x0 + (x1 - x0) * (i + 1) / columns, y0 + (y1 - y0) * (j + 1) / rows)
+                for lot in polygons(cell.intersection(flat), 28):
+                    lot = shapely.affinity.rotate(lot, angle, origin=center).simplify(0.2)
+                    # Só importa o que se vê da rua; lascas finas ficam de fora.
+                    if lot.geom_type != "Polygon" or lot.buffer(-1.5).is_empty or street_gap(lot, fronts, tree) > 24:
+                        continue
+                    around = [known[k]["height"] for k in near.query(lot.buffer(45), "intersects")]
+                    typical = statistics.median_low(around) if around else 2 * FLOOR + 0.6
+                    step = (round(lot.centroid.x * 7 + lot.centroid.y * 13) + lots_seed) % 3 - 1
+                    height = max(1, min(4, round(typical / FLOOR) + step)) * FLOOR + 0.6
+                    made.append({"name": "", "height": height, "geom": shapely.geometry.polygon.orient(lot), "known": False, "made": True})
+    return made
+
+
+def street_gap(lot, fronts, tree):
+    return lot.distance(fronts[tree.nearest(lot)])
+
+
+def city(area):
+    buildings = build_buildings(area)
+    return buildings + infill(area, buildings)
+
+
 def main():
     area = CENTER.buffer(RADIUS)
-    buildings = build_buildings(area)
+    buildings = city(area)
     solid = unary_union([b["geom"] for b in buildings])
 
     drive, walk, streets, mafra = [], [], {}, []
@@ -132,10 +203,20 @@ def main():
         if name:
             streets.setdefault(name, []).append(line.intersection(area))
     roads = unary_union(drive).intersection(area).difference(solid)
+    # O calçadão chega até as fachadas e cobre também os largos.
+    walk = [g.buffer(2.6) for g in walk]
+    walk += [shapely.make_valid(g) for _, p, g in load("land_use") if p["class"] in ("pedestrian", "plaza")
+             and g.geom_type.endswith("Polygon") and g.intersects(area)]
     paved = unary_union(walk).intersection(area).difference(solid).difference(roads)
+    paved = paved.buffer(1.5, join_style="mitre").buffer(-1.5, join_style="mitre").difference(solid).difference(roads)
+    parking = unary_union([shapely.make_valid(g) for _, p, g in load("infrastructure") if p["class"] in ("parking", "bus_station")
+                           and g.geom_type.endswith("Polygon") and g.intersects(area)])
+    roads = roads.union(parking.intersection(area).difference(solid).difference(paved))
 
     green = [g for _, p, g in load("land_use") if p["subtype"] in ("park", "horticulture") and g.intersects(area)
              and g.area < 60000 and g.geom_type.endswith("Polygon")]
+    # O que sobra do aterro vira gramado.
+    green.append(SHORE)
     green = unary_union(green).intersection(area).difference(unary_union([solid, roads, paved]))
     water = unary_union([g for _, p, g in load("water") if g.geom_type.endswith("Polygon")]).intersection(area)
     trees = [g for _, p, g in load("land") if p["class"] == "tree" and g.geom_type == "Point"
@@ -171,7 +252,7 @@ def main():
     target = ROOT / "src" / "map" / "centro.json"
     target.parent.mkdir(parents=True, exist_ok=True)
     target.write_text(json.dumps(result, ensure_ascii=False, separators=(",", ":")))
-    print(f"{len(buildings)} prédios ({sum(b['known'] for b in buildings)} com altura conhecida), "
+    print(f"{len(buildings)} prédios ({sum(b['known'] for b in buildings)} com altura conhecida, {sum('made' in b for b in buildings)} de preenchimento), "
           f"{len(trees)} árvores, {len(result['green'])} áreas verdes, {len(result['water'])} de água, "
           f"rota {corridor.length:.0f} m, bloqueios {blocked}, {target.stat().st_size // 1024} KB")
 

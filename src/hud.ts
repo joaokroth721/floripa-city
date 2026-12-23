@@ -63,6 +63,15 @@ export class Hud {
     byId('street').textContent = name
   }
 
+  /** Ação disponível agora (vazio esconde) e velocidade em m/s, se houver. */
+  action(text: string, speed: number | null) {
+    const button = byId('action'), gauge = byId('speed')
+    if (byId('action-label').textContent !== text) byId('action-label').textContent = text
+    button.hidden = !text
+    gauge.hidden = speed === null
+    if (speed !== null) gauge.textContent = `${Math.round(Math.abs(speed) * 3.6)} km/h`
+  }
+
   objective(text: string) { byId('goal').textContent = text }
 
   /** Distância até o marcador; o texto some quando não há marcador. */
@@ -80,7 +89,7 @@ export class Hud {
     this.timer = window.setTimeout(() => box.classList.remove('on'), seconds * 1000)
   }
 
-  minimap(x: number, y: number, yaw: number, heading: number, showGoal: boolean) {
+  minimap(x: number, y: number, yaw: number, heading: number, showGoal: boolean, cars: { x: number; y: number; heading: number }[] = []) {
     const c = this.mini.getContext('2d')!, half = 132, zoom = 0.9
     const [px, py] = this.pixel([x, y])
     c.setTransform(1, 0, 0, 1, 0, 0)
@@ -95,6 +104,17 @@ export class Hud {
       const edge = Math.min(1, 118 / zoom / (Math.hypot(dx, dy) || 1))
       return [dx * edge, dy * edge]
     }
+    // Carros estacionados; o mais próximo aparece mesmo fora do alcance.
+    const far = cars.map((v) => Math.hypot(v.x - x, v.y - y)), nearest = Math.min(...far)
+    cars.forEach((v, i) => {
+      if (far[i] > 118 / zoom / SCALE && far[i] > nearest) return
+      c.save()
+      c.translate(...spot([v.x, v.y]))
+      c.rotate(v.heading)
+      c.fillStyle = '#0b5d7a'; c.strokeStyle = '#fff'; c.lineWidth = 3
+      c.beginPath(); c.roundRect(-6, -10, 12, 20, 4); c.fill(); c.stroke()
+      c.restore()
+    })
     if (showGoal) {
       c.fillStyle = '#ffd23f'; c.strokeStyle = '#17323d'; c.lineWidth = 4
       c.beginPath(); c.arc(...spot(this.goal), 11, 0, 7); c.fill(); c.stroke()

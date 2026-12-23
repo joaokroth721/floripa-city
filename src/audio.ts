@@ -6,6 +6,7 @@ export class Ambience {
   private master?: GainNode
   private crowd?: GainNode
   private noise?: AudioBuffer
+  private motor?: { tone: OscillatorNode; amp: GainNode }
   private nextBird = 2
   private walked = 0
   private level = 0.7
@@ -36,6 +37,15 @@ export class Ambience {
     const data = this.noise.getChannelData(0)
     for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1
 
+    const tone = c.createOscillator(), muffle = c.createBiquadFilter(), amp = c.createGain()
+    tone.type = 'sawtooth'
+    muffle.type = 'lowpass'
+    muffle.frequency.value = 340
+    amp.gain.value = 0
+    tone.connect(muffle).connect(amp).connect(this.master)
+    tone.start()
+    this.motor = { tone, amp }
+
     this.bed('lowpass', 420, 0.5, 0.10, 0.09, 0.05)
     this.crowd = c.createGain()
     this.crowd.gain.value = 0
@@ -61,6 +71,15 @@ export class Ambience {
     source.connect(filter).connect(amp).connect(out)
     source.start(0, Math.random() * 3)
     wave.start()
+  }
+
+  /** speed em m/s, ou null fora do carro. */
+  engine(speed: number | null) {
+    if (this.context?.state !== 'running') return
+    const now = this.context.currentTime, v = speed ?? 0
+    this.motor!.amp.gain.setTargetAtTime(speed === null ? 0 : 0.045 + v * 0.002, now, 0.12)
+    // Três marchas: o giro cai a cada troca.
+    this.motor!.tone.frequency.setTargetAtTime(38 + ((v % 5.2) / 5.2) * 46 + v * 1.6, now, 0.09)
   }
 
   private bird() {
