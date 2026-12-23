@@ -77,7 +77,11 @@ function setStage(next: Stage) {
   resize()
 }
 
+/** O mouse foi preso desde que a cena atual começou? Soltura atrasada de antes não conta como Esc. */
+let held = false
+
 function enter(withOpening: boolean) {
+  held = false
   ambience.start()
   input.capture()
   setStage(withOpening ? 'opening' : 'playing')
@@ -250,7 +254,11 @@ const menu = new Menu({
 }, bigmap, load())
 // Na abertura, o Esc que solta o mouse também conta como pular.
 document.addEventListener('pointerlockchange', () => {
-  if (!document.pointerLockElement && document.hasFocus()) skip()
+  if (document.pointerLockElement) held = true
+  else if (held && document.hasFocus()) {
+    held = false
+    skip()
+  }
 })
 
 /** Câmera do jogo, atrás de quem joga. */
