@@ -11,7 +11,7 @@ export const HAZE = 0xf3c9a0
 export const SUNSET = new THREE.Vector3(-0.845, 0.16, 0.51).normalize()
 const SEA = -1.6
 /** Lado dos blocos de prédios distantes, em metros. */
-const BLOCK = 600
+const BLOCK = 900
 
 const skyColor = /* glsl */`
   uniform vec3 uHaze, uHigh, uGlow, uSun;
@@ -188,6 +188,8 @@ export interface Scenery {
   /** Partes que só a abertura precisa; em celular somem depois dela. */
   distant: THREE.Group
   update(camera: THREE.Vector3, time: number, near: number, far: number): void
+  /** Devolve a memória de vídeo das partes distantes; se voltarem a aparecer, são enviadas de novo. */
+  release(): void
 }
 
 export function createScenery(scene: THREE.Scene): Scenery {
@@ -203,6 +205,14 @@ export function createScenery(scene: THREE.Scene): Scenery {
       u.uTime.value = time
       u.uNear.value = near
       u.uFar.value = far
+    },
+    release() {
+      distant.traverse((o) => {
+        if (!(o instanceof THREE.Mesh)) return
+        o.geometry.dispose()
+        o.material.map?.dispose()
+        if (o instanceof THREE.InstancedMesh) o.dispose()
+      })
     },
   }
 }

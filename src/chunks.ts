@@ -19,16 +19,17 @@ export function split(geometry: THREE.BufferGeometry, size: number): THREE.Buffe
     return { name, size: a.itemSize, from: a.array, to: [] }
   })
   const p = geometry.getAttribute('position').array, corners = index?.length ?? p.length / 3
-  const cells = new Map<string, number[]>()
+  const cells = new Map<number, number[]>()
   // Vértice que representa cada canto.
-  const id = Uint32Array.from({ length: corners }, (_, i) => index ? index[i] : i)
+  const id = new Uint32Array(corners)
+  for (let i = 0; i < corners; i++) id[i] = index ? index[i] : i
   for (let i = 0; i < corners; i += 3) {
     if (!index && i) {
       if (same(source, i, id[i - 3])) id[i] = id[i - 3]
       if (same(source, i + 1, id[i - 1])) id[i + 1] = id[i - 1]
     }
     const mid = (k: number) => Math.floor((p[id[i] * 3 + k] + p[id[i + 1] * 3 + k] + p[id[i + 2] * 3 + k]) / 3 / size)
-    const key = `${mid(0)},${mid(2)}`, cell = cells.get(key)
+    const key = mid(0) * 65536 + mid(2), cell = cells.get(key)
     if (cell) cell.push(i)
     else cells.set(key, [i])
   }
