@@ -1,7 +1,10 @@
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { SHADOW } from './chunks.ts'
-import type { Mover, Person } from './crowd.ts'
+import type { Mover, Person as Walker } from './crowd.ts'
+
+/** O que é preciso para desenhar alguém. */
+type Person = Pick<Walker, 'x' | 'y' | 'heading' | 'speed' | 'phase' | 'look' | 'size'>
 
 /** Até onde se usa o modelo detalhado e até onde há sombra, em metros. */
 const PERSON = { fine: 28, shadow: 65 }, CAR_VIEW = { fine: 45, shadow: 80 }
@@ -212,7 +215,7 @@ const BUS = {
   ],
 }
 
-type Drawn = Mover & { look: number; bus?: boolean }
+export type Drawn = Mover & { look: number; bus?: boolean }
 
 /** A cor da lataria só vale para as peças pintadas. */
 function bodywork() {

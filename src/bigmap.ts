@@ -6,6 +6,8 @@ const FONT = '"Trebuchet MS", "Segoe UI", system-ui, sans-serif'
 const LANDMARKS: Record<string, string> = {
   'Mercado Público Aldírio Simões': 'Mercado Público',
   'Casa da Alfândega': 'Casa da Alfândega',
+  'Catedral Metropolitana': 'Catedral',
+  'Palácio Cruz e Sousa': 'Palácio Cruz e Sousa',
 }
 const TAP = 8 // até quantos pixels de tremida ainda contam como toque
 

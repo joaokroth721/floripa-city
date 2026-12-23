@@ -12,6 +12,8 @@ import type { Building, MapData, Rings } from './types.ts'
 const LABELS: Record<string, string> = {
   'Mercado Público Aldírio Simões': 'Mercado Público',
   'Casa da Alfândega': 'Casa da Alfândega',
+  'Catedral Metropolitana': 'Catedral',
+  'Palácio Cruz e Sousa': 'Palácio Cruz e Sousa',
 }
 
 /** Quanto mais alto o piso, mais cedo é desenhado: o que ele cobre não custa nada. */
@@ -33,7 +35,7 @@ function labels(list: Building[], scene: THREE.Scene) {
   for (const b of list) if (b.n) {
     const sprite = label(LABELS[b.n])
     const mid = new THREE.Box2().setFromPoints(b.p[0].map((p) => new THREE.Vector2(...p))).getCenter(new THREE.Vector2())
-    sprite.position.set(mid.x, b.h + 9, -mid.y)
+    sprite.position.set(mid.x, b.n.startsWith('Catedral') ? 33 : b.h + 9, -mid.y)
     scene.add(sprite)
   }
 }

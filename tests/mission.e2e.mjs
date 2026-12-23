@@ -1,0 +1,45 @@
+// Missão das entregas no navegador, no PC e no celular. Uso: npm run build && node tests/mission.e2e.mjs
+import assert from 'node:assert/strict'
+import { mkdirSync } from 'node:fs'
+import { createRequire } from 'node:module'
+const { chromium, devices } = createRequire(import.meta.url)('playwright')
+
+mkdirSync('test-output/mission', { recursive: true })
+const { defaultBrowserType: _, ...phone } = devices['Pixel 7']
+for (const [name, options] of [['pc', { viewport: { width: 480, height: 270 } }], ['celular', { ...phone, deviceScaleFactor: 1 }]]) {
+  const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] })
+  const page = await browser.newPage(options), errors = []
+  page.on('pageerror', (e) => errors.push(e.message))
+  page.on('console', (m) => m.type() === 'error' && errors.push(m.text()))
+  const shot = (step) => page.screenshot({ path: `test-output/mission/${name}-${step}.png` })
+  await page.goto(new URL('../dist/index.html', import.meta.url).href)
+  await page.waitForFunction(() => window.__game?.renderer.info.render.frame > 1)
+  await page.click('#direct')
+  const people = await page.evaluate(() => window.__game.mission.contacts.map((c) => c.id))
+  for (const [i, who] of [...people, people[0]].entries()) {
+    await page.evaluate((id) => {
+      const { mission, player, input } = window.__game, c = mission.contacts.find((p) => p.id === id)
+      player.x = c.at[0] + Math.sin(c.facing) * 2
+      player.y = c.at[1] + Math.cos(c.facing) * 2
+      input.yaw = c.facing + Math.PI + 0.5
+    }, who)
+    await page.waitForFunction(() => document.getElementById('action-label').textContent === 'Conversar')
+    await (name === 'pc' ? page.keyboard.press('KeyE') : page.tap('#action'))
+    await page.waitForSelector('#talk:not([hidden])')
+    await page.waitForTimeout(400)
+    await shot(`${i}-${who}`)
+    assert.equal(await page.evaluate(() => window.__game.input.enabled), false, 'anda durante a conversa')
+    for (let n = 0; n < 5 && await page.isVisible('#talk'); n++) await (name === 'pc' ? page.keyboard.press('KeyE') : page.tap('#talk-next'))
+    assert.ok(await page.evaluate(() => window.__game.input.enabled && !window.__game.menu.isOpen), 'controles não voltaram')
+    if (i === 0) {
+      await page.waitForSelector('#countdown:not([hidden])')
+      await shot('relogio')
+    }
+  }
+  assert.equal(await page.evaluate(() => window.__game.mission.state), 'feita')
+  assert.ok(await page.evaluate(() => Number(localStorage.getItem('floripa-entregas')) > 0))
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+  assert.deepEqual(errors, [])
+  await browser.close()
+  console.log('missão completa:', name)
+}

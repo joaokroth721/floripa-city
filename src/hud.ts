@@ -40,7 +40,7 @@ export class Hud {
   private timer = 0
   private origin: Point
 
-  constructor(private map: MapData, private goal: Point) {
+  constructor(private map: MapData, public goal: Point) {
     const size = map.radius * 2 * SCALE
     this.origin = [map.center[0] - map.radius, map.center[1] + map.radius]
     this.chart.width = this.chart.height = size
@@ -84,6 +84,13 @@ export class Hud {
     hide('action', !text)
     hide('speed', speed === null)
     if (speed !== null) write('speed', `${Math.round(Math.abs(speed) * 3.6)} km/h`)
+  }
+
+  /** Tempo restante da missão, já formatado; vazio esconde. */
+  countdown(text: string, hurry: boolean) {
+    hide('countdown', !text)
+    write('countdown', text)
+    byId('countdown').classList.toggle('hurry', hurry)
   }
 
   objective(text: string) { write('goal', text) }
