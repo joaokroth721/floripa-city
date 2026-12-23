@@ -29,7 +29,9 @@ export class Governor {
   private skip = SETTLE
   private calm = 0
   private rising = false
-  private first = 0
+  /** Ritmo no degrau mais leve, enquanto se confere se a qualidade é mesmo o que pesa. */
+  private floor = 0
+  private probed = false
   private locked = false
   private levels: number
 
@@ -37,12 +39,20 @@ export class Governor {
 
   /** Esquece a medida em andamento: a pausa e as trocas de cena não contam. */
   rest() {
+    if (this.floor) { // conferência interrompida: não vale
+      this.floor = 0
+      this.probed = false
+    }
+    this.clear()
+  }
+
+  private clear() {
     this.sum = this.count = this.calm = 0
     this.skip = SETTLE
   }
 
-  /** Recebe a duração de um quadro; devolve true quando o degrau mudou. */
-  frame(ms: number): boolean {
+  /** Recebe a duração de um quadro; devolve true quando o degrau mudou. steady: a cena não está mudando sozinha, como no voo. */
+  frame(ms: number, steady = true): boolean {
     if (this.locked || ms <= 0 || ms > 3000) return false
     if (this.skip > 0) {
       this.skip -= ms
@@ -54,17 +64,22 @@ export class Governor {
     const mean = this.sum / this.count, calm = this.calm
     this.sum = this.count = 0
 
+    if (this.floor) {
+      // Mesma cena, no melhor e no mais leve: se quase não muda, o limite é outro
+      // (economia de bateria, processador) e fica o visual melhor.
+      this.locked = mean < this.floor * 1.15
+      this.floor = 0
+      return !this.locked && this.go(this.levels - 1, false)
+    }
     if (mean > LIMIT.slow) {
       this.calm = 0
-      if (this.level === 0) this.first = mean
       if (this.rising) this.best = this.level + 1
       if (this.level < this.levels - 1) return this.go(this.level + 1, false)
-      // Nem o degrau mais leve ajudou: o limite é outro (economia de bateria, processador). Fica o visual melhor.
-      if (this.first && mean > this.first * 0.85) {
-        this.locked = true
-        return this.go(this.best, false)
-      }
-      return false
+      if (this.probed || !steady) return false
+      this.probed = true
+      this.go(this.best, false)
+      this.floor = mean
+      return true
     }
     if (mean > LIMIT.fast) {
       this.calm = 0
@@ -76,7 +91,7 @@ export class Governor {
   }
 
   private go(level: number, rising: boolean): boolean {
-    this.rest()
+    this.clear()
     this.rising = rising
     this.level = level
     return true

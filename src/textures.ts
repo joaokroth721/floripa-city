@@ -84,6 +84,44 @@ export const roofTile = () => paint(256, 256, (c) => {
   }
 })
 
+/** Gramado com tufos e falhas, em sequência fixa. */
+export const grassTile = () => paint(512, 512, (c) => {
+  c.fillStyle = '#86a257'; c.fillRect(0, 0, 512, 512)
+  let seed = 11
+  const next = () => (seed = (seed * 16807) % 2147483647) / 2147483647
+  for (let i = 0; i < 90; i++) {
+    c.fillStyle = next() > 0.45 ? '#7a994f2e' : '#a3ae672e'
+    c.beginPath(); c.arc(next() * 512, next() * 512, 16 + next() * 44, 0, 7); c.fill()
+  }
+  for (let i = 0; i < 5200; i++) {
+    const x = next() * 512, y = next() * 512, h = 4 + next() * 9
+    c.strokeStyle = ['#6d8c45', '#94ae62', '#5f7f3e', '#a8b873'][i % 4]; c.lineWidth = 1.5
+    c.beginPath(); c.moveTo(x, y); c.lineTo(x + next() * 6 - 3, y - h); c.stroke()
+  }
+})
+
+/** Asfalto: grão fino, remendos e trincas discretas. */
+export const asphaltTile = () => paint(512, 512, (c) => {
+  c.fillStyle = '#737074'; c.fillRect(0, 0, 512, 512)
+  let seed = 23
+  const next = () => (seed = (seed * 16807) % 2147483647) / 2147483647
+  for (let i = 0; i < 7; i++) {
+    c.fillStyle = next() > 0.5 ? '#5f5c611f' : '#8683871f'
+    c.fillRect(next() * 512, next() * 512, 50 + next() * 130, 30 + next() * 70)
+  }
+  for (let i = 0; i < 9000; i++) {
+    c.fillStyle = next() > 0.5 ? '#ffffff14' : '#00000018'
+    c.fillRect(next() * 512, next() * 512, 2.5, 2.5)
+  }
+  c.strokeStyle = '#4f4c5150'; c.lineWidth = 1.6
+  for (let i = 0; i < 6; i++) {
+    let x = next() * 512, y = next() * 512
+    c.beginPath(); c.moveTo(x, y)
+    for (let k = 0; k < 6; k++) c.lineTo(x += next() * 40 - 20, y += next() * 34 - 6)
+    c.stroke()
+  }
+})
+
 export function label(text: string): THREE.Sprite {
   const map = paint(1024, 160, (c) => {
     c.font = 'bold 84px "Trebuchet MS", "Segoe UI", sans-serif'

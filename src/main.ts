@@ -17,6 +17,7 @@ import { DURATION, openingKeys, sample, TITLE, type Vec3 } from './path.ts'
 import { Player } from './player.ts'
 import { Governor, ladder, type Level } from './quality.ts'
 import { LEVELS, load, type Settings } from './settings.ts'
+import { parkedWalls } from './yards.ts'
 import { createWorld } from './world.ts'
 import { type MapData, type Point, within } from './types.ts'
 
@@ -36,7 +37,7 @@ const camera = new THREE.PerspectiveCamera(62, 1, 0.3, 9000)
 const start = map.route[0], next = map.route[3], goal = map.route[map.route.length - 1]
 const world = createWorld(map, touch)
 const deck = new Deck(opening.bridge as Point[])
-const walls = new Walls([...map.buildings.flatMap((b) => b.c ?? [b.p]), [ring(map.fig, 1.7)], [deck.walls()]])
+const walls = new Walls([...parkedWalls(map), ...map.buildings.flatMap((b) => b.c ?? [b.p]), [ring(map.fig, 1.7)], [deck.walls()]])
 const player = new Player(start[0], start[1], walls, map.limit, deck)
 const input = new Input(view)
 const hud = new Hud(map, goal)
@@ -79,7 +80,11 @@ function setStage(next: Stage) {
   resize()
 }
 
+/** O mouse foi preso desde que a cena atual começou? Soltura atrasada de antes não conta como Esc. */
+let held = false
+
 function enter(withOpening: boolean) {
+  held = false
   ambience.start()
   input.capture()
   setStage(withOpening ? 'opening' : 'playing')
@@ -255,7 +260,11 @@ const menu = new Menu({
 }, bigmap, load())
 // Na abertura, o Esc que solta o mouse também conta como pular.
 document.addEventListener('pointerlockchange', () => {
-  if (!document.pointerLockElement && document.hasFocus()) skip()
+  if (document.pointerLockElement) held = true
+  else if (held && document.hasFocus()) {
+    held = false
+    skip()
+  }
 })
 
 /** Câmera do jogo, atrás de quem joga. */
@@ -387,7 +396,7 @@ renderer.setAnimationLoop((now) => {
     governor.rest()
     return
   }
-  if (automatic && stage !== 'menu' && governor.frame(gap)) tune(steps[governor.level])
+  if (automatic && stage !== 'menu' && governor.frame(gap, stage === 'playing')) tune(steps[governor.level])
   frames++
   if (now - counted > 500) {
     byId('fps').textContent = `${Math.round((frames * 1000) / (now - counted))} fps`

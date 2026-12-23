@@ -6,6 +6,7 @@ Uso: python tools/build_map.py
 import json
 import math
 import statistics
+from collections import Counter
 from pathlib import Path
 
 import numpy as np
@@ -54,6 +55,7 @@ SEASIDE = Polygon([(-1250, 1150), (-850, 1262), (-700, 1312), (-500, 1375), (-30
 # Ponte Hercílio Luz: só a rampa encosta no chão; embaixo dela não se constrói nada.
 BRIDGE = LineString([(-1964.5, 598.5), (-1167.2, 767.9)])
 RAMP = LineString([BRIDGE.interpolate(BRIDGE.length - 20), BRIDGE.interpolate(BRIDGE.length)]).buffer(4.8, cap_style="flat")
+CANOPIES = ("TICEN - Plataforma", "Terminal Urbano Cidade")  # coberturas abertas, não prédios
 PIER = "Trapiche da Beira Mar"
 WIDTHS = {"trunk": 14, "primary": 13, "secondary": 9, "tertiary": 8, "residential": 7,
           "living_street": 7, "pedestrian": 9, "service": 4.5, "unclassified": 7}
@@ -243,6 +245,51 @@ def infill(area, buildings, lots_seed=5):
     return made
 
 
+def paved_road(lines):
+    """Asfalto com pontas retas: só arredonda onde duas ruas se encontram."""
+    ends = Counter()
+    for line, _ in lines:
+        for p in (line.coords[0], line.coords[-1]):
+            ends[(round(p[0], 1), round(p[1], 1))] += 1
+        for p in line.coords[1:-1]:
+            ends[(round(p[0], 1), round(p[1], 1))] += 2
+    parts = []
+    for line, width in lines:
+        parts.append(line.buffer(width / 2, cap_style="flat", join_style="round"))
+        parts += [Point(p).buffer(width / 2) for p in (line.coords[0], line.coords[-1]) if ends[(round(p[0], 1), round(p[1], 1))] > 1]
+    return unary_union(parts)
+
+
+def parking_bays(lots, avoid):
+    """Vagas em pares de fileiras com corredor de manobra. Devolve [x, y, direção, ocupada]."""
+    bays = []
+    for lot in polygons(lots, 200):
+        inner = lot.buffer(-0.8).difference(avoid)
+        if inner.is_empty:
+            continue
+        a, b, c = [np.array(p) for p in shapely.oriented_envelope(lot).exterior.coords[:3]]
+        if np.linalg.norm(b - a) < np.linalg.norm(c - b):
+            a, b, c = b, c, b + (c - b) - (b - a)
+        long, deep = np.linalg.norm(b - a), np.linalg.norm(c - b)
+        u, v = (b - a) / long, (c - b) / deep
+        heading = math.atan2(v[0], v[1])
+        shapely.prepare(inner)
+        row, side = 3.0, 0
+        while row < deep - 2:
+            for k in range(int((long - 2) / 2.6)):
+                spot = a + u * (2.3 + k * 2.6) + v * row
+                corners = [spot + u * i * 1.25 + v * j * 2.5 for i, j in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
+                # Um canteiro com árvore a cada 9 vagas.
+                if k % 10 == 9 or not inner.contains(Polygon(corners)):
+                    continue
+                full = (round(spot[0] * 3) * 7 + round(spot[1] * 5) * 13) % 100 < 58
+                bays.append([round(spot[0], 1), round(spot[1], 1), round(heading + (math.pi if side else 0), 2), int(full)])
+            # Duas fileiras encostadas, depois 6,5 m de corredor.
+            row += 5.1 if side else 11.6
+            side = 1 - side
+    return bays
+
+
 def street_gap(lot, fronts, tree):
     return lot.distance(fronts[tree.nearest(lot)])
 
@@ -256,10 +303,16 @@ def main():
     ocean = sea()
     pier = unary_union([shapely.make_valid(g) for n, _, g in load("infrastructure") if n == PIER and g.area > 1])
     area = max(polygons(AREA.difference(ocean).union(pier.buffer(1))), key=lambda p: p.area)
-    buildings = city(area)
+    everything = city(area)
+    canopies = [b for b in everything if b["name"].startswith(CANOPIES)]
+    buildings = [b for b in everything if b not in canopies]
     solid = unary_union([b["geom"] for b in buildings] + [RAMP])
 
-    drive, walk, streets, mafra = [], [], {}, []
+    major, minor, walk, streets, mafra = [], [], [], {}, []
+    # Corredores internos de estacionamento fazem parte do pátio, não são rua.
+    yards = unary_union([shapely.make_valid(g) for _, p, g in load("infrastructure") if p["class"] == "parking"
+                         and g.geom_type.endswith("Polygon") and g.intersects(area)]).buffer(0.5)
+    aisle = lambda props, line: props["class"] == "service" and line.intersection(yards).length > 0.6 * line.length
     for name, props, line in load("segment"):
         if props["subtype"] != "road" or not line.intersects(area):
             continue
@@ -267,14 +320,24 @@ def main():
             mafra.append(line)
         width = WIDTHS.get(props["class"])
         # O tabuleiro da ponte é desenhado pelo jogo, não no chão.
-        if not width or line.within(BRIDGE.buffer(20)) and "Ponte" in name and line.length > 100:
+        if not width or aisle(props, line) or line.within(BRIDGE.buffer(20)) and "Ponte" in name and line.length > 100:
             continue
-        (walk if props["class"] == "pedestrian" else drive).append(line.buffer(width / 2, cap_style="round"))
+        if props["class"] == "pedestrian":
+            walk.append(line.buffer(width / 2, cap_style="round"))
+        else:
+            (major if props["class"] in ("trunk", "primary", "secondary") else minor).append((line, width))
         if name:
             # Nome pelo qual todo mundo conhece a avenida.
             name = name.replace("Avenida Jornalista Rubens de Arruda Ramos", "Avenida Beira-Mar Norte")
             streets.setdefault(name, []).append(line.intersection(area))
-    roads = unary_union(drive).intersection(area).difference(solid)
+    # Rua pequena para na beira do calçadão; avenida passa por cima dele.
+    big = paved_road(major)
+    roads = paved_road(major + minor).difference(unary_union(walk).difference(big)).intersection(area).difference(solid)
+    roads = unary_union([p for p in polygons(roads.buffer(-0.6, join_style="mitre").buffer(0.6, join_style="mitre"), 14)])
+    # Retalho de rua ilhado entre calçadões vira calçadão.
+    stranded = [p for p in polygons(roads) if p.area < 600 and p.distance(unary_union(walk)) < 0.5]
+    roads = roads.difference(unary_union(stranded)) if stranded else roads
+    walk += stranded
     # O calçadão chega até as fachadas e cobre também os largos.
     walk = [g.buffer(2.6) for g in walk]
     walk += [shapely.make_valid(g) for _, p, g in load("land_use") if p["class"] in ("pedestrian", "plaza")
@@ -290,19 +353,23 @@ def main():
     paved = paved.buffer(1.5, join_style="mitre").buffer(-1.5, join_style="mitre").difference(solid).difference(roads)
     parking = unary_union([shapely.make_valid(g) for _, p, g in load("infrastructure") if p["class"] in ("parking", "bus_station")
                            and g.geom_type.endswith("Polygon") and g.intersects(area)])
-    roads = roads.union(parking.intersection(area).difference(solid).difference(paved))
+    terminal = unary_union([b["geom"] for b in canopies]).buffer(14)
+    parking = parking.intersection(area).difference(unary_union([solid, roads, paved]))
+    lots = parking.difference(terminal)
 
     green = [g for _, p, g in load("land_use") if (p["subtype"] in ("park", "horticulture") or p["class"] in ("grass", "pitch")) and g.intersects(area)
              and g.area < 60000 and g.geom_type.endswith("Polygon")]
     green += [g for g in wild() if g.intersects(area)]
     # O que sobra do aterro vira gramado.
     green += [SHORE, SEASIDE]
+    # Entre a rua e o gramado fica uma calçada de placas.
+    kerb = unary_union([solid, roads.buffer(2), parking.buffer(0.5)])
     sand = unary_union([shapely.make_valid(g) for _, p, g in load("land") if p["class"] in ("beach", "sand") and g.geom_type.endswith("Polygon")])
     sand = sand.intersection(area).difference(unary_union([solid, roads, paved]))
     cycle = unary_union([g.buffer(1.3) for _, p, g in load("segment") if p["class"] == "cycleway" and g.intersects(area)])
     cycle = cycle.intersection(area).difference(unary_union([solid, roads, pier]))
     pier = pier.buffer(0.5).intersection(area)
-    green = unary_union(green).intersection(area).difference(unary_union([solid, roads, paved]))
+    green = unary_union(green).intersection(area).difference(unary_union([kerb, paved]))
     water = unary_union([g for _, p, g in load("water") if g.geom_type.endswith("Polygon")]).intersection(area)
     trees = [g for _, p, g in load("land") if p["class"] == "tree" and g.geom_type == "Point"
              and g.within(area) and g.distance(solid) > 1.2 and not roads.contains(g)]
@@ -386,8 +453,68 @@ def main():
     grounds = unary_union([shapely.make_valid(g) for _, p, g in load("land_use") if p["class"] in INSTITUTIONS and g.geom_type.endswith("Polygon")])
     shapely.prepare(grounds)
     orla = {kind: [o for o in spots if Point(o[:2]).distance(BRIDGE) > 9] for kind, spots in orla.items()}
+    lines = [(p, g) for _, p, g in load("segment") if p["subtype"] == "road" and g.intersects(area)]
+    lanes = [(WIDTHS[p["class"]], g) for p, g in lines if p["class"] in WIDTHS and p["class"] != "pedestrian"]
+    near_lane = STRtree([g for _, g in lanes])
+
+    def beside(point):
+        """Rua mais próxima: distância, largura, direção e ponto do eixo."""
+        width, line = lanes[near_lane.nearest(point)]
+        at = line.project(point)
+        a, b = line.interpolate(max(0, at - 1)), line.interpolate(min(line.length, at + 1))
+        return line.distance(point), width, math.atan2(b.x - a.x, b.y - a.y), line.interpolate(at)
+
+    # Faixas de pedestres e pontos de ônibus nos lugares reais.
+    zebras, stops = [], []
+    for _, p, g in load("infrastructure"):
+        if g.geom_type != "Point" or not area.contains(g):
+            continue
+        gap, width, angle, axis = beside(g)
+        if p["class"] == "crossing" and gap < 1.5 and width >= 6.5 and roads.contains(axis) and all(math.dist((axis.x, axis.y), z[:2]) > 5 for z in zebras):
+            zebras.append([round(axis.x, 1), round(axis.y, 1), round(angle, 2), width])
+        if p["class"] == "bus_stop" and gap < 14:
+            n = math.hypot(g.x - axis.x, g.y - axis.y) or 1
+            spot = Point(axis.x + (g.x - axis.x) / n * (width / 2 + 1.5), axis.y + (g.y - axis.y) / n * (width / 2 + 1.5))
+            if solid.distance(spot) > 1.6 and roads.distance(spot) > 0.6 and all(math.dist((spot.x, spot.y), s[:2]) > 9 for s in stops):
+                stops.append([round(spot.x, 1), round(spot.y, 1), round(math.atan2(axis.x - spot.x, axis.y - spot.y), 2)])
+
+    walkways = unary_union([g.buffer(1.6 if p["class"] not in WIDTHS else WIDTHS[p["class"]] / 2 + 0.6) for p, g in lines if not aisle(p, g)])
+    bays = parking_bays(lots, walkways.union(solid.buffer(1.2)))
+
+    # Ônibus parados dos dois lados de cada plataforma.
+    buses, asphalt = [], area.difference(unary_union([solid, unary_union([b["geom"] for b in canopies])])).buffer(-0.2)
+    for b in canopies:
+        ring_ = b["geom"].exterior
+        for k in range(int(ring_.length // 15)):
+            p, q = ring_.interpolate(k * 15), ring_.interpolate(k * 15 + 11)
+            length = math.hypot(q.x - p.x, q.y - p.y)
+            if length < 10.8 or (k * 7 + round(p.x)) % 5 > 2:
+                continue
+            nx, ny = (q.y - p.y) / length, -(q.x - p.x) / length
+            x, y = (p.x + q.x) / 2 + nx * 1.7, (p.y + q.y) / 2 + ny * 1.7
+            body = LineString([(p.x + nx * 1.7, p.y + ny * 1.7), (q.x + nx * 1.7, q.y + ny * 1.7)]).buffer(1.3, cap_style="flat")
+            if asphalt.contains(body) and all(math.dist((x, y), o[:2]) > 12 for o in buses):
+                buses.append([round(x, 1), round(y, 1), round(math.atan2(q.x - p.x, q.y - p.y), 2)])
+
+    # Árvores no gramado do aterro e uma cortina na borda do mapa, onde o chão distante é borrado.
+    ground = green.intersection(SHORE).buffer(-1.5).difference(walkways)
+    shapely.prepare(ground)
+    west, south, east, north = SHORE.intersection(area).bounds
+    for i in range(int((east - west) / 17)):
+        for j in range(int((north - south) / 17)):
+            spot = Point(west + i * 17 + (i * 7 + j * 11) % 9, south + j * 17 + (i * 5 + j * 3) % 9)
+            if ground.contains(spot):
+                trees.append(spot)
+    rim = AREA.buffer(-9).exterior
+    for k in range(int(rim.length // 8)):
+        spot = rim.interpolate(k * 8)
+        if spot.y < 420 and ground.contains(spot):
+            trees.append(spot)
+
     result = {
         "places": [{"n": n, "at": at} for n, at in sorted(places.items())],
+        "parking": [encode(p) for p in polygons(parking.simplify(0.2), 10)], "bays": bays, "zebras": zebras, "stops": stops, "buses": buses,
+        "canopies": [{"p": encode(b["geom"].simplify(0.4)), "h": 5.2} for b in canopies],
         "coast": [[[round(x, 1), round(y, 1)] for x, y in c.coords] for c in coast], "orla": orla,
         "bounds": [round(v, 1) for v in area.bounds], "area": encode(area.simplify(0.3)),
         "limit": ring(max(polygons(area.buffer(-1.2).intersection(AREA.buffer(-32)).simplify(0.3)), key=lambda p: p.area).exterior.coords),
@@ -411,7 +538,7 @@ def main():
     target.parent.mkdir(parents=True, exist_ok=True)
     target.write_text(json.dumps(result, ensure_ascii=False, separators=(",", ":")))
     print(f"{len(buildings)} prédios ({sum(b['known'] for b in buildings)} com altura conhecida, {sum('made' in b for b in buildings)} de preenchimento), "
-          f"{len(trees)} árvores, {len(result['green'])} áreas verdes, {len(result['water'])} de água, "
+          f"{len(bays)} vagas, {len(zebras)} faixas, {len(stops)} pontos, {len(buses)} ônibus parados, {len(trees)} árvores, {len(result['green'])} áreas verdes, {len(result['water'])} de água, "
           f"rota {corridor.length:.0f} m, bloqueios {blocked}, {target.stat().st_size // 1024} KB")
 
 

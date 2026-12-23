@@ -8,7 +8,7 @@ from collections import Counter, defaultdict
 from shapely.geometry import LineString
 from shapely.ops import unary_union
 
-from build_map import AREA, CORE, RAMP, ROOT, WIDTHS, city, load, market_walls, MARKET
+from build_map import AREA, CANOPIES, CORE, RAMP, ROOT, WIDTHS, city, load, market_walls, MARKET
 from shapely.geometry import Polygon
 
 DRIVE = {"trunk": 13, "primary": 11, "secondary": 9, "tertiary": 8, "residential": 6.5, "unclassified": 6.5}  # largura
@@ -61,6 +61,8 @@ def main():
     area = AREA.buffer(-5)
     solids = []
     for b in city(AREA):
+        if b["name"].startswith(CANOPIES):
+            continue
         solids += [Polygon(r[0], r[1:]) for r in market_walls(b["geom"])] if b["name"] == MARKET else [b["geom"]]
     solid = unary_union(solids + [RAMP])
 
