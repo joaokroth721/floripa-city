@@ -4,6 +4,7 @@ import opening from './map/abertura.json'
 import groundUrl from './map/solo.webp'
 import { chunks } from './chunks.ts'
 import { type Bay, bayTexture, layer } from './facades.ts'
+import { once } from './shared.ts'
 import { roofTile } from './textures.ts'
 import { type Point, within } from './types.ts'
 
@@ -87,7 +88,8 @@ const TOWERS: [Bay, Bay, number][] = [['aluminio', 'persiana', 2], ['faixa', 'fa
 const TOWER = [0xece8e0, 0xe2ddd2, 0xd3cfc8, 0xf1eee8, 0xc9c6c1, 0xdccdb4, 0xe9dcc4, 0xb9bdbf, 0xf0ede6, 0xc98f78, 0x8fb0a8, 0xd9b36c, 0xa9adb0]
 const HOME = [0xf0e4cd, 0xe9d3ad, 0xdfa98a, 0xf3efe6, 0xb9cfc4, 0xc3d2dc, 0xe6c3b8, 0xd9c79f, 0xcfcac2]
 
-function wallMaterial(light: boolean): THREE.Material {
+export const wallMaterial = (light: boolean) => once('parede ao longe', () => makeWall(light))
+function makeWall(light: boolean): THREE.Material {
   const material = new THREE.MeshLambertMaterial()
   const bays = { value: bayTexture(light) }
   material.onBeforeCompile = (shader) => {
@@ -110,7 +112,7 @@ function wallMaterial(light: boolean): THREE.Material {
         vec4 bay = texture(uBays, vec3(vBay.x, -vBay.y, mix(vLook.x, vLook.y, other)));
         vec3 wall = bay.rgb * mix(vec3(1.0), vColor.rgb, clamp(bay.a * 2.0 - 1.0, 0.0, 1.0));
         // Sujeira embaixo, onde a rua é mais escura, e uma linha de laje em cada andar.
-        wall *= mix(0.6, 1.0, smoothstep(3.0, 14.0, vHigh));
+        wall *= mix(0.6, 1.0, smoothstep(3.0, 3.0 + min(11.0, vSize.y * 0.35), vHigh));
         // Laje: platibanda clara na borda e a sombra dela logo atrás.
         vec2 rim = min(vBay, vSize - vBay);
         float edge = min(rim.x, rim.y), stain = luck(floor(vBay / 2.5) + vLook.z * 90.0);
@@ -132,7 +134,7 @@ function wallMaterial(light: boolean): THREE.Material {
 }
 
 /** Telhado de quatro águas com lado 1, cumeeira no eixo x. */
-function hip(): THREE.BufferGeometry {
+export function hip(): THREE.BufferGeometry {
   const a = [-0.5, 0, 0.5], b = [0.5, 0, 0.5], c = [0.5, 0, -0.5], d = [-0.5, 0, -0.5], r = [0.24, 1, 0], l = [-0.24, 1, 0]
   const g = new THREE.BufferGeometry()
   g.setAttribute('position', new THREE.Float32BufferAttribute([a, b, r, a, r, l, c, d, l, c, l, r, b, c, r, d, a, l].flat(2), 3))
@@ -141,8 +143,8 @@ function hip(): THREE.BufferGeometry {
   return g
 }
 
-function roofMaterial(): THREE.Material {
-  const map = roofTile()
+export function roofMaterial(vivid = 0): THREE.Material {
+  const map = once('telha ao longe', roofTile)
   const material = new THREE.MeshLambertMaterial({ map })
   material.onBeforeCompile = (shader) => {
     shader.vertexShader = shader.vertexShader.replace('#include <uv_vertex>', `#include <uv_vertex>
@@ -150,12 +152,13 @@ function roofMaterial(): THREE.Material {
       vMapUv = vec2(abs(normal.x) > abs(normal.z) ? position.z * size.z : position.x * size.x, position.y * size.z * 0.55) / 2.0;`)
     // Telha velha: menos viva que a das ruas de perto, para o conjunto não gritar.
     shader.fragmentShader = shader.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
-      diffuseColor.rgb = mix(diffuseColor.rgb, vec3(dot(diffuseColor.rgb, vec3(0.4, 0.45, 0.15))), 0.3) * 1.2;`)
+      diffuseColor.rgb = mix(diffuseColor.rgb, vec3(dot(diffuseColor.rgb, vec3(0.4, 0.45, 0.15))), ${vivid ? '0.0' : '0.3'}) * ${vivid ? '1.0' : '1.2'};`)
   }
+  material.customProgramCacheKey = () => `telha longe ${vivid}`
   return material
 }
 
-interface Spot { at: THREE.Matrix4; tint: number; look?: number[] }
+export interface Spot { at: THREE.Matrix4; tint: number; look?: number[] }
 
 /** Agrupa por quadrados no chão, para só desenhar os que estão à vista. */
 function plant(spots: Spot[], shape: THREE.BufferGeometry, material: THREE.Material): THREE.Group {
@@ -178,21 +181,24 @@ function plant(spots: Spot[], shape: THREE.BufferGeometry, material: THREE.Mater
 }
 
 const UP = THREE.Object3D.DEFAULT_UP
-function matrix(x: number, y: number, z: number, angle: number, w: number, h: number, d: number): THREE.Matrix4 {
+export function matrix(x: number, y: number, z: number, angle: number, w: number, h: number, d: number): THREE.Matrix4 {
   return new THREE.Matrix4().compose(new THREE.Vector3(x, z, -y), new THREE.Quaternion().setFromAxisAngle(UP, angle), new THREE.Vector3(w, h, d))
+}
+
+/** Cubo com a base no chão, sem a face de baixo (a quarta das seis), que nunca aparece. */
+export function unitBox(): THREE.BufferGeometry {
+  const box = new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0), sides = box.index!.array
+  return box.setIndex([...sides.slice(0, 18), ...sides.slice(24)])
 }
 
 class Skyline {
   private walls: THREE.Material
   private tiles = roofMaterial()
-  private box = new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0)
+  private box = unitBox()
   private hip = hip()
 
   constructor(light: boolean) {
     this.walls = wallMaterial(light)
-    // A face de baixo (a quarta das seis) nunca aparece.
-    const sides = this.box.index!.array
-    this.box.setIndex([...sides.slice(0, 18), ...sides.slice(24)])
   }
 
   build(boxes: Box[], seed: number): THREE.Group[] {
@@ -220,7 +226,7 @@ class Skyline {
 }
 
 /** Copa de uma ou três bolas de folhas, clara em cima e escura embaixo. */
-function crown(lumps: 1 | 3): THREE.BufferGeometry {
+export function crownShape(lumps: 1 | 3): THREE.BufferGeometry {
   const color: number[] = [], v = new THREE.Vector3()
   const parts = [[0, 0.1, 0, lumps === 1 ? 1 : 0.78], [0.55, -0.12, 0.25, 0.58], [-0.45, -0.05, -0.42, 0.62]].slice(0, lumps).map(([x, y, z, r]) => {
     const g = new THREE.IcosahedronGeometry(1, 0), p = g.getAttribute('position')
@@ -290,9 +296,9 @@ export function createOutskirts(area: Point[], light: boolean, ready: () => void
     const leaves = new THREE.MeshLambertMaterial({ vertexColors: true })
     // Só as árvores perto do trajeto têm a copa detalhada; a mata dos morros é vista de longe.
     const close = trees.filter(({ at: { elements: e } }) => e[12] > -1250 && e[12] < 0 && -e[14] > 0 && -e[14] < 900)
-    const rest = new Set(close), wood = plant(trees.filter((t) => !rest.has(t)), crown(1), leaves)
+    const rest = new Set(close), wood = plant(trees.filter((t) => !rest.has(t)), crownShape(1), leaves)
     wood.traverse((o) => { o.userData.flat = true })
-    group.add(plant(close, crown(3), leaves), wood, ...skyline.build(homes, 31))
+    group.add(plant(close, crownShape(3), leaves), wood, ...skyline.build(homes, 31))
     ready()
   })
   map.colorSpace = THREE.SRGBColorSpace

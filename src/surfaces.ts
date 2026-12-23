@@ -204,13 +204,14 @@ function finish(base: THREE.MeshLambertMaterial, how: Finish, relief: () => THRE
       .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>\n${light}`)
   }
   m.customProgramCacheKey = () => `${kind}-${how}`
+  m.userData.finished = true
   return m
 }
 
 /** Troca o acabamento de toda a cena; cada variação só é criada quando usada pela primeira vez. */
 export class Surfaces {
   /** Pisos que refletem: ficam fora do próprio reflexo. */
-  readonly floors: THREE.Mesh[] = []
+  floors: THREE.Mesh[] = []
   current: Finish = 'plain'
   private meshes: { mesh: THREE.Mesh; base: THREE.MeshLambertMaterial }[] = []
   private made = new Map<string, THREE.Material>()
@@ -219,13 +220,27 @@ export class Surfaces {
 
   constructor(scene: THREE.Scene, light: boolean) {
     this.size = light ? 512 : 1024
-    scene.traverse((o) => {
+    this.adopt(scene)
+  }
+
+  /** Passa a cuidar do acabamento do que entrou em cena. */
+  adopt(root: THREE.Object3D) {
+    root.traverse((o) => {
       if (!(o instanceof THREE.Mesh)) return
       const base = o.material as THREE.MeshLambertMaterial
-      if (!NAMES.includes(base.name)) return
+      if (!NAMES.includes(base.name) || base.userData.finished) return
       this.meshes.push({ mesh: o, base })
       if (FLOORS.includes(base.name)) this.floors.push(o)
+      if (this.current !== 'plain') o.material = this.get(base, this.current)
     })
+  }
+
+  /** Esquece o que saiu de cena. */
+  forget(root: THREE.Object3D) {
+    const gone = new Set<THREE.Object3D>()
+    root.traverse((o) => { gone.add(o) })
+    this.meshes = this.meshes.filter(({ mesh }) => !gone.has(mesh))
+    this.floors = this.floors.filter((mesh) => !gone.has(mesh))
   }
 
   set(how: Finish) {

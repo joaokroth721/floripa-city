@@ -1,10 +1,12 @@
 import * as THREE from 'three'
 import './style.css'
 import { BigMap } from './bigmap.ts'
-import data from './map/centro.json'
+import data from './map/base.json'
 import opening from './map/abertura.json'
 import { Ambience } from './audio.ts'
 import { Walls } from './collision.ts'
+import { readTile, tileKeys } from './quadras.ts'
+import { distance as tileDistance, type Focus } from './tiles.ts'
 import { Deck } from './deck.ts'
 import { stairs } from './stairs.ts'
 import { Hud } from './hud.ts'
@@ -41,18 +43,22 @@ renderer.toneMappingExposure = 1.05
 const camera = new THREE.PerspectiveCamera(62, 1, 0.3, 9000)
 
 const start = map.route[0], next = map.route[3], goal = map.route[map.route.length - 1]
-const world = createWorld(map, touch)
 const deck = new Deck(opening.bridge as Point[], opening.bend as Point[])
-const walls = new Walls([...parkedWalls(map), ...map.buildings.flatMap((b) => b.c ?? [b.p]), [ring(map.fig, 1.7)], [deck.walls()]])
+// As paredes dos outros prédios entram e saem com os quadrados da cidade.
+const walls = new Walls([...map.buildings.flatMap((b) => b.c ?? [b.p]), [ring(map.fig, 1.7)], [deck.walls()]])
+const world = createWorld(map, touch, walls), { city } = world
 const court = map.buildings.find((b) => b.n?.startsWith('Mercado'))!.p[0]
 /** Altura do chão desenhado. */
 const ground = (x: number, y: number) => 0.09 + stairs(x, y)
 const fig = figTree(map.fig, world.street)
-world.street.build(walls, ground)
+world.street.settle(walls, ground)
 const player = new Player(start[0], start[1], walls, map.limit, deck)
 const input = new Input(view)
 const hud = new Hud(map, goal)
-const life = new Life(walls, start, touch, parkedFleet(map))
+// Os carros que dá para dirigir ficam perto do começo: basta conferir as paredes de lá.
+const nearby = tileKeys.filter((key) => tileDistance(key, ...start) < 420).map(readTile)
+const parking = new Walls([...parkedWalls(map), ...map.buildings.flatMap((b) => b.c ?? [b.p]), ...nearby.flatMap((t) => t.buildings.map((b) => b.p))])
+const life = new Life(walls, start, touch, parkedFleet(map), parking)
 const ambience = new Ambience()
 const market = map.buildings.find((b) => b.n?.startsWith('Mercado'))!.p[0]
 const marketCenter = [(market[0][0] + market[2][0]) / 2, (market[0][1] + market[2][1]) / 2]
@@ -63,6 +69,11 @@ const surfaces = new Surfaces(world.scene, touch), effects = new Effects(rendere
 // No vão do Mercado, a alguns passos do Seu Nilo.
 const crates = new Crates(CRATES, 0.55, walls, ground)
 world.scene.add(rain.mesh, crates.group, crates.oranges.mesh)
+world.changed = (group, entered) => {
+  if (entered) surfaces.adopt(group)
+  else surfaces.forget(group)
+  reflect()
+}
 /** 1 a céu aberto, 0 embaixo de uma cobertura. */
 let open = 1, detail: Level
 
@@ -255,7 +266,12 @@ function finish() {
   // O material simples não sabe refletir; o molhado volta a secar antes de sair de cena.
   if (wet !== (surfaces.current === 'wet' || surfaces.current === 'mirror')) governor.retry()
   surfaces.set(how)
-  effects.mirrored = how === 'mirror' ? [...surfaces.floors, rain.mesh] : []
+  reflect()
+}
+
+/** Os pisos à vista mudam com os quadrados: refaz a lista do que fica fora do reflexo. */
+function reflect() {
+  effects.mirrored = surfaces.current === 'mirror' ? [...surfaces.floors, rain.mesh] : []
 }
 
 /** Deixa os materiais da chuva prontos antes da primeira gota. */
@@ -282,6 +298,7 @@ function apply(settings: Settings) {
 const bigmap = new BigMap(map, hud.chart,
   () => ({ x: player.x, y: player.y, heading: player.heading, goal: hud.goal, marker: hud.marker }),
   (point) => { hud.marker = point })
+bigmap.complete = () => { while (painting.length) hud.paint(readTile(painting.shift()!)) }
 const menu = new Menu({
   playing: () => stage === 'playing',
   pause() {
@@ -364,6 +381,7 @@ function placeCamera(dt: number) {
 
 function tick(dt: number) {
   clock += dt
+  if (stage === 'playing') city.ensure(player.x, player.y)
   if (stage === 'opening') {
     flight += dt
     byId('title').classList.toggle('on', flight > TITLE.from && flight < TITLE.to)
@@ -439,6 +457,32 @@ function show(dt: number) {
   placeCamera(dt)
 }
 
+/** Alcance da cidade completa em volta de quem joga; além dele fica a versão leve. */
+const REACH = touch ? 200 : 320
+let planned = -Infinity
+
+/** Pede a cidade em volta de quem joga; na abertura, também ao longo do voo que falta. */
+function stream(now: number) {
+  if (now - planned > 200) {
+    planned = now
+    const here: Focus = { x: player.x, y: player.y, reach: REACH }
+    if (stage === 'playing') city.focus([here])
+    else {
+      const keys = openingKeys(gameView(0)), path: Focus[] = []
+      for (let t = Math.max(0, flight - 1.5); t < DURATION; t += 1.5) {
+        const [x, y] = sample(keys, t).eye
+        path.push({ x, y, reach: touch ? 170 : 260 })
+      }
+      city.focus([...path, here])
+    }
+  }
+  // Parado no menu sobra tempo; em jogo, só uma fatia de cada quadro.
+  city.work(stage === 'menu' ? 9 : stage === 'opening' ? 5 : 3.5)
+  if (painting.length) hud.paint(readTile(painting.shift()!))
+}
+/** Quadrados que faltam desenhar no mapa da tela, do mais perto ao mais longe. */
+const painting = tileKeys.map((key) => ({ key, d: tileDistance(key, ...start) })).sort((a, b) => a.d - b.d).map((v) => v.key)
+
 function draw() {
   life.draw(camera)
   castView.update(cast, life.sight)
@@ -477,6 +521,7 @@ renderer.setAnimationLoop((now) => {
     rest -= dt
   } while (rest > 1e-4)
   show(spent)
+  stream(now)
   draw()
 })
 
@@ -487,4 +532,4 @@ document.addEventListener('visibilitychange', () => {
 })
 
 // Usado pelos testes automáticos.
-Object.assign(window, { __game: { deck, street: world.street, weather, effects, surfaces, crates, mission, governor, tick, show, draw, life, ambience, player, input, walls, map, renderer, camera, scene: world.scene, hud, bigmap, menu, suns, isDone: () => arrived, stage: () => stage, flight: () => flight } })
+Object.assign(window, { __game: { city, stream, deck, street: world.street, weather, effects, surfaces, crates, mission, governor, tick, show, draw, life, ambience, player, input, walls, map, renderer, camera, scene: world.scene, hud, bigmap, menu, suns, isDone: () => arrived, stage: () => stage, flight: () => flight } })

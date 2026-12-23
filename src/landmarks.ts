@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { BOTTOM, REACH, RISE, STEP, TOP } from './stairs.ts'
-import type { Street } from './street.ts'
+import type { Patch } from './street.ts'
 import type { Building, Point } from './types.ts'
 
 // Cores, vãos e ornamentos conferidos com as fotos de docs/referencias-street-view; medidas aproximadas.
@@ -476,7 +476,7 @@ function fronted(b: Building): THREE.Mesh {
 }
 
 /** A Velha Figueira: tronco grosso, galhos quase horizontais escorados e copa larga. */
-export function figTree(at: Point, street: Street): THREE.Group {
+export function figTree(at: Point, street: Patch): THREE.Group {
   const kit = new Kit(), leaf = new Kit(), bark = 0x776453, reach = 12.5
   const limb = (from: THREE.Vector3, to: THREE.Vector3, r0: number, r1: number, color: number) => {
     const d = new THREE.Vector3().subVectors(to, from), g = new THREE.CylinderGeometry(r1, r0, d.length(), 7)
@@ -542,7 +542,7 @@ const MODELS: Record<string, (L: number, W: number, H: number) => THREE.Mesh> = 
 }
 
 /** Modelo próprio do prédio, encaixado no contorno do mapa, ou null se não houver. */
-export function landmark(b: Building, street: Street): THREE.Object3D | null {
+export function landmark(b: Building, street: Patch): THREE.Object3D | null {
   if (b.n && FRONTED[b.n]) return fronted(b)
   const build = b.n && MODELS[b.n]
   if (!build) return null

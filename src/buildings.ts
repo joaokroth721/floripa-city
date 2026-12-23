@@ -2,12 +2,11 @@ import * as THREE from 'three'
 import { casters, chunks } from './chunks.ts'
 import { type Bay, facadeMaterial, layer } from './facades.ts'
 import { type Contact, inside, offset, outward, type P3, Solid, span } from './solid.ts'
+import { once } from './shared.ts'
 import { roofTile } from './textures.ts'
 import type { Building, Point } from './types.ts'
 
 const BAY = 3.2
-/** Lado dos blocos da cidade, em metros. */
-const CELL = 240
 /** Relevo de fachada só perto da rua jogável; o resto da cidade fica na textura. */
 const NEAR = 55, STREET = 16
 const LOW = [0xf0d79c, 0xe6b78e, 0xf4f1e8, 0xf2e8d3, 0xa8c6bb, 0xa9bfe0, 0xe3b3aa, 0xf6edd8, 0xe9cf8a, 0xd8d6cf, 0xc98573, 0xf1ede2]
@@ -198,8 +197,21 @@ function signTexture(): THREE.CanvasTexture {
   return texture
 }
 
-/** Devolve os enfeites, que somem de longe. */
-export function createBuildings(list: Building[], route: Point[], scene: THREE.Scene, light: boolean, contact: Contact): THREE.Group[] {
+/** Aparência de um prédio, sorteada pelo primeiro canto. Quem o desenha de longe usa a mesma. */
+export function lookOf(id: number, h: number) {
+  const floors = Math.max(1, Math.round((h - 0.5) / 3.2))
+  const pick = <T>(from: T[]) => from[(id >> 2) % from.length]
+  const style = floors > 4 ? pick(MODERN) : floors === 4 ? (id % 2 ? DECO : pick(ECLECTIC))
+    : id % 5 < 2 ? pick(COLONIAL) : id % 5 < 4 ? pick(ECLECTIC) : DECO
+  return { floors, style, color: pick(floors <= 4 ? LOW : TALL), pick }
+}
+
+/**
+ * Monta os prédios em etapas curtas, para caber entre um quadro e outro; devolve os enfeites, que somem de longe.
+ * rim: vizinhos de parede que são desenhados por outro quadrado.
+ */
+export function* createBuildings(own: Building[], rim: Building[], route: Point[], scene: THREE.Object3D, light: boolean, contact: Contact): Generator<void, THREE.Group[]> {
+  const list = [...own, ...rim]
   // extras: o que é grande demais para sumir perto; fine: grades finas, que nem projetam sombra.
   const walls = new Walls(), solid = new Solid(), extras = new Solid(), fine = new Solid(), tiles = new Solid(), signs = new Solid()
   const flats: THREE.BufferGeometry[] = []
@@ -227,13 +239,9 @@ export function createBuildings(list: Building[], route: Point[], scene: THREE.S
   const toRoute = (p: Point) => Math.min(...route.map((r) => span(p, r)))
   let sign = 0
 
-  list.forEach((b, self) => {
-    const id = hash(b.p[0][0])
-    const floors = Math.max(1, Math.round((b.h - 0.5) / 3.2)), tall = b.h / floors
-    const pick = <T>(from: T[]) => from[(id >> 2) % from.length]
-    const style = floors > 4 ? pick(MODERN) : floors === 4 ? (id % 2 ? DECO : pick(ECLECTIC))
-      : id % 5 < 2 ? pick(COLONIAL) : id % 5 < 4 ? pick(ECLECTIC) : DECO
-    const color = pick(floors <= 4 ? LOW : TALL)
+  yield
+  const raise = (b: Building, self: number) => {
+    const id = hash(b.p[0][0]), { floors, style, color, pick } = lookOf(id, b.h), tall = b.h / floors
     // Escolas e hospitais: portas e janelas no lugar das lojas.
     const window = style.upper.find((w) => w !== 'sacada')!
     const ground: [Bay, Bay] = b.s ? ['portaReta', window] : pick(style.ground), shift = id % style.period
@@ -304,23 +312,33 @@ export function createBuildings(list: Building[], route: Point[], scene: THREE.S
       const e = span(ring[0], ring[1])
       if (inside(c, ring)) solid.box(c[0], c[1], [(ring[1][0] - ring[0][0]) / e, (ring[1][1] - ring[0][1]) / e], 4.5, 3.5, b.h, b.h + 3, 0xcfc8bc)
     }
-  })
+  }
+  for (let i = 0; i < own.length; i++) {
+    raise(own[i], i)
+    if (i % 6 === 5) yield
+  }
   for (const g of flats) {
     const p = g.getAttribute('position').array
     for (let i = 0; i < p.length; i += 9)
       solid.face([0, 3, 6].map((k) => [p[i + k], -p[i + k + 2], p[i + k + 1]] as P3), 0xa39a8e)
   }
+  yield
 
-  const paint = new THREE.MeshLambertMaterial({ vertexColors: true, name: 'reboco' })
-  const [wall, block, roof, extra] = [walls.mesh(facadeMaterial(light)), solid.mesh(paint),
-    tiles.mesh(new THREE.MeshLambertMaterial({ map: roofTile(), vertexColors: true })), extras.mesh(paint)]
-  scene.add(casters([wall, block, roof, extra], 120))
+  const paint = once('reboco', () => new THREE.MeshLambertMaterial({ vertexColors: true, name: 'reboco' }))
+  const meshes = [walls.mesh(once('fachada', () => facadeMaterial(light))), solid.mesh(paint),
+    tiles.mesh(once('telha', () => new THREE.MeshLambertMaterial({ map: roofTile(), vertexColors: true }))), extras.mesh(paint)]
+  yield
+  scene.add(casters(meshes, 120))
+  yield
   // A sombra vem só dos blocos simples acima.
-  for (const m of [wall, block, roof, extra]) m.castShadow = false
-  scene.add(chunks(wall, CELL), chunks(block, CELL), chunks(roof, 420))
-  const small = [
-    chunks(extra, 60, 230), chunks(fine.mesh(paint, false), 60, 90),
-    chunks(signs.mesh(new THREE.MeshLambertMaterial({ map: signTexture(), vertexColors: true }), false), 1000, 150)]
+  for (const m of meshes) m.castShadow = false
+  const small: THREE.Group[] = []
+  for (const m of meshes.slice(0, 3)) {
+    scene.add(chunks(m, Infinity))
+    yield
+  }
+  small.push(chunks(meshes[3], 60, 230), chunks(fine.mesh(paint, false), 60, 90),
+    chunks(signs.mesh(once('letreiros', () => new THREE.MeshLambertMaterial({ map: signTexture(), vertexColors: true })), false), Infinity, 150))
   scene.add(...small)
   return small
 }

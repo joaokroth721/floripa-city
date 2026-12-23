@@ -1,4 +1,5 @@
 import { closest } from './collision.ts'
+import type { TileData } from './tiles.ts'
 import type { MapData, Point, Rings } from './types.ts'
 
 const byId = <T extends HTMLElement>(id: string) => document.getElementById(id) as T
@@ -46,31 +47,43 @@ export class Hud {
     this.chart.width = Math.ceil((east - west) * SCALE)
     this.chart.height = Math.ceil((north - south) * SCALE)
     const c = this.chart.getContext('2d')!
-    const fill = (areas: Rings[], color: string) => {
-      c.fillStyle = color
-      c.beginPath()
-      for (const ring of areas.flat()) {
-        ring.forEach((p, i) => c[i ? 'lineTo' : 'moveTo'](...this.pixel(p)))
-        c.closePath()
-      }
-      c.fill('evenodd')
-    }
     c.fillStyle = '#4d8fa3'
     c.fillRect(0, 0, this.chart.width, this.chart.height)
-    fill([map.area], '#e9dcc6')
-    fill(map.water, '#4d8fa3')
-    fill(map.green, '#9db870')
-    fill(map.parking, '#bdb9ba')
-    fill(map.sand, '#f3dfae')
-    fill(map.roads, '#a7a3a6')
-    for (const ground of [map.paved, map.cobble, map.blocks]) fill(ground, '#fff6e0')
-    fill(map.canopies.map((v) => v.p), '#9fb0b3')
-    fill(map.cycle, '#d08a72')
-    fill(map.pier, '#a9795a')
-    fill(map.buildings.filter((b) => !b.n).map((b) => b.p), '#b98a72')
-    // Onde há passagem, só as paredes reais: o vão do Mercado aparece aberto.
-    fill(map.buildings.filter((b) => b.n).flatMap((b) => b.c ?? [b.p]), '#e0962a')
+    this.fill([map.area], '#e9dcc6')
+    this.marks()
     this.mini.width = this.mini.height = 264
+  }
+
+  private fill(areas: Rings[], color: string) {
+    const c = this.chart.getContext('2d')!
+    c.fillStyle = color
+    c.beginPath()
+    for (const ring of areas.flat()) {
+      ring.forEach((p, i) => c[i ? 'lineTo' : 'moveTo'](...this.pixel(p)))
+      c.closePath()
+    }
+    c.fill('evenodd')
+  }
+
+  /** O que fica por cima de qualquer quadrado. */
+  private marks() {
+    this.fill(this.map.pier, '#a9795a')
+    // Onde há passagem, só as paredes reais: o vão do Mercado aparece aberto.
+    this.fill(this.map.buildings.flatMap((b) => b.c ?? [b.p]), '#e0962a')
+  }
+
+  /** Desenha um quadrado no mapa da tela. */
+  paint(tile: TileData) {
+    this.fill(tile.water, '#4d8fa3')
+    this.fill(tile.green, '#9db870')
+    this.fill(tile.parking, '#bdb9ba')
+    this.fill(tile.sand, '#f3dfae')
+    this.fill(tile.roads, '#a7a3a6')
+    for (const ground of [tile.paved, tile.cobble, tile.blocks]) this.fill(ground, '#fff6e0')
+    this.fill(tile.canopies.map((v) => v.p), '#9fb0b3')
+    this.fill(tile.cycle, '#d08a72')
+    this.fill(tile.buildings.map((b) => b.p), '#b98a72')
+    this.marks()
   }
 
   private pixel([x, y]: Point): Point {

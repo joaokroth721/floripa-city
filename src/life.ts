@@ -25,11 +25,11 @@ export class Life {
   /** O que a câmera vê neste quadro. */
   readonly sight = new Sight()
 
-  constructor(walls: Walls, start: Point, light: boolean, still: Drawn[] = []) {
+  constructor(walls: Walls, start: Point, light: boolean, still: Drawn[] = [], parking = walls) {
     this.walls = walls
     this.crowd = new Crowd(net.paths as Edge[], walls, light ? 38 : 70, ...start)
     this.traffic = new Traffic(net.roads as Edge[], light ? 16 : 26, ...start)
-    this.parked = parkedCars(net.roads as Edge[], walls, start, light ? 10 : 16)
+    this.parked = parkedCars(net.roads as Edge[], parking, start, light ? 10 : 16)
     this.vehicles = [...this.traffic.cars, ...this.parked]
     this.afoot = [...this.crowd.people, this.me]
     this.people = new PeopleView(this.crowd.people, !light)
