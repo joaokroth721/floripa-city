@@ -28,7 +28,7 @@ function city() {
   createTrees(map.trees, map.route, scene, contact, street)
   createProps(map, scene, contact, street)
   createSeafront(map, scene, contact, street)
-  createYards(map, scene, contact, street)
+  createYards(map, scene, street)
   figTree(map.fig, street)
   const walls = new Walls(map.buildings.flatMap((b) => b.c ?? [b.p]))
   street.build(walls, () => 0.09)

@@ -1,13 +1,17 @@
 import * as THREE from 'three'
+import { shared } from './surfaces.ts'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { SHADOW } from './chunks.ts'
 import type { Mover, Person as Walker } from './crowd.ts'
+import { modelOf, MODELS, paintOf } from './vehicles.ts'
 
 /** O que é preciso para desenhar alguém. */
 type Person = Pick<Walker, 'x' | 'y' | 'heading' | 'speed' | 'phase' | 'look' | 'size'>
 
 /** Até onde se usa o modelo detalhado e até onde há sombra, em metros. */
-const PERSON = { fine: 28, shadow: 65 }, CAR_VIEW = { fine: 45, shadow: 80 }
+const PERSON = { fine: 28, shadow: 65 }, CAR_VIEW = { fine: 26, middle: 70, shadow: 80, still: 380 }
+/** No celular os carros simplificam mais perto. */
+const CAR_LIGHT = { fine: 15, middle: 36, still: 240 }
 
 /** Cor por vértice e um número que diz ao shader que peça é aquela. */
 function tint(g: THREE.BufferGeometry, color: number, part: number): THREE.BufferGeometry {
@@ -173,92 +177,131 @@ export class PeopleView {
   }
 }
 
-/** Perfil lateral (frente em -z) extrudado na largura. */
-function profile(points: [number, number][], width: number): THREE.BufferGeometry {
-  const shape = new THREE.Shape(points.map(([z, y]) => new THREE.Vector2(z, y)))
-  return new THREE.ExtrudeGeometry(shape, { depth: width, bevelEnabled: false }).translate(0, 0, -width / 2).rotateY(-Math.PI / 2)
-}
-const box = (w: number, h: number, d: number, x: number, y: number, z: number) => new THREE.BoxGeometry(w, h, d).translate(x, y, z)
-const wheel = (x: number, z: number, r: number, fine: boolean): [THREE.BufferGeometry, number][] => [
-  [new THREE.CylinderGeometry(r, r, 0.2, fine ? 12 : 8).rotateZ(Math.PI / 2).translate(x, r, z), 0x202124],
-  [new THREE.CylinderGeometry(r * 0.55, r * 0.55, 0.22, fine ? 8 : 5).rotateZ(Math.PI / 2).translate(x, r, z), 0xb9bcc0],
-]
-const GLASS = 0x27343d, LAMP = 0xfff2cf, BRAKE = 0xb3202a, PLASTIC = 0x2a2b2e
-const PAINTS = [0xf2f2f0, 0xc2c6ca, 0x3a3d42, 0xb8322c, 0x2f5f8f, 0xe9e4d6, 0x7d8288, 0x1f2a38, 0xd9d9d6, 0x8b1f24]
+/** Um veículo na rua ou parado no pátio. leg: só quem está no trânsito tem. */
+export type Drawn = Pick<Mover, 'x' | 'y' | 'heading' | 'speed' | 'length'> & { look: number; bus?: boolean; leg?: unknown }
 
-const CAR = {
-  paint: () => [
-    // Carroceria de um hatch compacto genérico; o teto é uma peça à parte.
-    profile([[-1.98, 0.32], [-2, 0.62], [-1.85, 0.8], [-0.95, 0.94], [1.75, 0.98], [1.98, 0.88], [2, 0.34]], 1.68),
-    profile([[-0.2, 1.42], [0.1, 1.49], [1.2, 1.48], [1.5, 1.4], [1.45, 1.38], [-0.15, 1.38]], 1.36),
-    ...[-0.66, 0.66].flatMap((x) => [box(0.06, 0.46, 0.09, x, 1.18, 0.5)]),
-  ],
-  rest: (fine: boolean): [THREE.BufferGeometry, number][] => [
-    [profile([[-1, 0.92], [-0.2, 1.4], [1.45, 1.4], [1.86, 0.96]], 1.38), GLASS],
-    ...[-0.76, 0.76].flatMap((x) => [...wheel(x, -1.24, 0.31, fine), ...wheel(x, 1.24, 0.31, fine)]),
-    [box(1.6, 0.16, 0.06, 0, 0.42, -2), PLASTIC], [box(1.6, 0.16, 0.06, 0, 0.42, 2), PLASTIC],
-    ...[-0.62, 0.62].flatMap((x): [THREE.BufferGeometry, number][] => [
-      [box(0.34, 0.13, 0.08, x, 0.68, -1.96), LAMP], [box(0.28, 0.16, 0.06, x, 0.76, 1.98), BRAKE],
-      [box(0.16, 0.12, 0.1, x * 1.45, 1.0, -0.72), PLASTIC],
-    ]),
-    [box(0.4, 0.12, 0.04, 0, 0.5, -2.03), 0xe8e8e4], [box(0.4, 0.12, 0.04, 0, 0.62, 2.02), 0xe8e8e4],
-  ],
-}
-const BUS = {
-  paint: () => [box(2.4, 1.05, 10.4, 0, 0.95, 0), box(2.4, 0.5, 10.4, 0, 2.75, 0), box(1.6, 0.18, 2.4, 0, 3.06, 1.2)],
-  rest: (fine: boolean): [THREE.BufferGeometry, number][] => [
-    [box(2.34, 1.1, 10.3, 0, 2, 0), GLASS],
-    ...Array.from({ length: 7 }, (_, i): [THREE.BufferGeometry, number] => [box(2.41, 1.1, 0.12, 0, 2, -4.4 + i * 1.5), 0xe9e9e6]),
-    [box(2.42, 0.22, 10.42, 0, 0.72, 0), 0x0b5d7a],
-    ...[-1.08, 1.08].flatMap((x) => [...wheel(x, -3.2, 0.46, fine), ...wheel(x, 3, 0.46, fine)]),
-    ...[-0.85, 0.85].flatMap((x): [THREE.BufferGeometry, number][] => [[box(0.4, 0.18, 0.06, x, 0.85, -5.22), LAMP], [box(0.3, 0.3, 0.06, x, 1.1, 5.22), BRAKE]]),
-  ],
-}
-
-export type Drawn = Mover & { look: number; bus?: boolean }
-
-/** A cor da lataria só vale para as peças pintadas. */
+/** Lataria e vidro refletem um céu de fim de tarde; as rodas giram e as da frente esterçam. */
 function bodywork() {
   const material = new THREE.MeshLambertMaterial({ vertexColors: true })
   material.onBeforeCompile = (shader) => {
-    shader.vertexShader = `attribute float aPart; attribute vec3 aPaint;\n${shader.vertexShader}`
-      .replace('#include <color_vertex>', '#include <color_vertex>\nif (aPart > 0.5) vColor.rgb *= aPaint;')
+    shader.uniforms.uRain = shared.uRain
+    shader.vertexShader = `attribute float aPart; attribute vec3 aAxle; attribute vec4 aPaint; attribute vec2 aRoll; varying float vPart; varying float vBrake;
+      vec3 turned(vec3 p) {
+        float c = cos(aRoll.x), s = sin(aRoll.x);
+        p.yz = vec2(c * p.y + s * p.z, c * p.z - s * p.y);
+        float a = aRoll.y * aAxle.z, k = cos(a), n = sin(a);
+        p.xz = vec2(k * p.x - n * p.z, k * p.z + n * p.x);
+        return p;
+      }\n${shader.vertexShader}`
+      .replace('#include <color_vertex>', '#include <color_vertex>\nvPart = aPart; vBrake = aPaint.w; if (abs(aPart - 1.0) < 0.5) vColor.rgb *= aPaint.rgb;')
+      .replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\nif (aAxle.x > 0.0) objectNormal = turned(objectNormal);')
+      .replace('#include <begin_vertex>', `#include <begin_vertex>
+        if (aAxle.x > 0.0) { vec3 hub = vec3(sign(position.x) * 0.75, aAxle.xy); transformed = hub + turned(position - hub); }`)
+    shader.fragmentShader = `uniform float uRain; varying float vPart; varying float vBrake;\n${shader.fragmentShader}`
+      .replace('#include <opaque_fragment>', `
+        if (vPart > 2.5 && vPart < 3.5) outgoingLight = max(outgoingLight, diffuseColor.rgb * 0.95);
+        else if (vPart > 3.5 && vPart < 4.5) outgoingLight += mix(vec3(0.05, 0.0, 0.0), vec3(1.1, 0.05, 0.04), vBrake);
+        else if (vPart > 0.5) {
+          vec3 eye = normalize(vViewPosition), ray = (vec4(reflect(-eye, normal), 0.0) * viewMatrix).xyz;
+          float rim = pow(1.0 - clamp(dot(eye, normal), 0.0, 1.0), 4.0), pane = step(1.5, vPart) * step(vPart, 2.5);
+          vec3 sky = mix(vec3(0.95, 0.68, 0.48), vec3(0.34, 0.50, 0.68), smoothstep(0.03, 0.6, ray.y));
+          sky = mix(sky, mix(vec3(0.17, 0.22, 0.27), vec3(0.07, 0.09, 0.12), smoothstep(0.03, 0.6, ray.y)), uRain);
+          // Abaixo do horizonte o reflexo é a rua, com a borda irregular dos prédios.
+          sky = mix(vec3(0.10, 0.09, 0.09), sky, smoothstep(0.0, 0.12, ray.y - 0.05 - 0.05 * sin(ray.x * 9.0)));
+          outgoingLight = mix(outgoingLight, sky, mix(0.05, 0.22, pane) + 0.5 * rim);
+        }
+        #include <opaque_fragment>`)
   }
   return material
 }
 
-/** Carros e ônibus: uma malha por tipo e por distância. */
+/** Mancha escura debaixo do veículo, que se desfaz nas bordas. */
+function underneath([width, length]: number[]): THREE.BufferGeometry {
+  const g = new THREE.BufferGeometry(), position: number[] = [], color: number[] = [], index: number[] = []
+  const x = [-width / 2 - 0.35, -width / 2 + 0.12, width / 2 - 0.12, width / 2 + 0.35], z = [-length / 2 - 0.35, -length / 2 + 0.15, length / 2 - 0.15, length / 2 + 0.35]
+  for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) {
+    position.push(x[i], 0.045, z[j])
+    color.push(0.015, 0.012, 0.018, i % 3 && j % 3 ? 0.62 : 0)
+    if (i < 3 && j < 3) {
+      const a = i * 4 + j
+      // A diagonal dos cantos sai do meio, para a borda ficar redonda.
+      index.push(...(i === j || i + j !== 2 ? [a, a + 1, a + 5, a, a + 5, a + 4] : [a, a + 1, a + 4, a + 1, a + 5, a + 4]))
+    }
+  }
+  g.setAttribute('position', new THREE.Float32BufferAttribute(position, 3))
+  g.setAttribute('color', new THREE.Float32BufferAttribute(color, 4))
+  g.setIndex(index)
+  return g
+}
+
+/** O que muda no desenho de um veículo que anda. */
+interface Motion { x: number; y: number; heading: number; speed: number; roll: number; steer: number; brake: number }
+const WHEELBASE = 2.55, RADIUS = 0.33
+
+/** Carros e ônibus: uma malha por modelo e por distância. */
 export class CarsView {
   readonly group = new THREE.Group()
-  private fleets: { cars: Drawn[]; near: Slots; far: Slots; shadow: Slots | null }[]
-  private paints = PAINTS.map((c) => new THREE.Color(c)); private white = new THREE.Color(0xf2f2f0)
+  private fleets: { cars: Drawn[]; levels: Slots[]; ground: Slots; shadow: Slots | null }[]
+  private motion = new Map<Drawn, Motion>()
+  private paints: Map<Drawn, THREE.Color>
+  private light: boolean
 
-  constructor(cars: Drawn[], shadow: boolean) {
-    const material = bodywork()
-    this.fleets = [{ kind: CAR, cars: cars.filter((v) => !v.bus) }, { kind: BUS, cars: cars.filter((v) => v.bus) }]
-      .filter((f) => f.cars.length).map(({ kind, cars: list }) => {
-        const model = (fine: boolean) => join([
-          ...kind.paint().map((g): Piece => [g, 0xffffff, 1]), ...kind.rest(fine).map(([g, c]): Piece => [g, c, 0])])
-        const slots = (g: THREE.BufferGeometry, depth?: THREE.Material) => {
-          const s = new Slots(g, material, list.length, { aPaint: 3 }, depth)
-          this.group.add(s.mesh)
-          return s
-        }
-        return { cars: list, near: slots(model(true)), far: slots(model(false)), shadow: shadow ? slots(model(false), new THREE.MeshDepthMaterial()) : null }
-      })
+  /** still: veículos dos pátios, que nunca saem do lugar. */
+  constructor(moving: Drawn[], still: Drawn[], shadow: boolean) {
+    const material = bodywork(), all = [...moving, ...still]
+    const blot = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false })
+    this.light = !shadow
+    this.paints = new Map(all.map((v) => [v, paintOf(v)]))
+    for (const v of moving) this.motion.set(v, { x: v.x, y: v.y, heading: v.heading, speed: v.speed, roll: 0, steer: 0, brake: 0 })
+    this.fleets = MODELS.map((model, id) => ({ model, cars: all.filter((v) => modelOf(v) === id) })).filter((f) => f.cars.length).map(({ model, cars }) => {
+      const slots = (g: THREE.BufferGeometry, paint: THREE.Material, extra: Record<string, number>, depth?: THREE.Material) => {
+        const s = new Slots(g, paint, cars.length, extra, depth)
+        this.group.add(s.mesh)
+        return s
+      }
+      return {
+        cars, levels: ([0, 1, 2] as const).map((d) => slots(model.build(d), material, { aPaint: 4, aRoll: 2 })),
+        ground: slots(underneath(model.size), blot, {}),
+        shadow: shadow ? slots(model.build(2), material, {}, new THREE.MeshDepthMaterial()) : null,
+      }
+    })
+  }
+
+  /** Rodas, volante e luz de freio saem do quanto o veículo andou desde o quadro anterior. */
+  private follow(v: Drawn): Motion | undefined {
+    const m = this.motion.get(v)
+    if (!m) return
+    const ahead = (v.x - m.x) * Math.sin(v.heading) + (v.y - m.y) * Math.cos(v.heading)
+    const turn = Math.atan2(Math.sin(v.heading - m.heading), Math.cos(v.heading - m.heading))
+    if (Math.abs(ahead) > 0.002 && Math.abs(ahead) < 5) {
+      m.roll = (m.roll + ahead / (v.bus ? 0.48 : RADIUS)) % (Math.PI * 2)
+      m.steer += (Math.max(-0.55, Math.min(0.55, Math.atan((turn * (v.bus ? 5.4 : WHEELBASE)) / ahead))) - m.steer) * 0.2
+    }
+    const now = Math.abs(v.speed), before = Math.abs(m.speed)
+    if (now < 0.05) m.brake = v.leg ? 1 : 0
+    else if (now < before - 0.05) m.brake = 1
+    else if (now > before) m.brake = 0
+    m.x = v.x; m.y = v.y; m.heading = v.heading; m.speed = v.speed
+    return m
   }
 
   update(sight: Sight) {
-    for (const { cars, near, far, shadow } of this.fleets) {
-      near.begin(); far.begin(); shadow?.begin()
+    const { fine, middle, still } = this.light ? CAR_LIGHT : CAR_VIEW
+    for (const { cars, levels, ground, shadow } of this.fleets) {
+      for (const s of levels) s.begin()
+      ground.begin(); shadow?.begin()
       for (const v of cars) {
-        const away = sight.to(v.x, 1, -v.y, v.length / 2 + 2)
-        if (away > 900) continue
-        const slots = away < CAR_VIEW.fine ? near : far, c = v.bus ? this.white : this.paints[v.look % PAINTS.length]
-        slots.extra[0].setXYZ(slots.add(v.x, 0.08, -v.y, v.heading, 1), c.r, c.g, c.b)
+        const m = this.follow(v), away = sight.to(v.x, 1, -v.y, v.length / 2 + 2)
+        if (away > (m ? 900 : still)) continue
+        const slots = levels[away < fine ? 0 : away < middle ? 1 : 2]
+        const i = slots.add(v.x, 0.08, -v.y, v.heading, 1), c = this.paints.get(v)!
+        slots.extra[0].setXYZW(i, c.r, c.g, c.b, m?.brake ?? 0)
+        slots.extra[1].setXY(i, m?.roll ?? 0, m?.steer ?? 0)
+        if (away < 140) ground.add(v.x, 0.08, -v.y, v.heading, 1)
         if (shadow && away < CAR_VIEW.shadow) shadow.add(v.x, 0.08, -v.y, v.heading, 1)
       }
-      near.end(); far.end(); shadow?.end()
+      for (const s of levels) s.end()
+      ground.end(); shadow?.end()
     }
   }
 }

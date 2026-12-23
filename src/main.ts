@@ -15,7 +15,7 @@ import { DURATION, openingKeys, sample, TITLE, type Vec3 } from './path.ts'
 import { Player } from './player.ts'
 import { Governor, ladder, type Level } from './quality.ts'
 import { LEVELS, load, type Settings } from './settings.ts'
-import { parkedWalls } from './yards.ts'
+import { parkedFleet, parkedWalls } from './yards.ts'
 import { createWorld } from './world.ts'
 import { Effects } from './effects.ts'
 import { CRATES, Crates } from './oranges.ts'
@@ -48,7 +48,7 @@ world.street.build(walls, ground)
 const player = new Player(start[0], start[1], walls, map.limit)
 const input = new Input(view)
 const hud = new Hud(map, goal)
-const life = new Life(walls, start, touch)
+const life = new Life(walls, start, touch, parkedFleet(map))
 const ambience = new Ambience()
 const market = map.buildings.find((b) => b.n?.startsWith('Mercado'))!.p[0]
 const marketCenter = [(market[0][0] + market[2][0]) / 2, (market[0][1] + market[2][1]) / 2]

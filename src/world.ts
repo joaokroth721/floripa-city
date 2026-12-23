@@ -116,7 +116,7 @@ export function createWorld(map: MapData, light: boolean): World {
   const small = createBuildings(common, map.route, scene, light, contact)
   labels(map.buildings, scene)
   createTrees(map.trees, map.route, scene, contact, street)
-  small.push(createProps(map, scene, contact, street), createSeafront(map, scene, contact, street), ...createYards(map, scene, contact, street))
+  small.push(createProps(map, scene, contact, street), createSeafront(map, scene, contact, street), ...createYards(map, scene, street))
   const shade = contact.mesh(contactMaterial(), false)
   shade.renderOrder = 1
   scene.add(chunks(shade, 200), street.group)
