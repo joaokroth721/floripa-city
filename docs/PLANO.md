@@ -1,0 +1,79 @@
+# Floripa City (nome provisório): plano
+
+Jogo de mundo aberto em Florianópolis, no navegador, feito aos poucos.
+Inspiração: Bah City (Porto Alegre).
+
+## Regra do projeto
+
+Cada fase termina com algo jogável em um link. Só passamos à próxima depois de jogar e aprovar.
+
+## Primeiro trecho: Rua Conselheiro Mafra
+
+Cerca de 300 m de calçadão, entre o Mercado Público e a Casa da Alfândega.
+
+- É só para pedestres: a primeira versão dispensa carros, trânsito e física de veículo.
+- Tem dois marcos muito reconhecíveis, a cerca de 10 m da rua.
+- Tem dados melhores que as outras candidatas (tabela abaixo).
+- Cresce naturalmente para a Praça XV, a Catedral e a Felipe Schmidt.
+
+| Rua | Prédios a até 25 m | Com nº de andares | Observação |
+|---|---|---|---|
+| Conselheiro Mafra (954 m) | 171 | 118 | melhor cobertura |
+| Felipe Schmidt (1.761 m) | 159 | 61 | boa segunda rua |
+| Hercílio Luz, avenida (2.879 m) | 138 | 59 | longa, com trânsito |
+| Beira-Mar Norte (4.670 m) | 42 | 16 | boa para a fase de carros |
+| Rendeiras, Lagoa (1.603 m) | 68 | 0 | quase sem dados de altura |
+
+No trecho inicial são 61 prédios a até 40 m da rua, 26 com altura ou andares.
+Os outros 35 precisam de estimativa ou conferência por foto, inclusive o Mercado e a Alfândega.
+
+## Abertura
+
+De 20 a 30 segundos, pulável:
+
+1. Fim de tarde, câmera baixa sobre a água, com a Ponte Hercílio Luz em silhueta.
+2. A câmera passa pela ponte e o título aparece.
+3. Voo sobre o Centro até o Mercado Público.
+4. A câmera desce atrás do personagem e o jogador assume o controle, sem corte.
+
+Na fase 2, a ponte e a cidade ao fundo são versões simplificadas.
+
+## Fases
+
+| Fase | Entrega jogável | Pronto quando |
+|---|---|---|
+| 0. Base | Projeto, extração dos dados, link de teste | o trecho aparece em blocos no navegador |
+| 1. A rua | Andar no trecho, com colisão e controles de PC e celular | dá para ir do Mercado à Alfândega a pé |
+| 2. Abertura | Voo pela ponte, título e menu | emenda com o jogo sem corte |
+| 3. Cara de Floripa | Mercado e Alfândega modelados, fachadas, luz, som ambiente | alguém daqui reconhece sem legenda |
+| 4. Vida | Pedestres e uma primeira missão curta | há algo para fazer por 5 minutos |
+| 5. Expansão | Praça XV, Catedral, Felipe Schmidt; depois carros e Beira-Mar | decidir após a fase 4 |
+
+Fora do escopo por enquanto: multiplayer, polícia, Lagoa, praias, monetização.
+
+## Técnica
+
+- Three.js, TypeScript e Vite. Site estático, sem servidor.
+- Um script gera arquivos do mapa a partir dos dados abertos; o jogo só lê esses arquivos.
+- Coordenadas em metros, com origem no Centro.
+- Meta: 60 fps no PC e 30 fps em celular intermediário, medida a cada fase.
+
+## Dados
+
+| Dado | Fonte | Situação |
+|---|---|---|
+| Ruas, prédios, comércios | Overture Maps, versão 2026-12-16 (inclui OpenStreetMap) | testado: 5.254 prédios e 1.727 segmentos de via no Centro |
+| Relevo | Terrain Tiles na AWS | testado: grosseiro e com valores errados na Lagoa; no Centro, tratar o trecho como quase plano |
+| Relevo detalhado | Geoportal da prefeitura | a verificar |
+| Fachadas | fotos próprias ou com licença livre | a coletar |
+
+## Cuidados
+
+- Creditar OpenStreetMap e Overture no jogo e seguir a licença ODbL dos dados.
+- Não usar imagens do Google Street View como textura.
+- Não usar nome, logo ou identidade visual de GTA, nem marcas reais de lojas sem autorização.
+
+## Quem faz o quê
+
+- **Claude:** código, dados, modelos, testes e coordenação das fases.
+- **João:** decidir a direção, jogar cada versão e, na fase 3, fotografar as fachadas.
