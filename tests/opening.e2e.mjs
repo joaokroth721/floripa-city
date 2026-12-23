@@ -1,0 +1,50 @@
+// Abertura no navegador: assistir até o fim, pular e preferência por menos movimento.
+// Uso: npm run build && node tests/opening.e2e.mjs
+import assert from 'node:assert/strict'
+import { createRequire } from 'node:module'
+const { chromium } = createRequire(import.meta.url)('playwright')
+
+const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] })
+async function open(options = {}) {
+  const page = await browser.newPage({ viewport: { width: 640, height: 360 }, ...options })
+  page.errors = []
+  page.on('pageerror', (e) => page.errors.push(e.message))
+  page.on('console', (m) => m.type() === 'error' && page.errors.push(m.text()))
+  await page.goto(new URL('../dist/index.html', import.meta.url).href)
+  await page.waitForFunction(() => window.__game?.renderer.info.render.frame > 1)
+  return page
+}
+const stage = (page) => page.evaluate(() => window.__game.stage())
+
+let page = await open()
+assert.equal(await stage(page), 'menu')
+await page.keyboard.press('KeyW')
+await page.click('#play')
+assert.equal(await stage(page), 'opening')
+// Mede a distância da câmera a quem joga no instante em que o controle é entregue.
+const handoff = await page.evaluate(() => new Promise((done) => {
+  const { camera, player, stage } = window.__game
+  const look = () => stage() === 'playing'
+    ? done(Math.hypot(camera.position.x - player.x, -camera.position.z - player.y, camera.position.y - 1.5))
+    : requestAnimationFrame(look)
+  look()
+}))
+assert.ok(handoff < 7, `câmera a ${handoff} m na passagem`)
+const before = await page.evaluate(() => window.__game.player.y)
+await page.keyboard.down('KeyW')
+await page.waitForFunction((y) => Math.abs(window.__game.player.y - y) > 1, before)
+assert.deepEqual(page.errors, [])
+await page.close()
+
+page = await open()
+await page.click('#play')
+await page.keyboard.press('Space')
+assert.equal(await stage(page), 'playing')
+assert.ok(await page.isHidden('#skip'))
+await page.close()
+
+page = await open({ reducedMotion: 'reduce' })
+await page.click('#play')
+assert.equal(await stage(page), 'playing')
+await browser.close()
+console.log('abertura ok: passagem com a câmera a', handoff.toFixed(1), 'm; pular e menos movimento ok')

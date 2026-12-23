@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import './style.css'
 import { BigMap } from './bigmap.ts'
 import data from './map/centro.json'
+import { Ambience } from './audio.ts'
 import { Walls } from './collision.ts'
 import { Hud } from './hud.ts'
 import { Input } from './input.ts'
@@ -25,10 +26,13 @@ const camera = new THREE.PerspectiveCamera(62, 1, 0.3, 9000)
 
 const start = map.route[0], next = map.route[3], goal = map.route[map.route.length - 1]
 const world = createWorld(map, touch)
-const walls = new Walls(map.buildings.map((b) => b.p))
+const walls = new Walls(map.buildings.flatMap((b) => b.c ?? [b.p]))
 const player = new Player(start[0], start[1], walls, map.center, map.walkRadius)
 const input = new Input(view)
 const hud = new Hud(map, goal)
+const ambience = new Ambience()
+const market = map.buildings.find((b) => b.n?.startsWith('Mercado'))!.p[0]
+const marketCenter = [(market[0][0] + market[2][0]) / 2, (market[0][1] + market[2][1]) / 2]
 input.yaw = player.heading = Math.atan2(next[0] - start[0], next[1] - start[1])
 world.scene.add(player.body)
 world.beacon.position.set(goal[0], 0, -goal[1])
@@ -64,6 +68,7 @@ function setStage(next: Stage) {
 }
 
 function enter(withOpening: boolean) {
+  ambience.start()
   input.capture()
   setStage(withOpening ? 'opening' : 'playing')
   if (!withOpening) veil()
@@ -114,6 +119,7 @@ world.scene.traverse((o) => { if (o instanceof THREE.DirectionalLight && o.castS
 function apply(settings: Settings) {
   input.sensitivity = settings.sensitivity
   input.invertY = settings.invertY
+  ambience.volume(settings.volume)
   document.body.classList.toggle('no-minimap', !settings.minimap)
   byId('fps').hidden = !settings.fps
   const { ratio, shadow } = LEVELS[settings.quality]
@@ -136,10 +142,12 @@ const menu = new Menu({
   pause() {
     input.enabled = false
     input.reset()
+    ambience.pause()
     document.exitPointerLock?.()
   },
   resume() {
     input.enabled = stage === 'playing'
+    if (stage !== 'menu') ambience.start()
     if (input.enabled) input.capture()
   },
   restart,
@@ -150,7 +158,6 @@ const menu = new Menu({
   },
   apply,
 }, bigmap, load(touch))
-document.addEventListener('visibilitychange', () => { stale = true })
 // Na abertura, o Esc que solta o mouse também conta como pular.
 document.addEventListener('pointerlockchange', () => {
   if (!document.pointerLockElement && document.hasFocus()) skip()
@@ -203,7 +210,12 @@ function tick(dt: number) {
   if (moving && intent.y > -0.2 && performance.now() / 1000 - input.lastLook > 1.5 && document.pointerLockElement !== view) {
     input.yaw += Math.sin(player.heading - input.yaw) * dt * 1.1
   }
+  const from = [player.x, player.y]
   if (player.update(dt, intent, input.yaw)) hud.toast('Por enquanto o mapa vai até aqui.', 2)
+  // Na abertura a câmera está longe: o movimento do Mercado só aparece na chegada.
+  const away = stage === 'playing' ? 0 : Math.max(0, DURATION - flight) * 12
+  ambience.update(dt, Math.hypot(player.x - from[0], player.y - from[1]), player.height === 0, intent.run,
+    away + Math.hypot(player.x - marketCenter[0], player.y - marketCenter[1]))
   if (input.enabled && !arrived) elapsed += dt
 
   const left = Math.hypot(goal[0] - player.x, goal[1] - player.y)
@@ -249,5 +261,11 @@ renderer.setAnimationLoop((now) => {
   renderer.render(world.scene, camera)
 })
 
+document.addEventListener('visibilitychange', () => {
+  stale = true
+  if (document.hidden) ambience.pause()
+  else if (stage !== 'menu' && !menu.isOpen) ambience.start()
+})
+
 // Usado pelos testes automáticos.
-Object.assign(window, { __game: { player, input, walls, map, renderer, camera, hud, bigmap, menu, suns, isDone: () => arrived, stage: () => stage, flight: () => flight } })
+Object.assign(window, { __game: { ambience, player, input, walls, map, renderer, camera, scene: world.scene, hud, bigmap, menu, suns, isDone: () => arrived, stage: () => stage, flight: () => flight } })

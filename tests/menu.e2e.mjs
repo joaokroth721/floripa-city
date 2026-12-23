@@ -55,13 +55,16 @@ async function session(name, options, run, setup) {
 const moved = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1])
 const frames = (page) => page.evaluate(() => window.__game.renderer.info.render.frame)
 
-/** Em pausa, nem o personagem nem os quadros andam. */
+const sound = (page) => page.evaluate(() => window.__game.ambience.context?.state)
+
+/** Em pausa, nem o personagem, nem os quadros, nem o som andam. */
 async function frozen({ page, where }) {
   await page.waitForTimeout(300)
   const a = await where(), n = await frames(page)
   await page.waitForTimeout(700)
   assert.deepEqual(await where(), a)
   assert.equal(await frames(page), n)
+  assert.equal(await sound(page), 'suspended')
 }
 
 const runs = {
@@ -97,6 +100,7 @@ const runs = {
     await page.keyboard.up('KeyW')
     await page.click('#resume')
     assert.equal(await panel(), null)
+    await page.waitForFunction(() => window.__game.ambience.context.state === 'running')
     const still = await where()
     await page.waitForTimeout(600)
     assert.ok(moved(still, await where()) < 0.3, 'ninguém continua andando depois da pausa')
@@ -172,6 +176,9 @@ const runs = {
     await page.keyboard.press('KeyP')
     await page.click('[data-name=pausa] [data-open=opcoes]')
     await page.click('[value=baixa]')
+    await page.focus('#volume')
+    await page.keyboard.press('Home')
+    assert.equal(await page.textContent('#volume-value'), 'Mudo')
     await page.focus('#sensitivity')
     await page.keyboard.press('ArrowRight')
     await page.click('#opt-invertY')
@@ -181,10 +188,10 @@ const runs = {
     await shot('9-opcoes-mudadas')
     const live = () => page.evaluate(() => ({
       ratio: window.__game.renderer.getPixelRatio(), sombra: window.__game.suns.some((s) => s.castShadow),
-      sens: window.__game.input.sensitivity, y: window.__game.input.invertY,
+      volume: window.__game.ambience.level, sens: window.__game.input.sensitivity, y: window.__game.input.invertY,
       radar: document.querySelector('#radar').checkVisibility(), fps: !document.querySelector('#fps').hidden,
     }))
-    const wanted = { ratio: 1, sombra: false, sens: 1.1, y: true, radar: false, fps: true }
+    const wanted = { ratio: 1, sombra: false, volume: 0, sens: 1.1, y: true, radar: false, fps: true }
     assert.deepEqual(await live(), wanted)
     await page.keyboard.press('KeyP')
     await page.waitForTimeout(1500)
@@ -224,6 +231,13 @@ const runs = {
       document.dispatchEvent(new Event('visibilitychange'))
     })
     assert.equal(await panel(), 'pausa')
+    // Voltar para a aba não religa o som enquanto a pausa estiver aberta.
+    await page.evaluate(() => {
+      delete document.hidden
+      document.dispatchEvent(new Event('visibilitychange'))
+    })
+    await page.waitForTimeout(300)
+    assert.equal(await sound(page), 'suspended')
   }),
 
   celular: () => {

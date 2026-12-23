@@ -3,3 +3,4 @@ dist
 data/raw
 __pycache__
 test-output
+.claude/worktrees

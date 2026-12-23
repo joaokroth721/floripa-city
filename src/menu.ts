@@ -119,12 +119,16 @@ export class Menu {
 
   private options() {
     const s = this.settings
+    const volume = byId<HTMLInputElement>('volume')
     const speed = byId<HTMLInputElement>('sensitivity')
     const changed = () => {
+      byId('volume-value').textContent = s.volume ? `${Math.round(s.volume * 100)}%` : 'Mudo'
       byId('sensitivity-value').textContent = `${s.sensitivity.toFixed(1).replace('.', ',')}×`
       this.game.apply(s)
     }
     const commit = () => { changed(); save(s) }
+    volume.value = String(s.volume)
+    volume.addEventListener('input', () => { s.volume = volume.valueAsNumber; commit() })
     speed.value = String(s.sensitivity)
     speed.addEventListener('input', () => { s.sensitivity = speed.valueAsNumber; commit() })
     for (const key of ['invertY', 'minimap', 'fps'] as const) {

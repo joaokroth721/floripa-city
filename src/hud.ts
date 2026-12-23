@@ -44,7 +44,8 @@ export class Hud {
     fill(map.roads, '#a7a3a6')
     fill(map.paved, '#fff6e0')
     fill(map.buildings.filter((b) => !b.n).map((b) => b.p), '#b98a72')
-    fill(map.buildings.filter((b) => b.n).map((b) => b.p), '#e0962a')
+    // Onde há passagem, só as paredes reais: o vão do Mercado aparece aberto.
+    fill(map.buildings.filter((b) => b.n).flatMap((b) => b.c ?? [b.p]), '#e0962a')
     this.mini.width = this.mini.height = 264
   }
 

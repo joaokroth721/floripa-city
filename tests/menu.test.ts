@@ -15,9 +15,9 @@ const make = () => {
 }
 
 test('opções: guarda o que é válido e corrige o resto', () => {
-  const good = { sensitivity: 1.4, invertY: true, quality: 'baixa', minimap: false, fps: true }
+  const good = { volume: 0, sensitivity: 1.4, invertY: true, quality: 'baixa', minimap: false, fps: true }
   assert.deepEqual(parse(JSON.stringify(good), false), good)
-  assert.deepEqual(parse('{"sensitivity":99,"quality":"toString","fps":"sim","outra":1}', false), { ...defaults(false), sensitivity: 2.5 })
+  assert.deepEqual(parse('{"volume":-3,"sensitivity":99,"quality":"toString","fps":"sim","outra":1}', false), { ...defaults(false), volume: 0, sensitivity: 2.5 })
   for (const raw of [null, '', '{', 'null', '3', '[]']) assert.deepEqual(parse(raw, true), defaults(true))
 })
 

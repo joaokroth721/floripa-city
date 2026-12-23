@@ -50,8 +50,10 @@
   </section>
   <section data-name="opcoes" hidden>
     <h2 id="h-opcoes">Opções</h2>
+    <label class="line" for="volume">Volume <output id="volume-value" for="volume"></output></label>
+    <input id="volume" type="range" min="0" max="1" step="0.05" data-first>
     <label class="line" for="sensitivity">Sensibilidade da câmera <output id="sensitivity-value" for="sensitivity"></output></label>
-    <input id="sensitivity" type="range" min="0.3" max="2.5" step="0.1" data-first>
+    <input id="sensitivity" type="range" min="0.3" max="2.5" step="0.1">
     <fieldset>
       <legend>Qualidade gráfica</legend>
       <div class="choice">

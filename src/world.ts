@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
+import { landmark } from './landmarks.ts'
 import { createScenery, HAZE, SUNSET } from './scenery.ts'
 import { label, pavingTile, shopTile, windowTile } from './textures.ts'
 import type { Building, MapData, Point, Rings } from './types.ts'
@@ -68,6 +69,9 @@ function buildings(list: Building[], scene: THREE.Scene) {
     const palette = floors <= 4 ? LOW : TALL
     tint.set(b.n ? NAMED[b.n].color : palette[id % palette.length])
     const floorHeight = b.h / floors
+    const model = landmark(b)
+    if (model) scene.add(model)
+    else {
     for (const ring of b.p) ring.forEach((a, i) => {
       const c = ring[(i + 1) % ring.length]
       const length = Math.hypot(c[0] - a[0], c[1] - a[1])
@@ -82,11 +86,12 @@ function buildings(list: Building[], scene: THREE.Scene) {
     roof.setAttribute('color', new THREE.Float32BufferAttribute(
       Array.from({ length: count }, () => [tint.r, tint.g, tint.b]).flat(), 3))
     roofs.push(roof)
+    }
     if (b.n) {
       const sprite = label(NAMED[b.n].short)
       const box = new THREE.Box2().setFromPoints(b.p[0].map((p) => new THREE.Vector2(...p)))
       const mid = box.getCenter(new THREE.Vector2())
-      sprite.position.set(mid.x, b.h + 5, -mid.y)
+      sprite.position.set(mid.x, b.h + 9, -mid.y)
       scene.add(sprite)
     }
   }
