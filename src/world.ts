@@ -142,7 +142,7 @@ export function createWorld(map: MapData, light: boolean): World {
 
   const noon = new THREE.Vector3(-95, 105, 60).normalize(), golden = new THREE.Color(0xffa866), gray = new THREE.Color(0x9fb0c4), cool = new THREE.Color(0xa9bbcf), clear = new THREE.Color(0xcfe3f2), soft = new THREE.Color(0xffdcab)
   const mix = THREE.MathUtils.lerp
-  let frame = 0
+  let frame = 0, flown = false
   const drawn = new THREE.Vector3(NaN)
   return {
     scene, beacon, street, far: 9000, every: 1, reach: 1,
@@ -161,7 +161,12 @@ export function createWorld(map: MapData, light: boolean): World {
       fog.far = mix(mix(light ? 400 : 850, light ? 2600 : 3600, shore), 7500, mood * mood)
       // No celular, a cidade distante sai de cena quando a neblina já a esconde.
       const distant = !light || mood > 0 || shore > 0
-      if (scenery.distant.visible && !distant) scenery.release()
+      // Só depois do voo: devolver a memória a cada ida à orla daria um tranco na volta.
+      if (mood > 0) flown = true
+      else if (flown && !distant) {
+        scenery.release()
+        flown = false
+      }
       scenery.distant.visible = distant
       this.far = mood > 0 ? 9000 : fog.far * (light ? 1.02 : 1.4)
       scenery.update(camera, time, fog.near, fog.far, rain)

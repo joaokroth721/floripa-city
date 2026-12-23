@@ -23,7 +23,7 @@ test('qualidade automática: desce só até ficar bom', () => {
 
 test('qualidade automática: volta a subir com cuidado e não fica oscilando', () => {
   const g = new Governor(5)
-  run(g, 14, (l) => [60, 50, 45, 40, 30][l])
+  run(g, 30, (l) => [60, 50, 45, 40, 30][l])
   assert.ok(g.level > 1)
   // O degrau 0 continua pesado: uma tentativa e fica no 1.
   const cost = (l: number) => l ? 16.7 : 40
@@ -53,4 +53,14 @@ test('qualidade automática: degraus só ficam mais leves', () => {
     assert.equal(l[0].screen, !touch)
     assert.ok(l.every((b) => b.ratio <= screen && b.ratio >= 0.6))
   }
+})
+
+test('qualidade automática: aparelho muito lento fica no degrau mais leve, mesmo que a cena pese mais com o tempo', () => {
+  const g = new Governor(5)
+  // No voo, do mar para a cidade: a comparação só vale depois, na rua.
+  for (let t = 0; t < 25000; t += 60 + t / 200) g.frame((60 + t / 200) * [1, 0.8, 0.7, 0.5, 0.4][g.level], false)
+  g.rest()
+  run(g, 60, (l) => [200, 160, 140, 100, 80][l])
+  assert.equal(g.level, 4)
+  assert.equal(run(g, 120, (l) => [200, 160, 140, 100, 80][l]), 0)
 })

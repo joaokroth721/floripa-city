@@ -25,6 +25,8 @@ export class Menu {
   private from: Panel | null = null
   private opener: HTMLElement | null = null
   private openedAt = 0
+  /** Mouse preso desde que o menu fechou: a soltura pedida pela própria pausa chega atrasada e não conta. */
+  private held = false
 
   constructor(private game: Game, private map: BigMap, private settings: Settings) {
     const click = (id: string, act: () => void) => byId(id).addEventListener('click', act)
@@ -45,8 +47,13 @@ export class Menu {
     document.addEventListener('visibilitychange', () => { if (document.hidden) this.interrupt() })
     // Com o mouse preso, o navegador engole o Esc: só se percebe porque o mouse foi solto.
     document.addEventListener('pointerlockchange', () => {
-      if (!document.pointerLockElement) this.interrupt()
-      else if (this.panel) document.exitPointerLock()
+      if (document.pointerLockElement) {
+        this.held = true
+        if (this.panel) document.exitPointerLock()
+      } else if (this.held) {
+        this.held = false
+        this.interrupt()
+      }
     })
     this.options()
   }
@@ -90,6 +97,7 @@ export class Menu {
   close() {
     if (!this.panel) return
     this.panel = this.from = null
+    this.held = false
     this.box.close()
     // No jogo o foco vai para a cena: espaço é pular, não apertar o botão de pausa de novo.
     if (this.game.playing()) byId('view').focus()

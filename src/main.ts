@@ -94,7 +94,11 @@ function setStage(next: Stage) {
   if (next === 'playing') warmUp()
 }
 
+/** O mouse foi preso desde que a cena atual começou? Soltura atrasada de antes não conta como Esc. */
+let held = false
+
 function enter(withOpening: boolean) {
+  held = false
   ambience.start()
   input.capture()
   setStage(withOpening ? 'opening' : 'playing')
@@ -295,7 +299,11 @@ const menu = new Menu({
 }, bigmap, load())
 // Na abertura, o Esc que solta o mouse também conta como pular.
 document.addEventListener('pointerlockchange', () => {
-  if (!document.pointerLockElement && document.hasFocus()) skip()
+  if (document.pointerLockElement) held = true
+  else if (held && document.hasFocus()) {
+    held = false
+    skip()
+  }
 })
 
 const WET_LOW = new THREE.Color(0x74808c), WET_HIGH = new THREE.Color(0x46525f)
@@ -447,7 +455,7 @@ renderer.setAnimationLoop((now) => {
     governor.rest()
     return
   }
-  if (automatic && stage !== 'menu' && governor.frame(gap)) tune(steps[governor.level])
+  if (automatic && stage !== 'menu' && governor.frame(gap, stage === 'playing')) tune(steps[governor.level])
   frames++
   if (now - counted > 500) {
     byId('fps').textContent = `${Math.round((frames * 1000) / (now - counted))} fps`
