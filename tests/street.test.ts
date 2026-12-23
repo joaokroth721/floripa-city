@@ -1,5 +1,4 @@
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import * as THREE from 'three'
 import { Body } from '../src/bodies.ts'
@@ -16,11 +15,11 @@ import { Contact } from '../src/solid.ts'
 import { Street } from '../src/street.ts'
 import { createGrove, createTrees } from '../src/trees.ts'
 import type { MapData, Point } from '../src/types.ts'
+import { read, wholeCity } from './cidade.ts'
 import { createStreetLife } from '../src/streetlife.ts'
 import { createYards, parkedWalls } from '../src/yards.ts'
 
-const read = (name: string) => JSON.parse(readFileSync(new URL(`../src/map/${name}.json`, import.meta.url), 'utf8'))
-const map: MapData = read('centro'), net: { paths: Edge[] } = read('malha')
+const map: MapData = wholeCity(), net: { paths: Edge[] } = read('malha.json')
 
 /** A cidade inteira, sem tela. */
 function city() {
