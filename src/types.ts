@@ -12,6 +12,8 @@ export interface MapData {
   orla: { lamps: number[][]; benches: number[][]; palms: number[][] }
   route: Point[]; fig: Point
   buildings: Building[]; roads: Rings[]; paved: Rings[]; green: Rings[]; water: Rings[]
+  /** Árvores altas da Praça XV; o piso do largo da Catedral e o desenho dele. */
+  shade: Point[]; largo: Rings[]; mosaic: Rings[]
   trees: Point[]; streets: { n: string; l: Point[][] }[]
 }
 

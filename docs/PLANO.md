@@ -64,6 +64,11 @@ Fora do escopo por enquanto: multiplayer, polícia, Lagoa, praias, monetização
 - **Fase 5: pronta para avaliação.** Praça XV com a Velha Figueira, Catedral, Palácio Cruz e Sousa, trânsito e carros dirigíveis.
   - Beira-Mar Norte: cerca de 1 km de avenida, com orla, ciclovia, areia e Trapiche, ligada ao Centro pelas ruas Esteves Júnior e Othon Gama d'Eça.
   - Postes, bancos e palmeiras da orla são preenchimento. O terreno entre o Centro e a Beira-Mar é plano no jogo, embora na realidade suba cerca de 20 m.
+- **Formas dos marcos revistas** com vistas aéreas, só como referência visual; a geometria vem dos dados abertos ou é aproximada.
+  - Mercado com cobertura no vão, lanternins e torreões junto aos portões; Palácio com alas e jardim; Catedral em cruz; Alfândega com três telhados.
+  - Praça XV com copas altas (posições de preenchimento), piso do largo da Catedral (desenho aproximado) e curva do viaduto continental da ponte.
+  - O braço oeste do transepto não está no mapa aberto: foi feito simétrico ao leste.
+  - Fachadas, cores e alturas ainda precisam de fotos da rua.
 - Falta medir os quadros por segundo em aparelhos reais: os testes automáticos rodam sem placa de vídeo.
 - Cores, janelas e boa parte das alturas são provisórias até a fase 3.
 

@@ -11,7 +11,21 @@ type P3 = [number, number, number] // ao longo da ponte, altura, lado
 class Bars {
   private list: { a: THREE.Vector3; b: THREE.Vector3; w: number; h: number }[] = []
 
-  add(a: P3, b: P3, w: number, h = w) {
+  /** Desvio lateral do tabuleiro a cada distância; além de until, a ponte é reta. */
+  constructor(private bend: (s: number) => number = () => 0, private until = -Infinity) {}
+
+  add(a: P3, b: P3, w: number, h = w): void {
+    const reach = Math.abs(b[0] - a[0])
+    if (Math.min(a[0], b[0]) < this.until) {
+      if (reach > 9) {
+        // Barra comprida na curva: em pedaços que a acompanham.
+        const n = Math.ceil(reach / 8), at = (k: number): P3 => [0, 1, 2].map((i) => a[i] + ((b[i] - a[i]) * k) / n) as P3
+        for (let k = 0; k < n; k++) this.add(at(k), at(k + 1), w, h)
+        return
+      }
+      a = [a[0], a[1], a[2] - this.bend(a[0])]
+      b = [b[0], b[1], b[2] - this.bend(b[0])]
+    }
     this.list.push({ a: new THREE.Vector3(...a), b: new THREE.Vector3(...b), w, h })
   }
 
@@ -38,10 +52,19 @@ function place(group: THREE.Group, from: Point, to: Point) {
   group.rotation.y = Math.atan2(to[1] - from[1], to[0] - from[0])
 }
 
-export function hercilioLuz([from, to]: Point[]): THREE.Group {
+/** bend: traçado do viaduto do continente, que faz uma curva antes do vão. */
+export function hercilioLuz([from, to]: Point[], bend: Point[]): THREE.Group {
   const length = Math.hypot(to[0] - from[0], to[1] - from[1])
   const west = 222, east = west + SPAN, mid = (west + east) / 2
-  const steel = new Bars(), stone = new Bars(), road = new Bars()
+  const dir = [(to[0] - from[0]) / length, (to[1] - from[1]) / length]
+  const path = bend.map(([x, y]) => [(x - from[0]) * dir[0] + (y - from[1]) * dir[1], (y - from[1]) * dir[0] - (x - from[0]) * dir[1]])
+  const start = path[0][0], until = path[path.length - 1][0]
+  const off = (s: number) => {
+    if (s >= until) return 0
+    const i = Math.max(1, path.findIndex((p) => p[0] > s)), [a, b] = [path[i - 1], path[i]]
+    return a[1] + ((b[1] - a[1]) * (s - a[0])) / (b[0] - a[0])
+  }
+  const steel = new Bars(off, until), stone = new Bars(off, until), road = new Bars(off, until)
 
   // Corrente de barras de olhal: no miolo do vão ela é a própria corda superior da treliça.
   const chain = (s: number) => DECK + 9 + (TOWER - DECK - 9) * ((s - mid) / (SPAN / 2)) ** 2
@@ -52,10 +75,10 @@ export function hercilioLuz([from, to]: Point[]): THREE.Group {
     return chain(mid + quarter) + (DECK + 6 - chain(mid + quarter)) * ((d - quarter) / quarter)
   }
 
-  road.add([0, DECK, 0], [length, DECK, 0], HALF * 2 - 0.6, 0.5)
+  road.add([start, DECK, 0], [length, DECK, 0], HALF * 2 - 0.6, 0.5)
   for (const side of [-HALF, HALF]) {
-    steel.add([0, DECK + 1.3, side], [length, DECK + 1.3, side], 0.15)
-    steel.add([0, DECK - 0.4, side], [length, DECK - 0.4, side], 0.5, 0.8)
+    steel.add([start, DECK + 1.3, side], [length, DECK + 1.3, side], 0.15)
+    steel.add([start, DECK - 0.4, side], [length, DECK - 0.4, side], 0.5, 0.8)
     const panels = 32, step = SPAN / panels
     for (let i = 0; i < panels; i++) {
       const a = west + i * step, b = a + step
@@ -68,7 +91,7 @@ export function hercilioLuz([from, to]: Point[]): THREE.Group {
       }
     }
     // Treliça sob o tabuleiro nos viadutos de acesso.
-    for (const [a0, a1] of [[0, west], [east, length]]) {
+    for (const [a0, a1] of [[start, west], [east, length]]) {
       const n = Math.round((a1 - a0) / 9), w = (a1 - a0) / n
       steel.add([a0, DECK - 5, side], [a1, DECK - 5, side], 0.4)
       for (let i = 0; i < n; i++) {
@@ -100,9 +123,9 @@ export function hercilioLuz([from, to]: Point[]): THREE.Group {
     })
   }
 
-  for (const [a0, a1] of [[0, west], [east, length]]) {
+  for (const [a0, a1] of [[start, west], [east, length]]) {
     const n = Math.round((a1 - a0) / 32)
-    for (let i = a0 === 0 ? 0 : 1; i < n + (a0 === 0 ? 0 : 1); i++) {
+    for (let i = a0 === start ? 0 : 1; i < n + (a0 === start ? 0 : 1); i++) {
       const s = a0 + ((a1 - a0) * i) / n
       for (const side of [-1, 1]) steel.add([s, -2, side * (HALF + 2)], [s, DECK - 5, side * HALF], 0.8)
       for (let h = 0; h < 24; h += 8) {
@@ -111,7 +134,7 @@ export function hercilioLuz([from, to]: Point[]): THREE.Group {
       }
     }
   }
-  stone.add([-6, DECK - 3.4, 0], [2, DECK - 3.4, 0], 13, 7)
+  stone.add([start - 6, DECK - 3.4, 0], [start + 2, DECK - 3.4, 0], 13, 7)
   stone.add([length - 2, DECK - 3.4, 0], [length + 6, DECK - 3.4, 0], 13, 7)
 
   const group = new THREE.Group()

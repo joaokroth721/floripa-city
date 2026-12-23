@@ -169,6 +169,15 @@ def build_horizon():
     return layers
 
 
+def bridge_axis(path):
+    """Eixo reto do vão, prolongado para oeste, e a curva do viaduto do continente (bend)."""
+    turn, end = path[-3], path[-1]
+    length = sum(math.dist(p, q) for p, q in zip(path, path[1:]))
+    reach = math.dist(turn, end)
+    start = [round(end[i] - (end[i] - turn[i]) / reach * length, 1) for i in (0, 1)]
+    return {"bridge": [start, end], "bend": path[:-2]}
+
+
 def main():
     lines = {name: [] for name in (BRIDGE, *DECKS)}
     for name, props, line in load("segment"):
@@ -185,14 +194,14 @@ def main():
     boxes = build_boxes(grid, axis)
     size = build_ground(water)
     result = {
-        "bridge": [west_first(axis.coords)[0], west_first(axis.coords)[-1]],
+        **bridge_axis(west_first(axis.coords)),
         "decks": [west_first(d.simplify(1).coords) for d in decks],
         "region": REGION, "cell": CELL, "terrain": grid.ravel().tolist(),
         "boxes": boxes, "horizon": build_horizon(),
     }
     target = ROOT / "src" / "map" / "abertura.json"
     target.write_text(json.dumps(result, separators=(",", ":")))
-    ends = [round(terrain_at(grid, *p)) for p in result["bridge"]]
+    ends = [round(terrain_at(grid, *p)) for p in (axis.coords[0], axis.coords[-1])]
     print(f"{len(boxes) // 7} prédios distantes, relevo até {grid.max()} m, cabeceiras a {ends} m, "
           f"{target.stat().st_size // 1024} KB + textura {size // 1024} KB, ponte {result['bridge']}")
 

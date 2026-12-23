@@ -33,7 +33,7 @@ const camera = new THREE.PerspectiveCamera(62, 1, 0.3, 9000)
 
 const start = map.route[0], next = map.route[3], goal = map.route[map.route.length - 1]
 const world = createWorld(map, touch)
-const walls = new Walls([...map.buildings.flatMap((b) => b.c ?? [b.p]), [ring(map.fig, 1.7)]])
+const walls = new Walls([...map.buildings.flatMap((b) => b.c ?? [b.p]), [ring(map.fig, 1.7)], ...map.shade.map((p) => [ring(p, 0.6)])])
 const player = new Player(start[0], start[1], walls, map.limit)
 const input = new Input(view)
 const hud = new Hud(map, goal)
