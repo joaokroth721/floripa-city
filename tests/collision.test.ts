@@ -2,10 +2,11 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import { Walls } from '../src/collision.ts'
-import type { MapData, Point } from '../src/types.ts'
+import type { MapData, Point, Rings } from '../src/types.ts'
 
 const square: Point[] = [[0, 0], [10, 0], [10, 10], [0, 10]]
 const map: MapData = JSON.parse(readFileSync(new URL('../src/map/centro.json', import.meta.url), 'utf8'))
+const solids: Rings[] = map.buildings.flatMap((b) => b.c ?? [b.p])
 
 test('parede segura quem vem de frente, mesmo em passo grande', () => {
   const [x, y] = new Walls([[square]]).move(-3, 5, 20, 0, 0.35)
@@ -33,12 +34,12 @@ const inside = (ring: Point[], x: number, y: number) => {
 }
 
 test('a rota do Mercado à Alfândega está livre', () => {
-  const walls = new Walls(map.buildings.map((b) => b.p))
+  const walls = new Walls(solids)
   for (const [x, y] of map.route) assert.ok(walls.clearance(x, y, 1) > 0.6, `${x}, ${y}`)
 })
 
 test('caminhada aleatória nunca entra em prédio', () => {
-  const walls = new Walls(map.buildings.map((b) => b.p))
+  const walls = new Walls(solids)
   let seed = 42
   const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647
   for (let walk = 0; walk < 12; walk++) {
@@ -48,9 +49,18 @@ test('caminhada aleatória nunca entra em prédio', () => {
       if (i % 40 === 0) angle += random() * 3 - 1.5
       ;[x, y] = walls.move(x, y, Math.sin(angle) * 0.33, Math.cos(angle) * 0.33, 0.35)
       if (i % 5 === 0) {
-        const bad = map.buildings.find((b) => inside(b.p[0], x, y) && !b.p.slice(1).some((h) => inside(h, x, y)))
+        const bad = solids.find((p) => inside(p[0], x, y) && !p.slice(1).some((h) => inside(h, x, y)))
         assert.ok(!bad, `dentro de prédio em ${x}, ${y}`)
       }
     }
   }
+})
+
+test('dá para atravessar o vão central do Mercado', () => {
+  const walls = new Walls(solids)
+  const [a, b, c, d] = map.buildings.find((v) => v.n?.startsWith('Mercado'))!.p[0]
+  const middle = (p: Point, q: Point): Point => [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2]
+  const ends = Math.hypot(a[0] - b[0], a[1] - b[1]) < Math.hypot(b[0] - c[0], b[1] - c[1]) ? [middle(a, b), middle(c, d)] : [middle(b, c), middle(d, a)]
+  const [x, y] = walls.move(...ends[0], ends[1][0] - ends[0][0], ends[1][1] - ends[0][1], 0.35)
+  assert.ok(Math.hypot(x - ends[1][0], y - ends[1][1]) < 0.5, `parou em ${x}, ${y}`)
 })

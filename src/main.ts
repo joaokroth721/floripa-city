@@ -23,7 +23,7 @@ const camera = new THREE.PerspectiveCamera(62, 1, 0.3, 9000)
 
 const start = map.route[0], next = map.route[3], goal = map.route[map.route.length - 1]
 const world = createWorld(map, touch)
-const walls = new Walls(map.buildings.map((b) => b.p))
+const walls = new Walls(map.buildings.flatMap((b) => b.c ?? [b.p]))
 const player = new Player(start[0], start[1], walls, map.center, map.walkRadius)
 const input = new Input(view)
 const hud = new Hud(map, goal)
@@ -169,4 +169,4 @@ renderer.setAnimationLoop((now) => {
 })
 
 // Usado pelos testes automáticos.
-Object.assign(window, { __game: { player, input, walls, map, renderer, camera, isDone: () => arrived, stage: () => stage, flight: () => flight } })
+Object.assign(window, { __game: { player, input, walls, map, renderer, camera, scene: world.scene, isDone: () => arrived, stage: () => stage, flight: () => flight } })
