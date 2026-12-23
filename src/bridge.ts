@@ -1,8 +1,9 @@
 import * as THREE from 'three'
+import { ABUTMENT, DECK, HALF, rise } from './deck.ts'
 import type { Point } from './types.ts'
 
 // Medidas da Ponte Hercílio Luz: vão central de 340 m, torres de 74 m. O resto é aproximado.
-const SPAN = 340, TOWER = 74, DECK = 30, HALF = 4.8
+const SPAN = 340, TOWER = 74
 const SILVER = 0xaab0b5, CONCRETE = 0xb7aea2
 
 type P3 = [number, number, number] // ao longo da ponte, altura, lado
@@ -52,10 +53,16 @@ export function hercilioLuz([from, to]: Point[]): THREE.Group {
     return chain(mid + quarter) + (DECK + 6 - chain(mid + quarter)) * ((d - quarter) / quarter)
   }
 
-  road.add([0, DECK, 0], [length, DECK, 0], HALF * 2 - 0.6, 0.5)
+  // Do lado da ilha o tabuleiro desce até a rua, em rampa.
+  const deck = (s: number) => rise(length - s), under = (s: number) => Math.max(0.8, Math.min(5, (deck(s) - 6) * 0.6))
+  const bend = length - 240
+  for (const [a, b] of [[0, bend], [bend, length]]) road.add([a, deck(a) - 0.16, 0], [b, deck(b) - 0.16, 0], HALF * 2 - 0.6, 0.5)
   for (const side of [-HALF, HALF]) {
-    steel.add([0, DECK + 1.3, side], [length, DECK + 1.3, side], 0.15)
-    steel.add([0, DECK - 0.4, side], [length, DECK - 0.4, side], 0.5, 0.8)
+    for (const [a, b] of [[0, bend], [bend, length]]) {
+      for (const h of [0.7, 1.3]) steel.add([a, deck(a) + h, side], [b, deck(b) + h, side], 0.12)
+      steel.add([a, deck(a) - 0.4, side], [b, deck(b) - 0.4, side], 0.5, 0.8)
+    }
+    for (let s = length; s > east; s -= 3) steel.add([s, deck(s), side], [s, deck(s) + 1.3, side], 0.1)
     const panels = 32, step = SPAN / panels
     for (let i = 0; i < panels; i++) {
       const a = west + i * step, b = a + step
@@ -68,17 +75,18 @@ export function hercilioLuz([from, to]: Point[]): THREE.Group {
       }
     }
     // Treliça sob o tabuleiro nos viadutos de acesso.
-    for (const [a0, a1] of [[0, west], [east, length]]) {
+    for (const [a0, a1] of [[0, west], [east, length - 84]]) {
       const n = Math.round((a1 - a0) / 9), w = (a1 - a0) / n
-      steel.add([a0, DECK - 5, side], [a1, DECK - 5, side], 0.4)
       for (let i = 0; i < n; i++) {
         const a = a0 + i * w
-        steel.add([a, DECK - 5, side], [a, DECK, side], 0.25)
-        steel.add([a, i % 2 ? DECK : DECK - 5, side], [a + w, i % 2 ? DECK - 5 : DECK, side], 0.25)
+        const [h, k] = [deck(a), deck(a + w)], [g, m] = [h - under(a), k - under(a + w)]
+        steel.add([a, g, side], [a + w, m, side], 0.4)
+        steel.add([a, g, side], [a, h, side], 0.25)
+        steel.add([a, i % 2 ? h : g, side], [a + w, i % 2 ? m : k, side], 0.25)
       }
     }
     steel.add([west, TOWER, side], [west - 128, DECK, side], 0.6, 1)
-    steel.add([east, TOWER, side], [east + 128, DECK, side], 0.6, 1)
+    steel.add([east, TOWER, side], [east + 128, deck(east + 128), side], 0.6, 1)
   }
 
   for (const s of [west, east]) {
@@ -100,19 +108,22 @@ export function hercilioLuz([from, to]: Point[]): THREE.Group {
     })
   }
 
-  for (const [a0, a1] of [[0, west], [east, length]]) {
-    const n = Math.round((a1 - a0) / 32)
-    for (let i = a0 === 0 ? 0 : 1; i < n + (a0 === 0 ? 0 : 1); i++) {
-      const s = a0 + ((a1 - a0) * i) / n
-      for (const side of [-1, 1]) steel.add([s, -2, side * (HALF + 2)], [s, DECK - 5, side * HALF], 0.8)
-      for (let h = 0; h < 24; h += 8) {
-        steel.add([s, h, -HALF - 1.6], [s, h + 8, HALF + 1], 0.25)
-        steel.add([s, h, HALF + 1.6], [s, h + 8, -HALF - 1], 0.25)
-      }
+  // Na ilha, os apoios deixam livres as pistas da avenida, de 57 a 80 m da cabeceira.
+  const piers = [...Array.from({ length: 7 }, (_, i) => (west * i) / 7), ...[225, 192, 158, 125, 94, 50, 30].map((d) => length - d)]
+  for (const s of piers) {
+    const top = deck(s) - under(s)
+    for (const side of [-1, 1]) steel.add([s, -2, side * (HALF + 2)], [s, top, side * HALF], 0.8)
+    for (let h = 0; h + 8 < top; h += 8) {
+      steel.add([s, h, -HALF - 1.6], [s, h + 8, HALF + 1], 0.25)
+      steel.add([s, h, HALF + 1.6], [s, h + 8, -HALF - 1], 0.25)
     }
   }
   stone.add([-6, DECK - 3.4, 0], [2, DECK - 3.4, 0], 13, 7)
-  stone.add([length - 2, DECK - 3.4, 0], [length + 6, DECK - 3.4, 0], 13, 7)
+  // Encontro da rampa: muro de pedra que acompanha a subida.
+  for (let d = 0; d < ABUTMENT; d += 2) {
+    const h = rise(d) - 0.35
+    if (h > 0.05) stone.add([length - d - 2, h / 2, 0], [length - d, h / 2, 0], HALF * 2, h)
+  }
 
   const group = new THREE.Group()
   group.add(steel.mesh(SILVER), stone.mesh(CONCRETE), road.mesh(0x6c6a6d))

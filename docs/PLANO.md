@@ -65,14 +65,15 @@ Fora do escopo por enquanto: multiplayer, polícia, Lagoa, praias, monetização
   - Beira-Mar Norte: cerca de 1 km de avenida, com orla, ciclovia, areia e Trapiche, ligada ao Centro pelas ruas Esteves Júnior e Othon Gama d'Eça.
   - Postes, bancos e palmeiras da orla são preenchimento. O terreno entre o Centro e a Beira-Mar é plano no jogo, embora na realidade suba cerca de 20 m.
   - Lado leste do Centro: Avenida Hercílio Luz, Praça Getúlio Vargas, Teatro Álvaro de Carvalho, IEE e IFSC, até a Avenida Mauro Ramos. A área desenhada passou de 104 para 176 hectares.
-  - Parte dos prédios (1.701 de 3.549) e as árvores do canteiro da Hercílio Luz são preenchimento. O terreno segue plano, e na realidade sobe em direção ao morro.
+  - Lado oeste: Ponte Hercílio Luz, Parque da Luz, Rita Maria, orla oeste e as quadras da Rio Branco e do Colégio Catarinense. São 245 hectares desenhados no total.
+  - A ponte pode ser atravessada a pé até a cabeceira do continente. Como o chão do jogo é plano, o viaduto da ilha desce em rampa de 240 m até a rua; na realidade ele chega nivelado ao morro. O vão central e as torres não mudaram.
+  - A Rua Almirante Lamego fica interrompida para carros junto à rampa. O Elevado Carl Hoepcke é desenhado no chão.
+  - Parte dos prédios (2.264 de 4.745), as palmeiras da orla oeste e muitas árvores são preenchimento.
   - Teatro: cor, vãos e qual ponta é a frente precisam de conferência por foto; por enquanto as duas pontas são iguais.
 - **Para completar o Centro, nesta ordem:**
-  1. Ponte Hercílio Luz, Parque da Luz e Rita Maria (antes, baixar o aterro da cabeceira em `build_opening.py`)
-  2. Bocaiúva e Beiramar Shopping
-  3. Trompowsky e Presidente Coutinho
-  4. Colégio Catarinense e Rio Branco oeste
-  5. Tribunais e Prainha; Rodoviária e Parque Náutico; CentroSul (antes, rever `SHORE`, `sea()` e os viadutos)
+  1. Bocaiúva e Beiramar Shopping
+  2. Trompowsky e Presidente Coutinho
+  3. Tribunais e Prainha; Rodoviária e Parque Náutico; CentroSul (antes, rever `SHORE`, `sea()` e os viadutos)
 - Falta medir os quadros por segundo em aparelhos reais: os testes automáticos rodam sem placa de vídeo.
 - Cores, janelas e boa parte das alturas são provisórias até a fase 3.
 

@@ -68,7 +68,8 @@ test('do Mercado chega-se a pé ao teatro, à Praça Getúlio Vargas, ao IEE e �
       queue.push(to)
     }
   }
-  const spots = { teatro: [142, 455], praça: [345, 740], hercílio: [505, 640], iee: [262, 105], ifsc: [690, 690], 'mauro ramos': [650, 500] }
+  const spots = { teatro: [142, 455], praça: [345, 740], hercílio: [505, 640], iee: [262, 105], ifsc: [690, 690], 'mauro ramos': [650, 500],
+    'cabeceira da ponte': [-1143, 773], 'parque da luz': [-1060, 800], mirante: [-1290, 1000], 'rita maria': [-969, 596] }
   for (const [name, at] of Object.entries(spots)) assert.ok(seen.has(at.join()), name)
 })
 

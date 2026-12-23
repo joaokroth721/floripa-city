@@ -75,7 +75,9 @@ export class Hud {
     return [(x - this.origin[0]) * SCALE, (this.origin[1] - y) * SCALE]
   }
 
-  street(x: number, y: number) {
+  /** known: nome já sabido, para não procurar a rua mais próxima. */
+  street(x: number, y: number, known = '') {
+    if (known) return write('street', known)
     let best = 28, name = 'Centro'
     for (const s of this.map.streets) for (const line of s.l) for (let i = 1; i < line.length; i++) {
       const [cx, cy] = closest([...line[i - 1], ...line[i]], x, y)

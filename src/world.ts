@@ -146,7 +146,7 @@ export function createWorld(map: MapData, light: boolean): World {
       sun.color.copy(soft).lerp(golden, mood)
       ambient.intensity = mix(1.9, 1.35, mood)
       // Na orla o ar abre: dá para ver o mar, a ponte e o continente.
-      const shore = THREE.MathUtils.smoothstep(y, 1150, 1400)
+      const shore = Math.max(THREE.MathUtils.smoothstep(y, 1150, 1400), THREE.MathUtils.smoothstep(-x, 820, 1080))
       fog.near = mix(mix(light ? 110 : 140, 420, shore), 500, mood)
       fog.far = mix(mix(light ? 400 : 850, light ? 2600 : 3600, shore), 7500, mood * mood)
       // No celular, a cidade distante sai de cena quando a neblina já a esconde.

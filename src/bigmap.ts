@@ -1,3 +1,4 @@
+import opening from './map/abertura.json'
 import { drawArrow, drawPin, SCALE } from './hud.ts'
 import { Crowd, MapView, streetLabels, type StreetLabel } from './mapview.ts'
 import type { MapData, Point } from './types.ts'
@@ -22,6 +23,7 @@ export class BigMap {
   readonly view: MapView
   private streets: StreetLabel[]
   private landmarks: { name: string; at: Point }[]
+  private bridge = opening.bridge as Point[]
   private touches = new Map<number, Point>()
   private travel = 0
   private queued = 0
@@ -35,6 +37,8 @@ export class BigMap {
       return { name: LANDMARKS[b.n!], at: [(Math.min(...xs) + Math.max(...xs)) / 2, (Math.min(...ys) + Math.max(...ys)) / 2] }
     })
     const c = this.canvas
+    const [west, head] = this.bridge
+    this.landmarks.push({ name: 'Ponte Hercílio Luz', at: [head[0] * 0.8 + west[0] * 0.2, head[1] * 0.8 + west[1] * 0.2] })
     c.addEventListener('pointerdown', (e) => this.down(e))
     c.addEventListener('pointermove', (e) => this.move(e))
     c.addEventListener('pointerup', (e) => this.up(e))
@@ -167,6 +171,12 @@ export class BigMap {
     c.strokeStyle = '#fff'; c.lineWidth = 3; c.setLineDash([12, 8])
     c.beginPath(); edge(); c.stroke()
     c.setLineDash([])
+
+    // A ponte passa por cima da água e do limite.
+    for (const [color, width] of [['#17323d', 13], ['#c9ced2', 9]] as const) {
+      c.strokeStyle = color; c.lineWidth = Math.max(3, width * v.scale)
+      c.beginPath(); c.moveTo(...v.toScreen(this.bridge[0])); c.lineTo(...v.toScreen(this.bridge[1])); c.stroke()
+    }
 
     this.names(c, me)
 

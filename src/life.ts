@@ -70,9 +70,10 @@ export class Life {
   /** Empurrão que impede quem está a pé de atravessar carros. */
   push(x: number, y: number): Point { return pushFromCars(x, y, 0.35, this.vehicles) }
 
-  update(dt: number, x: number, y: number) {
+  /** aloft: quem joga está em cima da ponte, fora do caminho dos carros. */
+  update(dt: number, x: number, y: number, aloft = false) {
     // Dirigindo, quem joga ocupa o lugar do próprio carro.
-    this.me.x = x
+    this.me.x = aloft ? Infinity : x
     this.me.y = y
     this.traffic.update(dt, x, y, this.afoot)
     this.crowd.update(dt, x, y, this.driving ? [...this.traffic.cars, this.driving] : this.traffic.cars)

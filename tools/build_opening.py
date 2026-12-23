@@ -68,8 +68,9 @@ def build_terrain(water, heads):
     # A área jogável ainda é plana; a transição é gradual.
     far = shapely.distance(shapely.points(xs, ys), AREA)
     height *= np.clip((far - 45) / 240, 0, 1)
-    # Nas cabeceiras o relevo grosseiro fica abaixo do tabuleiro: aterra até ele (aproximação).
-    for hx, hy in heads:
+    # Na cabeceira do continente o relevo grosseiro fica abaixo do tabuleiro: aterra até ele (aproximação).
+    # Na ilha, a ponte desce em rampa até a rua, que é plana.
+    for hx, hy in heads[:1]:
         height = np.maximum(height, HEAD - 0.17 * np.hypot(xs - hx, ys - hy))
     shapely.prepare(water)
     height[shapely.contains_xy(water, xs, ys)] = 0
@@ -181,7 +182,7 @@ def main():
     region = box(*REGION)
     water = unary_union([shapely.make_valid(g).intersection(region) for _, p, g in load("water")
                          if g.geom_type.endswith("Polygon") and p["class"] == "ocean"])
-    grid = build_terrain(water, (axis.coords[0], axis.coords[-1]))
+    grid = build_terrain(water, sorted((axis.coords[0], axis.coords[-1])))
     boxes = build_boxes(grid, axis)
     size = build_ground(water)
     result = {

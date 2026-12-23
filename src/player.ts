@@ -1,6 +1,7 @@
 import type * as THREE from 'three'
 import { createCharacter } from './character.ts'
 import type { Walls } from './collision.ts'
+import type { Deck } from './deck.ts'
 import { type Point, within } from './types.ts'
 
 const RADIUS = 0.35
@@ -11,13 +12,17 @@ export interface Intent { x: number; y: number; run: boolean; jump: boolean }
 export class Player {
   readonly body: THREE.Group
   heading = 0
+  /** Altura do pulo, a partir do piso. */
   height = 0
+  /** Altura do piso: só é diferente de zero em cima da ponte. */
+  floor = 0
+  aloft = false
   private speed = 0
   private climb = 0
   private phase = 0
   private limbs: THREE.Object3D[]
 
-  constructor(public x: number, public y: number, private walls: Walls, private limit: Point[]) {
+  constructor(public x: number, public y: number, private walls: Walls, private limit: Point[], private deck?: Deck) {
     ;({ body: this.body, limbs: this.limbs } = createCharacter())
     this.pose(0)
   }
@@ -34,9 +39,21 @@ export class Player {
     }
     const before: Point = [this.x, this.y]
     const step = this.speed * dt
-    ;[this.x, this.y] = this.walls.move(this.x, this.y, Math.sin(this.heading) * step, Math.cos(this.heading) * step, RADIUS)
-    const outside = !within(this.limit, this.x, this.y)
-    if (outside) [this.x, this.y] = before
+    const dx = Math.sin(this.heading) * step, dy = Math.cos(this.heading) * step
+    let outside = false
+    if (this.aloft) {
+      const held = this.deck!.hold(this.x + dx, this.y + dy)
+      ;[this.x, this.y] = held.at
+      outside = held.end
+    } else {
+      ;[this.x, this.y] = this.walls.move(this.x, this.y, dx, dy, RADIUS)
+      outside = !within(this.limit, this.x, this.y)
+      if (outside) [this.x, this.y] = before
+      this.aloft = !!this.deck?.enters(before, [this.x, this.y])
+    }
+    const floor = this.aloft ? this.deck!.floor(this.x, this.y) : null
+    this.aloft = floor !== null
+    this.floor = floor ?? 0
 
     if (intent.jump && this.height === 0) this.climb = JUMP
     this.climb -= GRAVITY * dt
@@ -51,7 +68,7 @@ export class Player {
   private pose(effort: number) {
     const swing = this.height > 0 ? 0.5 : Math.sin(this.phase) * Math.min(1, effort * 1.9) * (0.45 + effort * 0.4)
     ;[swing, -swing, -swing * 0.8, swing * 0.8].forEach((a, i) => { this.limbs[i].rotation.x = a })
-    this.body.position.set(this.x, 0.09 + this.height + Math.abs(Math.cos(this.phase)) * 0.05 * effort, -this.y)
+    this.body.position.set(this.x, 0.09 + this.floor + this.height + Math.abs(Math.cos(this.phase)) * 0.05 * effort, -this.y)
     this.body.rotation.set(-0.12 * effort, -this.heading, 0, 'YXZ')
   }
 }

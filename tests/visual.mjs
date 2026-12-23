@@ -23,6 +23,12 @@ const views = {
   iee: [250, 130, 110, 0.1],
   mauroramos: [660, 600, 5, 0.1],
   ifsc: [690, 690, 70, 0.1],
+  cabeceira: [-1140, 778, 255, 0.12],
+  ponte: [-1255, 790, 250, 0.05],
+  vao: [-1330, 733, 258, 0.1],
+  mirante: [-1290, 1000, 215, 0.05],
+  parque: [-1060, 800, 330, 0.1],
+  avenida: [-1225, 850, 195, 0.05],
 }
 const dir = 'test-output/visual'
 mkdirSync(dir, { recursive: true })
@@ -40,6 +46,8 @@ for (const [view, pose] of Object.entries(views)) {
   const frame = await page.evaluate(([x, y, deg, pitch]) => {
     const { player, input, renderer } = window.__game
     Object.assign(player, { x, y, heading: (deg * Math.PI) / 180 })
+    // A vista do vão é de cima da ponte.
+    player.aloft = x === -1330
     Object.assign(input, { yaw: (deg * Math.PI) / 180, pitch })
     return renderer.info.render.frame
   }, pose)
