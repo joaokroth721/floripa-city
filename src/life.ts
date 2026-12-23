@@ -22,6 +22,7 @@ export class Life {
   private me = { x: 0, y: 0 }
   private afoot: { x: number; y: number }[]
   private cars: CarsView
+  /** O que a câmera vê neste quadro. */
   readonly sight = new Sight()
 
   constructor(walls: Walls, start: Point, light: boolean) {

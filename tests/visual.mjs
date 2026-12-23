@@ -23,6 +23,8 @@ const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=sw
 const page = await browser.newPage({ viewport: { width: 960, height: 540 }, hasTouch: device === 'celular', isMobile: device === 'celular' })
 page.on('pageerror', (e) => console.error('ERRO', e.message))
 page.on('console', (m) => m.type() === 'error' && console.error(m.text().slice(0, 900)))
+// Qualidade fixa: na automática, a máquina lenta dos testes perderia as sombras.
+await page.addInitScript((quality) => localStorage.setItem('floripa-city:opcoes', JSON.stringify({ quality })), device === 'celular' ? 'media' : 'alta')
 await page.goto(pathToFileURL(file).href)
 await page.waitForFunction(() => window.__game?.renderer.info.render.frame > 1)
 await page.click('#direct')

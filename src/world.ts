@@ -149,12 +149,16 @@ export function createWorld(map: MapData, light: boolean): World {
       fog.near = mix(mix(light ? 110 : 140, 420, shore), 500, mood)
       fog.far = mix(mix(light ? 400 : 850, light ? 2600 : 3600, shore), 7500, mood * mood)
       // No celular, a cidade distante sai de cena quando a neblina já a esconde.
-      scenery.distant.visible = !light || mood > 0 || shore > 0
+      const distant = !light || mood > 0 || shore > 0
+      if (scenery.distant.visible && !distant) scenery.release()
+      scenery.distant.visible = distant
       this.far = mood > 0 ? 9000 : fog.far * (light ? 1.02 : 1.4)
       scenery.update(camera, time, fog.near, fog.far)
     },
     prepare(camera) {
-      if (++frame % this.every === 0 || !drawn.equals(sun.position)) {
+      // De longe, no voo, basta refazer a sombra quando o sol anda.
+      const close = camera.distanceTo(sun.target.position) < 250
+      if ((close && ++frame % this.every === 0) || !drawn.equals(sun.position)) {
         sun.shadow.needsUpdate = true
         drawn.copy(sun.position)
       }

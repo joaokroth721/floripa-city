@@ -205,8 +205,9 @@ export function createBuildings(list: Building[], route: Point[], scene: THREE.S
   const flats: THREE.BufferGeometry[] = []
   const boxes = list.map((b) => new THREE.Box2().setFromPoints(b.p[0].map((p) => new THREE.Vector2(...p))))
   const neighbors = boxes.map((box, self) => {
-    const wide = box.clone().expandByScalar(0.6)
-    return list.map((_, i) => i).filter((i) => i !== self && boxes[i].intersectsBox(wide))
+    const wide = box.clone().expandByScalar(0.6), found: number[] = []
+    for (let i = 0; i < boxes.length; i++) if (i !== self && boxes[i].intersectsBox(wide)) found.push(i)
+    return found
   })
   /** Altura até onde a aresta está encostada em outro prédio, sem portas nem janelas. */
   const covered = (a: Point, b: Point, self: number) => [0.2, 0.5, 0.8].map((t) => {

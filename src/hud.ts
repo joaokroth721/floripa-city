@@ -95,10 +95,9 @@ export class Hud {
 
   /** Tempo restante da missão, já formatado; vazio esconde. */
   countdown(text: string, hurry: boolean) {
-    const box = byId('countdown')
     hide('countdown', !text)
     write('countdown', text)
-    box.classList.toggle('hurry', hurry)
+    byId('countdown').classList.toggle('hurry', hurry)
   }
 
   objective(text: string) { write('goal', text) }

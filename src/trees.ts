@@ -38,10 +38,14 @@ export function createTrees(points: Point[], route: Point[], scene: THREE.Scene,
   const simple = tuft(2.3, 0, 4.7, 0)
   // Longe da rua a copa é um tufo só e não projeta sombra.
   const close = (p: Point) => route.some((r) => Math.hypot(p[0] - r[0], p[1] - r[1]) < 75)
-  for (const near of [true, false]) {
-    const group = points.filter((p) => close(p) === near)
-    if (group.length) plant(group, trunks, bare, near ? full : simple, leaves, near, scene, contact)
+  const near = points.filter(close), far = new Map<string, Point[]>()
+  if (near.length) plant(near, trunks, bare, full, leaves, true, scene, contact)
+  // As distantes vão em grupos por região, para só desenhar os que estão à vista.
+  for (const p of points) if (!close(p)) {
+    const cell = `${p.map((v) => Math.floor(v / 300))}`
+    far.set(cell, [...far.get(cell) ?? [], p])
   }
+  for (const group of far.values()) plant(group, trunks, bare, simple, leaves, false, scene, contact)
 }
 
 function plant(points: Point[], wood: THREE.BufferGeometry, bare: THREE.Material, tufts: THREE.BufferGeometry, leaves: THREE.Material, near: boolean, scene: THREE.Scene, contact: Contact) {

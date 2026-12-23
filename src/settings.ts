@@ -1,23 +1,25 @@
+import type { Level } from './quality.ts'
+
 /** Opções de quem joga. As regras são puras; só load e save tocam no navegador. */
-export type Quality = 'baixa' | 'media' | 'alta'
+/** auto: o jogo mede o ritmo dos quadros e escolhe sozinho. */
+export type Quality = 'auto' | 'baixa' | 'media' | 'alta'
 export interface Settings { volume: number; sensitivity: number; invertY: boolean; quality: Quality; minimap: boolean; fps: boolean }
 
 const KEY = 'floripa-city:opcoes'
 export const SENSITIVITY = { min: 0.3, max: 2.5 }
 
-/** ratio limita os pixels por ponto da tela; shadow é o lado do mapa de sombras (0 = sem sombras). */
-export const LEVELS: Record<Quality, { ratio: number; shadow: number }> = {
-  baixa: { ratio: 1, shadow: 0 },
-  media: { ratio: 1.5, shadow: 1024 },
-  alta: { ratio: 2, shadow: 2048 },
+export const LEVELS: Record<Exclude<Quality, 'auto'>, Level> = {
+  baixa: { ratio: 1, shadow: 0, every: 1, reach: 0.7 },
+  media: { ratio: 1.5, shadow: 1024, every: 1, reach: 1 },
+  alta: { ratio: 2, shadow: 2048, every: 1, reach: 1 },
 }
 
-export const defaults = (touch: boolean): Settings =>
-  ({ volume: 0.7, sensitivity: 1, invertY: false, quality: touch ? 'media' : 'alta', minimap: true, fps: false })
+export const defaults = (): Settings =>
+  ({ volume: 0.7, sensitivity: 1, invertY: false, quality: 'auto', minimap: true, fps: false })
 
 /** Aceita só o que faz sentido; o resto volta ao padrão. */
-export function parse(raw: string | null, touch: boolean): Settings {
-  const out = defaults(touch)
+export function parse(raw: string | null): Settings {
+  const out = defaults()
   let saved: Partial<Record<keyof Settings, unknown>> | null = null
   try { saved = JSON.parse(raw ?? 'null') } catch { /* texto estragado */ }
   if (typeof saved !== 'object' || !saved) return out
@@ -25,7 +27,7 @@ export function parse(raw: string | null, touch: boolean): Settings {
   if (typeof volume === 'number' && Number.isFinite(volume)) out.volume = Math.max(0, Math.min(1, volume))
   if (typeof sensitivity === 'number' && Number.isFinite(sensitivity))
     out.sensitivity = Math.max(SENSITIVITY.min, Math.min(SENSITIVITY.max, sensitivity))
-  if (typeof quality === 'string' && Object.hasOwn(LEVELS, quality)) out.quality = quality as Quality
+  if (typeof quality === 'string' && (quality === 'auto' || Object.hasOwn(LEVELS, quality))) out.quality = quality as Quality
   for (const key of ['invertY', 'minimap', 'fps'] as const) {
     const value = saved[key]
     if (typeof value === 'boolean') out[key] = value
@@ -34,10 +36,10 @@ export function parse(raw: string | null, touch: boolean): Settings {
 }
 
 // Em iframe restrito, só de ler localStorage o navegador já pode lançar erro.
-export function load(touch: boolean): Settings {
+export function load(): Settings {
   let raw: string | null = null
   try { raw = localStorage.getItem(KEY) } catch { /* vale o padrão */ }
-  return parse(raw, touch)
+  return parse(raw)
 }
 
 export function save(settings: Settings) {
