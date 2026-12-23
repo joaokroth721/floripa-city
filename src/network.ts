@@ -1,0 +1,58 @@
+import type { Point } from './types.ts'
+
+export interface Edge { a: number; b: number; p: Point[]; v?: number; o?: number; f?: number; r?: number; w?: number }
+/** Um trecho percorrido em um sentido. */
+export interface Leg { points: Point[]; length: number; from: number; to: number; edge: Edge; id: number }
+
+export function legs(edges: Edge[]): Leg[] {
+  return edges.flatMap((edge, i) => {
+    const length = edge.p.slice(1).reduce((sum, p, k) => sum + Math.hypot(p[0] - edge.p[k][0], p[1] - edge.p[k][1]), 0)
+    const both: Leg[] = []
+    if (edge.f !== 0) both.push({ points: edge.p, length, from: edge.a, to: edge.b, edge, id: i })
+    if (edge.r !== 0) both.push({ points: [...edge.p].reverse(), length, from: edge.b, to: edge.a, edge, id: i })
+    return both
+  })
+}
+
+/** Ponto a uma distância do começo do trecho, deslocado para a direita de quem anda. */
+export function along(leg: Leg, distance: number, right: number): Point {
+  let rest = Math.max(0, Math.min(leg.length, distance))
+  for (let i = 1; i < leg.points.length; i++) {
+    const [a, b] = [leg.points[i - 1], leg.points[i]]
+    const dx = b[0] - a[0], dy = b[1] - a[1], step = Math.hypot(dx, dy)
+    if (rest <= step || i === leg.points.length - 1) {
+      return [a[0] + (dx * rest + dy * right) / step, a[1] + (dy * rest - dx * right) / step]
+    }
+    rest -= step
+  }
+  return leg.points[0]
+}
+
+export class Network {
+  readonly legs: Leg[]
+  private out = new Map<number, Leg[]>()
+
+  constructor(edges: Edge[]) {
+    this.legs = legs(edges)
+    for (const leg of this.legs) {
+      const list = this.out.get(leg.from)
+      if (list) list.push(leg)
+      else this.out.set(leg.from, [leg])
+    }
+  }
+
+  /** Próximo trecho ao acaso; só volta pelo mesmo caminho se não houver outro (e se puder). */
+  next(leg: Leg, random: () => number, back: boolean): Leg | null {
+    const all = this.out.get(leg.to) ?? [], onward = all.filter((l) => l.id !== leg.id)
+    const pool = onward.length ? onward : back ? all : []
+    return pool.length ? pool[Math.floor(random() * pool.length)] : null
+  }
+}
+
+/** Sorteio repetível, para os testes. */
+export function dice(seed: number): () => number {
+  let s = seed
+  return () => (s = (s * 16807) % 2147483647) / 2147483647
+}
+
+export const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a))

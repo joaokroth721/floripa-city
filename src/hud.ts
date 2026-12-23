@@ -4,8 +4,23 @@ import type { MapData, Point, Rings } from './types.ts'
 const byId = <T extends HTMLElement>(id: string) => document.getElementById(id) as T
 const SCALE = 2 // pixels por metro no mapa pré-desenhado
 
+/** Seta de quem joga, apontando para cima. */
+export function drawArrow(c: CanvasRenderingContext2D, size = 1) {
+  c.scale(size, size)
+  c.fillStyle = '#d8432f'; c.strokeStyle = '#fff'; c.lineWidth = 4
+  c.beginPath(); c.moveTo(0, -17); c.lineTo(12, 13); c.lineTo(0, 6); c.lineTo(-12, 13); c.closePath(); c.stroke(); c.fill()
+}
+
+/** Marcador pessoal: um losango, para não depender só da cor. */
+export function drawPin(c: CanvasRenderingContext2D, size = 1) {
+  c.scale(size, size)
+  c.fillStyle = '#0b5d7a'; c.strokeStyle = '#fff'; c.lineWidth = 4
+  c.beginPath(); c.moveTo(0, -13); c.lineTo(13, 0); c.lineTo(0, 13); c.lineTo(-13, 0); c.closePath(); c.stroke(); c.fill()
+}
+
 export class Hud {
-  private chart = document.createElement('canvas')
+  marker: Point | null = null
+  readonly chart = document.createElement('canvas')
   private mini = byId<HTMLCanvasElement>('minimap')
   private timer = 0
   private origin: Point
@@ -29,7 +44,8 @@ export class Hud {
     fill(map.roads, '#a7a3a6')
     fill(map.paved, '#fff6e0')
     fill(map.buildings.filter((b) => !b.n).map((b) => b.p), '#b98a72')
-    fill(map.buildings.filter((b) => b.n).map((b) => b.p), '#e0962a')
+    // Onde há passagem, só as paredes reais: o vão do Mercado aparece aberto.
+    fill(map.buildings.filter((b) => b.n).flatMap((b) => b.c ?? [b.p]), '#e0962a')
     this.mini.width = this.mini.height = 264
   }
 
@@ -49,6 +65,13 @@ export class Hud {
 
   objective(text: string) { byId('goal').textContent = text }
 
+  /** Distância até o marcador; o texto some quando não há marcador. */
+  pin(x: number, y: number) {
+    const m = this.marker
+    byId('pin').hidden = !m
+    if (m) byId('pin').textContent = `Marcador a ${Math.round(Math.hypot(m[0] - x, m[1] - y))} m`
+  }
+
   toast(text: string, seconds = 4) {
     const box = byId('toast')
     box.textContent = text
@@ -66,15 +89,24 @@ export class Hud {
     c.rotate(-yaw)
     c.scale(zoom, zoom)
     c.drawImage(this.chart, -px, -py)
+    // O que está longe fica preso na borda, na direção certa.
+    const spot = (p: Point): Point => {
+      const dx = (p[0] - x) * SCALE, dy = (y - p[1]) * SCALE
+      const edge = Math.min(1, 118 / zoom / (Math.hypot(dx, dy) || 1))
+      return [dx * edge, dy * edge]
+    }
     if (showGoal) {
-      let dx = (this.goal[0] - x) * SCALE, dy = (y - this.goal[1]) * SCALE
-      const edge = Math.min(1, 122 / zoom / (Math.hypot(dx, dy) || 1))
-      dx *= edge; dy *= edge
       c.fillStyle = '#ffd23f'; c.strokeStyle = '#17323d'; c.lineWidth = 4
-      c.beginPath(); c.arc(dx, dy, 11, 0, 7); c.fill(); c.stroke()
+      c.beginPath(); c.arc(...spot(this.goal), 11, 0, 7); c.fill(); c.stroke()
+    }
+    if (this.marker) {
+      c.save()
+      c.translate(...spot(this.marker))
+      c.rotate(yaw)
+      drawPin(c)
+      c.restore()
     }
     c.rotate(heading)
-    c.fillStyle = '#d8432f'; c.strokeStyle = '#fff'; c.lineWidth = 4
-    c.beginPath(); c.moveTo(0, -17); c.lineTo(12, 13); c.lineTo(0, 6); c.lineTo(-12, 13); c.closePath(); c.stroke(); c.fill()
+    drawArrow(c)
   }
 }

@@ -1,12 +1,15 @@
 import * as THREE from 'three'
 import './style.css'
+import { BigMap } from './bigmap.ts'
 import data from './map/centro.json'
 import { Ambience } from './audio.ts'
 import { Walls } from './collision.ts'
 import { Hud } from './hud.ts'
 import { Input } from './input.ts'
+import { Menu } from './menu.ts'
 import { DURATION, openingKeys, sample, TITLE, type Vec3 } from './path.ts'
 import { Player } from './player.ts'
+import { LEVELS, load, type Settings } from './settings.ts'
 import { createWorld } from './world.ts'
 import type { MapData } from './types.ts'
 
@@ -16,7 +19,6 @@ document.body.classList.toggle('is-touch', touch)
 
 const view = document.getElementById('view') as HTMLCanvasElement
 const renderer = new THREE.WebGLRenderer({ canvas: view, antialias: true, powerPreference: 'high-performance' })
-renderer.setPixelRatio(Math.min(devicePixelRatio, touch ? 1.5 : 2))
 renderer.shadowMap.enabled = true
 renderer.toneMapping = THREE.ACESFilmicToneMapping
 renderer.toneMappingExposure = 1.05
@@ -37,6 +39,7 @@ world.beacon.position.set(goal[0], 0, -goal[1])
 
 type Stage = 'menu' | 'opening' | 'playing'
 let stage: Stage = 'menu', flight = 0, clock = 0
+let stale = true, frames = 0, counted = 0
 let arrived = false, elapsed = 0, distance = 5.2, streetTimer = 0
 
 function resize() {
@@ -47,6 +50,7 @@ function resize() {
   if (covered) camera.setViewOffset(innerWidth, innerHeight, 0, covered / 2, innerWidth, innerHeight)
   else camera.clearViewOffset()
   camera.updateProjectionMatrix()
+  stale = true
 }
 addEventListener('resize', resize)
 resize()
@@ -93,6 +97,70 @@ addEventListener('keydown', (e) => {
     e.preventDefault()
     skip()
   }
+})
+
+/** Volta ao Mercado, com o percurso zerado. */
+function restart() {
+  ;[player.x, player.y] = start
+  input.yaw = player.heading = Math.atan2(next[0] - start[0], next[1] - start[1])
+  input.pitch = 0.2
+  player.height = 0
+  player.update(1, { x: 0, y: 0, run: false, jump: false }, input.yaw) // perde o embalo e o pulo
+  arrived = false
+  elapsed = 0
+  distance = 5.2
+  world.beacon.visible = true
+  veil()
+}
+
+const suns: THREE.DirectionalLight[] = []
+world.scene.traverse((o) => { if (o instanceof THREE.DirectionalLight && o.castShadow) suns.push(o) })
+
+function apply(settings: Settings) {
+  input.sensitivity = settings.sensitivity
+  input.invertY = settings.invertY
+  ambience.volume(settings.volume)
+  document.body.classList.toggle('no-minimap', !settings.minimap)
+  byId('fps').hidden = !settings.fps
+  const { ratio, shadow } = LEVELS[settings.quality]
+  renderer.setPixelRatio(Math.min(devicePixelRatio, ratio))
+  for (const sun of suns) {
+    sun.castShadow = shadow > 0
+    if (!shadow || sun.shadow.mapSize.x === shadow) continue
+    sun.shadow.mapSize.set(shadow, shadow)
+    sun.shadow.map?.dispose()
+    sun.shadow.map = null // recriado no tamanho novo no próximo quadro
+  }
+  stale = true
+}
+
+const bigmap = new BigMap(map, hud.chart,
+  () => ({ x: player.x, y: player.y, heading: player.heading, goal: arrived ? null : goal, marker: hud.marker }),
+  (point) => { hud.marker = point })
+const menu = new Menu({
+  playing: () => stage === 'playing',
+  pause() {
+    input.enabled = false
+    input.reset()
+    ambience.pause()
+    document.exitPointerLock?.()
+  },
+  resume() {
+    input.enabled = stage === 'playing'
+    if (stage !== 'menu') ambience.start()
+    if (input.enabled) input.capture()
+  },
+  restart,
+  replay() {
+    flight = 0
+    veil()
+    enter(true)
+  },
+  apply,
+}, bigmap, load(touch))
+// Na abertura, o Esc que solta o mouse também conta como pular.
+document.addEventListener('pointerlockchange', () => {
+  if (!document.pointerLockElement && document.hasFocus()) skip()
 })
 
 /** Câmera do jogo, atrás de quem joga. */
@@ -161,6 +229,7 @@ function tick(dt: number) {
     streetTimer = 0.4
     hud.street(player.x, player.y)
   }
+  hud.pin(player.x, player.y)
   hud.minimap(player.x, player.y, input.yaw, player.heading, !arrived)
   placeCamera(dt)
 }
@@ -170,6 +239,20 @@ renderer.setAnimationLoop((now) => {
   // Em aparelho lento, vários passos curtos mantêm a física estável.
   let rest = Math.min(0.25, Math.max(0, now - last) / 1000)
   last = now
+  // Em pausa nada anda, e só se redesenha quando a imagem mudou.
+  if (menu.isOpen) {
+    if (stale) renderer.render(world.scene, camera)
+    stale = false
+    frames = 0
+    counted = now
+    return
+  }
+  frames++
+  if (now - counted > 500) {
+    byId('fps').textContent = `${Math.round((frames * 1000) / (now - counted))} fps`
+    frames = 0
+    counted = now
+  }
   do {
     const dt = Math.min(rest, 0.05)
     tick(dt)
@@ -179,9 +262,10 @@ renderer.setAnimationLoop((now) => {
 })
 
 document.addEventListener('visibilitychange', () => {
+  stale = true
   if (document.hidden) ambience.pause()
-  else if (stage !== 'menu') ambience.start()
+  else if (stage !== 'menu' && !menu.isOpen) ambience.start()
 })
 
 // Usado pelos testes automáticos.
-Object.assign(window, { __game: { ambience, player, input, walls, map, renderer, camera, scene: world.scene, isDone: () => arrived, stage: () => stage, flight: () => flight } })
+Object.assign(window, { __game: { ambience, player, input, walls, map, renderer, camera, scene: world.scene, hud, bigmap, menu, suns, isDone: () => arrived, stage: () => stage, flight: () => flight } })

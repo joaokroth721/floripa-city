@@ -7,10 +7,13 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
 </head>
 <body>
-<canvas id="view" aria-label="Vista do jogo"></canvas>
+<canvas id="view" aria-label="Vista do jogo" tabindex="-1"></canvas>
 <div id="hud">
-  <div id="where"><strong id="street">Rua Conselheiro Mafra</strong><span id="goal"></span></div>
-  <canvas id="minimap" aria-label="Minimapa"></canvas>
+  <div id="where"><strong id="street">Rua Conselheiro Mafra</strong><span id="goal"></span><span id="pin" hidden></span><span id="fps" hidden></span></div>
+  <div id="corner">
+    <button id="radar" type="button" aria-label="Abrir mapa"><canvas id="minimap"></canvas></button>
+    <button id="pause" type="button" aria-label="Pausar"><i></i></button>
+  </div>
   <p id="toast" role="status"></p>
   <p id="credits">Mapa © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">colaboradores do OpenStreetMap</a>, <a href="https://docs.overturemaps.org/attribution/" target="_blank" rel="noopener">Overture Maps</a>, Google e Microsoft</p>
 </div>
@@ -27,10 +30,81 @@
     <div><dt>Mouse</dt><dd>olhar</dd></div>
     <div><dt>Shift</dt><dd>correr</dd></div>
     <div><dt>Espaço</dt><dd>pular</dd></div>
+    <div><dt>M</dt><dd>mapa</dd></div>
+    <div><dt>Esc</dt><dd>pausar</dd></div>
   </dl>
   <p class="touch">Lado esquerdo da tela para andar, lado direito para olhar.</p>
-  <div class="row"><button id="play" type="button">Jogar</button><button id="direct" type="button">Ir direto para a rua</button></div>
+  <div class="row"><button id="play" type="button">Jogar</button><button id="direct" type="button">Ir direto para a rua</button><button id="start-options" type="button">Opções</button></div>
 </section>
+<dialog id="menu">
+  <section data-name="pausa" hidden>
+    <h2 id="h-pausa">Pausa</h2>
+    <div class="list">
+      <button id="resume" class="main" type="button" data-first>Continuar</button>
+      <button type="button" data-open="mapa">Mapa</button>
+      <button type="button" data-open="opcoes">Opções</button>
+      <button type="button" data-open="controles">Controles</button>
+      <button id="restart" type="button">Recomeçar percurso</button>
+      <button id="replay" type="button">Rever abertura</button>
+    </div>
+  </section>
+  <section data-name="opcoes" hidden>
+    <h2 id="h-opcoes">Opções</h2>
+    <label class="line" for="volume">Volume <output id="volume-value" for="volume"></output></label>
+    <input id="volume" type="range" min="0" max="1" step="0.05" data-first>
+    <label class="line" for="sensitivity">Sensibilidade da câmera <output id="sensitivity-value" for="sensitivity"></output></label>
+    <input id="sensitivity" type="range" min="0.3" max="2.5" step="0.1">
+    <fieldset>
+      <legend>Qualidade gráfica</legend>
+      <div class="choice">
+        <label><input type="radio" name="quality" value="baixa"><span>Baixa</span></label>
+        <label><input type="radio" name="quality" value="media"><span>Média</span></label>
+        <label><input type="radio" name="quality" value="alta"><span>Alta</span></label>
+      </div>
+      <p>Se o jogo travar, escolha uma qualidade menor.</p>
+    </fieldset>
+    <label class="line">Inverter o eixo vertical <input id="opt-invertY" type="checkbox"></label>
+    <label class="line">Mostrar o minimapa <input id="opt-minimap" type="checkbox"></label>
+    <label class="line">Mostrar quadros por segundo <input id="opt-fps" type="checkbox"></label>
+    <button type="button" class="main" data-back>Voltar</button>
+  </section>
+  <section data-name="controles" hidden>
+    <h2 id="h-controles">Controles</h2>
+    <dl class="guide for-keys">
+      <div><dt>W A S D ou setas</dt><dd>andar</dd></div>
+      <div><dt>Mouse</dt><dd>olhar</dd></div>
+      <div><dt>Shift</dt><dd>correr</dd></div>
+      <div><dt>Espaço</dt><dd>pular</dd></div>
+      <div><dt>M</dt><dd>abrir o mapa</dd></div>
+      <div><dt>Esc ou P</dt><dd>pausar</dd></div>
+    </dl>
+    <p class="for-keys">Clique na cena para prender o mouse. Se o navegador não deixar, segure o botão e arraste.</p>
+    <dl class="guide for-touch">
+      <div><dt>Lado esquerdo</dt><dd>andar</dd></div>
+      <div><dt>Lado direito</dt><dd>olhar</dd></div>
+      <div><dt>Correr</dt><dd>liga e desliga a corrida</dd></div>
+      <div><dt>Pular</dt><dd>pular</dd></div>
+      <div><dt>Minimapa</dt><dd>abrir o mapa</dd></div>
+    </dl>
+    <button type="button" class="main" data-back data-first>Voltar</button>
+  </section>
+  <section data-name="mapa" hidden>
+    <header><h2 id="h-mapa">Mapa</h2><button type="button" class="main" data-back>Fechar</button></header>
+    <div class="sheet">
+      <canvas id="bigmap" tabindex="0" role="application" aria-label="Mapa do Centro. Setas movem, mais e menos mudam o zoom, Enter marca o ponto do meio." data-first></canvas>
+      <div class="tools">
+        <button id="map-in" type="button" aria-label="Aproximar">+</button>
+        <button id="map-out" type="button" aria-label="Afastar">−</button>
+        <button id="map-me" type="button" aria-label="Centralizar em você"><i></i></button>
+      </div>
+    </div>
+    <footer>
+      <p id="map-status" role="status"></p>
+      <button id="map-remove" type="button" aria-label="Remover marcador" hidden>Remover</button>
+      <small>© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>, <a href="https://docs.overturemaps.org/attribution/" target="_blank" rel="noopener">Overture Maps</a></small>
+    </footer>
+  </section>
+</dialog>
 <script type="module" src="/src/main.ts"></script>
 </body>
 </html>
