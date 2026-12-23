@@ -9,7 +9,7 @@ import { Contact, contactMaterial } from './solid.ts'
 import { createLanes } from './lanes.ts'
 import { createYards } from './yards.ts'
 import { asphaltTile, grassTile, label, pavingTile, slabTile } from './textures.ts'
-import { createTrees } from './trees.ts'
+import { createGrove, createTrees } from './trees.ts'
 import type { Building, MapData, Rings } from './types.ts'
 
 const LABELS: Record<string, string> = {
@@ -98,6 +98,8 @@ export function createWorld(map: MapData, light: boolean): World {
     flat(map.sand, 0.06, plain(0xe6d0a0)),
     flat(map.roads, 0.07, pavement(asphalt)),
     flat(map.paved, 0.09, pavement(paving)),
+    flat(map.largo, 0.1, plain(0xc9bfae)),
+    flat(map.mosaic, 0.115, plain(0x6b625a)),
     flat(map.cycle, 0.11, plain(0xa8543c)),
     flat(map.pier, 0.13, plain(0x8a6242)))
   createLanes(scene)
@@ -112,6 +114,7 @@ export function createWorld(map: MapData, light: boolean): World {
   const small = createBuildings(common, map.route, scene, light, contact)
   labels(map.buildings, scene)
   createTrees(map.trees, map.route, scene, contact)
+  createGrove(map.shade, scene, contact)
   small.push(createProps(map, scene, contact), createSeafront(map, scene, contact), ...createYards(map, scene, contact))
   const shade = contact.mesh(contactMaterial(), false)
   shade.renderOrder = 1

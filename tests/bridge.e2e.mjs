@@ -34,8 +34,8 @@ for (const [name, options] of [['pc', { viewport: { width: 480, height: 270 } }]
   assert.ok(Math.abs(up.body - up.floor) < 0.8 && up.camera > up.floor, JSON.stringify(up))
   await page.waitForFunction(() => document.getElementById('street').textContent === 'Ponte Hercílio Luz')
   await page.screenshot({ path: `test-output/ponte-${name}.png` })
-  // Na outra ponta, o mapa acaba sem queda.
-  await page.evaluate(() => { const { deck, player } = window.__game; [player.x, player.y] = deck.at(803, 0) })
+  // Na outra ponta, depois da curva, o mapa acaba sem queda.
+  await page.evaluate(() => { const { deck, player } = window.__game; player.floor = 30; [player.x, player.y] = deck.hold(...deck.at(5000, 0)).at })
   await page.waitForFunction(() => document.getElementById('toast').textContent.startsWith('Por enquanto'))
   assert.equal(await page.evaluate(() => window.__game.player.floor), 30)
   // E dá para descer de volta à rua.

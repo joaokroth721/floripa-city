@@ -57,6 +57,12 @@ BRIDGE = LineString([(-1964.5, 598.5), (-1167.2, 767.9)])
 RAMP = LineString([BRIDGE.interpolate(BRIDGE.length - 20), BRIDGE.interpolate(BRIDGE.length)]).buffer(4.8, cap_style="flat")
 CANOPIES = ("TICEN - Plataforma", "Terminal Urbano Cidade")  # coberturas abertas, não prédios
 PIER = "Trapiche da Beira Mar"
+SQUARE, LARGO = "Praça XV de Novembro", "Largo São João Paulo II"
+# Transepto: x ao longo da fachada, y para os fundos, a partir do meio da frente. O dado aberto
+# só traz o braço leste; o oeste existe (visto de cima) e é tratado como simétrico.
+CATHEDRAL_FRONT, TRANSEPT = ((47.1, 377.3), (68.5, 367.7)), (16.9, 14.1, 27.3)
+# Desenho do piso do largo, aproximado: dois círculos ligados por faixas.
+ROSETTES, BANDS = [(57, 357), (97, 340)], [(28, 373.5), (57, 357), (97, 340), (120, 330)]
 WIDTHS = {"trunk": 14, "primary": 13, "secondary": 9, "tertiary": 8, "residential": 7,
           "living_street": 7, "pedestrian": 9, "service": 4.5, "unclassified": 7}
 # Alturas provisórias, a conferir por foto na fase 3.
@@ -137,11 +143,36 @@ def market_walls(outline):
 INSTITUTIONS = {"school", "kindergarten", "university", "college", "hospital", "military", "religious"}
 
 
+def transept():
+    (ax, ay), (bx, by) = CATHEDRAL_FRONT
+    width, (reach, near, far) = math.dist((ax, ay), (bx, by)), TRANSEPT
+    ux, uy = (bx - ax) / width, (by - ay) / width
+    return Polygon([((ax + bx) / 2 + ux * i - uy * j, (ay + by) / 2 + uy * i + ux * j)
+                    for i, j in ((-reach, near), (reach, near), (reach, far), (-reach, far))])
+
+
+def palace_garden():
+    """Jardim do Palácio: os canteiros do mapa e o terreno entre eles e o prédio."""
+    palace = next(shapely.make_valid(g) for n, _, g in load("building") if n == PALACE)
+    beds = [g for _, p, g in load("land_use") if p["class"] == "garden" and g.distance(palace) < 15]
+    return unary_union([palace, *beds]).convex_hull
+
+
+def mosaic(ground):
+    line, circles = LineString(BANDS), [Point(c) for c in ROSETTES]
+    bands = line.buffer(1.9, cap_style="flat").difference(line.buffer(1.3)).union(line.buffer(0.25))
+    bands = bands.difference(unary_union([c.buffer(4.9) for c in circles]))
+    rings = [c.buffer(r).difference(c.buffer(r - w)) for c in circles for r, w in ((4.9, 0.5), (3.5, 0.5))]
+    return unary_union([bands, *rings, *[c.buffer(1.6) for c in circles]]).intersection(ground)
+
+
 def build_buildings(area):
     items = []
     for name, props, geometry in load("building"):
         if not geometry.intersects(area) or geometry.intersects(BRIDGE.buffer(9)):
             continue
+        if name == CATHEDRAL:
+            geometry = geometry.union(transept())
         height = MANUAL_HEIGHTS.get(name) or props["height"]
         if not height and props["num_floors"]:
             height = props["num_floors"] * FLOOR + 0.6
@@ -210,6 +241,9 @@ def infill(area, buildings, lots_seed=5):
     spare += [g.buffer(1.8) for _, p, g in load("land") if p["class"] == "tree" and g.within(area)]
     # Em volta (e no vão) dos marcos não se inventa nada.
     spare += [Polygon(b["geom"].exterior).buffer(10) for b in buildings if b["name"] in LANDMARKS]
+    yard = palace_garden()
+    # A oeste do jardim há prédios de verdade: a folga maior é só para os fundos.
+    spare += [yard.buffer(3), yard.buffer(18).intersection(box(-47, 300, 20, 400))]
     free = area.buffer(-6).difference(unary_union(spare + [solid.buffer(0.02)]))
     free = free.buffer(-1.6, join_style="mitre").buffer(1.6, join_style="mitre").intersection(free)
 
@@ -302,6 +336,8 @@ def city(area):
 def main():
     ocean = sea()
     pier = unary_union([shapely.make_valid(g) for n, _, g in load("infrastructure") if n == PIER and g.area > 1])
+    # O contorno do mapa é cerca de 2 m mais largo que o deque.
+    pier = pier.buffer(-1.3, join_style="mitre")
     area = max(polygons(AREA.difference(ocean).union(pier.buffer(1))), key=lambda p: p.area)
     everything = city(area)
     canopies = [b for b in everything if b["name"].startswith(CANOPIES)]
@@ -360,6 +396,8 @@ def main():
     green = [g for _, p, g in load("land_use") if (p["subtype"] in ("park", "horticulture") or p["class"] in ("grass", "pitch")) and g.intersects(area)
              and g.area < 60000 and g.geom_type.endswith("Polygon")]
     green += [g for g in wild() if g.intersects(area)]
+    garden = palace_garden()
+    green.append(garden)
     # O que sobra do aterro vira gramado.
     green += [SHORE, SEASIDE]
     # Entre a rua e o gramado fica uma calçada de placas.
@@ -375,8 +413,19 @@ def main():
              and g.within(area) and g.distance(solid) > 1.2 and not roads.contains(g)]
     fig = next(g for n, _, g in load("land") if n == FIG)
     trees = [t for t in trees if t.distance(fig) > 1]
+    # A Praça XV é um bosque de copas altas e fechadas: posições de preenchimento, fora dos caminhos.
+    square = unary_union([shapely.make_valid(g) for n, _, g in load("land_use") if n == SQUARE])
+    trees = [t for t in trees if not square.contains(t)]
+    grove = square.buffer(-2.5).difference(unary_union([solid.buffer(2.5), paved.buffer(0.7), roads.buffer(2), fig.buffer(17)]))
+    shade = []
+    west, south, east, north = square.bounds
+    for i in range(int((east - west) / 2.5)):
+        for j in range(int((north - south) / 2.5)):
+            spot = Point(west + i * 2.5 + (i * 7 + j * 5) % 3 * 0.6, south + j * 2.5 + (i * 3 + j * 11) % 3 * 0.6)
+            if grove.contains(spot) and all(spot.distance(t) > 8.5 for t in shade):
+                shade.append(spot)
     # Praças arborizadas: os dados têm poucas árvores, o resto é preenchimento.
-    lawn = parks.union(unary_union([g for g in wild() if g.intersects(area)])).intersection(area).difference(unary_union([solid.buffer(3), paved.buffer(1.2), roads.buffer(1.5), fig.buffer(15)]))
+    lawn = parks.union(unary_union([g for g in wild() if g.intersects(area)])).difference(square).union(garden).intersection(area).difference(unary_union([solid.buffer(3), paved.buffer(1.2), roads.buffer(1.5), fig.buffer(15)]))
     west, south, east, north = area.bounds
     for i in range(int((east - west) / 9)):
         for j in range(int((north - south) / 9)):
@@ -510,6 +559,7 @@ def main():
         spot = rim.interpolate(k * 8)
         if spot.y < 420 and ground.contains(spot):
             trees.append(spot)
+    largo = unary_union([shapely.make_valid(g) for n, _, g in load("land_use") if n == LARGO]).intersection(paved)
 
     result = {
         "places": [{"n": n, "at": at} for n, at in sorted(places.items())],
@@ -530,6 +580,9 @@ def main():
         "green": [encode(p) for p in polygons(green.simplify(0.3), 15)],
         "water": [encode(p) for p in polygons(water.simplify(0.5), 15)],
         "trees": [[round(t.x, 1), round(t.y, 1)] for t in trees],
+        "shade": [[round(t.x, 1), round(t.y, 1)] for t in shade],
+        "largo": [encode(p) for p in polygons(largo.simplify(0.1))],
+        "mosaic": [encode(p) for p in polygons(mosaic(largo).simplify(0.03), 0.3)],
         "streets": [{"n": n, "l": [[[round(x), round(y)] for x, y, *_ in part.coords]
                                    for g in lines for part in getattr(g, "geoms", [g]) if not part.is_empty]}
                     for n, lines in sorted(streets.items())],

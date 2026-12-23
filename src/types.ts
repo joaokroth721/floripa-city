@@ -21,6 +21,8 @@ export interface MapData {
   buildings: Building[]; roads: Rings[]; paved: Rings[]; green: Rings[]; water: Rings[]
   /** Lugares com nome no mapa, além dos marcos. */
   places: { n: string; at: Point }[]
+  /** Árvores altas da Praça XV; o piso do largo da Catedral e o desenho dele. */
+  shade: Point[]; largo: Rings[]; mosaic: Rings[]
   trees: Point[]; streets: { n: string; l: Point[][] }[]
 }
 

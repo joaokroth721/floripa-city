@@ -6,7 +6,7 @@ import { Deck, DECK, HALF, rise } from '../src/deck.ts'
 import { type MapData, type Point, within } from '../src/types.ts'
 
 const read = (name: string) => JSON.parse(readFileSync(new URL(`../src/map/${name}.json`, import.meta.url), 'utf8'))
-const map: MapData = read('centro'), net = read('malha'), deck = new Deck(read('abertura').bridge)
+const map: MapData = read('centro'), net = read('malha'), far = read('abertura'), deck = new Deck(far.bridge, far.bend)
 const walls = new Walls([...map.buildings.flatMap((b) => b.c ?? [b.p]), [deck.walls()]])
 
 test('a rampa sobe sem degraus, da rua até o tabuleiro', () => {

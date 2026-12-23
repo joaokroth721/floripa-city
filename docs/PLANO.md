@@ -74,6 +74,11 @@ Fora do escopo por enquanto: multiplayer, polícia, Lagoa, praias, monetização
   1. Bocaiúva e Beiramar Shopping
   2. Trompowsky e Presidente Coutinho
   3. Tribunais e Prainha; Rodoviária e Parque Náutico; CentroSul (antes, rever `SHORE`, `sea()` e os viadutos)
+- **Formas dos marcos revistas** com vistas aéreas, só como referência visual; a geometria vem dos dados abertos ou é aproximada.
+  - Mercado com cobertura no vão, lanternins e torreões junto aos portões; Palácio com alas e jardim; Catedral em cruz; Alfândega com três telhados.
+  - Praça XV com copas altas (posições de preenchimento), piso do largo da Catedral (desenho aproximado) e curva do viaduto continental da ponte.
+  - O braço oeste do transepto não está no mapa aberto: foi feito simétrico ao leste.
+  - Fachadas, cores e alturas ainda precisam de fotos da rua.
 - Falta medir os quadros por segundo em aparelhos reais: os testes automáticos rodam sem placa de vídeo.
 - Cores, janelas e boa parte das alturas são provisórias até a fase 3.
 

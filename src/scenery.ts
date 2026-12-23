@@ -194,7 +194,7 @@ export interface Scenery {
 
 export function createScenery(scene: THREE.Scene): Scenery {
   const back = backdrop(), water = sea(), distant = new THREE.Group()
-  distant.add(water, land(), skyline(), hercilioLuz(opening.bridge as Point[]),
+  distant.add(water, land(), skyline(), hercilioLuz(opening.bridge as Point[], opening.bend as Point[]),
     ...opening.decks.map((d) => concreteBridge(d as Point[])))
   scene.add(back, distant)
   return {

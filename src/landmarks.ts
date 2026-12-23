@@ -3,7 +3,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import type { Building, Point } from './types.ts'
 
 // Versões aproximadas, a conferir com fotos: proporções, cores e número de vãos.
-const PAINT = { market: 0xeeb23e, customs: 0xe9cf98, trim: 0xf7f1e4, tile: 0xb5613f, wood: 0x2f5a4a, dark: 0x2b2a2c, stone: 0xa79c8d, floor: 0xb9a892, church: 0xf1e7d0, palace: 0xe7a3a0, slate: 0x8d8780, theatre: 0xe6b98a }
+const PAINT = { market: 0xeeb23e, customs: 0xe9cf98, trim: 0xf7f1e4, tile: 0xb5613f, wood: 0x2f5a4a, dark: 0x2b2a2c, stone: 0xa79c8d, floor: 0xb9a892, church: 0xf1e7d0, palace: 0xe7a3a0, slate: 0x8d8780, marketTile: 0x94553f, cloth: 0xefe9dc, theatre: 0xe6b98a }
 
 /** Junta peças coloridas em uma malha só. */
 class Kit {
@@ -23,7 +23,7 @@ class Kit {
   }
 
   /** Telhado de quatro águas. */
-  hip(x0: number, x1: number, z0: number, z1: number, y: number, rise: number) {
+  hip(x0: number, x1: number, z0: number, z1: number, y: number, rise: number, color = PAINT.tile) {
     const long = x1 - x0 >= z1 - z0, half = Math.min(x1 - x0, z1 - z0) / 2, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2
     const a: P3 = long ? [x0 + half, y + rise, cz] : [cx, y + rise, z0 + half]
     const b: P3 = long ? [x1 - half, y + rise, cz] : [cx, y + rise, z1 - half]
@@ -34,7 +34,7 @@ class Kit {
     const g = new THREE.BufferGeometry()
     g.setAttribute('position', new THREE.Float32BufferAttribute(faces.flat(2), 3))
     g.computeVertexNormals()
-    this.add(g, PAINT.tile)
+    this.add(g, color)
   }
 
   mesh(): THREE.Mesh {
@@ -81,24 +81,28 @@ function row(kit: Kit, wall: [number, number, number, number], step: number, w: 
 }
 
 /** Corpo retangular com embasamento, cornija, platibanda e telhado recuado. */
-function block(kit: Kit, x0: number, x1: number, z0: number, z1: number, h: number, color: number, roof = 2) {
+function block(kit: Kit, x0: number, x1: number, z0: number, z1: number, h: number, color: number, roof = 2, tile = PAINT.tile) {
   kit.box(x0, x1, 0, h, z0, z1, color)
   kit.box(x0 - 0.1, x1 + 0.1, 0, 0.6, z0 - 0.1, z1 + 0.1, PAINT.stone)
   kit.box(x0 - 0.3, x1 + 0.3, h - 1.25, h - 0.95, z0 - 0.3, z1 + 0.3, PAINT.trim)
   kit.box(x0 - 0.15, x1 + 0.15, h - 0.15, h + 0.12, z0 - 0.15, z1 + 0.15, PAINT.trim)
-  if (roof) kit.hip(x0 + 0.5, x1 - 0.5, z0 + 0.5, z1 - 0.5, h + 0.1, roof)
+  if (roof) kit.hip(x0 + 0.5, x1 - 0.5, z0 + 0.5, z1 - 0.5, h + 0.1, roof, tile)
 }
 
 /** L = lado maior, W = lado menor; centro na origem. */
 function market(L: number, W: number, H: number): THREE.Mesh {
-  const kit = new Kit(), c = PAINT.market, x = L / 2, z = W / 2
+  const kit = new Kit(), c = PAINT.market, tile = PAINT.marketTile, x = L / 2, z = W / 2
   const court = 8.4, gate = 4.2, end = x - 9.5
   const h = H - 0.6
   for (const s of [-1, 1]) {
     const [z0, z1] = s < 0 ? [-z, -court] : [court, z]
-    block(kit, -x, x, z0, z1, h, c, 3)
+    block(kit, -x, x, z0, z1, h, c, 3, tile)
+    // Lanternim: um segundo telhado, mais alto e estreito, ao longo de cada ala.
+    const mid = (z0 + z1) / 2, ridge = (z1 - z0) * 0.2
+    kit.box(-x + 5.5, x - 5.5, h + 1.2, h + 2.9, mid - ridge, mid + ridge, PAINT.trim)
+    kit.hip(-x + 4.9, x - 4.9, mid - ridge - 0.6, mid + ridge + 0.6, h + 2.9, 1.5, tile)
     // Fachada da rua e fachada voltada para o vão central.
-    const out: [number, number, number, number] = s > 0 ? [-x + 5, z, x - 5, z] : [x - 5, -z, -x + 5, -z]
+    const out: [number, number, number, number] = s > 0 ? [-x + 1, z, x - 1, z] : [x - 1, -z, -x + 1, -z]
     const inn: [number, number, number, number] = s > 0 ? [end, court, -end, court] : [-end, -court, end, -court]
     row(kit, out, 4.4, 2.2, 4.4, 0, PAINT.wood)
     row(kit, inn, 4.4, 2.2, 4.2, 0, PAINT.dark)
@@ -107,31 +111,30 @@ function market(L: number, W: number, H: number): THREE.Mesh {
       const [x0, x1] = e < 0 ? [-x, -end] : [end, x]
       const [g0, g1] = s < 0 ? [-court - 0.2, -gate] : [gate, court + 0.2]
       kit.box(x0, x1, 0, h, g0, g1, c)
-      const side: [number, number, number, number] = e > 0 ? [x, s > 0 ? z - 5 : -court, x, s > 0 ? court : -z + 5] : [-x, s > 0 ? court : -z + 5, -x, s > 0 ? z - 5 : -court]
+      const side: [number, number, number, number] = (e > 0) === (s > 0) ? [e * x, s * (z - 1), e * x, s * 11.4] : [e * x, s * 11.4, e * x, s * (z - 1)]
       row(kit, side, 4.2, 2.2, 4.4, 0, PAINT.wood)
-      // Torreões dos quatro cantos.
-      const tx = e * (x - 2.4), tz = s * (z - 2.4), top = h + 3.2
-      kit.box(tx - 2.6, tx + 2.6, 0, top, tz - 2.6, tz + 2.6, c)
-      for (const y of [h - 1.1, top - 0.1]) kit.box(tx - 2.9, tx + 2.9, y, y + 0.35, tz - 2.9, tz + 2.9, PAINT.trim)
-      kit.hip(tx - 2.7, tx + 2.7, tz - 2.7, tz + 2.7, top + 0.25, 2.6)
-      const faceX = new THREE.Matrix4().makeRotationY((e * Math.PI) / 2).setPosition(tx + e * 2.6, 0, tz)
-      const faceZ = new THREE.Matrix4().makeRotationY(s > 0 ? 0 : Math.PI).setPosition(tx, 0, tz + s * 2.6)
-      for (const face of [faceX, faceZ]) {
-        opening(kit, face, 2.2, 4.4, 0, PAINT.wood)
-        opening(kit, face, 1.2, 1.9, h - 0.1, PAINT.dark)
-      }
+      // Torreões ao lado dos portões.
+      const tx = e * (x - 2.2), tz = s * 8.5, top = h + 3.2
+      kit.box(tx - 2.5, tx + 2.5, h - 1, top, tz - 2.5, tz + 2.5, c)
+      kit.box(e > 0 ? x : -x - 0.3, e > 0 ? x + 0.3 : -x, 0, h, tz - 2.5, tz + 2.5, c)
+      for (const y of [h - 1.1, top - 0.1]) kit.box(tx - 2.8, tx + 2.8, y, y + 0.35, tz - 2.8, tz + 2.8, PAINT.trim)
+      kit.hip(tx - 2.7, tx + 2.7, tz - 2.7, tz + 2.7, top + 0.25, 2.2, tile)
+      const faceX = new THREE.Matrix4().makeRotationY((e * Math.PI) / 2)
+      opening(kit, faceX.clone().setPosition(e * (x + 0.3), 0, tz), 2.2, 4.4, 0, PAINT.wood)
+      opening(kit, faceX.clone().setPosition(tx + e * 2.5, 0, tz), 1.2, 1.9, h + 0.7, PAINT.dark)
     }
   }
   for (const e of [-1, 1]) {
     const [x0, x1] = e < 0 ? [-x, -end] : [end, x]
     // Portão em arco: a passagem é real, por isso a verga é recortada.
     const lintel = new THREE.Shape()
-    lintel.moveTo(-gate, 0); lintel.lineTo(-gate, h + 1.6); lintel.lineTo(0, h + 3.2); lintel.lineTo(gate, h + 1.6); lintel.lineTo(gate, 0)
+    lintel.moveTo(-gate, 0); lintel.lineTo(-gate, h); lintel.lineTo(gate, h); lintel.lineTo(gate, 0)
     lintel.lineTo(gate - 0.3, 0); lintel.lineTo(gate - 0.3, 3.2)
     lintel.absellipse(0, 3.2, gate - 0.3, 2.3, 0, Math.PI, false, 0)
     lintel.lineTo(-gate + 0.3, 0)
     kit.add(slab(lintel, x1 - x0).rotateY(Math.PI / 2).translate(x0, 0, 0), c)
     kit.box(x0 - 0.3, x1 + 0.3, h - 1.25, h - 0.95, -court, court, PAINT.trim)
+    kit.hip(x0 - 0.2, x1 + 0.2, -court, court, h, 2.8, tile)
   }
   kit.box(-end, end, 0, 0.12, -court, court, PAINT.floor)
   // Mesas do vão central.
@@ -139,10 +142,32 @@ function market(L: number, W: number, H: number): THREE.Mesh {
     const px = i * 5.6, pz = s * 5
     kit.add(new THREE.CylinderGeometry(0.6, 0.6, 0.06, 10).translate(px, 0.86, pz), PAINT.trim)
     kit.add(new THREE.CylinderGeometry(0.05, 0.05, 0.8, 5).translate(px, 0.45, pz), PAINT.dark)
-    kit.add(new THREE.CylinderGeometry(0.05, 0.05, 2.5, 5).translate(px, 1.3, pz), PAINT.stone)
-    kit.add(new THREE.ConeGeometry(1.7, 0.7, 8).translate(px, 2.8, pz), i % 2 ? PAINT.trim : 0x0b5d7a)
   }
-  return kit.mesh()
+  const mesh = kit.mesh()
+  mesh.add(canopy(end, court, h))
+  return mesh
+}
+
+/** Cobertura clara do vão central, em oito panos. Não faz sombra: o tecido deixa passar a luz. */
+function canopy(end: number, court: number, h: number): THREE.Mesh {
+  const kit = new Kit(), bays = 8, step = (end * 2) / bays, low = h + 0.5, high = h + 2.3
+  const cloth = new THREE.Shape()
+  cloth.moveTo(-court, low); cloth.lineTo(0, high); cloth.lineTo(court, low)
+  cloth.lineTo(court, low + 0.12); cloth.lineTo(0, high + 0.12); cloth.lineTo(-court, low + 0.12)
+  const bow = new THREE.Shape()
+  bow.moveTo(-court, low - 0.2); bow.lineTo(0, high - 0.2); bow.lineTo(court, low - 0.2)
+  bow.lineTo(court, low + 0.2); bow.lineTo(0, high + 0.2); bow.lineTo(-court, low + 0.2)
+  for (let i = 0; i <= bays; i++) {
+    const at = -end + i * step
+    if (i < bays) kit.add(slab(cloth, step - 0.3).rotateY(Math.PI / 2).translate(at + 0.15, 0, 0), PAINT.cloth)
+    kit.add(slab(bow, 0.2).rotateY(Math.PI / 2).translate(at - 0.1, 0, 0), PAINT.slate)
+    for (const s of [-1, 1]) kit.box(at - 0.08, at + 0.08, h - 0.3, low, s * court - 0.08, s * court + 0.08, PAINT.slate)
+  }
+  const mesh = kit.mesh()
+  mesh.castShadow = mesh.receiveShadow = false
+  // Visto de baixo, o tecido continua claro.
+  mesh.material = new THREE.MeshLambertMaterial({ vertexColors: true, emissive: 0x8f8a80 })
+  return mesh
 }
 
 function customs(L: number, W: number, H: number): THREE.Mesh {
@@ -151,21 +176,20 @@ function customs(L: number, W: number, H: number): THREE.Mesh {
   block(kit, -x, -mid, -z, z, low, c, 2.6)
   block(kit, mid, x, -z, z, low, c, 2.6)
   // Sobrado central, um pouco à frente dos armazéns.
-  block(kit, -mid, mid, -z - 0.35, z + 0.35, H, c, 0)
+  block(kit, -mid, mid, -z - 0.35, z + 0.35, H, c, 2.6)
   kit.box(-mid - 0.15, mid + 0.15, H / 2 - 0.15, H / 2 + 0.15, -z - 0.5, z + 0.5, PAINT.trim)
-  // Telhado de duas águas terminado em frontão nas duas frentes.
+  // Frontões nas duas frentes; atrás deles o telhado é de quatro águas, como nos armazéns.
   const gable = (w: number, rise: number) => {
     const s = new THREE.Shape()
     s.moveTo(-w, 0); s.lineTo(w, 0); s.lineTo(0, rise); s.lineTo(-w, 0)
     return s
   }
   const deep = z + 0.55
-  kit.add(slab(gable(mid + 0.45, 3.3), deep * 2).translate(0, H + 0.1, -deep), PAINT.tile)
   for (const s of [-1, 1]) {
-    const turn = new THREE.Matrix4().makeRotationY(s > 0 ? 0 : Math.PI).setPosition(0, H + 0.1, s * deep)
-    kit.add(slab(gable(mid + 0.6, 3.45), 0.25), PAINT.trim, turn)
-    kit.add(slab(gable(mid - 0.5, 2.6), 0.32).translate(0, 0.3, 0), c, turn)
-    kit.add(new THREE.CylinderGeometry(0.6, 0.6, 0.1, 18).rotateX(Math.PI / 2).translate(0, 1.4, 0.34), PAINT.trim, turn)
+    const turn = new THREE.Matrix4().makeRotationY(s > 0 ? 0 : Math.PI).setPosition(0, H + 0.1, s * (deep - 0.3))
+    kit.add(slab(gable(mid + 0.3, 2.7), 0.3), PAINT.trim, turn)
+    kit.add(slab(gable(mid - 1.1, 2), 0.37).translate(0, 0.3, 0), c, turn)
+    kit.add(new THREE.CylinderGeometry(0.5, 0.5, 0.1, 18).rotateX(Math.PI / 2).translate(0, 1.1, 0.4), PAINT.trim, turn)
     const front: [number, number, number, number] = s > 0 ? [-mid + 1, z + 0.35, mid - 1, z + 0.35] : [mid - 1, -z - 0.35, -mid + 1, -z - 0.35]
     row(kit, front, 3, 1.7, 3.7, 0, PAINT.wood)
     row(kit, front, 3, 1.4, 2.6, H / 2 + 0.6, PAINT.dark)
@@ -183,7 +207,7 @@ function customs(L: number, W: number, H: number): THREE.Mesh {
 /** Peças comuns às fachadas com frente em z = 0 e corpo para trás (-z). */
 const front = (w: number, inset: number, z = 0): [number, number, number, number] => [-w / 2 + inset, z, w / 2 - inset, z]
 
-/** Catedral: nave, alpendre com colunas e frontão, e as duas torres de 1922. */
+/** Catedral: nave e transepto em cruz, anexos dos fundos, alpendre com colunas e frontão, e as duas torres de 1922. */
 function cathedral(W: number, D: number, H: number): THREE.Mesh {
   const kit = new Kit(), c = PAINT.church, x = W / 2, t = 6, face = -2.4
   kit.box(-x + 1, x - 1, 0, H, -D, face - 0.5, c)
@@ -192,6 +216,26 @@ function cathedral(W: number, D: number, H: number): THREE.Mesh {
   const roof = new THREE.Shape()
   roof.moveTo(-x + 0.4, 0); roof.lineTo(x - 0.4, 0); roof.lineTo(0, 5); roof.lineTo(-x + 0.4, 0)
   kit.add(slab(roof, D - 6).translate(0, H + 0.3, -D), PAINT.tile)
+  // Transepto: os braços saem da nave e o telhado cruza na mesma altura.
+  const [arm, near, far] = [16.9, 14.1, 27.3], half = (far - near) / 2
+  kit.box(-arm, arm, 0, H, -far, -near, c)
+  kit.box(-arm - 0.3, arm + 0.3, H - 0.2, H + 0.3, -far - 0.3, -near + 0.3, PAINT.trim)
+  const cross = new THREE.Shape()
+  cross.moveTo(-half - 0.3, 0); cross.lineTo(half + 0.3, 0); cross.lineTo(0, 5); cross.lineTo(-half - 0.3, 0)
+  const across = (from: number, depth: number, color: number) =>
+    kit.add(slab(cross, depth).rotateY(Math.PI / 2).translate(from, H + 0.3, -(near + far) / 2), color)
+  across(-arm + 0.2, arm * 2 - 0.4, PAINT.tile)
+  for (const s of [-1, 1]) {
+    across(s > 0 ? arm - 0.2 : -arm - 0.1, 0.3, PAINT.trim)
+    row(kit, s > 0 ? [arm, -near - 1, arm, -far + 1] : [-arm, -far + 1, -arm, -near - 1], 4, 1.7, 4, 5, PAINT.dark)
+  }
+  // Anexos dos fundos e do lado leste, pelo contorno do mapa.
+  block(kit, -4.5, 13.9, -53.5, -D, 8.5, c, 3)
+  block(kit, 10.5, 21.2, -36.6, -27.4, 7, c, 2.4)
+  kit.box(10.5, 13.9, 0, 6.5, -D - 0.1, -36.5, c)
+  row(kit, [13.9, -41.5, 13.9, -52.8], 3.6, 1.4, 3, 2.5, PAINT.dark)
+  row(kit, [-4.5, -52.8, -4.5, -D - 0.8], 3.6, 1.4, 3, 2.5, PAINT.dark)
+  row(kit, [21.2, -28, 21.2, -36], 3.6, 1.4, 3, 1.5, PAINT.dark)
   // Corpo da fachada entre as torres, com frontão.
   kit.box(-x + t, x - t, 0, H + 1.2, face - 1, face, c)
   const gable = (w: number, rise: number) => {
@@ -240,16 +284,29 @@ function cathedral(W: number, D: number, H: number): THREE.Mesh {
   return kit.mesh()
 }
 
-/** Palácio: dois pavimentos cor-de-rosa, sacadas, platibanda com vasos. */
+/** Palácio: corpo quase quadrado com um telhado só, claraboia no alto e duas alas nos cantos dos fundos. */
 function palace(W: number, D: number, H: number): THREE.Mesh {
-  const kit = new Kit(), c = PAINT.palace, x = W / 2, half = H * 0.5
-  block(kit, -x, x, -D, 0, H, c, 1.8)
+  const kit = new Kit(), c = PAINT.palace, x = W / 2, half = H * 0.5, low = H - 1.2
+  // Alas pelo contorno do mapa: x0, x1, frente e fundos.
+  const wings = [[-x - 8.5, -x + 1, -17.6, -30], [x - 2, x + 8.6, -17.5, -28.9]]
+  block(kit, -x, x, -D, 0, H, c, 4.6)
   kit.box(-x - 0.12, x + 0.12, half - 0.15, half + 0.15, -D - 0.12, 0.12, PAINT.trim)
-  const sides: [number, number, number, number][] = [front(W, 0.8), [x, -0.8, x, -D + 0.8], [-x, -D + 0.8, -x, -0.8]]
-  for (const wall of sides) {
-    row(kit, wall, 3, 1.5, 3.6, 0.6, PAINT.dark)
-    row(kit, wall, 3, 1.4, 3, half + 0.5, PAINT.dark)
+  const walls: [number, number, number, number][] = [front(W, 0.8), [x, -0.8, x, -17], [-x, -17, -x, -0.8], [x - 2.8, -D, -x + 1.8, -D]]
+  for (const [x0, x1, z1, z0] of wings) {
+    block(kit, x0, x1, z0, z1, low, c, 2.6)
+    kit.box(x0 - 0.12, x1 + 0.12, half - 0.15, half + 0.15, z0 - 0.12, z1 + 0.12, PAINT.trim)
+    walls.push([x1 - 0.8, z0, x0 + 0.8, z0], x0 < 0 ? [x0, z0 + 0.8, x0, z1 - 0.8] : [x1, z1 - 0.8, x1, z0 + 0.8])
+    walls.push(x0 < 0 ? [x0 + 0.8, z1, -x - 0.6, z1] : [x + 0.6, z1, x1 - 0.8, z1])
   }
+  for (const wall of walls) {
+    row(kit, wall, 3, 1.5, 3.6, 0.6, PAINT.dark)
+    row(kit, wall, 3, 1.4, 2.8, half + 0.5, PAINT.dark)
+  }
+  // Claraboia oval no encontro das águas.
+  const oval = (r: number, y: number, tall: number, color: number) =>
+    kit.add(new THREE.CylinderGeometry(r, r, tall, 20).scale(1.5, 1, 1).translate(0, y, -D / 2), color)
+  oval(1.5, H + 4.4, 1.2, PAINT.trim)
+  kit.add(new THREE.SphereGeometry(1.45, 18, 6, 0, Math.PI * 2, 0, Math.PI / 2).scale(1.5, 0.6, 1).translate(0, H + 5, -D / 2), 0x4a4c50)
   opening(kit, new THREE.Matrix4().setPosition(0, 0, 0.12), 2.4, 4.2, 0, PAINT.wood)
   // Sacada central e pilastras.
   kit.box(-3.4, 3.4, half + 0.1, half + 0.4, 0, 1.1, PAINT.trim)
@@ -266,27 +323,17 @@ function palace(W: number, D: number, H: number): THREE.Mesh {
 }
 
 /** Marcos de contorno irregular: a frente (a para b no mapa) e a profundidade do corpo principal. */
-const FRONTED: Record<string, { a: Point; b: Point; depth: number; rest: number; color: number; build: (W: number, D: number, H: number) => THREE.Mesh }> = {
-  'Catedral Metropolitana': { a: [47.1, 377.3], b: [68.5, 367.7], depth: 38, rest: 8.5, color: PAINT.church, build: cathedral },
-  'Palácio Cruz e Sousa': { a: [-7.1, 321.7], b: [8, 344.9], depth: 16.6, rest: 8.8, color: PAINT.palace, build: palace },
+const FRONTED: Record<string, { a: Point; b: Point; depth: number; build: (W: number, D: number, H: number) => THREE.Mesh }> = {
+  'Catedral Metropolitana': { a: [47.1, 377.3], b: [68.5, 367.7], depth: 40.7, build: cathedral },
+  'Palácio Cruz e Sousa': { a: [-7.1, 321.7], b: [8, 344.9], depth: 24, build: palace },
 }
 
-function fronted(b: Building): THREE.Group {
-  const { a, b: end, depth, rest, color, build } = FRONTED[b.n!]
-  const group = new THREE.Group(), main = build(Math.hypot(end[0] - a[0], end[1] - a[1]), depth, b.h)
-  main.position.set((a[0] + end[0]) / 2, 0.09, -(a[1] + end[1]) / 2)
-  main.rotation.y = Math.atan2(end[1] - a[1], end[0] - a[0])
-  // Alas dos fundos: o contorno do mapa, mais baixo e simples.
-  const shape = new THREE.Shape(b.p[0].map((p) => new THREE.Vector2(...p)))
-  const kit = new Kit(), up = new THREE.Matrix4().makeRotationX(-Math.PI / 2)
-  kit.add(slab(shape, rest), color, up)
-  kit.add(slab(shape, 0.3), PAINT.tile, up.clone().setPosition(0, rest, 0))
-  const back = kit.mesh()
-  // Recuadas meio metro para a frente do corpo principal ficar limpa.
-  const n = Math.hypot(end[0] - a[0], end[1] - a[1])
-  back.position.set((-(end[1] - a[1]) / n) * 3, 0, (-(end[0] - a[0]) / n) * 3)
-  group.add(main, back)
-  return group
+function fronted(b: Building): THREE.Mesh {
+  const { a, b: end, depth, build } = FRONTED[b.n!]
+  const mesh = build(Math.hypot(end[0] - a[0], end[1] - a[1]), depth, b.h)
+  mesh.position.set((a[0] + end[0]) / 2, 0.09, -(a[1] + end[1]) / 2)
+  mesh.rotation.y = Math.atan2(end[1] - a[1], end[0] - a[0])
+  return mesh
 }
 
 /** A Velha Figueira: tronco grosso, galhos quase horizontais escorados e copa larga. */
