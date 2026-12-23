@@ -7,7 +7,8 @@ import { createSeafront } from './seafront.ts'
 import { createScenery, HAZE, SUNSET } from './scenery.ts'
 import { Contact, contactMaterial } from './solid.ts'
 import { createLanes } from './lanes.ts'
-import { label, pavingTile, slabTile } from './textures.ts'
+import { createYards } from './yards.ts'
+import { asphaltTile, grassTile, label, pavingTile, slabTile } from './textures.ts'
 import { createTrees } from './trees.ts'
 import type { Building, MapData, Rings } from './types.ts'
 
@@ -77,6 +78,10 @@ export function createWorld(map: MapData, light: boolean): World {
 
   const plain = (color: number) => new THREE.MeshLambertMaterial({ color })
   const detail = light ? 512 : 1024
+  const grass = grassTile()
+  grass.repeat.setScalar(1 / 7)
+  const asphalt = asphaltTile()
+  asphalt.repeat.setScalar(1 / 9)
   const slabs = slabTile(512), paving = pavingTile(detail)
   slabs.repeat.setScalar(1 / 4)
   // O desenho do calçadão acompanha a direção da rua.
@@ -87,9 +92,10 @@ export function createWorld(map: MapData, light: boolean): World {
   base.renderOrder = 2
   scene.add(base,
     flat(map.water, 0.03, plain(0x4d8fa3)),
-    flat(map.green, 0.05, plain(0x8aa65c)),
+    flat(map.green, 0.05, pavement(grass)),
+    flat(map.parking, 0.065, pavement(asphalt)),
     flat(map.sand, 0.06, plain(0xe6d0a0)),
-    flat(map.roads, 0.07, plain(0x6c6a6d)),
+    flat(map.roads, 0.07, pavement(asphalt)),
     flat(map.paved, 0.09, pavement(paving)),
     flat(map.cycle, 0.11, plain(0xa8543c)),
     flat(map.pier, 0.13, plain(0x8a6242)))
@@ -105,7 +111,7 @@ export function createWorld(map: MapData, light: boolean): World {
   const small = createBuildings(common, map.route, scene, light, contact)
   labels(map.buildings, scene)
   createTrees(map.trees, map.route, scene, contact)
-  small.push(createProps(map, scene, contact), createSeafront(map, scene, contact))
+  small.push(createProps(map, scene, contact), createSeafront(map, scene, contact), ...createYards(map, scene, contact))
   const shade = contact.mesh(contactMaterial(), false)
   shade.renderOrder = 1
   scene.add(chunks(shade, 200))

@@ -8,6 +8,13 @@ export interface MapData {
   bounds: [number, number, number, number]; area: Rings
   /** Até onde se anda. */
   limit: Point[]; cycle: Rings[]; sand: Rings[]; pier: Rings[]; coast: Point[][]
+  parking: Rings[]
+  /** Vagas: x, y, rumo e se está ocupada. */
+  bays: number[][]
+  /** Faixas de pedestres: x, y, rumo da rua e largura. */
+  zebras: number[][]
+  /** Pontos de ônibus e ônibus parados: x, y e rumo. */
+  stops: number[][]; buses: number[][]; canopies: { p: Rings; h: number }[]
   /** Mobiliário da orla: x, y e direção do mar. */
   orla: { lamps: number[][]; benches: number[][]; palms: number[][] }
   route: Point[]; fig: Point
