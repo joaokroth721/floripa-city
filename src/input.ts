@@ -8,6 +8,8 @@ export class Input {
   pitch = 0.2
   lastLook = -10
   enabled = false
+  sensitivity = 1
+  invertY = false
   private keys = new Set<string>()
   private stick = { id: -1, x: 0, y: 0, ox: 0, oy: 0 }
   private look = { id: -1, x: 0, y: 0 }
@@ -22,7 +24,7 @@ export class Input {
       this.keys.add(e.code)
     })
     addEventListener('keyup', (e) => this.keys.delete(e.code))
-    addEventListener('blur', () => { this.keys.clear(); this.release() })
+    addEventListener('blur', () => this.reset())
     view.addEventListener('pointerdown', (e) => this.down(e))
     addEventListener('pointermove', (e) => this.move(e))
     addEventListener('pointerup', (e) => this.up(e))
@@ -31,6 +33,13 @@ export class Input {
     const run = document.getElementById('run')!
     run.addEventListener('click', () => { this.runLock = !this.runLock; run.classList.toggle('on', this.runLock) })
     document.getElementById('jump')!.addEventListener('pointerdown', () => { this.jumpAsked = true })
+  }
+
+  /** Solta teclas e dedos, para nada continuar andando depois da pausa. */
+  reset() {
+    this.keys.clear()
+    this.release()
+    this.jumpAsked = false
   }
 
   /** Prende o mouse; onde o navegador recusa, arrastar continua funcionando. */
@@ -91,8 +100,9 @@ export class Input {
   }
 
   private turn(dx: number, dy: number, rate: number) {
+    rate *= this.sensitivity
     this.yaw += dx * rate
-    this.pitch = Math.max(-0.35, Math.min(1.1, this.pitch + dy * rate))
+    this.pitch = Math.max(-0.35, Math.min(1.1, this.pitch + (this.invertY ? -dy : dy) * rate))
     this.lastLook = performance.now() / 1000
   }
 
