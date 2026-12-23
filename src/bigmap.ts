@@ -63,7 +63,11 @@ export class BigMap {
     new ResizeObserver(() => this.resize()).observe(c)
   }
 
+  /** Termina o que ainda falta desenhar no mapa. */
+  complete = () => {}
+
   open() {
+    this.complete()
     this.touches.clear()
     this.resize()
     const me = this.read()

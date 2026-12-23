@@ -1,8 +1,9 @@
 import * as THREE from 'three'
+import { once } from './shared.ts'
 import { Walls } from './collision.ts'
 import { hash } from './buildings.ts'
 import { chunks } from './chunks.ts'
-import type { KindName, Street } from './street.ts'
+import type { KindName, Patch } from './street.ts'
 import { type Contact, inside, type P3, Solid, span } from './solid.ts'
 import type { MapData, Point } from './types.ts'
 
@@ -74,7 +75,7 @@ const kiosk: Maker = (s, x, y, d) => {
 }
 
 /** Mobiliário nas laterais do percurso, fora do caminho principal. */
-export function createProps(map: MapData, scene: THREE.Scene, contact: Contact, street: Street): THREE.Group {
+export function createProps(map: MapData, scene: THREE.Object3D, contact: Contact, street: Patch): THREE.Group {
   const solid = new Solid(), walls = new Walls(map.buildings.map((b) => b.p)), { route } = map
   // O contorno inteiro barra as peças no vão do Mercado; os portões, nos lados curtos, também ficam livres.
   const gates = map.buildings.filter((b) => b.c).flatMap(({ p: [r] }) => r.map((a, i): [number, Point] => {
@@ -117,7 +118,7 @@ export function createProps(map: MapData, scene: THREE.Scene, contact: Contact, 
     const [put, need] = order[k % order.length]
     if (place(put, i, side, need, 3.4, 4.6)) k++
   }
-  const all = chunks(solid.mesh(new THREE.MeshLambertMaterial({ vertexColors: true })), 60, 200)
+  const all = chunks(solid.mesh(once('pintura', () => new THREE.MeshLambertMaterial({ vertexColors: true }))), 60, 200)
   scene.add(all)
   return all
 }

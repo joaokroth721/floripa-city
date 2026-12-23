@@ -5,6 +5,8 @@ type Segment = [number, number, number, number]
 export interface Thing { ring: Point[]; top: number; on: boolean }
 /** seen: última consulta que já contou esta parede, que pode estar em várias células. */
 interface Wall { s: Segment; seen: number; thing?: Thing }
+/** Paredes acrescentadas juntas, para sair juntas. */
+export type Batch = Map<number, Wall[]>
 /** Folga para subir em cima de alguma coisa: muretas de até 30 cm se sobem andando, como um degrau. */
 const LIP = 0.06, STEP = 0.31
 const over = (height: number, top: number) => height >= top - (top <= STEP ? STEP : LIP)
@@ -24,13 +26,34 @@ export class Walls {
   /** Lista reaproveitada a cada consulta, para não criar lixo a cada quadro. */
   private found: Wall[] = []
   private turn = 0
+  private batch: Batch | null = null
 
   constructor(polygons: Rings[]) {
+    this.solid(polygons)
+  }
+
+  /** Acrescenta contornos de prédios. */
+  solid(polygons: Rings[]) {
     for (const ring of polygons.flat()) {
       ring.forEach((a, i) => {
         const b = ring[(i + 1) % ring.length]
         this.add([a[0], a[1], b[0], b[1]])
       })
+    }
+  }
+
+  /** Tudo o que for acrescentado dentro de fill pode ser tirado depois com remove. */
+  collect(fill: () => void): Batch {
+    const batch: Batch = this.batch = new Map()
+    try { fill() } finally { this.batch = null }
+    return batch
+  }
+
+  remove(batch: Batch) {
+    for (const [k, gone] of batch) {
+      const out = new Set(gone), rest = this.grid.get(k)?.filter((w) => !out.has(w))
+      if (rest?.length) this.grid.set(k, rest)
+      else this.grid.delete(k)
     }
   }
 
@@ -49,9 +72,11 @@ export class Walls {
     const [x0, x1] = [Math.min(s[0], s[2]), Math.max(s[0], s[2])].map((v) => Math.floor(v / CELL))
     const [y0, y1] = [Math.min(s[1], s[3]), Math.max(s[1], s[3])].map((v) => Math.floor(v / CELL))
     for (let i = x0; i <= x1; i++) for (let j = y0; j <= y1; j++) {
-      const cell = this.grid.get(key(i, j))
-      if (cell) cell.push(wall)
-      else this.grid.set(key(i, j), [wall])
+      for (const grid of this.batch ? [this.grid, this.batch] : [this.grid]) {
+        const cell = grid.get(key(i, j))
+        if (cell) cell.push(wall)
+        else grid.set(key(i, j), [wall])
+      }
     }
   }
 

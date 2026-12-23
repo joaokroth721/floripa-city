@@ -1,9 +1,11 @@
 import * as THREE from 'three'
+import { once } from './shared.ts'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { chunks } from './chunks.ts'
 import type { Drawn } from './actors.ts'
 import { type P3, Solid } from './solid.ts'
-import type { Street } from './street.ts'
+import type { Patch } from './street.ts'
+import { seam } from './tiles.ts'
 import type { MapData, Point } from './types.ts'
 
 const WHITE = 0xe9e6df, STEEL = 0x8d979c, ROOF = 0xdfe3e2, FLOOR = 0xb9b1a4
@@ -34,7 +36,7 @@ export function parkedFleet(map: MapData): Drawn[] {
 }
 
 /** Cobertura aberta sobre colunas, como nos terminais de ônibus. */
-function canopy(s: Solid, small: Solid, ring: Point[], h: number, street: Street) {
+function canopy(s: Solid, small: Solid, ring: Point[], h: number, street: Patch) {
   ring.forEach((a, i) => {
     const b = ring[(i + 1) % ring.length], length = Math.hypot(b[0] - a[0], b[1] - a[1])
     const side = (low: number, high: number, color: number) => s.face([[a[0], a[1], low], [b[0], b[1], low], [b[0], b[1], high], [a[0], a[1], high]], color)
@@ -78,7 +80,7 @@ const plate = (rings: Point[][], y: number, color: number, down = false) => {
 }
 
 /** Pátios: vagas, terminais, faixas de pedestres, pontos e meio-fio. */
-export function createYards(map: MapData, scene: THREE.Scene, street: Street): THREE.Group[] {
+export function createYards(map: MapData, scene: THREE.Object3D, street: Patch): THREE.Group[] {
   const paint = new Solid(), frame = new Solid(), small = new Solid()
   const line = (x: number, y: number, dir: Point, w: number, d: number, color = WHITE) => {
     const at = (i: number, j: number): P3 => [x + dir[0] * w * i - dir[1] * d * j, y + dir[1] * w * i + dir[0] * d * j, 0.105]
@@ -109,7 +111,7 @@ export function createYards(map: MapData, scene: THREE.Scene, street: Street): T
   // Meio-fio ao longo do asfalto.
   for (const rings of [...map.roads, ...map.parking]) for (const ring of rings) ring.forEach((a, i) => {
     const b = ring[(i + 1) % ring.length], length = Math.hypot(b[0] - a[0], b[1] - a[1])
-    if (length < 0.2) return
+    if (length < 0.2 || seam(a, b)) return
     const n: Point = [((b[1] - a[1]) / length) * 0.22, (-(b[0] - a[0]) / length) * 0.22]
     paint.face([[a[0], a[1], 0.112], [a[0] + n[0], a[1] + n[1], 0.112], [b[0] + n[0], b[1] + n[1], 0.112], [b[0], b[1], 0.112]], 0xcfc9bd)
   })
@@ -120,7 +122,7 @@ export function createYards(map: MapData, scene: THREE.Scene, street: Street): T
     roofs.push(plate(p, h + 0.55, ROOF), plate(p, h, 0xc9cfce, true), plate(p, 0.16, FLOOR))
   }
 
-  const material = new THREE.MeshLambertMaterial({ vertexColors: true })
+  const material = once('pintura', () => new THREE.MeshLambertMaterial({ vertexColors: true }))
   const add = (geometry: THREE.BufferGeometry, size: number, far: number, shadow: boolean) => {
     const mesh = new THREE.Mesh(geometry, material)
     mesh.castShadow = shadow

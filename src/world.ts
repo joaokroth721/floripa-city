@@ -1,5 +1,6 @@
 import * as THREE from 'three'
-import { createBuildings } from './buildings.ts'
+import { City } from './city.ts'
+import type { Walls } from './collision.ts'
 import { chunks, fade, SHADOW } from './chunks.ts'
 import { landmark } from './landmarks.ts'
 import { createStreetLife } from './streetlife.ts'
@@ -8,10 +9,10 @@ import { createSeafront } from './seafront.ts'
 import { matchFogToSky } from './atmosphere.ts'
 import { createScenery } from './scenery.ts'
 import { Contact, contactMaterial } from './solid.ts'
-import { createLanes } from './lanes.ts'
-import { createYards } from './yards.ts'
+import { readTile, tileKeys } from './quadras.ts'
+import { once } from './shared.ts'
+import { distance, type TileData } from './tiles.ts'
 import { asphaltTile, blockTile, cobbleTile, grassTile, label, pavingTile, slabTile } from './textures.ts'
-import { createGrove, createTrees } from './trees.ts'
 import { Street } from './street.ts'
 import type { Building, MapData, Rings } from './types.ts'
 
@@ -62,7 +63,10 @@ function pavement(map: THREE.Texture, name: string): THREE.Material {
 
 export interface World {
   scene: THREE.Scene
-  /** Mobiliário: falta entregar as formas às paredes, com build. */
+  city: City
+  /** Chamado quando um quadrado entra (true) ou sai de cena. */
+  changed(group: THREE.Group, entered: boolean): void
+  /** Mobiliário: falta entregar as formas às paredes, com settle. */
   street: Street
   beacon: THREE.Object3D
   /** Mantém sombras, céu e mar em volta de quem joga. mood: 1 = abertura, 0 = jogo; rain: 0 a 1. */
@@ -76,13 +80,8 @@ export interface World {
   prepare(camera: THREE.Vector3): void
 }
 
-export function createWorld(map: MapData, light: boolean): World {
-  matchFogToSky()
-  const scene = new THREE.Scene()
-  const fog = new THREE.Fog(0x000000)
-  scene.fog = fog
-  const scenery = createScenery(scene, map.area[0], light, () => drawn.set(NaN, 0, 0))
-
+/** Pisos de um quadrado, na ordem em que cobrem uns aos outros. As texturas e os materiais são um só para a cidade toda. */
+function flooring(base: MapData, light: boolean): (data: TileData) => THREE.Mesh[] {
   const plain = (color: number) => new THREE.MeshLambertMaterial({ color })
   const detail = light ? 512 : 1024
   const grass = grassTile()
@@ -92,7 +91,7 @@ export function createWorld(map: MapData, light: boolean): World {
   const slabs = slabTile(512), paving = pavingTile(detail)
   slabs.repeat.setScalar(1 / 4)
   // O desenho do calçadão acompanha a direção da rua.
-  const [from, to] = [map.route[0], map.route[map.route.length - 1]]
+  const [from, to] = [base.route[0], base.route[base.route.length - 1]]
   paving.repeat.setScalar(1 / 6.4)
   const stones = pavingTile(512, false)
   stones.repeat.setScalar(1 / 6.4)
@@ -101,38 +100,43 @@ export function createWorld(map: MapData, light: boolean): World {
   cobble.rotation = 0.55
   blocks.repeat.setScalar(1 / 2)
   paving.rotation = -Math.atan2(to[1] - from[1], to[0] - from[0])
-  const base = flat([map.area], 0, pavement(slabs, 'lajota'))
-  base.renderOrder = 2
-  scene.add(base,
-    flat(map.water, 0.03, plain(0x4d8fa3)),
-    flat(map.green, 0.05, pavement(grass, 'grama')),
-    flat(map.parking, 0.065, pavement(asphalt, 'asfalto')),
-    flat(map.sand, 0.06, plain(0xe6d0a0)),
-    flat(map.roads, 0.07, pavement(asphalt, 'asfalto')),
-    flat(map.paved, 0.09, pavement(paving, 'calcada')),
-    flat(map.cobble, 0.09, pavement(cobble, 'pedra')),
-    flat(map.blocks, 0.09, pavement(blocks, 'pedra')),
-    flat(map.largo, 0.1, pavement(stones, 'calcada')),
-    flat(map.mosaic, 0.115, plain(0x6b625a)),
-    flat(map.cycle, 0.11, plain(0xb8443a)),
-    flat(map.pier, 0.13, plain(0xc4a08c)))
-  createLanes(scene)
-  const contact = new Contact(), street = new Street()
-  const common = map.buildings.filter((b) => {
-    const model = landmark(b, street)
-    if (!model) return true
-    scene.add(model)
+  const slab = pavement(slabs, 'lajota'), lawn = pavement(grass, 'grama'), tar = pavement(asphalt, 'asfalto')
+  const layers: [keyof TileData, number, THREE.Material][] = [
+    ['area', 0, slab], ['water', 0.03, plain(0x4d8fa3)], ['green', 0.05, lawn], ['parking', 0.065, tar], ['sand', 0.06, plain(0xe6d0a0)],
+    ['roads', 0.07, tar], ['paved', 0.09, pavement(paving, 'calcada')], ['cobble', 0.09, pavement(cobble, 'pedra')], ['blocks', 0.09, pavement(blocks, 'pedra')],
+    ['largo', 0.1, pavement(stones, 'calcada')], ['mosaic', 0.115, plain(0x6b625a)], ['cycle', 0.11, plain(0xb8443a)]]
+  return (data) => layers.flatMap(([name, y, material]) => (data[name] as Rings[]).length ? [flat(data[name] as Rings[], y, material)] : [])
+}
+
+/** map: só a base, o que vale para a cidade inteira; os quadrados entram sozinhos conforme focus. */
+export function createWorld(map: MapData, light: boolean, walls: Walls): World {
+  matchFogToSky()
+  const scene = new THREE.Scene()
+  const fog = new THREE.Fog(0x000000)
+  scene.fog = fog
+  const scenery = createScenery(scene, map.area[0], light, () => drawn.set(NaN, 0, 0))
+
+  // O que nunca sai de cena: marcos, a costa, o trapiche e o mobiliário do começo do percurso.
+  const contact = new Contact(), street = new Street(), none = { tents: [], royal: [], globes: [], beds: [], cycle: [], orla: { lamps: [], benches: [], palms: [] } }
+  for (const b of map.buildings) {
+    scene.add(landmark(b, street)!)
     for (const [ring] of b.c ?? [b.p]) contact.outline(ring)
-    return false
-  })
-  const small = createBuildings(common, map.route, scene, light, contact)
+  }
   labels(map.buildings, scene)
-  createTrees(map.trees, map.route, scene, contact, street)
-  createGrove(map.shade, scene, contact, street)
-  small.push(createProps(map, scene, contact, street), createStreetLife(map, scene, contact, street), createSeafront(map, scene, contact, street), ...createYards(map, scene, street))
-  const shade = contact.mesh(contactMaterial(), false)
+  scene.add(flat(map.pier, 0.13, new THREE.MeshLambertMaterial({ color: 0xc4a08c })))
+  const around = tileKeys.filter((key) => map.route.some(([x, y]) => distance(key, x, y) < 12)).map(readTile)
+  const start = { ...map, trees: around.flatMap((t) => t.trees), roads: around.flatMap((t) => t.roads), buildings: [...map.buildings, ...around.flatMap((t) => t.buildings)] }
+  const small = [createProps(start, scene, contact, street), createStreetLife({ ...map, ...none }, scene, contact, street), createSeafront({ ...map, ...none }, scene, contact, street)]
+  const shade = contact.mesh(once('contato', contactMaterial), false)
   shade.renderOrder = 1
   scene.add(chunks(shade, 200), street.group)
+
+  const city = new City(tileKeys, readTile, {
+    base: map, light, walls, street, floors: flooring(map, light),
+    entered(group) { world.changed(group, true); drawn.set(NaN, 0, 0) },
+    left(group) { world.changed(group, false) },
+  })
+  scene.add(city.group)
 
   const drawn = new THREE.Vector3(NaN, 0, 0)
   const ambient = new THREE.HemisphereLight(0xcfe3f2, 0xb58f70, 1.9)
@@ -162,8 +166,8 @@ export function createWorld(map: MapData, light: boolean): World {
   const gray = new THREE.Color(0x9fb0c4), cool = new THREE.Color(0xa9bbcf), clear = new THREE.Color(0xcfe3f2)
   const mix = THREE.MathUtils.lerp
   let frame = 0, used = false, wide = 0
-  return {
-    scene, beacon, street, far: 9000, every: 1, reach: 1,
+  const world: World = {
+    scene, beacon, street, city, far: 9000, every: 1, reach: 1, changed() {},
     update(x, y, camera, time, mood, rain) {
       // Passos fixos evitam que as sombras tremam enquanto se anda.
       const sx = Math.round(x / 4) * 4, sz = -Math.round(y / 4) * 4
@@ -181,6 +185,7 @@ export function createWorld(map: MapData, light: boolean): World {
         sun.shadow.normalBias = 0.25 * Math.sqrt(reach / 70)
       }
       scenery.cast(!light && mood > 0)
+      city.far.cast(!light && mood > 0)
       sun.position.copy(noon).lerp(low, mood).normalize().multiplyScalar(155 + (reach - 70) * 1.5).add(sun.target.position)
       sun.color.copy(soft).lerp(golden, mood).lerp(gray, rain)
       sun.intensity = mix(2.6, 0.6, rain)
@@ -213,6 +218,8 @@ export function createWorld(map: MapData, light: boolean): World {
       }
       fade(small, camera, this.reach)
       street.view(camera, this.reach)
+      city.view(camera, this.reach)
     },
   }
+  return world
 }

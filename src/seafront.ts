@@ -1,7 +1,8 @@
 import * as THREE from 'three'
+import { once } from './shared.ts'
 import { chunks } from './chunks.ts'
 import { type Contact, Solid } from './solid.ts'
-import type { Street } from './street.ts'
+import type { Patch } from './street.ts'
 import type { MapData, Point } from './types.ts'
 
 const STONE = 0x9d958a, WOOD = 0x8a6242, STEEL = 0xd6d8d6, DARK = 0x3b4045, WHITE = 0xe9ebe8, BLUE = 0x2f7fc0, BARK = 0x8d7458
@@ -31,7 +32,7 @@ export function palm(s: Solid, x: number, y: number, id: number, royal = false) 
 }
 
 /** Muro de arrimo, trapiche e mobiliário da Beira-Mar. Devolve o que pode sumir de longe. */
-export function createSeafront(map: MapData, scene: THREE.Scene, contact: Contact, street: Street): THREE.Group {
+export function createSeafront(map: MapData, scene: THREE.Object3D, contact: Contact, street: Patch): THREE.Group {
   const edge = new Solid(), small = new Solid()
   const wall = (a: Point, b: Point, low: number, high: number, color: number) => {
     edge.face([[a[0], a[1], low], [b[0], b[1], low], [b[0], b[1], high], [a[0], a[1], high]], color)
@@ -82,7 +83,7 @@ export function createSeafront(map: MapData, scene: THREE.Scene, contact: Contac
     street.post(x, y, 0.22)
   })
 
-  const material = new THREE.MeshLambertMaterial({ vertexColors: true })
+  const material = once('pintura', () => new THREE.MeshLambertMaterial({ vertexColors: true }))
   const solidEdge = new THREE.Mesh(edge.geometry(), material)
   solidEdge.receiveShadow = true
   scene.add(chunks(solidEdge, 200))

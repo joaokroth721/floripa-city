@@ -89,6 +89,13 @@ Fora do escopo por enquanto: multiplayer, polícia, Lagoa, praias, monetização
 - **Física da rua: pronta para avaliação.** Bancos, postes, árvores, bancas, mesas, colunas e guarda-corpos têm corpo (`src/street.ts`).
   - Dá para subir nos bancos. De carro, postes, bancos, vasos e lixeiras tombam conforme a velocidade; correndo, dá para derrubar lixeiras.
   - Os caixotes de laranja no vão do Mercado caem com um esbarrão.
+- **Cidade em pedaços: pronta para avaliação.** A cidade é dividida em 58 quadrados de 240 m (`src/tiles.ts`, `src/city.ts`).
+  - Só os quadrados até 320 m de quem joga (200 m no celular) ficam completos. São montados aos poucos entre os quadros e soltos, com a memória, quando ficam longe.
+  - O resto aparece em versão leve, com a mesma cor, altura e fachada (`src/longe.ts`). Na abertura, o caminho do voo é montado com antecedência.
+  - Paredes e mobiliário entram e saem junto com o quadrado. O que foi derrubado volta ao lugar quando o quadrado é montado de novo.
+  - Marcos, costa, trapiche e o mobiliário do começo do percurso ficam sempre em cena.
+  - Depois de `tools/build_map.py`, rodar `tools/cut_map.py`: o jogo lê `base.json`, `longe.json` e `quadras/`; `centro.json` é a origem deles e serve aos testes.
+  - Ainda vão todos dentro do HTML. Para baixar cada quadrado à parte, basta tirar `eager` em `src/quadras.ts` e tratar a espera.
 - Falta medir os quadros por segundo em aparelhos reais: os testes automáticos rodam sem placa de vídeo.
 - Cores, janelas e boa parte das alturas são provisórias até a fase 3.
 

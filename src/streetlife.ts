@@ -1,9 +1,11 @@
 import * as THREE from 'three'
+import { once } from './shared.ts'
 import { chunks } from './chunks.ts'
 import { lamp } from './props.ts'
 import { palm } from './seafront.ts'
 import { type Contact, type P3, Solid } from './solid.ts'
-import type { Street } from './street.ts'
+import type { Patch } from './street.ts'
+import { seam } from './tiles.ts'
 import type { MapData, Point } from './types.ts'
 
 const CLOTH = 0x2456b8, GOODS = [0xd9573f, 0xf0e2c4, 0x3f7f8c, 0xe5ab3c, 0x8a5a86, 0x6d9a4a]
@@ -49,7 +51,7 @@ function catamaran(s: Solid, x: number, y: number, dir: Point) {
 }
 
 /** O que as fotos mostram na rua: tendas, palmeiras-imperiais, postes de globo, canteiros e o barco. */
-export function createStreetLife(map: MapData, scene: THREE.Scene, contact: Contact, street: Street): THREE.Group {
+export function createStreetLife(map: MapData, scene: THREE.Object3D, contact: Contact, street: Patch): THREE.Group {
   const s = new Solid()
   map.tents.forEach(([x, y, a], i) => { tent(s, x, y, a, i); contact.spot(x, y, 2.2, 0.4) })
   map.royal.forEach(([x, y], i) => { palm(s, x, y, i * 5, true); contact.spot(x, y, 0.9, 0.45); street.post(x, y, 0.3) })
@@ -64,12 +66,12 @@ export function createStreetLife(map: MapData, scene: THREE.Scene, contact: Cont
   // Faixa branca nas bordas da ciclovia.
   for (const rings of map.cycle) for (const ring of rings) ring.forEach((a, i) => {
     const b = ring[(i + 1) % ring.length], length = Math.hypot(b[0] - a[0], b[1] - a[1])
-    if (length < 0.2) return
+    if (length < 0.2 || seam(a, b)) return
     const n: Point = [(-(b[1] - a[1]) / length) * 0.16, ((b[0] - a[0]) / length) * 0.16]
     s.face([[a[0], a[1], 0.118], [b[0], b[1], 0.118], [b[0] + n[0], b[1] + n[1], 0.118], [a[0] + n[0], a[1] + n[1], 0.118]], 0xf1eee6)
   })
-  catamaran(s, -690.5, 1484, [-0.36, 0.933])
-  const mesh = new THREE.Mesh(s.geometry(), new THREE.MeshLambertMaterial({ vertexColors: true }))
+  if (map.pier.length) catamaran(s, -690.5, 1484, [-0.36, 0.933])
+  const mesh = new THREE.Mesh(s.geometry(), once('pintura', () => new THREE.MeshLambertMaterial({ vertexColors: true })))
   mesh.castShadow = mesh.receiveShadow = true
   const group = chunks(mesh, 90, 420)
   scene.add(group)

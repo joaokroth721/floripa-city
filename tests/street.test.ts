@@ -34,7 +34,7 @@ function city() {
   createYards(map, scene, street)
   figTree(map.fig, street)
   const walls = new Walls([...parkedWalls(map), ...map.buildings.flatMap((b) => b.c ?? [b.p])])
-  street.build(walls, () => 0.09)
+  street.settle(walls, () => 0.09)
   return { street, walls }
 }
 const { street, walls } = city()
