@@ -95,6 +95,8 @@ Fora do escopo por enquanto: multiplayer, polícia, Lagoa, praias, monetização
   - Paredes e mobiliário entram e saem junto com o quadrado. O que foi derrubado volta ao lugar quando o quadrado é montado de novo.
   - Marcos, costa, trapiche e o mobiliário do começo do percurso ficam sempre em cena.
   - Depois de `tools/build_map.py`, rodar `tools/cut_map.py`: o jogo lê `base.json`, `longe.json` e `quadras/`; `centro.json` é a origem deles e serve aos testes.
+  - O minimapa e o mapa grande usam ladrilhos de 360 x 360 pixels, um por quadrado (`src/chart.ts`): são desenhados quando aparecem e só ficam
+    os mais recentes (28 no celular, 48 no PC). De longe entra uma versão reduzida, com tamanho máximo fixo mesmo que a cidade cresça.
   - Ainda vão todos dentro do HTML. Para baixar cada quadrado à parte, basta tirar `eager` em `src/quadras.ts` e tratar a espera.
 - Falta medir os quadros por segundo em aparelhos reais: os testes automáticos rodam sem placa de vídeo.
 - Cores, janelas e boa parte das alturas são provisórias até a fase 3.

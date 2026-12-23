@@ -3,6 +3,7 @@ import './style.css'
 import { BigMap } from './bigmap.ts'
 import data from './map/base.json'
 import opening from './map/abertura.json'
+import { Chart, KEEP } from './chart.ts'
 import { Ambience } from './audio.ts'
 import { Walls } from './collision.ts'
 import { readTile, tileKeys } from './quadras.ts'
@@ -54,9 +55,14 @@ const fig = figTree(map.fig, world.street)
 world.street.settle(walls, ground)
 const player = new Player(start[0], start[1], walls, map.limit, deck)
 const input = new Input(view)
-const hud = new Hud(map, goal)
+const chart = new Chart(map, tileKeys, readTile, start, touch ? KEEP.touch : KEEP.desk)
+const hud = new Hud(map, goal, chart)
 // Os carros que dá para dirigir ficam perto do começo: basta conferir as paredes de lá.
-const nearby = tileKeys.filter((key) => tileDistance(key, ...start) < 420).map(readTile)
+const nearby = tileKeys.filter((key) => tileDistance(key, ...start) < 420).map((key) => {
+  const tile = readTile(key)
+  chart.feed(key, tile)
+  return tile
+})
 const parking = new Walls([...parkedWalls(map), ...map.buildings.flatMap((b) => b.c ?? [b.p]), ...nearby.flatMap((t) => t.buildings.map((b) => b.p))])
 const life = new Life(walls, start, touch, parkedFleet(map), parking)
 const ambience = new Ambience()
@@ -295,10 +301,9 @@ function apply(settings: Settings) {
   tune(settings.quality === 'auto' ? steps[governor.level] : LEVELS[settings.quality])
 }
 
-const bigmap = new BigMap(map, hud.chart,
+const bigmap = new BigMap(map, chart,
   () => ({ x: player.x, y: player.y, heading: player.heading, goal: hud.goal, marker: hud.marker }),
   (point) => { hud.marker = point })
-bigmap.complete = () => { while (painting.length) hud.paint(readTile(painting.shift()!)) }
 const menu = new Menu({
   playing: () => stage === 'playing',
   pause() {
@@ -478,10 +483,8 @@ function stream(now: number) {
   }
   // Parado no menu sobra tempo; em jogo, só uma fatia de cada quadro.
   city.work(stage === 'menu' ? 9 : stage === 'opening' ? 5 : 3.5)
-  if (painting.length) hud.paint(readTile(painting.shift()!))
+  chart.step()
 }
-/** Quadrados que faltam desenhar no mapa da tela, do mais perto ao mais longe. */
-const painting = tileKeys.map((key) => ({ key, d: tileDistance(key, ...start) })).sort((a, b) => a.d - b.d).map((v) => v.key)
 
 function draw() {
   life.draw(camera)

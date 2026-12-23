@@ -1,5 +1,6 @@
 import opening from './map/abertura.json'
-import { drawArrow, drawPin, SCALE } from './hud.ts'
+import type { Chart } from './chart.ts'
+import { drawArrow, drawPin } from './hud.ts'
 import { Crowd, MapView, streetLabels, type StreetLabel } from './mapview.ts'
 import type { MapData, Point } from './types.ts'
 
@@ -27,8 +28,9 @@ export class BigMap {
   private touches = new Map<number, Point>()
   private travel = 0
   private queued = 0
+  private filling = 0
 
-  constructor(private map: MapData, private chart: HTMLCanvasElement, private read: () => Whereabouts,
+  constructor(private map: MapData, private chart: Chart, private read: () => Whereabouts,
     private mark: (point: Point | null) => void) {
     this.view = new MapView(map.bounds, map.limit)
     this.streets = streetLabels(map.streets)
@@ -63,11 +65,7 @@ export class BigMap {
     new ResizeObserver(() => this.resize()).observe(c)
   }
 
-  /** Termina o que ainda falta desenhar no mapa. */
-  complete = () => {}
-
   open() {
-    this.complete()
     this.touches.clear()
     this.resize()
     const me = this.read()
@@ -88,6 +86,17 @@ export class BigMap {
 
   private redraw() {
     this.queued ||= requestAnimationFrame(() => { this.queued = 0; this.draw() })
+  }
+
+  /** Completa o mapa aos poucos, um pedaço por quadro, enquanto ele estiver aberto. */
+  private fill() {
+    this.filling ||= requestAnimationFrame(() => {
+      this.filling = 0
+      if (!this.canvas.clientWidth) return
+      const { changed, more } = this.chart.work(8)
+      if (changed) this.draw()
+      if (more) this.fill()
+    })
   }
 
   private describe(problem?: string) {
@@ -162,11 +171,10 @@ export class BigMap {
   private draw() {
     const c = this.canvas.getContext('2d')!, v = this.view, { map } = this, me = this.read()
     const ratio = this.canvas.width / v.width
+    const [left, top] = v.toScreen([0, 0])
+    this.chart.draw(c, v.scale * ratio, left * ratio, top * ratio)
+    this.fill()
     c.setTransform(ratio, 0, 0, ratio, 0, 0)
-    c.fillStyle = '#4d8fa3'
-    c.fillRect(0, 0, v.width, v.height)
-    c.imageSmoothingQuality = 'high'
-    c.drawImage(this.chart, ...v.toScreen([map.bounds[0], map.bounds[3]]), this.chart.width / SCALE * v.scale, this.chart.height / SCALE * v.scale)
 
     // Fora do limite, o mapa fica apagado.
     const edge = () => { map.limit.forEach((p, i) => c[i ? 'lineTo' : 'moveTo'](...v.toScreen(p))); c.closePath() }
