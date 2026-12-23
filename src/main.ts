@@ -16,7 +16,7 @@ import { Player } from './player.ts'
 import { Governor, ladder, type Level } from './quality.ts'
 import { LEVELS, load, type Settings } from './settings.ts'
 import { createWorld } from './world.ts'
-import type { MapData, Point } from './types.ts'
+import { type MapData, type Point, within } from './types.ts'
 
 const map = data as unknown as MapData
 /** Contorno de um obstáculo redondo. */
@@ -34,7 +34,7 @@ const camera = new THREE.PerspectiveCamera(62, 1, 0.3, 9000)
 const start = map.route[0], next = map.route[3], goal = map.route[map.route.length - 1]
 const world = createWorld(map, touch)
 const walls = new Walls([...map.buildings.flatMap((b) => b.c ?? [b.p]), [ring(map.fig, 1.7)]])
-const player = new Player(start[0], start[1], walls, map.center, map.walkRadius)
+const player = new Player(start[0], start[1], walls, map.limit)
 const input = new Input(view)
 const hud = new Hud(map, goal)
 const life = new Life(walls, start, touch)
@@ -306,7 +306,7 @@ function tick(dt: number) {
   if (car) {
     const before = [car.x, car.y]
     life.drive(dt, intent.y, intent.x)
-    outside = Math.hypot(car.x - map.center[0], car.y - map.center[1]) > map.walkRadius
+    outside = !within(map.limit, car.x, car.y)
     if (outside) {
       ;[car.x, car.y] = before
       car.speed *= -0.2

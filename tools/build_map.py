@@ -24,8 +24,15 @@ STREET = "Rua Conselheiro Mafra"
 MARKET, CUSTOMS = "Mercado Público Aldírio Simões", "Casa da Alfândega"
 CATHEDRAL, PALACE, FIG = "Catedral Metropolitana", "Palácio Cruz e Sousa", "Velha Figueira"
 LANDMARKS = (MARKET, CUSTOMS, CATHEDRAL, PALACE)
-CENTER, RADIUS = Point(-225, 280), 420   # o que é desenhado
-WALK_RADIUS = 385                        # até onde se anda
+# O que é desenhado em detalhe: o Centro, a faixa da Beira-Mar Norte e as quadras que ligam os dois.
+AREA = unary_union([
+    Point(-225, 280).buffer(420),
+    Polygon([(-440, 600), (-60, 600), (-60, 1000), (-40, 1500), (-440, 1400)]),
+    Polygon([(-860, 1150), (-640, 1230), (-420, 1290), (-120, 1380), (220, 1540), (220, 1840), (-60, 1840), (-250, 1690), (-560, 1580), (-660, 1590), (-780, 1590), (-860, 1450)]),
+])
+# Do lado do mar da Avenida Beira-Mar Norte só há orla: nada de prédio inventado.
+SEASIDE = Polygon([(-1250, 1150), (-850, 1262), (-700, 1312), (-500, 1375), (-300, 1440), (-130, 1505), (0, 1562), (200, 1645), (400, 1730), (400, 2300), (-1250, 2300)])
+PIER = "Trapiche da Beira Mar"
 WIDTHS = {"trunk": 14, "primary": 13, "secondary": 9, "tertiary": 8, "residential": 7,
           "living_street": 7, "pedestrian": 9, "service": 4.5, "unclassified": 7}
 # Alturas provisórias, a conferir por foto na fase 3.
@@ -56,6 +63,11 @@ def polygons(geometry, min_area=1.0):
         elif isinstance(part, Polygon) and part.area >= min_area:
             out.append(shapely.geometry.polygon.orient(part))
     return out
+
+
+def sea():
+    return unary_union([shapely.make_valid(g).intersection(box(-1500, -400, 700, 2300)) for _, p, g in load("water")
+                        if p["class"] == "ocean" and g.geom_type.endswith("Polygon")])
 
 
 def ring(coords):
@@ -115,7 +127,7 @@ def build_buildings(area):
         if parks.contains(item["geom"].centroid) or (SHORE.contains(item["geom"].centroid) and item["geom"].area < 400):
             item["height"] = 3.8
             continue
-        around = [known[i]["height"] for i in tree.query(item["geom"].buffer(45), "intersects")]
+        around = [known[i]["height"] for r in (45, 110) for i in tree.query(item["geom"].buffer(r), "intersects")]
         guess = statistics.median_low(around) if around else 2 * FLOOR + 0.6
         item["height"] = min(guess, 3 * FLOOR + 0.6) if item["geom"].area < 120 else guess
     kept.sort(key=lambda b: (b["geom"].centroid.x, b["geom"].centroid.y))
@@ -134,7 +146,7 @@ def infill(area, buildings, lots_seed=5):
     São preenchimento: seguem a rua mais próxima e a altura da vizinhança, não prédios reais.
     """
     solid = unary_union([b["geom"] for b in buildings])
-    spare, fronts = [SHORE], []
+    spare, fronts = [SHORE, SEASIDE], []
     for name, props, line in load("segment"):
         if props["subtype"] != "road" or not line.intersects(area):
             continue
@@ -164,8 +176,10 @@ def infill(area, buildings, lots_seed=5):
         angle = math.degrees(math.atan2(b.y - a.y, b.x - a.x))
         flat = shapely.affinity.rotate(block, -angle, origin=center)
         x0, y0, x1, y1 = flat.bounds
-        columns = max(1, round((x1 - x0) / 9.5))
-        rows = max(1, round((y1 - y0) / 15))
+        # Fora do Centro histórico os lotes são maiores.
+        wide, deep = (9.5, 15) if center.y < 640 else (17, 22)
+        columns = max(1, round((x1 - x0) / wide))
+        rows = max(1, round((y1 - y0) / deep))
         for i in range(columns):
             for j in range(rows):
                 cell = box(x0 + (x1 - x0) * i / columns, y0 + (y1 - y0) * j / rows,
@@ -193,7 +207,9 @@ def city(area):
 
 
 def main():
-    area = CENTER.buffer(RADIUS)
+    ocean = sea()
+    pier = unary_union([shapely.make_valid(g) for n, _, g in load("infrastructure") if n == PIER and g.area > 1])
+    area = max(polygons(AREA.difference(ocean).union(pier.buffer(1))), key=lambda p: p.area)
     buildings = city(area)
     solid = unary_union([b["geom"] for b in buildings])
 
@@ -208,6 +224,8 @@ def main():
             continue
         (walk if props["class"] == "pedestrian" else drive).append(line.buffer(width / 2, cap_style="round"))
         if name:
+            # Nome pelo qual todo mundo conhece a avenida.
+            name = name.replace("Avenida Jornalista Rubens de Arruda Ramos", "Avenida Beira-Mar Norte")
             streets.setdefault(name, []).append(line.intersection(area))
     roads = unary_union(drive).intersection(area).difference(solid)
     # O calçadão chega até as fachadas e cobre também os largos.
@@ -219,6 +237,8 @@ def main():
     alleys = [g.intersection(parks).buffer(1.5) for _, p, g in load("segment")
               if p["class"] in ("footway", "path") and g.intersects(parks)]
     walk += alleys
+    walk += [g.intersection(SEASIDE).buffer(2) for _, p, g in load("segment")
+             if p["class"] in ("footway", "path", "pedestrian") and g.intersects(SEASIDE) and g.intersects(area)]
     paved = unary_union(walk).intersection(area).difference(solid).difference(roads)
     paved = paved.buffer(1.5, join_style="mitre").buffer(-1.5, join_style="mitre").difference(solid).difference(roads)
     parking = unary_union([shapely.make_valid(g) for _, p, g in load("infrastructure") if p["class"] in ("parking", "bus_station")
@@ -228,7 +248,12 @@ def main():
     green = [g for _, p, g in load("land_use") if p["subtype"] in ("park", "horticulture") and g.intersects(area)
              and g.area < 60000 and g.geom_type.endswith("Polygon")]
     # O que sobra do aterro vira gramado.
-    green.append(SHORE)
+    green += [SHORE, SEASIDE]
+    sand = unary_union([shapely.make_valid(g) for _, p, g in load("land") if p["class"] in ("beach", "sand") and g.geom_type.endswith("Polygon")])
+    sand = sand.intersection(area).difference(unary_union([solid, roads, paved]))
+    cycle = unary_union([g.buffer(1.3) for _, p, g in load("segment") if p["class"] == "cycleway" and g.intersects(area)])
+    cycle = cycle.intersection(area).difference(unary_union([solid, roads, pier]))
+    pier = pier.buffer(0.5).intersection(area)
     green = unary_union(green).intersection(area).difference(unary_union([solid, roads, paved]))
     water = unary_union([g for _, p, g in load("water") if g.geom_type.endswith("Polygon")]).intersection(area)
     trees = [g for _, p, g in load("land") if p["class"] == "tree" and g.geom_type == "Point"
@@ -237,9 +262,10 @@ def main():
     trees = [t for t in trees if t.distance(fig) > 1]
     # Praças arborizadas: os dados têm poucas árvores, o resto é preenchimento.
     lawn = parks.intersection(area).difference(unary_union([solid.buffer(3), paved.buffer(1.2), roads.buffer(1.5), fig.buffer(15)]))
-    for i in range(int(RADIUS * 2 / 9)):
-        for j in range(int(RADIUS * 2 / 9)):
-            spot = Point(CENTER.x - RADIUS + i * 9 + (i * 7 + j * 5) % 4, CENTER.y - RADIUS + j * 9 + (i * 3 + j * 11) % 4)
+    west, south, east, north = area.bounds
+    for i in range(int((east - west) / 9)):
+        for j in range(int((north - south) / 9)):
+            spot = Point(west + i * 9 + (i * 7 + j * 5) % 4, south + j * 9 + (i * 3 + j * 11) % 4)
             if lawn.contains(spot) and all(spot.distance(t) > 6 for t in trees):
                 trees.append(spot)
 
@@ -255,8 +281,45 @@ def main():
     corridor = LineString(route)
     blocked = [b["name"] or "?" for b in buildings if b["geom"].distance(corridor) < 0.6]
 
+    # Orla: postes e bancos ao longo da ciclovia, palmeiras no gramado, tudo de preenchimento.
+    coast = area.boundary.intersection(ocean.buffer(0.6))
+    coast = [part.simplify(0.4) for part in getattr(linemerge(coast) if coast.geom_type == "MultiLineString" else coast, "geoms", [coast]) if part.length > 2]
+    clear = unary_union([solid.buffer(1), roads.buffer(0.8), pier.buffer(1)])
+    beach = SEASIDE.intersection(ocean.buffer(160))
+    clear = clear.union(cycle).intersection(beach)
+    busy = (clear, clear.union(paved.intersection(beach)))
+    inner = area.intersection(beach).buffer(-1.5)
+    for shape in (*busy, inner):
+        shapely.prepare(shape)
+    shore = ocean.simplify(2).intersection(beach.buffer(200))
+    orla = {"lamps": [], "benches": [], "palms": []}
+    for line in [g for _, p, g in load("segment") if p["class"] == "cycleway" and g.intersects(SEASIDE) and g.length > 40]:
+        for kind, step, off in (("lamps", 30, 2.4), ("benches", 47, 4.2)):
+            for k in range(int(line.length // step)):
+                a, b = line.interpolate(k * step + 5), line.interpolate(k * step + 6)
+                n = math.hypot(b.x - a.x, b.y - a.y)
+                side = (-(b.y - a.y) / n, (b.x - a.x) / n)
+                # O lado positivo é sempre o do mar.
+                if shore.distance(Point(a.x + side[0] * 5, a.y + side[1] * 5)) > shore.distance(a):
+                    side = (-side[0], -side[1])
+                spot = Point(a.x + side[0] * off, a.y + side[1] * off)
+                if inner.contains(spot) and busy[kind == "palms"].distance(spot) > 0.3 and all(math.dist((spot.x, spot.y), o[:2]) > step * 0.6 for o in orla[kind]):
+                    orla[kind].append([round(spot.x, 1), round(spot.y, 1), round(math.atan2(side[0], side[1]), 2)])
+
+    lawns = inner.intersection(SEASIDE).difference(busy[1].buffer(1.2))
+    west, south, east, north = lawns.bounds
+    for i in range(int((east - west) / 12)):
+        for j in range(int((north - south) / 12)):
+            spot = Point(west + i * 12 + (i * 5 + j * 7) % 5, south + j * 12 + (i * 3 + j * 4) % 5)
+            if lawns.contains(spot) and all(spot.distance(t) > 5 for t in trees):
+                orla["palms"].append([round(spot.x, 1), round(spot.y, 1), 0])
+
     result = {
-        "center": [CENTER.x, CENTER.y], "radius": RADIUS, "walkRadius": WALK_RADIUS,
+        "coast": [[[round(x, 1), round(y, 1)] for x, y in c.coords] for c in coast], "orla": orla,
+        "bounds": [round(v, 1) for v in area.bounds], "area": encode(area.simplify(0.3)),
+        "limit": ring(max(polygons(area.buffer(-1.2).intersection(AREA.buffer(-32)).simplify(0.3)), key=lambda p: p.area).exterior.coords),
+        "cycle": [encode(p) for p in polygons(cycle.simplify(0.15))], "sand": [encode(p) for p in polygons(sand.simplify(0.3), 15)],
+        "pier": [encode(p) for p in polygons(pier.simplify(0.1))],
         "fig": [round(fig.x, 1), round(fig.y, 1)],
         "route": [[round(p.x, 2), round(p.y, 2)] for p in route],
         "buildings": [{"p": encode(b["geom"]), "h": round(b["height"], 1), "k": int(b["known"]),

@@ -8,7 +8,7 @@ from collections import Counter, defaultdict
 from shapely.geometry import LineString
 from shapely.ops import unary_union
 
-from build_map import CENTER, RADIUS, ROOT, city, load, market_walls, MARKET
+from build_map import AREA, ROOT, WIDTHS, city, load, market_walls, MARKET
 from shapely.geometry import Polygon
 
 DRIVE = {"trunk": 13, "primary": 11, "secondary": 9, "tertiary": 8, "residential": 6.5, "unclassified": 6.5}  # largura
@@ -44,15 +44,23 @@ def network(classes, area, keep):
                 continue
             piece = points[start:i + 1]
             start = i
-            if area.contains(LineString(piece)) and LineString(piece).length > 0.5:
+            whole = LineString(piece)
+            if whole.length <= 0.5:
+                continue
+            if area.contains(whole):
                 edges.append((props, piece))
+            elif keep == "drive":
+                # Avenida que sai do mapa: fica a parte de dentro.
+                cut = whole.intersection(area)
+                edges += [(props, [(round(x, 1), round(y, 1)) for x, y in part.coords])
+                          for part in getattr(cut, "geoms", [cut]) if part.geom_type == "LineString" and part.length > 25]
     return edges
 
 
 def main():
-    area = CENTER.buffer(RADIUS - 5)
+    area = AREA.buffer(-5)
     solids = []
-    for b in city(CENTER.buffer(RADIUS)):
+    for b in city(AREA):
         solids += [Polygon(r[0], r[1:]) for r in market_walls(b["geom"])] if b["name"] == MARKET else [b["geom"]]
     solid = unary_union(solids)
 
@@ -69,24 +77,41 @@ def main():
         kind = props["class"]
         forward, backward = not denied(props, "forward"), not denied(props, "backward")
         # Mão única anda no meio; mão dupla, à direita do eixo.
-        offset = DRIVE[kind] / 4 if forward and backward else 0
+        both = forward and backward
+        # Avenida larga de mão única tem duas faixas.
+        offsets = [DRIVE[kind] / 4] if both else [-2.7, 2.7] if DRIVE[kind] >= 11 else [0]
         line = LineString(points)
-        lanes = [line.parallel_offset(offset, side) for side in ("left", "right")] if offset else [line]
-        if any(lane.distance(solid) < 1.15 for lane in lanes):
-            continue
-        roads.append({"a": node(points[0]), "b": node(points[-1]), "p": points, "v": SPEED[kind],
-                      "o": offset, "f": int(forward), "r": int(backward)})
+        for offset in offsets:
+            lanes = [line.parallel_offset(offset, side) for side in ("left", "right")] if offset else [line]
+            if all(lane.is_empty or lane.distance(solid) >= 1.15 for lane in lanes):
+                roads.append({"a": node(points[0]), "b": node(points[-1]), "p": points, "v": SPEED[kind],
+                              "o": offset, "f": int(forward), "r": int(backward)})
     walkable = solid.buffer(0.45)
     for props, points in network(WALK, area, "walk"):
         if not LineString(points).intersects(walkable):
             paths.append({"a": node(points[0]), "b": node(points[-1]), "p": points,
                           "w": {"pedestrian": 3, "living_street": 2.2}.get(props["class"], 0.8)})
 
-    # Fica só o maior conjunto ligado de caminhos: ninguém nasce ilhado.
+    # Fora do calçadão, as pessoas andam pelas calçadas dos dois lados da rua.
+    for props, points in network({"residential", "tertiary", "secondary", "primary"}, area, "drive"):
+        line = LineString(points)
+        if line.length < 18 or line.centroid.y < 600:
+            continue
+        for side in ("left", "right"):
+            walkway = line.parallel_offset(WIDTHS[props["class"]] / 2 + 1.2, side)
+            if walkway.geom_type != "LineString" or walkway.length < 15 or walkway.intersects(walkable):
+                continue
+            coords = [(round(x, 1), round(y, 1)) for x, y in walkway.simplify(0.2).coords]
+            paths.append({"a": node(coords[0]), "b": node(coords[-1]), "p": coords, "w": 0.6})
+
+    # Ficam os conjuntos ligados de bom tamanho: ninguém nasce ilhado em um pedacinho.
     links = defaultdict(list)
     for e in paths:
         links[e["a"]].append(e["b"])
         links[e["b"]].append(e["a"])
+    size = defaultdict(float)
+    for e in paths:
+        size[e["a"]] += LineString(e["p"]).length
     best, seen = set(), set()
     for origin in links:
         if origin in seen:
@@ -98,7 +123,8 @@ def main():
                 group.add(n)
                 stack += links[n]
         seen |= group
-        best = max(best, group, key=len)
+        if sum(size[n] for n in group) > 15:
+            best |= group
     paths = [e for e in paths if e["a"] in best]
     target = ROOT / "src" / "map" / "malha.json"
     target.write_text(json.dumps({"roads": roads, "paths": paths}, separators=(",", ":")))

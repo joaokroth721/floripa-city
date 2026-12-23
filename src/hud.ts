@@ -2,7 +2,7 @@ import { closest } from './collision.ts'
 import type { MapData, Point, Rings } from './types.ts'
 
 const byId = <T extends HTMLElement>(id: string) => document.getElementById(id) as T
-const SCALE = 2 // pixels por metro no mapa pré-desenhado
+export const SCALE = 1.5 // pixels por metro no mapa pré-desenhado
 
 /** Seta de quem joga, apontando para cima. */
 export function drawArrow(c: CanvasRenderingContext2D, size = 1) {
@@ -41,9 +41,10 @@ export class Hud {
   private origin: Point
 
   constructor(private map: MapData, public goal: Point) {
-    const size = map.radius * 2 * SCALE
-    this.origin = [map.center[0] - map.radius, map.center[1] + map.radius]
-    this.chart.width = this.chart.height = size
+    const [west, south, east, north] = map.bounds
+    this.origin = [west, north]
+    this.chart.width = Math.ceil((east - west) * SCALE)
+    this.chart.height = Math.ceil((north - south) * SCALE)
     const c = this.chart.getContext('2d')!
     const fill = (areas: Rings[], color: string) => {
       c.fillStyle = color
@@ -54,10 +55,16 @@ export class Hud {
       }
       c.fill('evenodd')
     }
+    c.fillStyle = '#4d8fa3'
+    c.fillRect(0, 0, this.chart.width, this.chart.height)
+    fill([map.area], '#e9dcc6')
     fill(map.water, '#4d8fa3')
     fill(map.green, '#9db870')
+    fill(map.sand, '#f3dfae')
     fill(map.roads, '#a7a3a6')
     fill(map.paved, '#fff6e0')
+    fill(map.cycle, '#d08a72')
+    fill(map.pier, '#a9795a')
     fill(map.buildings.filter((b) => !b.n).map((b) => b.p), '#b98a72')
     // Onde há passagem, só as paredes reais: o vão do Mercado aparece aberto.
     fill(map.buildings.filter((b) => b.n).flatMap((b) => b.c ?? [b.p]), '#e0962a')
@@ -114,7 +121,7 @@ export class Hud {
     const now = performance.now()
     if (now - this.drawn < this.pace) return
     this.drawn = now
-    const c = this.mini.getContext('2d')!, half = 132, zoom = 0.9
+    const c = this.mini.getContext('2d')!, half = 132, zoom = 1.2
     const [px, py] = this.pixel([x, y])
     c.setTransform(1, 0, 0, 1, 0, 0)
     c.clearRect(0, 0, 264, 264)

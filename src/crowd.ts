@@ -5,7 +5,7 @@ const NEAR = 25, FAR = 125
 
 export interface Person {
   x: number; y: number; heading: number; speed: number; phase: number; look: number; size: number
-  leg: Leg; s: number; pace: number; side: number; rest: number
+  leg: Leg; s: number; pace: number; side: number; rest: number; retry: number
 }
 export interface Mover { x: number; y: number; heading: number; speed: number; length: number }
 
@@ -43,12 +43,17 @@ export class Crowd {
     p.pace = 0.9 + this.random() * 0.7
     p.side = (this.random() * 0.9 + 0.1) * (p.leg.edge.w ?? 1)
     p.speed = p.pace
-    p.rest = 0
+    p.rest = p.retry = 0
   }
 
   update(dt: number, x: number, y: number, cars: Mover[]) {
     for (const p of this.people) {
-      if (Math.hypot(p.x - x, p.y - y) > FAR) this.place(p, x, y, NEAR * 2)
+      if (Math.hypot(p.x - x, p.y - y) > FAR) {
+        // Onde não há caminho por perto, não adianta sortear a cada quadro.
+        if ((p.retry -= dt) > 0) continue
+        this.place(p, x, y, NEAR * 2)
+        p.retry = 1.5
+      }
       if (p.rest > 0) p.rest -= dt
       else {
         p.s += p.pace * dt
