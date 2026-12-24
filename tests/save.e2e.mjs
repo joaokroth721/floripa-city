@@ -95,9 +95,15 @@ async function whole(k) {
   assert.equal(await k.visible('#money'), false)
   await k.talk('nilo')
   assert.deepEqual([(await k.state()).peixes, (await k.state()).saldo], [3, 0])
+  // O aviso some sozinho; em máquina lenta, antes de a conversa acabar.
+  await k.page.evaluate(() => {
+    window.__gains = ''
+    new MutationObserver(() => { window.__gains += document.querySelector('#gain').textContent }).observe(document.querySelector('#gain'), { childList: true })
+  })
   await k.talk('zenaide')
   assert.deepEqual([(await k.state()).peixes, (await k.state()).saldo], [2, 1200])
-  assert.match(await k.page.textContent('#gain'), /12,00.*Entrega/)
+  assert.match(await k.page.evaluate(() => window.__gains), /12,00.*Entrega/)
+  await k.page.evaluate(() => window.__game.wallet.changed({ valor: 1200, motivo: 'entrega' })) // de novo, para a foto
   await k.shot('0-ganho')
   await k.fits()
   await k.page.evaluate(() => {
