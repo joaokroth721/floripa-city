@@ -416,7 +416,7 @@ function show(dt: number) {
 
 /** Alcance da cidade completa em volta de quem joga; além dele fica a versão leve. */
 const REACH = touch ? 200 : 320
-let planned = -Infinity
+let planned = -Infinity, streamed = performance.now()
 
 /** Pede a cidade em volta de quem joga; na abertura, também ao longo do voo que falta. */
 function stream(now: number) {
@@ -436,8 +436,10 @@ function stream(now: number) {
       world.landmarks.focus([...path, here])
     }
   }
-  // Parado no menu sobra tempo; em jogo, só uma fatia de cada quadro.
-  city.work(stage === 'menu' ? 9 : stage === 'opening' ? 5 : 3.5)
+  // Parado no menu sobra tempo; em jogo, só uma fatia de cada quadro. Em aparelho muito lento a fatia cresce com o quadro,
+  // senão a cidade em volta demoraria minutos.
+  city.work(Math.max(stage === 'menu' ? 9 : stage === 'opening' ? 5 : 3.5, Math.min(40, (now - streamed) * 0.08)))
+  streamed = now
   chart.step()
 }
 
