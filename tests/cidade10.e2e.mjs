@@ -1,5 +1,5 @@
 // Uma cidade dez vezes maior (tests/cidade10.config.ts) não pesa dez vezes mais: abertura, memória e desenho têm teto.
-// Uso: npm run build && node tests/cidade10.e2e.mjs
+// Uso: npm run build:partes && node tests/cidade10.e2e.mjs
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { existsSync, mkdirSync } from 'node:fs'
@@ -70,7 +70,7 @@ async function measure(pasta) {
   await page.close()
   return { ...start, ...run }
 }
-const now = await measure('dist'), big = await measure('dist-teste')
+const now = await measure('dist-partes'), big = await measure('dist-teste')
 for (const [name, value] of Object.entries(big)) console.log(name.padEnd(14), 'hoje:', JSON.stringify(now[name]), '\n'.padEnd(15), '10 vezes:', JSON.stringify(value))
 assert.equal(big.quadrados, now.quadrados * 10)
 assert.ok(big.indispensavel < now.indispensavel * 1.15, 'a abertura baixa mais em uma cidade maior')

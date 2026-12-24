@@ -1,7 +1,5 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { Walls } from '../src/collision.ts'
-import { parkedCars } from '../src/drive.ts'
 import { footing } from '../src/relief.ts'
 import { distance, essential, group, LEAN, SHADE } from '../src/tiles.ts'
 import { type Light, pack, readCity } from '../tools/dados.ts'
@@ -45,9 +43,7 @@ test('os limites de um quadrado contêm todos os prédios dele', () => {
   }
 })
 
-test('os quadrados do começo bastam para o percurso e para estacionar os carros', () => {
-  const base = read('base.json'), start = base.route[0], keys = essential([...tiles.keys()], start)
-  const cars = (use: string[]) => parkedCars(read('malha.json').roads, new Walls(use.flatMap((key) => tiles.get(key)!.buildings.map((b) => b.p))), start, 16)
-  assert.deepEqual(cars(keys), cars([...tiles.keys()]))
-  for (const key of tiles.keys()) if (base.route.some(([x, y]: [number, number]) => distance(key, x, y) < 12) || distance(key, ...(start as [number, number])) < 60) assert.ok(keys.includes(key), key)
+test('os quadrados do começo cobrem o percurso e o chão em volta de quem começa', () => {
+  const base = read('base.json'), start = base.route[0] as [number, number], keys = essential([...tiles.keys()], start)
+  for (const key of tiles.keys()) if (base.route.some(([x, y]: [number, number]) => distance(key, x, y) < 12) || distance(key, ...start) < 60) assert.ok(keys.includes(key), key)
 })

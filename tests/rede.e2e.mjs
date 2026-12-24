@@ -1,6 +1,6 @@
 // Rede ruim: arquivos lentos, recusados, cortados ou que sumiram. O jogo mostra o andamento, tenta de novo, segura quem
 // chega antes da rua e nunca deixa ninguém dentro de uma parede.
-// Uso: npm run build && node tests/rede.e2e.mjs
+// Uso: npm run build && npm run build:partes && node tests/rede.e2e.mjs
 import assert from 'node:assert/strict'
 import { mkdirSync } from 'node:fs'
 import { createRequire } from 'node:module'
@@ -34,7 +34,7 @@ const indoors = ([x, y]) => homes.some(({ ring, x0, x1, y0, y1 }) => x > x0 && x
 // 1. Abertura com falhas de todo tipo: o andamento anda, a falha é dita, e o jogo abre.
 const { defaultBrowserType: _, ...phone } = devices['Pixel 7']
 for (const [name, options] of Object.entries({ pc: { viewport: { width: 960, height: 540 } }, celular: phone })) {
-  const server = await servir({ trouble: (path, time) => /malha/.test(path) && time < 4 ? { status: 503 } : /relevo/.test(path) && time < 2 ? { cut: true }
+  const server = await servir({ pasta: 'dist-partes', trouble: (path, time) => /malha/.test(path) && time < 4 ? { status: 503 } : /relevo/.test(path) && time < 2 ? { cut: true }
     : /vulto/.test(path) && time < 2 ? { page: true } : /solo/.test(path) ? { wait: 1500 } : undefined })
   const page = await open(server, options)
   await page.waitForSelector('.loading #load')
@@ -53,9 +53,30 @@ for (const [name, options] of Object.entries({ pc: { viewport: { width: 960, hei
   await page.close()
 }
 
+// O arquivo único por uma rede lenta: o painel aparece logo, o andamento anda, e o jogo começa antes de a página acabar de chegar.
+{
+  const server = await servir({ trouble: (path) => path === '/index.html' ? { slow: 260000 } : undefined }), asked = []
+  const page = await browser.newPage({ viewport: { width: 640, height: 360 } }), errors = []
+  page.on('pageerror', (e) => errors.push(e.message))
+  page.on('request', (r) => !/^(data|blob):/.test(r.url()) && asked.push(r.url()))
+  await holdable(page)
+  await page.goto(server.url, { waitUntil: 'commit' })
+  await page.waitForFunction(() => document.getElementById('load-bar')?.value > 0, null, { timeout: 30000, polling: 50 })
+  const early = await page.evaluate(() => ({ part: document.getElementById('load-bar').value / document.getElementById('load-bar').max, ms: performance.now() }))
+  await playing(page)
+  const start = await page.evaluate(() => ({ state: document.readyState, ms: performance.now(), have: window.__game.carga.list('quadra').filter((k) => window.__game.carga.has(`quadra/${k}`)).length }))
+  assert.ok(early.part < 0.5 && early.ms < 4000, JSON.stringify(early))
+  assert.equal(start.state, 'loading', 'o jogo esperou a página inteira')
+  await page.waitForFunction(() => document.readyState === 'complete', null, { timeout: 60000 })
+  await page.waitForFunction(() => window.__game.city.info().montados > 8 && !window.__game.city.info().faltam, null, { timeout: 60000 })
+  assert.deepEqual([errors, asked.length], [[], 1])
+  console.log(`arquivo único aos poucos ok: jogo com ${start.have} quadrados em mãos, antes do fim da página`)
+  await page.close()
+}
+
 // 2. Sem a foto do solo, o jogo abre assim mesmo.
 {
-  const server = await servir({ trouble: (path) => /solo/.test(path) ? { status: 500 } : undefined }), page = await open(server)
+  const server = await servir({ pasta: 'dist-partes', trouble: (path) => /solo/.test(path) ? { status: 500 } : undefined }), page = await open(server)
   await playing(page)
   assert.deepEqual(page.errors, [])
   console.log('sem a foto do solo ok')
@@ -65,7 +86,7 @@ for (const [name, options] of Object.entries({ pc: { viewport: { width: 960, hei
 // 3. Os quadrados seguintes não chegam: quem joga para antes deles, a pé e de carro, e segue quando chegam.
 {
   let blocked = true
-  const server = await servir()
+  const server = await servir({ pasta: 'dist-partes' })
   // O que é do começo passa: sem isso o jogo nem abre.
   server.trouble = (path) => {
     if (!/quadra/.test(path) || !blocked) return
@@ -93,37 +114,46 @@ for (const [name, options] of Object.entries({ pc: { viewport: { width: 960, hei
   assert.ok(road, `nenhuma das ${roads.length} ruas serve`)
   const walk = (car, steps = 600, go = true) => page.evaluate(({ best, car, steps, go }) => {
     const g = window.__game, { player, city, life, input } = g
-    const [x, y] = best[0], heading = Math.atan2(best[30][0] - x, best[30][1] - y), track = []
-    if (go) Object.assign(player, { x, y, heading, height: 0 })
+    const [x, y] = best[0], heading = Math.atan2(best[8][0] - x, best[8][1] - y), track = []
+    if (go) Object.assign(player, { x, y, heading, height: 0, aloft: false })
     input.yaw = heading
-    if (car) {
-      const mine = life.parked[0]
+    if (car === 'bicicleta') {
+      // A mais próxima, trazida para o começo da rua.
+      const offer = g.actions.all.flatMap((a) => a.offers?.(player) ?? []).filter((o) => o.text === 'Pedalar')[0]
+      Object.assign(player, { x: offer.at[0], y: offer.at[1] })
+      offer.act()
+      Object.assign(player, { x, y })
+    } else if (car) {
+      if (life.driving) g.actions.reset()
+      life.parking.update(1, player.x, player.y, [])
+      const mine = life.parked.find((c) => c.length < 5)
       Object.assign(mine, { x, y, heading, speed: 0 })
-      life.driving = mine
-      player.body.visible = false
+      life.enter(mine)
     }
     for (const w of [g.life.crowd.people, g.life.traffic.cars]) for (const p of w) p.x += 1e5 // ninguém no caminho
     input.enabled = true
-    input.read = () => ({ x: 0, y: 1, run: true, jump: false })
+    const turn = () => Math.atan2(Math.sin(input.yaw - player.heading), Math.cos(input.yaw - player.heading))
+    input.read = () => ({ x: car === 'bicicleta' ? Math.max(-1, Math.min(1, turn() * 3)) : 0, y: 1, run: true, jump: false })
     let top = 0
     for (let i = 0; i < steps; i++) {
       // Segue a rua: mira um pouco à frente do ponto mais próximo dela.
       const near = best.reduce((m, p, k) => Math.hypot(p[0] - player.x, p[1] - player.y) < Math.hypot(best[m][0] - player.x, best[m][1] - player.y) ? k : m, 0), to = best[Math.min(near + 6, best.length - 1)]
       input.yaw = Math.atan2(to[0] - player.x, to[1] - player.y)
-      if (car) life.driving.heading = input.yaw
+      if (life.driving) life.driving.heading = input.yaw
       g.tick(0.05)
       track.push([player.x, player.y, city.gap(player.x, player.y)])
-      top = Math.max(top, car ? life.driving.speed : player.speed)
+      top = Math.max(top, life.driving?.speed ?? player.speed)
     }
     return { track, top, moved: Math.hypot(player.x - x, player.y - y), gap: city.gap(player.x, player.y) }
   }, { best: road, car, steps, go })
-  for (const car of [false, true]) {
+  for (const car of [false, 'bicicleta', 'carro']) {
     const run = await walk(car)
-    assert.ok(run.moved > 15 && run.top > (car ? 7 : 5), `andou ${run.moved} m a até ${run.top} m/s`)
+    assert.ok(run.moved > 15 && run.top > (car === 'carro' ? 7 : 5), `andou ${run.moved} m a até ${run.top} m/s`)
     assert.ok(run.track.every(([, , gap]) => gap > 0.7), 'entrou onde ainda não havia parede')
     assert.ok(run.gap < (car ? 9 : 4), `parou a ${run.gap} m do que falta`)
     assert.ok(!run.track.some(indoors))
-    console.log(car ? 'de carro' : 'a pé', `parou a ${run.gap.toFixed(1)} m do que falta, depois de ${run.moved.toFixed(0)} m`)
+    if (car === 'bicicleta') await page.evaluate(() => window.__game.actions.reset())
+    console.log(car ? `de ${car}` : 'a pé', `parou a ${run.gap.toFixed(1)} m do que falta, depois de ${run.moved.toFixed(0)} m`)
     if (!car) {
       // Dar meia-volta é livre.
       const back = await page.evaluate(() => {
@@ -136,7 +166,7 @@ for (const [name, options] of Object.entries({ pc: { viewport: { width: 960, hei
     }
   }
   // O aviso aparece para quem está esperando.
-  await page.evaluate(() => { const g = window.__game; g.life.driving.x += 1e5; g.life.driving = null; g.player.body.visible = true })
+  await page.evaluate(() => { const g = window.__game; g.actions.reset(); g.life.parking.update = () => {}; for (const c of g.life.parked) c.x += 1e5 })
   await walk(false)
   await page.waitForTimeout(400)
   await page.evaluate(() => { const g = window.__game; g.tick(0.016); g.show(0.016); g.draw() })
@@ -162,7 +192,7 @@ for (const [name, options] of Object.entries({ pc: { viewport: { width: 960, hei
 
 // 4. Correndo de carro pela cidade com cada arquivo demorando: nunca entra em prédio, e chega.
 {
-  const server = await servir({ trouble: (path) => /quadra|leve/.test(path) ? { wait: 900 } : undefined }), page = await open(server)
+  const server = await servir({ pasta: 'dist-partes', trouble: (path) => /quadra|leve/.test(path) ? { wait: 900 } : undefined }), page = await open(server)
   await playing(page)
   await page.click('#direct')
   const run = await page.evaluate(async () => {
@@ -195,7 +225,7 @@ for (const [name, options] of Object.entries({ pc: { viewport: { width: 960, hei
 // 5. A versão nova apagou os arquivos da antiga: o jogo avisa e continua de pé com o que tem.
 {
   let gone = false
-  const server = await servir({ trouble: (path) => gone ? { status: 404 } : undefined }), page = await open(server)
+  const server = await servir({ pasta: 'dist-partes', trouble: (path) => gone ? { status: 404 } : undefined }), page = await open(server)
   server.trouble = (path) => gone || (/quadra-(1|2|3)_/.test(path)) ? { status: 404 } : undefined
   await playing(page)
   gone = true

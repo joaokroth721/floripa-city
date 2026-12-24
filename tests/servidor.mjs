@@ -10,7 +10,7 @@ const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '
 
 /**
  * trouble(caminho, vez): o que fazer com um pedido. Nada: entrega normal. { wait: ms } demora. { status: 503 } recusa.
- * { cut: true } corta no meio. { page: true } devolve uma página de erro com cara de sucesso.
+ * { slow: n } entrega n bytes por segundo. { cut: true } corta no meio. { page: true } devolve uma página de erro com cara de sucesso.
  */
 export async function servir({ pasta = 'dist', trouble = () => {} } = {}) {
   const root = fileURLToPath(new URL(`../${pasta}`, import.meta.url)), times = new Map(), zipped = new Map(), log = []
@@ -30,6 +30,15 @@ export async function servir({ pasta = 'dist', trouble = () => {} } = {}) {
       response.writeHead(200, { ...head, 'content-length': all.length })
       response.write(all.subarray(0, all.length >> 1))
       return setTimeout(() => response.destroy(), 100)
+    }
+    if (how.slow) {
+      response.writeHead(200, head)
+      const all = readFileSync(file), step = Math.ceil(how.slow / 20)
+      for (let at = 0; at < all.length && !response.destroyed; at += step) {
+        response.write(all.subarray(at, at + step))
+        await new Promise((done) => setTimeout(done, 50))
+      }
+      return response.end()
     }
     if (type === '.webp') return createReadStream(file).pipe(response.writeHead(200, head))
     if (!zipped.has(file)) zipped.set(file, gzipSync(readFileSync(file)))

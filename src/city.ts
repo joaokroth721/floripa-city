@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { createBuildings } from './buildings.ts'
+import { createBuildings, type Frontage, frontage } from './buildings.ts'
 import { chunks, fade } from './chunks.ts'
 import type { Batch, Walls } from './collision.ts'
 import { drape } from './drape.ts'
@@ -58,8 +58,10 @@ export class City {
   private slowest = 0
   /** Quadrados que saíram e esperam a versão leve terminar de aparecer. */
   private leaving: { tile: Tile; until: number }[] = []
+  private faces: Frontage
 
   constructor(private store: Store, private kit: Kit) {
+    this.faces = frontage(kit.base.streets)
     this.far = new FarCity(kit.light)
     this.group.add(this.far.group)
   }
@@ -110,6 +112,9 @@ export class City {
     }
   }
 
+  /** Tudo o que há a até r metros deste ponto já está montado, com as paredes. */
+  ready(x: number, y: number, r: number) { return this.store.keys.every((key) => this.tiles.has(key) || distance(key, x, y) > r) }
+
   /** Metros até a primeira parede que pode existir e ainda não está em cena; 0 embaixo dela. */
   gap(x: number, y: number): number {
     let best = Infinity
@@ -157,7 +162,7 @@ export class City {
       group.add(floor)
       yield
     }
-    small.push(...yield* createBuildings(data.buildings, data.rim, base.route, group, light, contact))
+    small.push(...yield* createBuildings(data.buildings, data.rim, base.route, group, light, contact, this.faces))
     yield
     small.push(createLanes(key, group))
     createTrees(data.trees, base.route, group, contact, patch)

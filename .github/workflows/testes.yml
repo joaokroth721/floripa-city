@@ -36,8 +36,8 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run build
-      # Só para os roteiros: o arquivo único, que abre do disco, e uma cidade de mentira dez vezes maior.
-      - run: npm run build:unico
+      # Só para os roteiros: os dados em arquivos à parte e uma cidade de mentira dez vezes maior.
+      - run: npm run build:partes
       - run: npx vite build --config tests/cidade10.config.ts
       - run: npm test
       # Cada roteiro vira um trabalho; um arquivo novo em tests/ entra sozinho.
@@ -51,7 +51,7 @@ jobs:
           name: dist
           path: |
             dist
-            dist-unico
+            dist-partes
             dist-teste
           if-no-files-found: error
           retention-days: 3

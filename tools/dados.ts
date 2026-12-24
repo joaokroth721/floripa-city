@@ -1,15 +1,15 @@
 /**
- * Montagem do jogo: tira os dados do mapa de dentro da página e grava cada um como um arquivo ao lado dela.
+ * Montagem do jogo: separa os dados do mapa do código, para a página abrir antes de tudo chegar.
  *
  * quadra/  um arquivo por quadrado de 240 m: a versão completa.
  * leve/    a versão leve (uma caixa por prédio), por bloco de 3 x 3 quadrados, já com o nível do térreo de cada prédio.
  * vulto/   a mais simples (prédios juntados em poucas caixas), por bloco de 12 x 12: o que se vê a mais de um quilômetro.
  *
- * O nome de cada arquivo leva um resumo do conteúdo. No modo unico, tudo volta para dentro da página.
+ * Por padrão vai tudo dentro da página, um bloco por arquivo. Com partes, cada um é um arquivo ao lado, com um resumo do conteúdo no nome.
  */
 import { createHash } from 'node:crypto'
 import { readdirSync, readFileSync } from 'node:fs'
-import type { Plugin } from 'vite'
+import { build, type Plugin, type Rolldown } from 'vite'
 import type { Index } from '../src/carga.ts'
 import { footing } from '../src/relief.ts'
 import { type Box, distance, essential, group, LEAN, SHADE, SIZE } from '../src/tiles.ts'
@@ -91,64 +91,98 @@ export function pack({ tiles, far, route }: City) {
   // O que a primeira cena usa: o chão, as ruas, os quadrados do começo do percurso e a cidade em volta, em vulto.
   const near = essential(Object.keys(tiles), route[0]).map((key) => `quadra/${key}`)
   const shades = Object.keys(blocks).filter((name) => name.startsWith('vulto/') && distance(name.slice(6), route[0][0], route[0][1], SIZE * SHADE) < 2500)
-  return { files: out, bounds, first: ['relevo', 'malha', 'solo', ...shades, ...near] }
+  return { files: out, bounds, start: route[0], first: ['relevo', 'malha', 'solo', ...shades, ...near] }
 }
 
-const PLACEHOLDER = 'JOGO-AQUI'
 const digest = (content: string | Uint8Array) => createHash('sha256').update(content).digest('hex').slice(0, 10)
 
-/** city: troca a cidade, só para os testes. */
-export function dados(options: { unico: boolean; city?: () => City }): Plugin {
-  let inline = options.unico
-  const { files, bounds, first } = pack((options.city ?? readCity)())
-  const ending = (name: string) => name === 'solo' ? 'webp' : 'json'
-  const path = (name: string) => `dados/${name.replace('/', '-')}.${digest(files[name])}.${ending(name)}`
-  const index = (): Index => ({
-    files: Object.fromEntries([...Object.entries(files).map(([name, content]) => [name, [path(name), Buffer.byteLength(content)]]), ...inline ? [] : [['jogo', [PLACEHOLDER, 0]]]]),
-    bounds, first: inline ? first : ['jogo', ...first],
-    ...inline && { inline: Object.fromEntries(Object.entries(files).map(([name, c]) => [name, typeof c === 'string' ? c : `data:image/webp;base64,${c.toString('base64')}`])) },
-  })
-  return {
+/** Os dados que o jogo lê uma vez, ao começar, vêm da carga (src/carga.ts), e não de dentro do código. */
+const supply: Plugin = {
+  name: 'dados-entrega', enforce: 'pre',
+  resolveId(id) {
+    const file = /\/map\/(relevo\.json|malha\.json|longe\.json|solo\.webp)$/.exec(id)
+    if (file) return `\0dado:${file[1].split('.')[0]}`
+  },
+  load(id) {
+    if (id === '\0dado:solo') return `export default globalThis.__carga.url('solo')`
+    // Só o editor lê a versão leve da cidade toda; ele abre depois que tudo chegou.
+    if (id === '\0dado:longe') return `const c = globalThis.__carga; export default Object.assign({}, ...c.list('leve').map((k) => JSON.parse(c.read('leve/' + k))))`
+    if (id.startsWith('\0dado:')) return `export default JSON.parse(globalThis.__carga.take('${id.slice(6)}'))`
+  },
+}
+
+/** O jogo inteiro em um código só, para entrar na página quando os dados do começo já estão à mão. */
+async function game(): Promise<{ code: string; css: string }> {
+  const made = await build({ configFile: false, logLevel: 'warn', plugins: [supply], build: { write: false, modulePreload: false, chunkSizeWarningLimit: 5000, rollupOptions: { input: 'src/main.ts', output: { codeSplitting: false } } } })
+  const files = (Array.isArray(made) ? made : [made as Rolldown.RolldownOutput]).flatMap((m) => m.output), code = files.filter((f) => f.type === 'chunk')
+  if (code.length !== 1) throw new Error(`o jogo saiu em ${code.length} partes`)
+  return { code: code[0].code, css: files.flatMap((f) => f.type === 'asset' && f.fileName.endsWith('.css') ? String(f.source) : []).join('') }
+}
+
+/** Texto que cabe dentro de <script> sem fechá-lo antes da hora. */
+const tame = (code: string) => code.replaceAll('</script', '<\\/script').replaceAll('<!--', '<\\!--')
+const block = (name: string, text: string) => `<script type="text/plain" id="dado:${name}">${name === 'jogo' ? tame(text) : text.replaceAll('<', '\\u003c')}</script>\n`
+
+/**
+ * partes: os dados ficam em arquivos ao lado da página, baixados quando preciso. Sem ela, vão todos dentro da página, em ordem de
+ * uso, e o jogo começa quando os primeiros chegam. city: troca a cidade, só para os testes.
+ */
+export function dados(options: { partes?: boolean; city?: () => City } = {}): Plugin[] {
+  let serving = false, packed: ReturnType<typeof pack>, made: Awaited<ReturnType<typeof game>>
+  const load = () => { packed = pack((options.city ?? readCity)()) }
+  const text = (name: string) => { const c = packed.files[name]; return typeof c === 'string' ? c : `data:image/webp;base64,${c.toString('base64')}` }
+  const path = (name: string) => name === 'jogo' ? `dados/jogo.${digest(made.code)}.js` : `dados/${name.replace('/', '-')}.${digest(packed.files[name])}.${name === 'solo' ? 'webp' : 'json'}`
+  const index = (): Index => {
+    const { files, bounds, first } = packed, names = Object.keys(files)
+    if (serving) return { files: Object.fromEntries(names.map((name) => [name, ['', text(name).length]])), bounds, first, inline: Object.fromEntries(names.map((name) => [name, text(name)])) }
+    const size = (name: string) => options.partes ? Buffer.byteLength(name === 'jogo' ? made.code : files[name]) : name === 'jogo' ? made.code.length : text(name).length
+    return { files: Object.fromEntries(['jogo', ...names].map((name) => [name, [options.partes ? path(name) : '', size(name)]])), bounds, first: ['jogo', ...first], ...!options.partes && { page: true } }
+  }
+  /** Primeiro o que abre o jogo; depois a cidade, do começo do percurso para fora. */
+  const order = () => {
+    const [x, y] = packed.start, far = (name: string) => name.includes('/') ? distance(name.split('/')[1], x, y, SIZE * (name.startsWith('leve/') ? LEAN : name.startsWith('vulto/') ? SHADE : 1)) - (name.startsWith('quadra/') ? 0 : 1e5) : -1e6
+    return [...packed.first, ...Object.keys(packed.files).filter((name) => !packed.first.includes(name)).sort((a, b) => far(a) - far(b))]
+  }
+  const page: Plugin = {
     name: 'dados', enforce: 'pre',
-    // No modo de desenvolvimento, tudo fica na página: uma mudança no mapa aparece ao reiniciar.
     config(_, { command }) {
-      if (command === 'serve') inline = true
-      return inline ? {} : { build: { modulePreload: false, rollupOptions: { input: { index: 'index.html', jogo: 'src/main.ts' }, output: { entryFileNames: 'dados/[name].[hash].js' } } } }
+      serving = command === 'serve'
+      return serving ? {} : { build: { modulePreload: false, rollupOptions: { input: 'index.html' } } }
     },
-    resolveId(id) {
-      if (id.startsWith('virtual:')) return `\0${id}`
-      const file = /\/map\/(relevo\.json|malha\.json|solo\.webp)$/.exec(id)
-      if (file) return `\0dado:${file[1].split('.')[0]}`
+    async buildStart() {
+      load()
+      if (!serving) made = await game()
     },
+    resolveId: (id) => id.startsWith('virtual:') ? `\0${id}` : undefined,
     load(id) {
-      if (id === '\0virtual:dados') return `export default JSON.parse(${JSON.stringify(JSON.stringify(index()))})`
-      if (id === '\0virtual:partida') return inline ? `export const run = () => import('/src/main.ts')`
-        // O jogo chega como texto, com o andamento à vista, e entra como script da página: não é baixado de novo.
+      if (id === '\0virtual:dados') {
+        // No desenvolvimento, relê o mapa a cada recarga: o editor acabou de mudá-lo.
+        if (serving) load()
+        return `export default JSON.parse(${JSON.stringify(JSON.stringify(index()))})`
+      }
+      if (id === '\0virtual:partida') return serving ? `export const run = () => import('/src/main.ts')`
+        // O jogo chega como texto, com o andamento à vista, e entra como script da página.
         : `export const run = async (carga) => { const s = document.createElement('script'); s.type = 'module'; s.textContent = carga.take('jogo'); document.head.append(s) }`
-      if (id === '\0dado:solo') return `export default globalThis.__carga.url('solo')`
-      if (id.startsWith('\0dado:')) return `export default JSON.parse(globalThis.__carga.take('${id.slice(6)}'))`
     },
     generateBundle: {
       order: 'post',
       handler(_, bundle) {
-        if (inline) return
-        const all = Object.values(bundle), html = all.find((f) => f.fileName.endsWith('.html'))!
-        const start = all.find((f) => f.type === 'chunk' && f.name === 'index')!, game = all.find((f) => f.type === 'chunk' && f.name === 'jogo')!
-        const css = all.filter((f) => f.fileName.endsWith('.css'))
-        if (html.type !== 'asset' || start.type !== 'chunk' || game.type !== 'chunk' || start.imports.length || game.imports.length || all.length !== 3 + css.length)
-          this.error(`montagem inesperada: ${all.map((f) => f.fileName).join(', ')}`)
-        const code = start.code.replace(PLACEHOLDER, game.fileName).replace(/(\\?"jogo\\?":\[[^\]]*?,)0\]/, `$1${Buffer.byteLength(game.code)}]`)
-        if (!code.includes(`${Buffer.byteLength(game.code)}]`)) this.error('o tamanho do jogo não entrou no índice')
-        const style = css.map((f) => f.type === 'asset' ? f.source : '').join('')
+        const all = Object.values(bundle), html = all.find((f) => f.fileName.endsWith('.html')), code = all.filter((f) => f.type === 'chunk')
+        const css = all.filter((f) => f.type === 'asset' && f.fileName.endsWith('.css'))
+        if (html?.type !== 'asset' || code.length !== 1 || all.length !== 2 + css.length) this.error(`montagem inesperada: ${all.map((f) => f.fileName).join(', ')}`)
+        const style = css.map((f) => f.type === 'asset' ? String(f.source) : '').join('') + made.css
+        const data = options.partes ? '' : block('jogo', made.code) + order().map((name) => block(name, text(name))).join('')
         html.source = String(html.source)
           .replace(/<link rel="stylesheet"[^>]*>/, () => `<style>${style}</style>`)
           .replace(/<script type="module"[^>]*><\/script>\s*/, '')
-          // Por último: a tela de carregamento já apareceu quando o script começa.
-          .replace('</body>', () => `<script type="module">${code.replaceAll('</script', '<\\/script')}</script>\n</body>`)
-        delete bundle[start.fileName]
-        for (const f of css) delete bundle[f.fileName]
-        for (const [name, source] of Object.entries(files)) this.emitFile({ type: 'asset', fileName: path(name), source })
+          // A tela de carregamento vem antes de tudo, e o que a move roda sem esperar o resto da página.
+          .replace('</body>', () => `<script type="module" async>${tame(code[0].code)}</script>\n${data}</body>`)
+        for (const f of [...code, ...css]) delete bundle[f.fileName]
+        if (!options.partes) return
+        this.emitFile({ type: 'asset', fileName: path('jogo'), source: made.code })
+        for (const [name, source] of Object.entries(packed.files)) this.emitFile({ type: 'asset', fileName: path(name), source })
       },
     },
   }
+  return [supply, page]
 }

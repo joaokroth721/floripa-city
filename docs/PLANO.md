@@ -71,7 +71,7 @@ Fora do escopo por enquanto: multiplayer, polícia, Lagoa, praias, monetização
   - A ponte pode ser atravessada a pé até a cabeceira do continente. O viaduto da ilha desce só 10 m, em rampa suave de 240 m, até a cabeceira no alto do morro. O vão central e as torres não mudaram.
   - A Rua Almirante Lamego fica interrompida para carros junto à cabeceira, onde corta o barranco. O Elevado Carl Hoepcke é desenhado no chão.
   - Parte dos prédios (2.264 de 4.745), as palmeiras da orla oeste e muitas árvores são preenchimento.
-  - Teatro: cor, vãos e qual ponta é a frente precisam de conferência por foto; por enquanto as duas pontas são iguais.
+  - Teatro: refeito pelas fotos. A frente é a ponta sul, na Rua dos Ilhéus, com pórtico, escada, sacada, portas verdes e platibanda de balaústres; as laterais são brancas. Medidas aproximadas.
 - **Para completar o Centro, nesta ordem:**
   1. Bocaiúva e Beiramar Shopping
   2. Trompowsky e Presidente Coutinho
@@ -82,7 +82,25 @@ Fora do escopo por enquanto: multiplayer, polícia, Lagoa, praias, monetização
   - Pisos: paralelepípedo em volta do Mercado e da Alfândega, pedra portuguesa com ondas nos calçadões e na Praça XV, blocos na orla.
   - Rua: tendas e ônibus azuis, táxis brancos e vermelhos, palmeiras-imperiais, postes de globo, muretas da Praça XV, Trapiche de postes azuis com o catamarã.
   - Aproximado: medidas dos marcos, posição exata de tendas, táxis, palmeiras e postes, e a escadaria da Catedral (2,4 m). O braço oeste do transepto não está no mapa aberto.
-  - Falta usar: interior da Catedral, fiação e postes de luz das ruas residenciais, muros e jardins dos prédios da Bocaiúva, Almirante Lamego e Esteves Júnior.
+  - Falta usar: fiação e postes de luz das ruas residenciais, muros e jardins dos prédios da Bocaiúva, Almirante Lamego e Esteves Júnior.
+- **Fachadas pelas fotos de rua: pronto para avaliação.** O mapa não cresceu; mudou a arquitetura do que já existia.
+  - As fotos do KartaView têm posição e direção: o contorno dos prédios foi projetado em 351 delas, e 498 prédios foram identificados. Cor, andares, telhado, janelas, térreo e marquise de cada um estão em `tools/fachadas.toml`, com o número da foto.
+  - Mais 368 prédios inventados, encostados em torres, viraram embasamento de 1 ou 2 andares: antes tapavam as torres de verdade.
+  - Dez vãos novos em `src/facades.ts`: porta de aço, portaria, garagem, janela com moldura, esquadria, janelinha com ar-condicionado, sacada de alvenaria e de vidro, pele de vidro e brise. Sacadas de apartamento e marquises têm volume.
+  - Quem não aparece nas fotos continua sorteado, com cores e estilos na proporção vista nelas: casario no núcleo antigo, apartamentos e comércio de laje em volta. Parede sem rua na frente não tem mais loja.
+  - Aproximado: cores a olho (clareadas, porque a luz do jogo satura), andares de torre com erro de uns 2 e 303 das 498 identificações são prováveis, e não certas.
+  - Peças com volume: esquina curva, pilotis, térreo em balanço, arcos, cunhais, balaustrada, pilares inclinados, torre de igreja, toldo e marquise coloridos (69 prédios anotados pelas fotos), mais ar-condicionado, brises, cornijas, caixas-d'água e antenas em todos. O térreo recuado é só visual: a parede de colisão continua no contorno do prédio.
+  - Vão do Mercado refeito pelas fotos de dentro: cobertura em guarda-chuva invertido sobre colunas azul-escuras, aduelas brancas, portas verdes, lojas acesas, mesas de madeira e aquecedores.
+  - Falta usar: fiação, muros e jardins na frente dos edifícios, paredes cegas com mural e os outros interiores (Palácio, Teatro, Museu da Escola).
+- **Alas do Mercado por dentro: prontas para avaliação** (`src/market.ts`). Entra-se a pé pelas pontas, pela rua e pelo vão: doze portas abertas.
+  - Cada ala tem um corredor de 5 m com 36 bancas (peixe, frutas, grãos, frios, bares, cestaria e algumas fechadas), telha aparente, tesouras verdes, lanternim e gaivotas penduradas. Há quem atenda atrás dos balcões e fregueses andando.
+  - Nomes e números das bancas são inventados; a posição de portas, passagens e bancas é aproximada. Nas bancas não se entra.
+  - As medidas do corredor estão em dois lugares, que precisam mudar juntos: `src/market.ts` (desenho) e `market_walls`, em `tools/build_map.py` (paredes); `tests/market.test.ts` confere.
+  - Para outro interior: marcar o grupo com `userData.room` e as malhas com `userData.indoor`; ele só é desenhado a até 85 m e fica fora da versão vista de longe.
+- **Catedral por dentro: pronta para avaliação** (`src/cathedral.ts`). Sobe-se a escadaria e entra-se a pé pela porta da frente.
+  - Pelas fotos: entrada embaixo do coro com o órgão, nave de abóbada branca, corredor de faixas rosa em V, 30 bancos, transepto com os vitrais, arco com a faixa pintada, seis altares laterais e a capela-mor com retábulo. Há fiéis sentados e visitantes andando.
+  - Vitrais e pinturas são desenhos próprios, no espírito dos originais. Medidas, número de altares laterais e imagens são aproximados. Ao coro não se sobe.
+  - O piso de dentro está em `hall`, na ficha do lugar. As medidas se repetem em `src/cathedral.ts`, na ficha e em `cathedral_walls` (`tools/build_map.py`); `tests/cathedral.test.ts` confere.
 - **Visual em GLSL: pronto para avaliação.** Reboco, vidro, petit-pavé, asfalto, grama e folhas têm shader próprio (`src/surfaces.ts`).
   - Na qualidade alta do PC entram também sombras de canto, brilho e correção de cor (`src/effects.ts`). A automática desliga isso primeiro e, em aparelho fraco, volta aos materiais simples.
   - Tempo variável, sol ou chuva, nas opções. Com chuva, o chão reflete a rua; embaixo dos terminais não chove.
@@ -104,15 +122,18 @@ Fora do escopo por enquanto: multiplayer, polícia, Lagoa, praias, monetização
   - `tools/dados.ts` lê `base.json`, `longe.json` e `quadras/` e monta os arquivos do jogo. A origem deles é um arquivo por bairro (`centro.json` e, para os próximos, `bairros/`), que não vai para o jogo.
   - O minimapa e o mapa grande usam ladrilhos de 360 x 360 pixels, um por quadrado (`src/chart.ts`): são desenhados quando aparecem e só ficam
     os mais recentes (28 no celular, 48 no PC). De longe entra uma versão reduzida, com tamanho máximo fixo mesmo que a cidade cresça.
-- **Dados fora da página: pronto para avaliação.** A página abre com uns 30 KB e baixa o resto conforme a necessidade (`src/carga.ts`, `tools/dados.ts`).
-  - Antes do primeiro quadro vêm o jogo, o relevo, a malha de ruas, a foto do solo, a cidade em vulto e os quadrados do começo do percurso, com o andamento em bytes na tela.
-  - Os quadrados são baixados 260 m antes de serem montados e também no rumo de quem anda; na abertura, ao longo do voo.
-  - Falhou ou parou: nova tentativa com espera crescente, até 20 s. Resposta cortada ou página de erro no lugar do arquivo também conta como falha. Um aviso discreto aparece.
-  - Se a próxima quadra não chegou, quem joga (a pé ou de carro) desacelera e para antes da primeira parede que ainda pode existir (`src/espera.ts`); voltar é livre.
-  - Cada nome de arquivo leva um resumo do conteúdo: versões diferentes não se misturam. Se a versão antiga for apagada, o jogo avisa que saiu uma nova.
-  - `npm run build:unico` ainda gera tudo em um HTML que abre do disco. O preço é um desvio pequeno em `tools/dados.ts` e um build a mais nos testes.
-  - Ainda crescem com a cidade, porque são lidos inteiros na abertura: `base.json` e `abertura.json` (dentro do jogo), `relevo.json`, `malha.json`, `solo.webp` e o índice dos arquivos.
-    Com bairros novos, o próximo a repartir é a malha de ruas. O mapa grande, visto de longe, também precisa baixar todos os quadrados.
+- **Dados separados do código: pronto para avaliação** (`src/carga.ts`, `src/partida.ts`, `tools/dados.ts`). O jogo pede cada arquivo do mapa pelo nome, sem saber de onde ele vem.
+  - `npm run build` continua gerando um único `dist/index.html`, que funciona sem rede e abre do disco. É o que se publica.
+    Os dados vão em blocos no fim da página, na ordem de uso: o painel aparece logo, com o andamento em bytes, e o jogo começa quando chegam o código,
+    o relevo, as ruas, o solo, a cidade em vulto e os quadrados do começo. O resto da cidade entra enquanto a página termina de chegar.
+  - `npm run build:partes` é a opção para quando a cidade ficar grande demais para um arquivo: os mesmos dados ao lado da página, baixados conforme a distância,
+    260 m antes de serem montados e também no rumo de quem anda. Só serve onde a página puder buscar arquivos ao lado dela.
+  - Na opção em partes, falha ou demora tem nova tentativa com espera crescente, até 20 s, e um aviso discreto. Os nomes levam um resumo do conteúdo: versões não se misturam.
+  - Se a próxima quadra não chegou, quem joga (a pé, de bicicleta ou de carro) desacelera e para antes da primeira parede que ainda pode existir (`src/espera.ts`); voltar é livre.
+    Estado novo sobre rodas precisa de `restrain`, em `src/acoes/estados.ts`.
+  - No arquivo único, o tamanho total ainda cresce com a cidade; o que se espera para começar a jogar, quase nada.
+  - Crescem com a cidade nas duas formas, porque são lidos inteiros no começo: `base.json` e `abertura.json` (dentro do código), `relevo.json`, `malha.json`, `solo.webp` e o índice.
+    Com bairros novos, o próximo a repartir é a malha de ruas. O mapa grande, visto de longe, também precisa de todos os quadrados.
 - **Versão leve para qualquer bairro: pronta para avaliação.** Três jeitos de ver um quadrado, e só um por vez (`src/longe.ts`):
   - completo até 320 m (200 m no celular); leve, uma caixa por prédio, até 1,3 km (900 m); em vulto, com os prédios juntados de 80 em 80 m e as torres à parte, até 6 km (4 km).
   - Leve e vulto vêm em blocos de quadrados, baixados e soltos conforme a distância. O térreo de cada caixa vem do contorno de verdade: o prédio não muda de altura na troca.
@@ -126,7 +147,7 @@ Fora do escopo por enquanto: multiplayer, polícia, Lagoa, praias, monetização
   - No Centro, árvores e prédios inventados foram mantidos como estavam. Nos bairros novos, cada um depende só do lugar, e não do tamanho do mapa.
   - Refazer um quadrado (`--quadras`) também pode regravar o vizinho, quando muda um prédio encostado na divisa: ele decide onde há janela.
   - `tools/correcoes.toml` guarda o que foi conferido por foto ou visita: prédio (cor, altura, andares, telhado, vãos, sem loja, remover, acrescentar), árvore, poste e banco. Vale por cima do dado aberto, perto e ao longe, e sobrevive a cada nova geração. Se o alvo sumir, o comando para e diz qual foi.
-  - As alturas provisórias dos cinco marcos já estão lá. Ainda não há cor corrigida: nas fotos de referência não dá para ligar com certeza cada fachada ao prédio do mapa.
+  - As alturas provisórias dos cinco marcos já estão lá. As fachadas levantadas por foto ficam em `tools/fachadas.toml`, aplicado antes.
   - Limites: altura corrigida só muda a estimativa dos vizinhos sem dado se for de um marco, e quando o bairro é gerado de novo; telha exige prédio de quatro cantos; de longe, o número de andares aparece pela altura.
   - Bairro à beira-mar pede estender `[terreno].orla`; fora da área baixada, aumentar `BBOX` em `tools/fetch_overture.py`.
 - **Ficha dos lugares** (`src/places`). Cada lugar tem uma ficha em `src/places/fichas.ts`; letreiro, mapa grande, som, chuva, escadaria, paredes e missão leem dela.
@@ -136,8 +157,23 @@ Fora do escopo por enquanto: multiplayer, polícia, Lagoa, praias, monetização
   - Missões apontam para o id e um ponto de encontro (`spots`), por exemplo `spot('mercado', 'vao')`.
   - Prédio marcado com nome em `tools/build_map.py` precisa de ficha com modelo; `tests/places.test.ts` confere.
   - Limite conhecido: os modelos ainda são todos construídos na carga (de 10 a 60 ms cada nesta máquina). Com dezenas de marcos, passar a construir só os que estiverem perto.
+- **Interações, estados e veículos: prontos para avaliação** (`src/acoes`, `src/frota.ts`).
+  - **Criar uma interação:** um arquivo em `src/acoes` e uma linha em `ACTIONS`, no `index.ts` da pasta. `main.ts` não muda.
+    `offers` devolve o que a coisa oferece: texto do botão, lugar, alcance, prioridade, altura do piso e o que acontece.
+    O jogo mostra até três opções (E, Q e R, ou botões na tela). Prioridades em uso: conversar 10, carro 5, bicicleta 4, sentar 0.
+  - Peça da rua em que se senta: basta `seat` na ficha dela, em `src/street.ts`.
+  - **Criar um estado** (barco, nado): o nome em `StateName` (`src/acoes/estados.ts`) e uma ficha em `states`, com para onde se pode ir, câmera,
+    botões de toque, corpo visível, passo da física e saída. O estado que leva a ele precisa citá-lo em `to`.
+    `leave(true)` vem do recomeço e não pode recusar. `tests/estados.test.ts` confere todos: ninguém fica preso, invisível ou sem controle.
+  - Quem anda sobre rodas a pé, como a bicicleta, usa `player.advance`, que já cuida de parede, piso e ponte. A postura é `player.pose`.
+  - Estar em cima da ponte não é um estado: é o piso em que se está, e vale a pé e de bicicleta.
+  - **Criar um veículo:** uma ficha em `FROTA` (`src/frota.ts`), o desenho em `MODELS` (`src/vehicles.ts`), a ligação entre os dois em `BY_MODEL`
+    e a frequência em `SHARE` (`src/vagas.ts`). `tests/frota.test.ts` imprime a comparação entre os tipos.
+  - Carros parados aparecem na cidade toda, até 26 no PC e 14 no celular. Surgem a 90 m ou mais; o último dirigido fica onde foi largado.
+  - Bicicletas em quatro paraciclos (`STANDS`, em `src/bikes.ts`): dois na Beira-Mar, um na Praça XV e um no Mercado.
+  - Provisório: sentar e pedalar usam pernas e braços retos, até o personagem ter joelho e cotovelo.
 - Falta medir os quadros por segundo em aparelhos reais: os testes automáticos rodam sem placa de vídeo.
-- Cores, janelas e boa parte das alturas são provisórias até a fase 3.
+- Cores, janelas e alturas dos prédios que não aparecem nas fotos continuam provisórias.
 
 ## Técnica
 
@@ -153,7 +189,7 @@ Fora do escopo por enquanto: multiplayer, polícia, Lagoa, praias, monetização
 | Ruas, prédios, comércios | Overture Maps, versão 2026-12-16 (inclui OpenStreetMap) | testado: 5.254 prédios e 1.727 segmentos de via no Centro |
 | Relevo | Copernicus DEM GLO-30 (30 m), na AWS | em uso, filtrado; inclui parte dos prédios. Os Terrain Tiles (SRTM), menos precisos, ficaram só no horizonte |
 | Relevo detalhado | Geoportal da prefeitura | não respondeu; seria a melhor fonte |
-| Fachadas | capturas do Street View, só como referência visual | 43 em `docs/referencias-street-view` |
+| Fachadas | KartaView, Wikimedia e capturas do Street View, só como referência visual | cerca de 1.900 em `docs/referencias-street-view`; 389 do KartaView dentro do mapa |
 
 ## Cuidados
 

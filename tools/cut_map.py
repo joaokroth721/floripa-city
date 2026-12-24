@@ -1,6 +1,6 @@
 """Corta o mapa em quadrados: src/map/base.json, src/map/longe.json e src/map/quadras/*.json.
 
-Uso: python tools/cut_map.py (depois de build_map.py). Junta os bairros, aplica tools/correcoes.toml e só grava os
+Uso: python tools/cut_map.py (depois de build_map.py). Junta os bairros, aplica tools/fachadas.toml, depois tools/correcoes.toml, e só grava os
 quadrados em que algo mudou.
 
 base    o que o jogo precisa sempre: limites, percurso, nomes de rua, marcos e coberturas.
@@ -14,7 +14,7 @@ import shapely
 from shapely.geometry import MultiPolygon, Polygon, box
 from shapely.geometry.polygon import orient
 
-from correcoes import apply_fixes, middle, read_fixes
+from correcoes import SURVEY, apply_fixes, middle, read_fixes
 from regioes import MAP, SIZE, MapError, cell_of, changed, read_regions, run, save, tile_of
 
 LAYERS = ("water", "green", "parking", "sand", "roads", "paved", "cobble", "blocks", "largo", "mosaic", "cycle")
@@ -220,7 +220,8 @@ def read_city(region):
 def finished():
     """Os bairros como o jogo os vê, com as correções aplicadas."""
     regions = read_regions()[0]
-    return apply_fixes([read_city(r) for r in regions], read_fixes()), regions
+    surveyed = apply_fixes([read_city(r) for r in regions], read_fixes(SURVEY))
+    return apply_fixes(surveyed, read_fixes()), regions
 
 
 def main():

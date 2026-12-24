@@ -1,10 +1,6 @@
 import { defineConfig } from 'vite'
-import { viteSingleFile } from 'vite-plugin-singlefile'
 import { dados } from './tools/dados.ts'
 
-// Normal: a página e, ao lado, os dados que ela baixa quando precisa; pede um servidor, ainda que simples.
-// npm run build:unico: tudo em um único HTML, que abre direto do disco.
-export default defineConfig(({ mode }) => {
-  const unico = mode === 'unico'
-  return { base: './', plugins: [dados({ unico }), ...unico ? [viteSingleFile()] : []], build: { outDir: unico ? 'dist-unico' : 'dist' } }
-})
+// Normal: tudo em um único HTML, que abre direto do disco e não busca nada na rede; dá para hospedar em qualquer lugar.
+// npm run build:partes: os dados ficam em arquivos ao lado da página, baixados quando preciso; pede um servidor.
+export default defineConfig(({ mode }) => ({ base: './', plugins: [dados({ partes: mode === 'partes' })], build: { outDir: mode === 'partes' ? 'dist-partes' : 'dist' } }))

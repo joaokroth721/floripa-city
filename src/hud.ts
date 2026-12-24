@@ -30,6 +30,9 @@ function hide(id: string, hidden: boolean) {
   if (e.hidden !== hidden) e.hidden = hidden
 }
 
+/** Botões das ações, da melhor opção para a pior. */
+export const ACTIONS = ['action', 'action-2', 'action-3']
+
 export class Hud {
   /** Intervalo mínimo entre desenhos do minimapa, em ms; Infinity desliga. */
   pace = 33
@@ -54,10 +57,12 @@ export class Hud {
     write('street', name)
   }
 
-  /** Ação disponível agora (vazio esconde) e velocidade em m/s, se houver. */
-  action(text: string, speed: number | null) {
-    write('action-label', text)
-    hide('action', !text)
+  /** Opções de ação, na ordem das teclas, e velocidade em m/s, se houver. */
+  action(options: { text: string }[], speed: number | null) {
+    ACTIONS.forEach((id, i) => {
+      write(`${id}-label`, options[i]?.text ?? '')
+      hide(id, !options[i])
+    })
     hide('speed', speed === null)
     if (speed !== null) write('speed', `${Math.round(Math.abs(speed) * 3.6)} km/h`)
   }

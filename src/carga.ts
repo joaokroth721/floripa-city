@@ -12,7 +12,9 @@ export interface Index {
   bounds: Record<string, [number, number, number, number]>
   /** O que precisa ter chegado antes do primeiro quadro. */
   first: string[]
-  /** No arquivo único, o próprio conteúdo. */
+  /** No arquivo único, o conteúdo vem em blocos da própria página, um <script id="dado:nome"> para cada nome. */
+  page?: boolean
+  /** No modo de desenvolvimento, o próprio conteúdo. */
   inline?: Record<string, string>
 }
 
@@ -50,16 +52,38 @@ export class Carga {
     this.means = { fetch: (...a) => fetch(...a), now: () => performance.now(), later: (f, ms) => setTimeout(f, ms), ...means }
     this.pinned = new Set(index.first)
     globalThis.addEventListener?.('online', () => this.hurry())
+    if (index.page) this.watch()
   }
 
   /** O que há em uma pasta: quadra, leve ou vulto. */
   list(folder: string): string[] { return Object.keys(this.index.files).map((name) => name.split('/')).filter(([place, key]) => key && place === folder).map(([, key]) => key) }
 
-  has(name: string) { return !!this.index.inline?.[name] || this.held.has(name) }
+  has(name: string) { return this.held.has(name) || this.inside(name) !== undefined }
+
+  /** Conteúdo que veio com a própria página, se o bloco já chegou inteiro. */
+  private inside(name: string): string | undefined {
+    if (!this.index.page) return this.index.inline?.[name]
+    const block = name in this.index.files ? document.getElementById(`dado:${name}`) : null
+    return block && (block.nextSibling || document.readyState !== 'loading') ? block.textContent : undefined
+  }
+
+  /** No arquivo único, a página chega aos poucos: entrega cada bloco a quem o espera assim que ele se completa. */
+  private watch() {
+    const look = () => {
+      for (const [name, list] of this.waiting) if (this.has(name)) {
+        this.waiting.delete(name)
+        for (const done of list) done()
+      } else if (document.readyState !== 'loading') this.gone.add(name) // a página chegou cortada
+      if (document.readyState === 'loading') setTimeout(look, 60)
+      this.changed()
+    }
+    addEventListener('DOMContentLoaded', look)
+    look()
+  }
 
   /** Texto de um arquivo que já chegou. */
   read(name: string): string {
-    const text = this.held.get(name) ?? this.index.inline?.[name]
+    const text = this.held.get(name) ?? this.inside(name)
     if (typeof text !== 'string') throw new Error(`${name} ainda não chegou`)
     if (this.held.delete(name)) this.held.set(name, text) // volta para o fim da fila de descarte
     return text
@@ -69,14 +93,15 @@ export class Carga {
   take(name: string): string {
     const text = this.read(name)
     this.pinned.delete(name)
-    if (!this.index.inline) this.held.delete(name)
+    this.held.delete(name)
+    if (this.index.page) document.getElementById(`dado:${name}`)!.textContent = '' // não guarda duas vezes
     return text
   }
 
   /** Endereço de uma imagem; se ela não chegou, o do próprio arquivo. */
   url(name: string): string {
     const blob = this.held.get(name)
-    return blob instanceof Blob ? URL.createObjectURL(blob) : this.index.inline?.[name] ?? this.index.files[name][0]
+    return blob instanceof Blob ? URL.createObjectURL(blob) : this.inside(name) ?? this.index.files[name][0]
   }
 
   /** Troca o conteúdo de um arquivo só nesta visita. */
@@ -106,7 +131,8 @@ export class Carga {
     for (const name of names) {
       const bytes = this.index.files[name][1]
       total += bytes
-      got += this.has(name) ? bytes : Math.min(bytes, this.pulls.get(name)?.got ?? 0)
+      const part = () => this.index.page ? document.getElementById(`dado:${name}`)?.textContent.length ?? 0 : this.pulls.get(name)?.got ?? 0
+      got += this.has(name) ? bytes : Math.min(bytes, part())
     }
     return { got, total }
   }
@@ -130,7 +156,7 @@ export class Carga {
   private wanted(name: string) { return this.waiting.has(name) || [...this.wishes.values()].some((list) => list.some((w) => w.name === name)) }
 
   private pump() {
-    if (this.index.inline) return
+    if (this.index.inline || this.index.page) return
     const ranks = new Map<string, number>([...this.waiting.keys()].map((name) => [name, -1]))
     for (const list of this.wishes.values()) for (const { name, rank } of list) if (!this.has(name)) ranks.set(name, Math.min(rank, ranks.get(name) ?? Infinity))
     const now = this.means.now()

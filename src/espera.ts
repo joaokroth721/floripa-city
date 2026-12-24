@@ -1,6 +1,6 @@
 import type { City } from './city.ts'
 import { carga } from './baixados.ts'
-import type { Mover } from './crowd.ts'
+import type { State } from './acoes/estados.ts'
 import type { Intent, Player } from './player.ts'
 import type { Focus } from './tiles.ts'
 import type { Point } from './types.ts'
@@ -12,7 +12,7 @@ const AHEAD = 14
 
 /** Força do passo a uma distância do que falta: inteira longe, zero na borda. */
 export const pace = (gap: number) => { const t = Math.max(0, Math.min(1, (gap - FOOT) / 10)); return t * t * (3 - 2 * t) }
-/** Velocidade máxima de um carro que vai na direção do que falta, em m/s: freia como quem vê um sinal fechado. */
+/** Velocidade máxima de um carro ou de uma bicicleta que vai na direção do que falta, em m/s: freia como quem vê um sinal fechado. */
 export const limit = (gap: number) => Math.max(0, (gap - CAR) * 0.8)
 
 /** Com rede lenta, a rua pode não ter chegado: quem joga desacelera antes dela e espera. Quem anda para o outro lado fica livre. */
@@ -26,20 +26,18 @@ export class Wait {
 
   constructor(city: Pick<City, 'gap'>) { this.city = city }
 
-  /** Antes do passo: suaviza a chegada a um pedaço que falta. */
-  ease(player: Player, car: Mover | null, intent: Intent, yaw: number) {
+  /** Antes do passo: suaviza a chegada a um pedaço que falta. now: o estado de quem joga, a pé ou sobre rodas. */
+  ease(player: Player, now: State, intent: Intent, yaw: number) {
     this.blocked = 0
     if (player.aloft) return
     const gap = this.city.gap(player.x, player.y)
     if (gap > 40) return
-    const way = car ? car.heading + (car.speed < 0 ? Math.PI : 0) : yaw + Math.atan2(intent.x, intent.y)
+    const speed = now.speed?.() ?? 0, way = now.restrain ? player.heading + (speed < 0 ? Math.PI : 0) : yaw + Math.atan2(intent.x, intent.y)
     if (this.city.gap(player.x + Math.sin(way) * 0.5, player.y + Math.cos(way) * 0.5) >= gap && gap > 0) return
-    if (car) {
+    if (now.restrain) {
       const top = limit(gap)
-      if (Math.abs(car.speed) > top) {
-        car.speed = Math.sign(car.speed) * top
-        this.blocked = 1
-      }
+      now.restrain(top)
+      if (Math.abs(speed) > top || (top < 1 && Math.abs(intent.y) > 0.08)) this.blocked = 1
     } else if (Math.hypot(intent.x, intent.y) > 0.08) {
       const k = pace(gap)
       intent.x *= k
@@ -48,11 +46,15 @@ export class Wait {
     }
   }
 
-  /** Depois do passo: verdadeiro se ele entrou onde ainda pode haver parede, e precisa ser desfeito. */
-  stop(from: Point, player: Player, car: Mover | null): boolean {
-    if (player.aloft) return false
-    const gap = this.city.gap(player.x, player.y), edge = car ? CAR - 1.5 : FOOT / 2
-    return gap < edge && (player.x !== from[0] || player.y !== from[1]) && (gap === 0 || gap < this.city.gap(...from))
+  /** Depois do passo: se ele entrou onde ainda pode haver parede, é desfeito. */
+  stop(from: Point, player: Player, now: State) {
+    if (player.aloft || (player.x === from[0] && player.y === from[1])) return
+    const gap = this.city.gap(player.x, player.y)
+    if (gap >= (now.restrain ? CAR - 1.5 : FOOT / 2) || (gap > 0 && gap >= this.city.gap(...from))) return
+    if (now.restrain) return now.restrain(0, from)
+    ;[player.x, player.y] = from
+    player.body.position.x = from[0]
+    player.body.position.z = -from[1]
   }
 
   /** Para onde se vai, para baixar com antecedência. */

@@ -27,4 +27,4 @@ export function enlarge({ tiles, far, route }: City): City {
   return out
 }
 
-export default defineConfig({ base: './', plugins: [dados({ unico: false, city: () => enlarge(readCity()) })], build: { outDir: 'dist-teste', emptyOutDir: true } })
+export default defineConfig({ base: './', plugins: [dados({ partes: true, city: () => enlarge(readCity()) })], build: { outDir: 'dist-teste', emptyOutDir: true } })

@@ -27,8 +27,8 @@ export const LEAN = 3, SHADE = 12
 /** Bloco de span x span quadrados em que um quadrado está. */
 export const group = (key: string, span: number) => key.split('_').map((v) => Math.floor(Number(v) / span)).join('_')
 
-/** Quadrados que precisam estar à mão antes do primeiro quadro: em volta do começo, até onde ficam os carros que dá para dirigir. */
-export const essential = (keys: string[], start: Point) => keys.filter((key) => distance(key, ...start) < 160)
+/** Quadrados que precisam estar à mão antes do primeiro quadro: em volta do começo do percurso. */
+export const essential = (keys: string[], start: Point) => keys.filter((key) => distance(key, ...start) < 100)
 
 /** Sobra além do alcance antes de soltar um quadrado: quem anda na divisa não o monta e desmonta sem parar. */
 export const SLACK = 90

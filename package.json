@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
-    "build:unico": "tsc --noEmit && vite build --mode unico",
+    "build:partes": "tsc --noEmit && vite build --mode partes",
     "test": "node --test tests/*.test.ts",
     "test:mapa": "python3 -m unittest discover tools",
     "test:e2e": "for r in tests/*.e2e.mjs; do node $r || exit 1; done"
