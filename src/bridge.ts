@@ -148,7 +148,9 @@ export function hercilioLuz([from, to]: Point[], bend: Point[]): THREE.Group {
     }
   }
   stone.add([start - 6, DECK - 3.4, 0], [start + 2, DECK - 3.4, 0], 13, 7)
-  // Encontro com o morro: muro de pedra que acompanha a subida.
+  // Encontro com o morro: muro de pedra que acompanha a subida. A Almirante Lamego passa entre ele e o apoio do outro lado.
+  const foot = Math.min(land(length - 19), land(length - 21)) - 2, shelf = deck(length - 20) - 0.85
+  stone.add([length - 21, (shelf + foot) / 2, 0], [length - 19, (shelf + foot) / 2, 0], HALF * 2, shelf - foot)
   for (let d = 0; d < ABUTMENT; d += 2) {
     const top = rise(d) - 0.35, low = Math.min(land(length - d), land(length - d - 2)) - 2
     stone.add([length - d - 2, (top + low) / 2, 0], [length - d, (top + low) / 2, 0], HALF * 2, top - low)

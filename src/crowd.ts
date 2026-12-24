@@ -1,6 +1,7 @@
 import type { Walls } from './collision.ts'
-import { dice, wrap, type Edge, type Leg } from './network.ts'
+import { dice, rise, wrap, type Edge, type Leg } from './network.ts'
 import type { Place } from './places/index.ts'
+import { ground, height } from './relief.ts'
 import { ACTIVITIES, type Activity, DUSK, favor, type Move, presence, PROFILES, type Profile } from './routines.ts'
 import { LINES, type Moment } from './speech.ts'
 import { type Slot, type Source, type Spot, Spots } from './spots.ts'
@@ -22,7 +23,8 @@ const HURRY = 2.7
 type Phase = 'caminho' | 'chegando' | 'ficando' | 'levantando' | 'fora'
 
 export interface Person {
-  x: number; y: number; heading: number; speed: number; phase: number; look: number; size: number
+  /** z: altura do piso. */
+  x: number; y: number; z: number; heading: number; speed: number; phase: number; look: number; size: number
   /** O que o desenho deve mostrar e, sentado, a altura do assento sobre o chão (0 em pé). */
   move: Move; seat: number
   profile: Profile
@@ -52,15 +54,20 @@ export interface Person {
   /** Segundos até reagir à chuva; negativo quando já reagiu. */
   nerve: number
 }
-/** width em metros e mass em toneladas; sem eles, vale um carro comum. horn: buzinando. */
-export interface Mover { x: number; y: number; heading: number; speed: number; length: number; width?: number; mass?: number; horn?: boolean }
+/**
+ * z: altura do piso. tilt: em uma passagem, quanto ela sobe por metro para a frente; fora delas quem manda é o terreno.
+ * width em metros e mass em toneladas; sem eles, vale um carro comum. horn: buzinando.
+ */
+export interface Mover { x: number; y: number; z: number; tilt?: number; heading: number; speed: number; length: number; width?: number; mass?: number; horn?: boolean }
+/** Um em cima do viaduto e o outro embaixo? */
+export const apart = (a: { z: number }, b: { z: number }) => Math.abs(a.z - b.z) > 2.2
 /** O que o mundo diz às pessoas a cada passo. */
 export interface Scene {
   /** Hora do dia, de 0 a 24, e força da chuva, de 0 a 1. */
   hour?: number; rain?: number
   /** Carro ou bicicleta de quem joga, que também está em cars: assusta mais que o trânsito, que freia. */
   mine?: Mover | null
-  /** Quem joga não está na calçada (sobre rodas ou em cima da ponte). */
+  /** Quem joga não está na calçada: vai sobre rodas. */
   absent?: boolean
 }
 /** Uma frase no ar. */
@@ -97,7 +104,7 @@ export class Crowd {
   private legs: Leg[] = []
   private legsAt: Point = [Infinity, Infinity]
   private heaviest = 1
-  private me = { x: 0, y: 0, speed: 0 }
+  private me = { x: 0, y: 0, z: 0, speed: 0 }
   private hour = DUSK
   private rain = 0
   private wet = false
@@ -114,6 +121,7 @@ export class Crowd {
     this.walls = walls
     this.me.x = x
     this.me.y = y
+    this.me.z = height(x, y)
     const names = Object.keys(PROFILES) as Profile[], due = names.map(() => 0)
     while (this.people.length < count) {
       // Os perfis entram em rodízio, na proporção de cada um; o sorteio só decide quem anda junto.
@@ -124,7 +132,7 @@ export class Crowd {
       const speed = pace[0] + this.random() * (pace[1] - pace[0])
       for (let k = 0; k < n; k++) {
         const id = this.people.length, p: Person = {
-          x: AWAY, y: AWAY, heading: 0, speed: 0, phase: this.random() * 6, look: id, size: 0.92 + this.random() * 0.14,
+          x: AWAY, y: AWAY, z: 0, heading: 0, speed: 0, phase: this.random() * 6, look: id, size: 0.92 + this.random() * 0.14,
           move: 'andar', seat: 0, profile, activity: 'passeio', leg: this.ways.net.legs[0], s: 0, pace: speed, side: 0, stuck: 0, dodge: 0,
           id, party, state: 'fora', spot: null, slot: 0, left: 0, think: 0, shift: 0, scare: 0, stare: 0,
           route: { legs: [], at: 0, end: 0 }, bound: false, retry: 0, gap: 0, room: 0, look2: 0, jam: 0, best: 0, detour: 0, way: 1, vx: 0, vy: 0, nx: 0, ny: 0, tx: 0, ty: 0, calm: 0, nerve: -1,
@@ -156,7 +164,7 @@ export class Crowd {
     let voice: Person | null = null, best = 14
     for (const p of this.people) {
       const d = Math.hypot(p.x - x, p.y - y)
-      if (d > 14 || p.state === 'fora') continue
+      if (d > 14 || p.state === 'fora' || apart(p, this.me)) continue
       if (d < 2.5) this.startle(p, p.x - x, p.y - y, 2.4)
       else if (!p.seat && !this.ways.crosses(p.party[0].leg) && this.random() < 0.75) p.stare = 1.6 + this.random() * 2.4
       p.tx = x
@@ -175,7 +183,7 @@ export class Crowd {
     let first: Person | null = null, best = 22
     for (const p of this.people) {
       const dx = p.x - car.x, dy = p.y - car.y, ahead = dx * sin + dy * cos, side = dx * cos - dy * sin
-      if (ahead < 0 || ahead > 22 || Math.abs(side) > 2.2 || p.seat) continue
+      if (ahead < 0 || ahead > 22 || Math.abs(side) > 2.2 || p.seat || apart(p, car)) continue
       this.startle(p, cos * (side < 0 ? -1 : 1), -sin * (side < 0 ? -1 : 1), 3)
       if (ahead < best) [first, best] = [p, ahead]
     }
@@ -278,6 +286,7 @@ export class Crowd {
         this.renew(m, x, y, heading)
         m.leg = leg
         m.s = s
+        m.z = rise(leg, s) ?? m.z
         m.side = side
         m.state = 'caminho'
         m.speed = m.pace
@@ -287,7 +296,7 @@ export class Crowd {
     return false
   }
   private renew(p: Person, x: number, y: number, heading: number) {
-    p.x = x; p.y = y; p.heading = heading
+    p.x = x; p.y = y; p.z = ground(x, y); p.heading = heading
     p.bound = false
     p.seat = p.speed = p.think = p.shift = p.scare = p.stare = p.stuck = p.dodge = p.jam = p.best = p.detour = p.gap = p.look2 = p.vx = p.vy = p.nx = p.ny = 0
     p.nerve = -1
@@ -422,11 +431,13 @@ export class Crowd {
 
   // ---- um passo
 
-  update(dt: number, x: number, y: number, cars: Mover[], { hour = DUSK, rain = 0, mine = null, absent = false }: Scene = NOTHING) {
+  /** x, y, z: quem joga. */
+  update(dt: number, x: number, y: number, cars: Mover[], { hour = DUSK, rain = 0, mine = null, absent = false }: Scene = NOTHING, z = height(x, y)) {
     const { me, people, random } = this, hop = Math.hypot(x - me.x, y - me.y)
     me.speed = hop > 30 ? 0 : me.speed + (hop / Math.max(dt, 1e-3) - me.speed) * Math.min(1, dt * 12)
     me.x = x
     me.y = y
+    me.z = z
     this.hour = hour
     this.rain = rain
     this.cars = cars
@@ -457,7 +468,7 @@ export class Crowd {
       const a = close[i], b = close[j], dx = a.x - b.x, dy = a.y - b.y
       if (dx > 0.6 || dx < -0.6 || dy > 0.6 || dy < -0.6) continue
       const d = Math.hypot(dx, dy)
-      if (d > 0.6 || d < 1e-4) continue
+      if (d > 0.6 || d < 1e-4 || apart(a, b)) continue
       const k = (0.6 - d) / d
       a.nx += dx * k; a.ny += dy * k; b.nx -= dx * k; b.ny -= dy * k
     }
@@ -517,10 +528,10 @@ export class Crowd {
   private cars: Mover[] = []
   /** Vem carro para esta travessia? */
   private coming(leg: Leg) {
-    const [a, b] = [leg.points[0], leg.points[leg.points.length - 1]], x = (a[0] + b[0]) / 2, y = (a[1] + b[1]) / 2
+    const [a, b] = [leg.points[0], leg.points[leg.points.length - 1]], x = (a[0] + b[0]) / 2, y = (a[1] + b[1]) / 2, floor = { z: ground(x, y) }
     for (const c of this.cars) {
       const dx = x - c.x, dy = y - c.y
-      if (Math.abs(dx) + Math.abs(dy) > 34 || Math.abs(c.speed) < 1) continue
+      if (Math.abs(dx) + Math.abs(dy) > 34 || Math.abs(c.speed) < 1 || apart(c, floor)) continue
       const sin = Math.sin(c.heading), cos = Math.cos(c.heading), ahead = dx * sin + dy * cos, side = Math.abs(dx * cos - dy * sin)
       if (ahead > -3 && ahead < c.length / 2 + Math.abs(c.speed) * 2.2 && side < 5) return true
     }
@@ -534,6 +545,8 @@ export class Crowd {
 
   private step(p: Person, dt: number, cars: Mover[], mine: Mover | null, absent: boolean) {
     const lead = p.party[0], { me } = this
+    // De cima do viaduto ninguém empurra quem passa embaixo.
+    absent ||= apart(p, me)
     p.calm -= dt
     p.detour -= dt
     const slot = p.spot?.slots[p.slot], ax = p.x - me.x, ay = p.y - me.y, d = Math.hypot(ax, ay)
@@ -592,7 +605,7 @@ export class Crowd {
     let ox = 0, oy = 0, nearest = Infinity, cx = 0, cy = 0
     for (const c of cars) {
       const rx = p.x - c.x, ry = p.y - c.y
-      if (rx > 26 || rx < -26 || ry > 26 || ry < -26) continue
+      if (rx > 26 || rx < -26 || ry > 26 || ry < -26 || apart(p, c)) continue
       const sin = Math.sin(c.heading), cos = Math.cos(c.heading), way = c.speed < 0 ? -1 : 1
       const ahead = (rx * sin + ry * cos) * way, lateral = rx * cos - ry * sin, fast = Math.abs(c.speed), side = lateral >= 0 ? 1 : -1, half = c.length / 2
       if (lateral > 2.2 || lateral < -2.2 || ahead < -half - 0.6) continue
@@ -671,10 +684,14 @@ export class Crowd {
     }
     mx += ox
     my += oy
+    const up = p.state === 'caminho' ? rise(lead.leg, lead.s - this.behind(p, lead)) : null
     if (Math.abs(mx) + Math.abs(my) > 1e-5) {
-      const to = this.walls.move(p.x, p.y, mx, my, 0.25, p.stuck > 4 || p.jam > 5 || free ? 9 : 0)
+      // Em uma passagem valem os guarda-corpos dela, e não o que há embaixo.
+      const over = p.stuck > 4 || p.jam > 5 || free ? 9 : 0
+      const to = up === null ? this.walls.move(p.x, p.y, mx, my, 0.25, over) : this.walls.move(p.x, p.y, mx, my, 0.25, over || Math.max(0, p.z - height(p.x, p.y)), p.z)
       p.x = to[0]
       p.y = to[1]
+      p.z = up ?? ground(p.x, p.y)
     }
     const wx = p.x - bx, wy = p.y - by, moved = Math.hypot(wx, wy)
     p.gap = far
@@ -698,23 +715,27 @@ export class Crowd {
     else if (p.state !== 'ficando') p.move = p.speed > 2 ? 'correr' : p.speed > 0.25 ? 'andar' : 'parado'
   }
 
+  /** Quanto se vai atrás de quem decide: em caminho largo o grupo anda lado a lado; no estreito, em fila. */
+  private behind(p: Person, lead: Person) { return p === lead ? 0 : lead.party.indexOf(p) * ((lead.leg.edge.w ?? 1) > 1.5 ? 0.1 : 0.9) }
+
   /** Ponto do caminho em que a pessoa devia estar, à direita dele e sem entrar em parede. */
   private track(p: Person, lead: Person) {
     const { leg } = lead, i = p === lead ? 0 : p.party.indexOf(p), w = leg.edge.w ?? 1
-    // Em caminho largo o grupo vai lado a lado; no estreito, em fila.
-    const abreast = i > 0 && w > 1.5, s = lead.s - (i && !abreast ? i * 0.9 : i * 0.1)
+    const abreast = i > 0 && w > 1.5, s = lead.s - this.behind(p, lead)
     const side = (abreast ? lead.side + (lead.side > w / 2 ? -0.75 : 0.75) * i : lead.side) + 0.4
     if (--p.look2 <= 0) {
       p.look2 = 10 + (p.id % 5)
       walkTo(leg, s, 0, center)
       walkTo(leg, s, side, target)
-      p.room = Math.max(0, this.walls.sight(center[0], center[1], target[0], target[1]) * Math.abs(side) - 0.4)
+      p.room = Math.max(0, this.walls.sight(center[0], center[1], target[0], target[1], rise(leg, s) === null ? undefined : p.z + 0.6) * Math.abs(side) - 0.4)
     }
     walkTo(leg, s, Math.max(-p.room, Math.min(p.room, side)), target)
   }
 
   /** Preso atrás de alguma coisa: volta ao caminho por onde houver passagem. */
   private rescue(p: Person, lead: Person) {
+    // Em cima de uma passagem só há ela mesma.
+    if (rise(lead.leg, lead.s) !== null) return
     walkTo(lead.leg, lead.s, 0, center)
     if (this.walls.sight(p.x, p.y, center[0], center[1]) === 1) return
     const foot = this.ways.nearest(p.x, p.y, 30, (px, py) => this.walls.sight(p.x, p.y, px, py) === 1)

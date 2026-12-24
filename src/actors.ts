@@ -7,7 +7,7 @@ import type { Mover, Person as Walker } from './crowd.ts'
 import { modelOf, MODELS, paintOf } from './vehicles.ts'
 
 /** O que é preciso para desenhar alguém. */
-type Person = Pick<Walker, 'x' | 'y' | 'heading' | 'speed' | 'phase' | 'look' | 'size'> & Partial<Pick<Walker, 'seat'>>
+type Person = Pick<Walker, 'x' | 'y' | 'heading' | 'speed' | 'phase' | 'look' | 'size'> & Partial<Pick<Walker, 'seat' | 'z'>>
 
 /** Até onde se usa o modelo detalhado e até onde há sombra, em metros. */
 const PERSON = { fine: 28, shadow: 65 }, CAR_VIEW = { fine: 26, middle: 70, shadow: 80, still: 380 }
@@ -162,7 +162,7 @@ export class PeopleView {
   update(people: Person[], sight: Sight) {
     this.near.begin(); this.far.begin(); this.shadow?.begin()
     for (const p of people) {
-      const floor = ground(p.x, p.y), away = sight.to(p.x, floor + 0.9, -p.y, 2.6)
+      const floor = p.z ?? ground(p.x, p.y), away = sight.to(p.x, floor + 0.9, -p.y, 2.6)
       if (away > 400) continue
       this.put(away < PERSON.fine ? this.near : this.far, p, floor)
       if (this.shadow && away < PERSON.shadow) this.put(this.shadow, p, floor)
@@ -181,7 +181,7 @@ export class PeopleView {
 }
 
 /** Um veículo na rua ou parado no pátio. leg: só quem está no trânsito tem. */
-export type Drawn = Pick<Mover, 'x' | 'y' | 'heading' | 'speed' | 'length'> & { look: number; bus?: boolean; taxi?: boolean; leg?: unknown }
+export type Drawn = Pick<Mover, 'x' | 'y' | 'heading' | 'speed' | 'length' | 'tilt'> & { z?: number; look: number; bus?: boolean; taxi?: boolean; leg?: unknown }
 
 /** Lataria e vidro refletem um céu de fim de tarde; as rodas giram e as da frente esterçam. */
 function bodywork() {
@@ -309,12 +309,14 @@ export class CarsView {
       for (const s of levels) s.begin()
       blot.begin(); shadow?.begin()
       for (const v of cars) {
-        const m = this.follow(v), away = sight.to(v.x, height(v.x, v.y) + 1, -v.y, v.length / 2 + 2)
+        const m = this.follow(v), away = sight.to(v.x, (v.z ?? height(v.x, v.y)) + 1, -v.y, v.length / 2 + 2)
         if (away > (m ? 900 : still)) continue
         // Apoiado nas quatro rodas: a altura de cada ponta e de cada lado dá a inclinação.
         const sin = Math.sin(v.heading), cos = Math.cos(v.heading), axle = v.length * 0.31
-        const front = height(v.x + sin * axle, v.y + cos * axle), back = height(v.x - sin * axle, v.y - cos * axle)
-        const bank = (height(v.x + cos * 0.8, v.y - sin * 0.8) - height(v.x - cos * 0.8, v.y + sin * 0.8)) / 1.6
+        // Em uma passagem a inclinação vem dela, e não do terreno lá embaixo.
+        const up = v.tilt !== undefined && v.z !== undefined ? v.tilt * axle : null
+        const front = up === null ? height(v.x + sin * axle, v.y + cos * axle) : v.z! + up, back = up === null ? height(v.x - sin * axle, v.y - cos * axle) : v.z! - up
+        const bank = up !== null ? 0 : (height(v.x + cos * 0.8, v.y - sin * 0.8) - height(v.x - cos * 0.8, v.y + sin * 0.8)) / 1.6
         const at = [v.x, (front + back) / 2 + 0.08, -v.y, v.heading, 1, (front - back) / axle / 2, bank] as const
         const slots = levels[away < fine ? 0 : away < middle ? 1 : 2]
         const i = slots.add(...at), c = this.paints.get(v)!

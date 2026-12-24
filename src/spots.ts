@@ -1,5 +1,5 @@
 import type { Walls } from './collision.ts'
-import type { Leg } from './network.ts'
+import { type Leg, rise } from './network.ts'
 import { type Place, roofs } from './places/index.ts'
 import type { MapData, Point } from './types.ts'
 import { within } from './types.ts'
@@ -87,6 +87,7 @@ export function* drafts(data: Source, ways: Ways, inside: (x: number, y: number)
     const [mx, my] = leg.points[leg.points.length >> 1], w = leg.edge.w ?? 1
     if (!inside(mx, my) || leg.length < 9) continue
     for (let s = 4.5, k = 0; s < leg.length - 3; s += 13, k++) {
+      if (rise(leg, s) !== null) continue
       walkTo(leg, s, 0, p)
       const [ax, ay] = p, roof = covers.some((c) => within(c, ax, ay)), stalls = roof && fair.some((c) => within(c, ax, ay)), hall = roof && halls.some((c) => within(c, ax, ay))
       for (const side of [1, -1]) {

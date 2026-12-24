@@ -362,7 +362,7 @@ export class Model {
 
   /** Versão leve de um quadrado, no formato de longe.json. */
   far(key: string): FarTile {
-    const was = this.source.far[key] ?? { boxes: [], trees: [] }, tile = this.tile(key), out: FarTile = { boxes: [], trees: [] }
+    const was = this.source.far[key] ?? { boxes: [], trees: [] }, tile = this.tile(key), out: FarTile = { ...was, boxes: [], trees: [], looks: undefined }
     // Prédio minúsculo não tem caixa: as que há seguem a ordem dos prédios.
     const boxOf = new Map<number, number[]>()
     let j = 0

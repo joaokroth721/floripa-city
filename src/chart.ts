@@ -1,4 +1,5 @@
 /** Mapa da tela em ladrilhos: um desenho pequeno por quadrado da cidade, feito quando aparece e reaproveitado depois. */
+import { outline } from './passages.ts'
 import { corner, distance, SIZE, type TileData } from './tiles.ts'
 import type { MapData, Point, Rings } from './types.ts'
 
@@ -12,7 +13,7 @@ export const KEEP = { touch: 28, desk: 48 }
 /** Teto de pixels da versão reduzida do mapa inteiro; se a cidade crescer, ela perde detalhe em vez de crescer junto. */
 export const SMALL_BUDGET = 2.6e6
 
-const WATER = '#4d8fa3'
+const WATER = '#4d8fa3', DECK = '#bcb7ba', EDGE = '#6d686c', WALKWAY = '#fff6e0'
 type Box = [west: number, south: number, east: number, north: number]
 
 /** Quadrados tocados por uma caixa em metros, do mais perto do centro dela ao mais longe. */
@@ -67,16 +68,16 @@ export class Recent<T> {
   set(key: string, item: T) { this.items.set(key, item) }
 }
 
-type Layer = [color: string, path: Path2D]
+type Layer = [color: string, path: Path2D, rule: CanvasFillRule]
 interface Cell { canvas: HTMLCanvasElement; done: boolean }
 
-function layer(color: string, areas: Rings[]): Layer {
+function layer(color: string, areas: Rings[], rule: CanvasFillRule = 'evenodd'): Layer {
   const path = new Path2D()
   for (const ring of areas.flat()) {
     ring.forEach(([x, y], i) => path[i ? 'lineTo' : 'moveTo'](x, y))
     path.closePath()
   }
-  return [color, path]
+  return [color, path, rule]
 }
 
 function sheet(width: number, height: number) {
@@ -106,14 +107,15 @@ export class Chart {
 
   private read: (key: string) => TileData
 
-  constructor(map: MapData, keys: string[], read: (key: string) => TileData, [x, y]: Point, keep: number) {
+  /** spans: passagens que nunca saem de cena, como a ponte. */
+  constructor(map: MapData, keys: string[], read: (key: string) => TileData, [x, y]: Point, keep: number, spans: Point[][] = []) {
     this.read = read
     this.keys = new Set(keys)
     this.unread = new Set([...keys].sort((a, b) => distance(a, x, y) - distance(b, x, y)))
     this.tiles = new Recent(keep)
     this.land = layer('#e9dcc6', [map.area])
     // Onde há passagem, só as paredes reais: o vão do Mercado aparece aberto.
-    const marks: [string, Rings[]][] = [['#a9795a', map.pier], ['#e0962a', map.buildings.flatMap((b) => b.c ?? [b.p])]]
+    const marks: [string, Rings[]][] = [['#a9795a', map.pier], ['#e0962a', map.buildings.flatMap((b) => b.c ?? [b.p])], [DECK, [spans]]]
     this.marks = marks.map(([color, areas]) => layer(color, areas))
     this.cells = new Set(keys)
     // Todo quadrado com terra tem arquivo; só o trapiche e os marcos podem passar para a água.
@@ -129,10 +131,14 @@ export class Chart {
   /** Aproveita um quadrado que outra parte do jogo acabou de ler. */
   feed(key: string, tile: TileData) {
     if (!this.unread.delete(key)) return
+    const whole = (tile.passages ?? []).filter((p) => p.f.length)
     this.shapes.set(key, [
       layer(WATER, tile.water), layer('#9db870', tile.green), layer('#bdb9ba', tile.parking), layer('#f3dfae', tile.sand), layer('#a7a3a6', tile.roads),
       ...[tile.paved, tile.cobble, tile.blocks].map((ground) => layer('#fff6e0', ground)),
       layer('#9fb0b3', tile.canopies.map((v) => v.p)), layer('#d08a72', tile.cycle), layer('#b98a72', tile.buildings.map((b) => b.p)),
+      // Passagens por cima de tudo, com a borda escura que as separa da rua de baixo.
+      layer(EDGE, [whole.map((p) => outline(p))], 'nonzero'), layer(DECK, [whole.filter((p) => p.k === 'carro').map((p) => outline(p, 0.7))], 'nonzero'),
+      layer(WALKWAY, [whole.filter((p) => p.k === 'pe').map((p) => outline(p, 0.5))], 'nonzero'),
     ])
   }
 
@@ -194,7 +200,7 @@ export class Chart {
     c.fillStyle = WATER
     c.fillRect(x - gutter, y - gutter, w + gutter * 2, h + gutter * 2)
     c.setTransform(density, 0, 0, -density, left, top)
-    const fill = ([color, path]: Layer) => { c.fillStyle = color; c.fill(path, 'evenodd') }
+    const fill = ([color, path, rule]: Layer) => { c.fillStyle = color; c.fill(path, rule) }
     fill(this.land)
     const sets = around(key).map((k) => this.shapes.get(k)).filter((v) => v !== undefined)
     for (let i = 0; i < (sets[0]?.length ?? 0); i++) for (const set of sets) fill(set[i])
@@ -206,7 +212,7 @@ export class Chart {
   private outline(c: CanvasRenderingContext2D, density: number, left: number, top: number) {
     c.save()
     c.setTransform(density, 0, 0, -density, left, top)
-    for (const [color, path] of [this.land, ...this.marks]) { c.fillStyle = color; c.fill(path, 'evenodd') }
+    for (const [color, path, rule] of [this.land, ...this.marks]) { c.fillStyle = color; c.fill(path, rule) }
     c.restore()
   }
 
