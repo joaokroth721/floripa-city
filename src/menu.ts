@@ -1,4 +1,5 @@
 import type { BigMap } from './bigmap.ts'
+import type { Hours } from './daylight.ts'
 import type { Sky } from './weather.ts'
 import { type Quality, save, type Settings } from './settings.ts'
 
@@ -152,6 +153,10 @@ export class Menu {
     for (const radio of this.box.querySelectorAll<HTMLInputElement>('[name=weather]')) {
       radio.checked = radio.value === s.weather
       radio.addEventListener('change', () => { s.weather = radio.value as Sky; commit() })
+    }
+    for (const radio of this.box.querySelectorAll<HTMLInputElement>('[name=time]')) {
+      radio.checked = radio.value === s.time
+      radio.addEventListener('change', () => { s.time = radio.value as Hours; commit() })
     }
     changed()
   }

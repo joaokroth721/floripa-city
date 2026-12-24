@@ -6,6 +6,7 @@ export class Ambience {
   private master?: GainNode
   private crowd?: GainNode
   private shower?: GainNode
+  private crickets?: GainNode
   private noise?: AudioBuffer
   private motor?: { tone: OscillatorNode; amp: GainNode }
   private nextBird = 2
@@ -13,7 +14,7 @@ export class Ambience {
   private hit = 0
   private level = 0.7
   /** Últimos valores pedidos: repetir o mesmo a cada quadro só encheria a fila do áudio. */
-  private last = { speed: NaN, crowd: NaN, rain: 0 }
+  private last = { speed: NaN, crowd: NaN, rain: 0, night: 0 }
   private wanted = false
 
   /** Só pode ser chamado a partir de um clique; onde o navegador recusar, o jogo segue mudo. */
@@ -62,6 +63,12 @@ export class Ambience {
     this.shower.connect(this.master)
     this.bed('highpass', 1800, 0.4, 0.05, 0.13, 0.012, this.shower)
     this.bed('bandpass', 700, 0.6, 0.07, 0.21, 0.02, this.shower)
+    this.crickets = c.createGain()
+    this.crickets.gain.value = 0
+    this.crickets.connect(this.master)
+    for (const [pitch, trill, rhythm, side, gain] of [[4150, 31, 2.1, -0.7, 0.011], [4480, 27, 1.55, 0.6, 0.009], [3820, 36, 2.6, 0.1, 0.006]]) this.cricket(pitch, trill, rhythm, side, gain)
+    // Cigarras ao longe: um chiado fino que cresce e some.
+    this.bed('bandpass', 5600, 9, 0.028, 0.06, 0.024, this.crickets)
     this.crowd = c.createGain()
     this.crowd.gain.value = 0
     this.crowd.connect(this.master)
@@ -120,6 +127,37 @@ export class Ambience {
     this.shower!.gain.setTargetAtTime(level, this.context.currentTime, 0.4)
   }
 
+  /** Um grilo: tom agudo que treme depressa e canta em pulsos. */
+  private cricket(pitch: number, trill: number, rhythm: number, side: number, gain: number) {
+    const c = this.context!, tone = c.createOscillator(), shake = c.createGain(), song = c.createGain(), pan = c.createStereoPanner(), level = c.createGain()
+    tone.frequency.value = pitch
+    level.gain.value = gain
+    pan.pan.value = side
+    // Ondas quadradas de 0 a 1: o tremor das asas dentro do pulso do canto.
+    for (const [out, rate] of [[shake, trill], [song, rhythm]] as const) {
+      const wave = c.createOscillator(), soft = c.createBiquadFilter(), half = c.createGain()
+      wave.type = 'square'
+      wave.frequency.value = rate
+      soft.type = 'lowpass'
+      soft.frequency.value = 90
+      half.gain.value = 0.5
+      out.gain.value = 0.5
+      wave.connect(soft).connect(half).connect(out.gain)
+      wave.start(c.currentTime + Math.random() * 0.4)
+    }
+    tone.connect(shake).connect(song).connect(level).connect(pan).connect(this.crickets!)
+    tone.start()
+  }
+
+  /** Quanto é noite, de 0 a 1: os grilos entram e os pássaros se calam. A chuva abafa os dois. */
+  night(level: number) {
+    if (this.context?.state !== 'running') return
+    const want = level * (1 - this.last.rain * 0.85)
+    if (Math.abs(want - this.last.night) < 0.02) return
+    this.last.night = want
+    this.crickets!.gain.setTargetAtTime(want, this.context.currentTime, 1.2)
+  }
+
   private bird() {
     const c = this.context!, pan = c.createStereoPanner()
     pan.pan.value = Math.random() * 1.6 - 0.8
@@ -159,7 +197,7 @@ export class Ambience {
     }
     if ((this.nextBird -= dt) < 0) {
       this.nextBird = 3 + Math.random() * 8
-      if (this.last.rain < 0.3) this.bird() // na chuva os pássaros se calam
+      if (this.last.rain < 0.3 && this.last.night < 0.25) this.bird() // na chuva e à noite os pássaros se calam
     }
     this.walked += grounded ? moved : 0
     if (this.walked > (running ? 1.5 : 0.92)) {

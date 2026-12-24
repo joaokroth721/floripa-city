@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { BULB, paintMaterial } from './glow.ts'
 import { once } from './shared.ts'
 import { Walls } from './collision.ts'
 import { hash } from './buildings.ts'
@@ -20,8 +21,8 @@ function bush(s: Solid, x: number, y: number, z: number, r: number, color: numbe
 
 /** Globo leitoso de poste. */
 function globe(s: Solid, x: number, y: number, z: number) {
-  const g = new THREE.IcosahedronGeometry(0.19, 1), p = g.getAttribute('position'), glow = new THREE.Color(0xfff3dc).multiplyScalar(1.25)
-  for (let i = 0; i < p.count; i += 3) s.face([0, 1, 2].map((k) => [x + p.getX(i + k), y - p.getZ(i + k), z + p.getY(i + k)] as P3), glow)
+  const g = new THREE.IcosahedronGeometry(0.19, 1), p = g.getAttribute('position')
+  for (let i = 0; i < p.count; i += 3) s.face([0, 1, 2].map((k) => [x + p.getX(i + k), y - p.getZ(i + k), z + p.getY(i + k)] as P3), BULB)
 }
 
 export const lamp: Maker = (s, x, y) => {
@@ -119,7 +120,9 @@ export function createProps(map: MapData, scene: THREE.Object3D, contact: Contac
     const [put, need] = order[k % order.length]
     if (place(put, i, side, need, 3.4, 4.6)) k++
   }
-  const mesh = new THREE.Mesh(drape(solid.geometry()), once('pintura', () => new THREE.MeshLambertMaterial({ vertexColors: true })))
+  // As lojas do percurso clareiam o calçadão de ponta a ponta.
+  for (let i = 0; i < route.length; i += 2) street.light(route[i][0], route[i][1], 3.2, 13, 0.32, true)
+  const mesh = new THREE.Mesh(drape(solid.geometry()), once('pintura', paintMaterial))
   mesh.castShadow = mesh.receiveShadow = true
   const all = chunks(mesh, 60, 200)
   scene.add(all)

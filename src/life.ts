@@ -84,6 +84,6 @@ export class Life {
   draw(camera: THREE.PerspectiveCamera) {
     this.sight.aim(camera)
     this.people.update(this.crowd.people, this.sight)
-    this.cars.update(this.sight)
+    this.cars.update(this.sight, this.driving)
   }
 }

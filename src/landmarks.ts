@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { BOTTOM, REACH, RISE, STEP, toe, TOP } from './stairs.ts'
+import { floodlit } from './glow.ts'
 import { footing, height } from './relief.ts'
 import { outward, Solid } from './solid.ts'
 import type { Patch } from './street.ts'
@@ -263,7 +264,11 @@ function canopy(end: number, court: number, h: number): THREE.Mesh {
   const mesh = kit.mesh()
   mesh.castShadow = mesh.receiveShadow = false
   // Visto de baixo, o tecido continua claro.
-  mesh.material = new THREE.MeshLambertMaterial({ vertexColors: true, emissive: 0x8f8a80 })
+  const fabric = new THREE.MeshLambertMaterial({ vertexColors: true, emissive: 0x8f8a80 })
+  fabric.onBeforeCompile = (shader) => {
+    shader.fragmentShader = shader.fragmentShader.replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance *= max(L_GLOOM, 0.0) * (1.0 - L_LAMPS * 0.6);\n totalEmissiveRadiance += diffuseColor.rgb * L_LAMP * L_LAMPS * 0.16;')
+  }
+  mesh.material = fabric
   return mesh
 }
 
@@ -508,6 +513,8 @@ function fitted(place: Place, build: Shape): THREE.Mesh {
 
 /** A Velha Figueira: tronco grosso, galhos quase horizontais escorados e copa larga. */
 export function figTree(at: Point, street: Patch): THREE.Group {
+  // Refletores no chão, em volta do tronco.
+  for (const [x, y] of [[6, 0], [-6, 0], [0, 6], [0, -6]]) street.light(at[0] + x, at[1] + y, 3.2, 14, 0.45, true)
   const kit = new Kit(), leaf = new Kit(), bark = 0x776453, reach = 12.5
   const limb = (from: THREE.Vector3, to: THREE.Vector3, r0: number, r1: number, color: number) => {
     const d = new THREE.Vector3().subVectors(to, from), g = new THREE.CylinderGeometry(r1, r0, d.length(), 7)
@@ -569,6 +576,8 @@ function theatre(L: number, W: number, H: number): THREE.Mesh {
 /** Corpos das mesas do vão: a mesa e uma fileira de cadeiras de cada lado. */
 function tables(mesh: THREE.Mesh, street: Patch) {
   const a = mesh.rotation.y
+  // Varal de lâmpadas no eixo do vão.
+  for (let i = -3; i <= 3; i++) street.light(mesh.position.x + i * 7.8 * Math.cos(a), -mesh.position.z + i * 7.8 * Math.sin(a), 4.6, 11, 0.9)
   for (const [x, z] of TABLES) for (const [side, deep, top] of [[0, 0.9, 0.89], [-0.86, 0.44, 0.55], [0.86, 0.44, 0.55]]) {
     const n = z + side
     street.block(mesh.position.x + x * Math.cos(a) + n * Math.sin(a), -mesh.position.z + x * Math.sin(a) - n * Math.cos(a), [Math.cos(a), Math.sin(a)], side ? 2.4 : 3, deep, top)
@@ -590,5 +599,8 @@ const MODELS: Record<string, (place: Place, street: Patch) => THREE.Object3D> = 
 export function landmark(place: Place, street: Patch): THREE.Object3D | null {
   if (!place.model) return null
   if (!MODELS[place.model]) throw new Error(`Lugar ${place.id}: não existe o modelo "${place.model}"`)
-  return MODELS[place.model](place, street)
+  const model = MODELS[place.model](place, street)
+  // À noite, refletores no pé dos prédios históricos.
+  if (place.building) model.traverse((o) => { if (o instanceof THREE.Mesh && o.material.name === 'reboco') floodlit(o.material, level(place), Math.max(14, place.building!.h * 1.2)) })
+  return model
 }
