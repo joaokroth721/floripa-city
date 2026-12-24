@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { type Bike, BikeView, fleet, pedal, rack, riding, STANDS } from '../bikes.ts'
+import { type Bike, BikeView, fleet, pedal, rack, STANDS } from '../bikes.ts'
 import { once } from '../shared.ts'
 import { height, slope } from '../relief.ts'
 import { stairs } from '../stairs.ts'
@@ -103,8 +103,7 @@ export const bikes: Maker = ({ player, input, life, walls, street, ambience, roa
           bike.climb += (up - bike.climb) * Math.min(1, dt * 5)
         }
         Object.assign(bike, { x: player.x, y: player.y, floor: player.floor + player.height })
-        const { hip, lean, turns, stretch } = riding(bike)
-        player.pose(hip, lean, bike.lean, turns, stretch)
+        player.cycle(bike.climb, bike.lean, bike.pedals)
         input.follow(bike.heading, Math.abs(bike.speed) > 0.8 ? dt * 2.4 : 0)
 
         // Na banguela, só a catraca; pedalando, silêncio.

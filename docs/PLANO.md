@@ -148,20 +148,24 @@ Fora do escopo por enquanto: multiplayer, polícia, Lagoa, praias, monetização
   - **Criar um estado** (barco, nado): o nome em `StateName` (`src/acoes/estados.ts`) e uma ficha em `states`, com para onde se pode ir, câmera,
     botões de toque, corpo visível, passo da física e saída. O estado que leva a ele precisa citá-lo em `to`.
     `leave(true)` vem do recomeço e não pode recusar. `tests/estados.test.ts` confere todos: ninguém fica preso, invisível ou sem controle.
-  - Quem anda sobre rodas a pé, como a bicicleta, usa `player.advance`, que já cuida de parede, piso e ponte. A postura é `player.pose`.
+  - Quem anda sobre rodas a pé, como a bicicleta, usa `player.advance`, que já cuida de parede, piso e ponte. A postura é `player.sit` ou `player.cycle`.
   - Estar em cima da ponte não é um estado: é o piso em que se está, e vale a pé e de bicicleta.
   - **Criar um veículo:** uma ficha em `FROTA` (`src/frota.ts`), o desenho em `MODELS` (`src/vehicles.ts`), a ligação entre os dois em `BY_MODEL`
     e a frequência em `SHARE` (`src/vagas.ts`). `tests/frota.test.ts` imprime a comparação entre os tipos.
   - Carros parados aparecem na cidade toda, até 26 no PC e 14 no celular. Surgem a 90 m ou mais; o último dirigido fica onde foi largado.
   - Bicicletas em quatro paraciclos (`STANDS`, em `src/bikes.ts`): dois na Beira-Mar, um na Praça XV e um no Mercado.
-  - Provisório: sentar e pedalar usam pernas e braços retos, até o personagem ter joelho e cotovelo.
-- **Pedestres detalhados: em teste, para avaliação** (`src/pessoas`). Dez pessoas, uma de cada modelo, só na Conselheiro Mafra; o resto da cidade e quem joga continuam com os bonecos simples.
+- **Davi, quem joga: pronto para avaliação** (`src/pessoas`; história em [PERSONAGENS.md](PERSONAGENS.md)). Troca o boneco de boné e mochila.
+  - Corpo de um modelo da Rocketbox com a cabeça de outro, encaixada osso por osso. Anda, corre, pula, senta e pedala com joelhos e cotovelos.
+  - `player.stance` diz o que o corpo faz, e `Gait` (`src/pessoas/ler.ts`) escolhe os quadros. Postura nova: um movimento em `clips` (`tools/pessoas.mjs`), um nome em `Stance` e uma linha em `Gait`.
+  - A postura na bicicleta é calculada em `riding`, na ferramenta, com as medidas de `src/bikes.ts`: mudou a bicicleta, `npm run pessoas -- davi`.
+  - As falas da missão ainda não citam o nome nem a história dele.
+- **Pedestres detalhados: em teste, para avaliação** (`src/pessoas`). Dez pessoas, uma de cada modelo, só na Conselheiro Mafra; o resto da cidade continua com os bonecos simples.
   - Modelos e movimentos da [Microsoft Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox) (licença MIT, em `src/pessoas/LICENSE.txt`). Sete jeitos de andar, cada um com a sua velocidade, e um descanso olhando em volta.
   - Cada pessoa tem três versões (3.400, 1.100 e 320 triângulos) e uma textura só. Os ossos são calculados na placa de vídeo, com uma malha por modelo: dá para repetir o mesmo modelo sem gasto de processador.
   - **Pessoa nova:** uma linha em `PEOPLE` (`tools/pessoas.mjs`), `npm run pessoas` e o nome em `GENTE` (`src/pessoas/index.ts`).
-  - Custo: cerca de 150 KB por pessoa; o jogo passou de 3,0 para 5,1 MB (de 1,1 para 2,3 MB comprimido).
+  - Custo: cerca de 150 KB por pessoa; com as dez pessoas e o Davi, o jogo passou de 3,0 para 5,5 MB (de 1,1 para 2,6 MB comprimido).
   - Dedos e rosto não se mexem. As crianças da biblioteca têm outro esqueleto e ainda não funcionam.
-  - Se aprovado: trocar todos os pedestres e quem joga, e usar os movimentos de sentar, conversar e telefonar.
+  - Se aprovado: trocar todos os pedestres e usar os movimentos de sentar, conversar e telefonar.
 - Falta medir os quadros por segundo em aparelhos reais: os testes automáticos rodam sem placa de vídeo.
 - Cores, janelas e alturas dos prédios que não aparecem nas fotos continuam provisórias.
 

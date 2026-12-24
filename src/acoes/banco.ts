@@ -2,9 +2,6 @@ import { height } from '../relief.ts'
 import type { Point } from '../types.ts'
 import type { Maker } from './index.ts'
 
-/** Ângulo das pernas com os pés no chão à frente do banco, e das mãos no colo. */
-const POSE = [0.95, 0.95, 0.45, 0.45]
-
 /** Sentar em qualquer peça da rua que tenha assento (seat, em src/street.ts) e levantar. */
 export const benches: Maker = ({ player, input, walls, street }, { machine }) => {
   type Bench = (typeof street.present)[number]
@@ -51,7 +48,7 @@ export const benches: Maker = ({ player, input, walls, street }, { machine }) =>
         if (bench!.body || intent.jump || (asked && !moved)) return void machine.change('a pé')
         moved &&= asked
         player.ride(...spot, heading)
-        player.pose(bench!.kind.seat!.high + 0.09, 0.06, 0, POSE)
+        player.sit(bench!.kind.seat!.high)
         input.follow(heading, dt * 1.5)
       },
       offers: () => [{ text: 'Levantar', at: spot, reach: 1, act: () => { machine.change('a pé') } }],

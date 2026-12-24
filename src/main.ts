@@ -21,6 +21,7 @@ import { PeopleView } from './actors.ts'
 import { Menu } from './menu.ts'
 import { DURATION, openingKeys, sample, TITLE, type Vec3 } from './path.ts'
 import { earshot, FICHAS, furnish, locate, roofs, spot, trunks } from './places/index.ts'
+import { Davi } from './pessoas/index.ts'
 import { Player } from './player.ts'
 import { Governor, ladder, type Level } from './quality.ts'
 import { LEVELS, load, type Settings } from './settings.ts'
@@ -60,6 +61,7 @@ const dry = [...roofs(places), ...map.canopies.map(({ p }) => p[0])]
 const ground = (x: number, y: number) => 0.09 + floorAt(x, y)
 world.street.settle(walls, ground)
 const player = new Player(start[0], start[1], walls, map.limit, deck)
+const davi = new Davi(player)
 const input = new Input(view)
 const chart = new Chart(map, tileKeys, readTile, start, touch ? KEEP.touch : KEEP.desk)
 const hud = new Hud(map, goal, chart)
@@ -367,6 +369,7 @@ function tick(dt: number) {
   player.view = input.yaw
   actions.step(dt, intent)
   const { now } = actions
+  davi.update(dt)
   life.update(dt, player.x, player.y, player.aloft)
   ambience.knock(world.street.update(dt, !now.afoot || player.aloft ? null : [player.x, player.y], life.vehicles))
   if (stage === 'playing') {
@@ -485,4 +488,4 @@ document.addEventListener('visibilitychange', () => {
 })
 
 // Usado pelos testes automáticos.
-Object.assign(window, { __game: { actions, height, ground: floorAt, city, landmarks: world.landmarks, places, stream, deck, street: world.street, weather, effects, surfaces, crates, mission, governor, tick, show, draw, life, ambience, player, input, walls, map, renderer, camera, scene: world.scene, hud, bigmap, menu, suns, isDone: () => arrived, stage: () => stage, flight: () => flight } })
+Object.assign(window, { __game: { actions, davi, height, ground: floorAt, city, landmarks: world.landmarks, places, stream, deck, street: world.street, weather, effects, surfaces, crates, mission, governor, tick, show, draw, life, ambience, player, input, walls, map, renderer, camera, scene: world.scene, hud, bigmap, menu, suns, isDone: () => arrived, stage: () => stage, flight: () => flight } })

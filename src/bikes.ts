@@ -24,8 +24,8 @@ export const STANDS: { at: Point; heading: number; bikes: number }[] = [
 ]
 export const GAP = 0.75, WHEEL = 0.33
 const PAINTS = [0x2f7fa6, 0xd8584a, 0xe0a52e, 0x3f7a5c]
-/** Altura do quadril no selim, lugar do pedal (altura, à frente), braço do pedal e punho. */
-const HIP = 0.98, CRANK = [0.29, 0.14], ARM = 0.17, GRIP = [1.03, 0.42]
+/** Lugar do pedal (altura, à frente), braço do pedal e altura do punho. A postura de quem pedala (tools/pessoas.mjs) usa estas medidas. */
+const CRANK = [0.29, 0.14], ARM = 0.17, GRIP = 1.03
 
 /** Passeio, com a corrida ligada, e o limite na descida, em m/s. */
 export const CRUISE = 5.4, FAST = 8.6, LIMIT = 11.5
@@ -52,21 +52,6 @@ export function pedal(bike: Bike, { x: wheel, y: gas, run, hand }: Intent, dt: n
   bike.lean += (Math.atan((v * turn) / 9.8) - bike.lean) * Math.min(1, dt * 8)
   if (gas > 0.08) bike.pedals += v * 1.15 * dt
   bike.roll += (bike.speed / WHEEL) * dt
-}
-
-/** Pernas e braços de quem pedala: ângulos e quanto cada um encurta, por enquanto no lugar do joelho e do cotovelo. */
-export function riding(bike: Bike): { hip: number; lean: number; turns: number[]; stretch: number[] } {
-  const lean = 0.24, turns: number[] = [], stretch: number[] = []
-  for (const half of [0, Math.PI]) {
-    const down = HIP - 0.05 - (CRANK[0] + ARM * Math.cos(bike.pedals + half)), ahead = CRANK[1] + ARM * Math.sin(bike.pedals + half)
-    turns.push(Math.atan2(ahead, down) + lean)
-    stretch.push(Math.hypot(down, ahead) / 0.88)
-  }
-  const shoulder = [HIP + 0.52 * Math.cos(lean), 0.52 * Math.sin(lean)]
-  const down = shoulder[0] - GRIP[0], ahead = GRIP[1] - shoulder[1]
-  turns.push(Math.atan2(ahead, down) + lean, Math.atan2(ahead, down) + lean)
-  stretch.push(Math.hypot(down, ahead) / 0.66, Math.hypot(down, ahead) / 0.66)
-  return { hip: HIP, lean, turns, stretch }
 }
 
 const DARK = 0x24282b, METAL = 0xb9bec2, LEATHER = 0x5b3b26, STRAW = 0xc79a5b
@@ -107,7 +92,7 @@ function shapes(color: number) {
   // Tudo o que vira com o guidão, com a origem na caixa de direção.
   const front = mergeGeometries([
     ...[-0.05, 0.05].map((x) => tube([x, WHEEL, FRONT], [x * 0.5, 0.68, -0.53], 0.013, color)), tube([0, 0.62, -0.505], head, 0.022, color), tube(head, [0, 1.0, -0.43], 0.014, METAL),
-    ...[-1, 1].flatMap((s) => [tube([0, 1.0, -0.43], [s * 0.2, 1.05, -0.47], 0.012, METAL), tube([s * 0.2, 1.05, -0.47], [s * 0.27, GRIP[0], -0.34], 0.015, DARK)]),
+    ...[-1, 1].flatMap((s) => [tube([0, 1.0, -0.43], [s * 0.2, 1.05, -0.47], 0.012, METAL), tube([s * 0.2, 1.05, -0.47], [s * 0.27, GRIP, -0.34], 0.015, DARK)]),
     guard(0.5, 2.4, FRONT), box(0.05, 0.06, 0.04, [0, 0.78, -0.57], 0xfff4dc),
     // Cestinho.
     ...[-0.16, 0.16].map((x) => box(0.012, 0.2, 0.24, [x, 0.92, -0.67], STRAW)), ...[-0.79, -0.55].map((z) => box(0.32, 0.2, 0.012, [0, 0.92, z], STRAW)), box(0.32, 0.012, 0.24, [0, 0.82, -0.67], STRAW),

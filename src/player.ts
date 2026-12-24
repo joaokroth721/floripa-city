@@ -1,20 +1,23 @@
-import type * as THREE from 'three'
-import { createCharacter } from './character.ts'
+import * as THREE from 'three'
 import type { Walls } from './collision.ts'
 import type { Deck } from './deck.ts'
 import { ground, height } from './relief.ts'
+import type { Stance } from './pessoas/ler.ts'
 import { type Point, within } from './types.ts'
 
 const RADIUS = 0.35
-/** Altura do quadril em pé, de onde saem as pernas. */
-const HIP = 0.9
+/** Altura do assento em que o movimento de sentar foi feito, e quanto o corpo recua até o encosto. */
+const SEAT = 0.47, BACK = 0.15
 const WALK = 2.6, RUN = 6.5, JUMP = 4.6, GRAVITY = 13
 
 /** hand: freio de mão; horn: buzina. */
 export interface Intent { x: number; y: number; run: boolean; jump: boolean; hand?: boolean; horn?: boolean }
 
 export class Player {
-  readonly body: THREE.Group
+  /** Lugar do corpo na cena; quem o desenha é Davi, em src/pessoas. */
+  readonly body = new THREE.Group()
+  /** O que o corpo está fazendo. */
+  readonly stance: Stance = { kind: 'pé', speed: 0, turn: 0 }
   heading = 0
   /** Altura do pulo, a partir do piso. */
   height = 0
@@ -29,8 +32,6 @@ export class Player {
   /** Para onde a câmera olha: o que é "para a frente" quando se anda. */
   view = 0
   private climb = 0
-  private phase = 0
-  private limbs: THREE.Object3D[]
   x!: number
   y!: number
   private walls!: Walls
@@ -39,9 +40,8 @@ export class Player {
 
   constructor(x: number, y: number, walls: Walls, limit: Point[], deck?: Deck) {
     Object.assign(this, { x, y, walls, limit, deck })
-    ;({ body: this.body, limbs: this.limbs } = createCharacter())
     this.floor = ground(x, y)
-    this.walk(0)
+    this.walk()
   }
 
   /** Anda na direção pedida em relação à câmera. Devolve true se bateu no limite do mapa. */
@@ -87,8 +87,8 @@ export class Player {
     this.grounded = this.height === rest && this.climb <= 0
     if (this.grounded) this.climb = 0
 
-    this.phase += Math.hypot(this.x - before[0], this.y - before[1]) * (this.speed > 4 ? 2.1 : 3.4)
-    this.walk(Math.min(1, this.speed / RUN))
+    // Encostado na parede, quem não sai do lugar também não mexe os pés.
+    this.walk(dt > 0 ? Math.hypot(this.x - before[0], this.y - before[1]) / dt : 0)
     return outside
   }
 
@@ -96,7 +96,7 @@ export class Player {
   stand(x: number, y: number, up = 0) {
     this.ride(x, y, this.heading)
     this.height = up
-    this.walk(0)
+    this.walk()
   }
 
   /** Vai junto com um carro ou um assento: outra coisa decide o lugar. */
@@ -105,25 +105,24 @@ export class Player {
     this.floor = ground(x, y, this.floor)
   }
 
-  /** Postura sem andar. hip: altura do quadril; lean e roll: inclinação para a frente e para a direita; turns: ângulo de pernas e braços, esquerda e direita; stretch: comprimento de cada um. */
-  pose(hip: number, lean: number, roll: number, turns: number[], stretch = [1, 1, 1, 1]) {
-    turns.forEach((a, i) => {
-      this.limbs[i].rotation.x = a
-      this.limbs[i].scale.y = stretch[i]
-    })
-    // O corpo se inclina em volta do quadril, e não dos pés.
-    const back = Math.sin(lean) * HIP
-    this.body.position.set(this.x - Math.sin(this.heading) * back, 0.09 + this.floor + this.height + hip - HIP * Math.cos(lean), -(this.y - Math.cos(this.heading) * back))
-    this.body.rotation.set(-lean, -this.heading, -roll, 'YXZ')
+  /** Sentado em um assento desta altura. */
+  sit(high: number) {
+    this.place('sentado', high - SEAT)
+    this.body.position.x -= Math.sin(this.heading) * BACK
+    this.body.position.z += Math.cos(this.heading) * BACK
   }
 
-  private walk(effort: number) {
-    const swing = !this.grounded ? 0.5 : Math.sin(this.phase) * Math.min(1, effort * 1.9) * (0.45 + effort * 0.4)
-    ;[swing, -swing, -swing * 0.8, swing * 0.8].forEach((a, i) => {
-      this.limbs[i].rotation.x = a
-      this.limbs[i].scale.y = 1
-    })
-    this.body.position.set(this.x, 0.09 + this.floor + this.height + Math.abs(Math.cos(this.phase)) * 0.05 * effort, -this.y)
-    this.body.rotation.set(-0.12 * effort, -this.heading, 0, 'YXZ')
+  /** Em cima da bicicleta. climb: quanto o piso sobe por metro para a frente; lean: inclinação para a direita; turn: volta dos pedais. */
+  cycle(climb: number, lean: number, turn: number) {
+    this.place('pedalando', 0, turn)
+    this.body.rotation.set(Math.atan(climb), -this.heading, -lean, 'YXZ')
+  }
+
+  private walk(speed = 0) { this.place(this.grounded ? 'pé' : 'ar', 0, 0, speed) }
+
+  private place(kind: Stance['kind'], up: number, turn = 0, speed = 0) {
+    Object.assign(this.stance, { kind, turn, speed })
+    this.body.position.set(this.x, 0.09 + this.floor + this.height + up, -this.y)
+    this.body.rotation.set(0, -this.heading, 0, 'YXZ')
   }
 }

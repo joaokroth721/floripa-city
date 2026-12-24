@@ -2,9 +2,10 @@ import * as THREE from 'three'
 import { type Sight, Slots } from '../actors.ts'
 import { type Person, STRIDE } from '../crowd.ts'
 import { ground } from '../relief.ts'
-import { type Body, moment, read } from './ler.ts'
+import type { Player } from '../player.ts'
+import { type Body, Gait, moment, pace, read } from './ler.ts'
 
-/** Pedestres detalhados: modelos e movimentos da Microsoft Rocketbox (MIT, LICENSE.txt), preparados por tools/pessoas.mjs. */
+/** Pedestres detalhados e o Davi, quem joga: modelos e movimentos da Microsoft Rocketbox (MIT, LICENSE.txt), preparados por tools/pessoas.mjs. */
 const FILES = import.meta.glob<string>('./*.bin', { query: '?url', import: 'default', eager: true })
 const SHEETS = import.meta.glob<string>('./*.webp', { query: '?url', import: 'default', eager: true })
 export const GENTE = ['ana', 'fabio', 'bia', 'gil', 'carla', 'helio', 'dora', 'ivo', 'elisa', 'jorge']
@@ -34,16 +35,16 @@ function moving<T extends THREE.Material>(material: T, motion: THREE.Texture, li
   return material
 }
 
-function motionTexture({ motion, bones, walk, idle }: Body): THREE.DataTexture {
+function motionTexture({ motion, bones, frames }: Body): THREE.DataTexture {
   const half = Uint16Array.from(motion, (v) => THREE.DataUtils.toHalfFloat(v))
-  const t = new THREE.DataTexture(half, bones * 3, walk + idle, THREE.RGBAFormat, THREE.HalfFloatType)
+  const t = new THREE.DataTexture(half, bones * 3, frames, THREE.RGBAFormat, THREE.HalfFloatType)
   // Entre dois quadros a própria placa interpola.
   t.magFilter = t.minFilter = THREE.LinearFilter
   t.needsUpdate = true
   return t
 }
 
-interface Model { body: Body; levels: Slots[]; shadow: Slots | null }
+interface Model { body: Body; levels: Slots[]; shadow: Slots | null; depth: THREE.Material }
 
 async function load(id: string, count: number, shadow: boolean): Promise<Model> {
   const [file, map] = await Promise.all([fetch(FILES[`./${id}.bin`]).then((r) => r.arrayBuffer()), new THREE.TextureLoader().loadAsync(SHEETS[`./${id}.webp`])])
@@ -61,9 +62,10 @@ async function load(id: string, count: number, shadow: boolean): Promise<Model> 
   }
   // Mechas de cabelo são recortadas na textura e têm um lado só.
   const material = moving(new THREE.MeshLambertMaterial({ map, alphaTest: 0.4, side: THREE.DoubleSide }), motion, true)
+  const depth = moving(new THREE.MeshDepthMaterial({ side: THREE.DoubleSide }), motion, false)
   return {
-    body, levels: [0, 1, 2].map((level) => new Slots(shape(level), material, count, { aStep: 3 })),
-    shadow: shadow ? new Slots(shape(2), new THREE.MeshBasicMaterial(), count, { aStep: 3 }, moving(new THREE.MeshDepthMaterial({ side: THREE.DoubleSide }), motion, false)) : null,
+    body, depth, levels: body.levels.map((_, level) => new Slots(shape(level), material, count, { aStep: 3 })),
+    shadow: shadow ? new Slots(shape(body.levels.length - 1), new THREE.MeshBasicMaterial(), count, { aStep: 3 }, depth) : null,
   }
 }
 
@@ -81,7 +83,7 @@ export class DetailedView {
     this.loaded = Promise.all(GENTE.map(async (id, i) => {
       const model = this.models[i] = await load(id, Math.ceil(count / GENTE.length), !light)
       for (const s of [...model.levels, model.shadow]) if (s) this.group.add(s.mesh)
-      paced(i, model.body.pace)
+      paced(i, pace(model.body.clips.walk))
     }))
     this.loaded.catch((e) => console.error('Pedestre detalhado não carregou:', e))
   }
@@ -102,5 +104,32 @@ export class DetailedView {
       }
       for (const s of all) s?.end()
     })
+  }
+}
+
+/** O corpo do Davi, dentro do grupo que o jogo já move (player.body). */
+export class Davi {
+  readonly loaded: Promise<unknown>
+  private model?: Model
+  private gait?: Gait
+
+  constructor(private player: Player) {
+    this.loaded = load('davi', 1, false).then((model) => {
+      const [near] = model.levels, { mesh } = near
+      this.model = model
+      this.gait = new Gait(model.body.clips as Required<Body['clips']>)
+      mesh.castShadow = mesh.receiveShadow = true
+      mesh.customDepthMaterial = model.depth
+      near.begin(); near.add(0, 0, 0, 0, 1); near.end()
+      player.body.add(mesh)
+    })
+    this.loaded.catch((e) => console.error('O personagem não carregou:', e))
+  }
+
+  update(dt: number) {
+    if (!this.model) return
+    const [step] = this.model.levels[0].extra
+    step.setXYZ(0, ...this.gait!.update(dt, this.player.stance))
+    step.needsUpdate = true
   }
 }
