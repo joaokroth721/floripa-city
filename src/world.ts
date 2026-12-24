@@ -2,7 +2,9 @@ import * as THREE from 'three'
 import { City } from './city.ts'
 import type { Walls } from './collision.ts'
 import { chunks, fade, SHADOW } from './chunks.ts'
-import { landmark } from './landmarks.ts'
+import { drape } from './drape.ts'
+import { footing, height } from './relief.ts'
+import { landmark, skirt } from './landmarks.ts'
 import { createStreetLife } from './streetlife.ts'
 import { createProps } from './props.ts'
 import { createSeafront } from './seafront.ts'
@@ -32,7 +34,7 @@ function flat(areas: Rings[], y: number, material: THREE.Material): THREE.Mesh {
     shape.holes.push(...holes.map((h) => new THREE.Path(h)))
     return shape
   })
-  const mesh = new THREE.Mesh(new THREE.ShapeGeometry(shapes).rotateX(-Math.PI / 2), material)
+  const mesh = new THREE.Mesh(drape(new THREE.ShapeGeometry(shapes).rotateX(-Math.PI / 2), true), material)
   mesh.position.y = y
   mesh.renderOrder = 2 - y * 10
   mesh.receiveShadow = true
@@ -43,7 +45,7 @@ function labels(list: Building[], scene: THREE.Scene) {
   for (const b of list) if (b.n) {
     const sprite = label(LABELS[b.n])
     const mid = new THREE.Box2().setFromPoints(b.p[0].map((p) => new THREE.Vector2(...p))).getCenter(new THREE.Vector2())
-    sprite.position.set(mid.x, b.n.startsWith('Catedral') ? 37 : b.n.startsWith('Mercado') ? 20 : b.h + 9, -mid.y)
+    sprite.position.set(mid.x, footing(b.p[0]).base + (b.n.startsWith('Catedral') ? 37 : b.n.startsWith('Mercado') ? 20 : b.h + 9), -mid.y)
     scene.add(sprite)
   }
 }
@@ -119,7 +121,7 @@ export function createWorld(map: MapData, light: boolean, walls: Walls): World {
   // O que nunca sai de cena: marcos, a costa, o trapiche e o mobiliário do começo do percurso.
   const contact = new Contact(), street = new Street(), none = { tents: [], royal: [], globes: [], beds: [], cycle: [], orla: { lamps: [], benches: [], palms: [] } }
   for (const b of map.buildings) {
-    scene.add(landmark(b, street)!)
+    scene.add(landmark(b, street)!, skirt(b))
     for (const [ring] of b.c ?? [b.p]) contact.outline(ring)
   }
   labels(map.buildings, scene)
@@ -127,7 +129,7 @@ export function createWorld(map: MapData, light: boolean, walls: Walls): World {
   const around = tileKeys.filter((key) => map.route.some(([x, y]) => distance(key, x, y) < 12)).map(readTile)
   const start = { ...map, trees: around.flatMap((t) => t.trees), roads: around.flatMap((t) => t.roads), buildings: [...map.buildings, ...around.flatMap((t) => t.buildings)] }
   const small = [createProps(start, scene, contact, street), createStreetLife({ ...map, ...none }, scene, contact, street), createSeafront({ ...map, ...none }, scene, contact, street)]
-  const shade = contact.mesh(once('contato', contactMaterial), false)
+  const shade = new THREE.Mesh(drape(contact.geometry()), once('contato', contactMaterial))
   shade.renderOrder = 1
   scene.add(chunks(shade, 200), street.group)
 
@@ -171,7 +173,7 @@ export function createWorld(map: MapData, light: boolean, walls: Walls): World {
     update(x, y, camera, time, mood, rain) {
       // Passos fixos evitam que as sombras tremam enquanto se anda.
       const sx = Math.round(x / 4) * 4, sz = -Math.round(y / 4) * 4
-      sun.target.position.set(sx, 0, sz)
+      sun.target.position.set(sx, height(sx, -sz), sz)
       // De longe a sombra cobre o Centro inteiro; na descida ela se fecha em volta de quem joga.
       if (!light) sun.target.position.lerp(flown.eye, mood)
       const reach = mix(70, flown.reach, mood)

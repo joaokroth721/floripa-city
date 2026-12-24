@@ -9,6 +9,8 @@ import { readTile, tileKeys } from './quadras.ts'
 import { distance as tileDistance, type Focus } from './tiles.ts'
 import { Deck } from './deck.ts'
 import { stairs } from './stairs.ts'
+import { ground as floorAt, height } from './relief.ts'
+import { upward } from './drape.ts'
 import { Hud } from './hud.ts'
 import { Input } from './input.ts'
 import { figTree } from './landmarks.ts'
@@ -49,7 +51,7 @@ const walls = new Walls([...map.buildings.flatMap((b) => b.c ?? [b.p]), [ring(ma
 const world = createWorld(map, touch, walls), { city } = world
 const court = map.buildings.find((b) => b.n?.startsWith('Mercado'))!.p[0]
 /** Altura do chão desenhado. */
-const ground = (x: number, y: number) => 0.09 + stairs(x, y)
+const ground = (x: number, y: number) => 0.09 + floorAt(x, y)
 const fig = figTree(map.fig, world.street)
 world.street.settle(walls, ground)
 const player = new Player(start[0], start[1], walls, map.limit, deck)
@@ -64,7 +66,7 @@ const market = map.buildings.find((b) => b.n?.startsWith('Mercado'))!.p[0]
 const marketCenter = [(market[0][0] + market[2][0]) / 2, (market[0][1] + market[2][1]) / 2]
 input.yaw = player.heading = Math.atan2(next[0] - start[0], next[1] - start[1])
 world.scene.add(player.body, life.group, fig)
-world.beacon.position.set(goal[0], 0, -goal[1])
+world.beacon.position.set(goal[0], height(...goal), -goal[1])
 const surfaces = new Surfaces(world.scene, touch), effects = new Effects(renderer), rain = createRain(touch ? 1400 : 2600), weather = new Weather()
 // No vão do Mercado, a alguns passos do Seu Nilo.
 const crates = new Crates(CRATES, 0.55, walls, ground)
@@ -210,7 +212,8 @@ function restart() {
   ;[player.x, player.y] = start
   input.yaw = player.heading = Math.atan2(next[0] - start[0], next[1] - start[1])
   input.pitch = 0.2
-  player.height = player.floor = 0
+  player.height = 0
+  player.floor = floorAt(...start)
   player.aloft = false
   player.update(1, { x: 0, y: 0, run: false, jump: false }, input.yaw) // perde o embalo e o pulo
   arrived = false
@@ -228,7 +231,7 @@ function restart() {
 
 function setGoal(at: Point) {
   hud.goal = at
-  world.beacon.position.set(at[0], 0, -at[1])
+  world.beacon.position.set(at[0], height(...at), -at[1])
   world.beacon.visible = true
 }
 
@@ -330,6 +333,7 @@ document.addEventListener('pointerlockchange', () => {
   }
 })
 
+const slant = new THREE.Vector3()
 const WET_LOW = new THREE.Color(0x74808c), WET_HIGH = new THREE.Color(0x46525f)
 
 /** Câmera do jogo, atrás de quem joga. */
@@ -341,9 +345,12 @@ function gameView(dt: number): { eye: Vec3; look: Vec3 } {
   const room = Math.max(0.9, free * (full + 0.5) - 0.5)
   // Aproxima na hora para não atravessar parede; afasta devagar.
   distance = room < distance ? room : distance + (room - distance) * Math.min(1, dt * 4)
+  const [x, y] = [player.x - sin * flat * distance, player.y - cos * flat * distance]
+  // Em ladeira o chão pode ficar entre a câmera e quem joga: ela sobe até a linha de visão passar por cima dele.
+  let up = Math.max(floorAt(x, y) + 0.35, eye + 0.35 + Math.sin(input.pitch) * distance)
+  if (!player.aloft) for (const t of [0.35, 0.7]) up = Math.max(up, eye + (floorAt(player.x + (x - player.x) * t, player.y + (y - player.y) * t) + 0.2 - eye) / t)
   return {
-    eye: [player.x - sin * flat * distance, player.y - cos * flat * distance,
-      Math.max(0.35, eye + 0.35 + Math.sin(input.pitch) * distance)],
+    eye: [x, y, up],
     look: [player.x + sin * 2, player.y + cos * 2, eye + 0.2 - Math.sin(input.pitch) * 2],
   }
 }
@@ -358,8 +365,9 @@ function placeCamera(dt: number) {
   }
   camera.position.set(shot.eye[0], shot.eye[2], -shot.eye[1])
   camera.lookAt(shot.look[0], shot.look[2], -shot.look[1])
+  const low = height(shot.eye[0], shot.eye[1])
   // No alto, afastar o plano próximo evita que as camadas do chão pisquem.
-  const near = THREE.MathUtils.clamp(shot.eye[2] / 14, 0.3, 4)
+  const near = THREE.MathUtils.clamp((shot.eye[2] - low) / 14, 0.3, 4)
   if (Math.abs(near - camera.near) > 0.01 || camera.far !== world.far) {
     camera.near = near
     camera.far = world.far
@@ -368,9 +376,13 @@ function placeCamera(dt: number) {
   const falling = stage === 'playing' ? weather.rain : 0
   world.update(player.x, player.y, camera.position, clock, mood, falling)
   // Coberturas dos terminais e o pano do vão do Mercado.
-  const covered = camera.position.y < 9 && [court, ...map.canopies.map(({ p }) => p[0])].some((roof) => within(roof, camera.position.x, -camera.position.z))
+  const covered = camera.position.y - low < 9 && [court, ...map.canopies.map(({ p }) => p[0])].some((roof) => within(roof, camera.position.x, -camera.position.z))
   open += ((covered ? 0 : 1) - open) * Math.min(1, dt * 4)
-  rain.set(falling * open)
+  rain.set(falling * open, Math.min(low, ...[[-10, 0], [10, 0], [0, -10], [0, 10]].map(([i, j]) => height(shot.eye[0] + i, shot.eye[1] + j))))
+  if (effects.mirrored.length) {
+    const [x, y, z] = [player.x, height(player.x, player.y) + 0.09, -player.y], { floor } = effects
+    floor.setFromNormalAndCoplanarPoint(floor.normal.lerp(slant.set(...upward(player.x, player.y)), Math.min(1, dt * 6)).normalize(), slant.set(x, y, z))
+  }
   ambience.rain(falling * (0.5 + 0.5 * open))
   shared.uTime.value = clock % 3600
   shared.uRain.value = falling
@@ -532,4 +544,4 @@ document.addEventListener('visibilitychange', () => {
 })
 
 // Usado pelos testes automáticos.
-Object.assign(window, { __game: { city, stream, deck, street: world.street, weather, effects, surfaces, crates, mission, governor, tick, show, draw, life, ambience, player, input, walls, map, renderer, camera, scene: world.scene, hud, bigmap, menu, suns, isDone: () => arrived, stage: () => stage, flight: () => flight } })
+Object.assign(window, { __game: { height, ground: floorAt, city, stream, deck, street: world.street, weather, effects, surfaces, crates, mission, governor, tick, show, draw, life, ambience, player, input, walls, map, renderer, camera, scene: world.scene, hud, bigmap, menu, suns, isDone: () => arrived, stage: () => stage, flight: () => flight } })

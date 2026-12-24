@@ -3,6 +3,7 @@ import { once } from './shared.ts'
 import { Walls } from './collision.ts'
 import { hash } from './buildings.ts'
 import { chunks } from './chunks.ts'
+import { drape } from './drape.ts'
 import type { KindName, Patch } from './street.ts'
 import { type Contact, inside, type P3, Solid, span } from './solid.ts'
 import type { MapData, Point } from './types.ts'
@@ -118,7 +119,9 @@ export function createProps(map: MapData, scene: THREE.Object3D, contact: Contac
     const [put, need] = order[k % order.length]
     if (place(put, i, side, need, 3.4, 4.6)) k++
   }
-  const all = chunks(solid.mesh(once('pintura', () => new THREE.MeshLambertMaterial({ vertexColors: true }))), 60, 200)
+  const mesh = new THREE.Mesh(drape(solid.geometry()), once('pintura', () => new THREE.MeshLambertMaterial({ vertexColors: true })))
+  mesh.castShadow = mesh.receiveShadow = true
+  const all = chunks(mesh, 60, 200)
   scene.add(all)
   return all
 }

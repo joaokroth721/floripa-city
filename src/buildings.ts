@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import { casters, chunks } from './chunks.ts'
 import { type Bay, facadeMaterial, layer } from './facades.ts'
 import { type Contact, inside, offset, outward, type P3, Solid, span } from './solid.ts'
+import { footing, height } from './relief.ts'
 import { once } from './shared.ts'
 import { roofTile } from './textures.ts'
 import type { Building, Point } from './types.ts'
@@ -41,8 +42,9 @@ const up = (p: Point, z: number): P3 => [p[0], p[1], z]
 /** Paredes: posição e cor comuns, mais o desenho do vão em cada andar. */
 class Walls extends Solid {
   look: number[] = []; top: number[] = []; bay: number[] = []
-  wall(a: Point, b: Point, z0: number, z1: number, u: number, v: number, color: number, look: [Bay, Bay, number, number], eave = 0) {
-    this.face([up(a, z0), up(b, z0), up(b, z1), up(a, z1)], color)
+  /** end: altura do pé no lado b, quando a parede acompanha a ladeira. */
+  wall(a: Point, b: Point, z0: number, z1: number, u: number, v: number, color: number, look: [Bay, Bay, number, number], eave = 0, end = z0) {
+    this.face([up(a, z0), up(b, end), up(b, z1), up(a, z1)], color)
     this.bay.push(0, 0, u, 0, u, v, 0, 0, u, v, 0, v)
     for (let i = 0; i < 6; i++) {
       this.look.push(layer(look[0]), layer(look[1]), look[2], look[3])
@@ -197,6 +199,13 @@ function signTexture(): THREE.CanvasTexture {
   return texture
 }
 
+/** Altura do chão embaixo da reta de a até b, com o pé um pouco enterrado para a parede não abrir fresta nas dobras do terreno. */
+function foot(a: Point, b: Point): [number, number] {
+  const p = height(...a), q = height(...b), dip = Math.max(...[0.25, 0.5, 0.75].map((t) => p + (q - p) * t - height(...lerp(a, b, t))))
+  const sink = dip > 0.01 || p !== q ? 0.08 + Math.max(0, dip) : 0
+  return [p - sink, q - sink]
+}
+
 /** Aparência de um prédio, sorteada pelo primeiro canto. Quem o desenha de longe usa a mesma. */
 export function lookOf(id: number, h: number) {
   const floors = Math.max(1, Math.round((h - 0.5) / 3.2))
@@ -215,6 +224,7 @@ export function* createBuildings(own: Building[], rim: Building[], route: Point[
   // extras: o que é grande demais para sumir perto; fine: grades finas, que nem projetam sombra.
   const walls = new Walls(), solid = new Solid(), extras = new Solid(), fine = new Solid(), tiles = new Solid(), signs = new Solid()
   const flats: THREE.BufferGeometry[] = []
+  const feet = list.map((b) => footing(b.p[0]))
   const boxes = list.map((b) => new THREE.Box2().setFromPoints(b.p[0].map((p) => new THREE.Vector2(...p))))
   // Da esquerda para a direita, só se compara com quem ainda alcança o começo do prédio.
   const neighbors: number[][] = boxes.map(() => [])
@@ -233,8 +243,8 @@ export function* createBuildings(own: Building[], rim: Building[], route: Point[
     const p = lerp(a, b, t), n = outward(a, b)
     const q: Point = [p[0] + n[0] * 0.5, p[1] + n[1] * 0.5]
     let top = 0
-    for (const i of neighbors[self]) if (list[i].h > top && inside(q, list[i].p[0])) top = list[i].h
-    return top
+    for (const i of neighbors[self]) if (feet[i].base + list[i].h > top && inside(q, list[i].p[0])) top = feet[i].base + list[i].h
+    return top - feet[self].base
   }).sort((p, q) => p - q)[1]
   const toRoute = (p: Point) => Math.min(...route.map((r) => span(p, r)))
   let sign = 0
@@ -247,7 +257,8 @@ export function* createBuildings(own: Building[], rim: Building[], route: Point[
     const ground: [Bay, Bay] = b.s ? ['portaReta', window] : pick(style.ground), shift = id % style.period
     const ring = corners(b.p[0]), quad = ring.length === 4
     const away = Math.min(...ring.map((p, i) => Math.min(toRoute(p), toRoute(lerp(p, ring[(i + 1) % ring.length], 0.5)))))
-    const near = away < NEAR
+    const near = away < NEAR, { base } = feet[self]
+    for (const s of [walls, solid, extras, fine, tiles, signs]) s.base = base
     const tileRoof = style.roof === 'telha' && quad && b.p.length === 1
 
     if (away < 110) contact.outline(ring)
@@ -257,12 +268,30 @@ export function* createBuildings(own: Building[], rim: Building[], route: Point[
         const c = outline[(i + 1) % outline.length], length = span(a, c)
         if (length < 0.05) return
         const bays = length < 1.8 ? 0 : Math.max(1, Math.round(length / BAY))
-        const hidden = bays ? Math.min(floors, Math.ceil(covered(a, c, self) / tall - 0.1)) : floors
-        const eave = tileRoof ? b.h : 0
+        const hidden = bays ? Math.max(0, Math.min(floors, Math.ceil(covered(a, c, self) / tall - 0.1))) : floors
+        const eave = tileRoof ? base + b.h : 0
         const plain: [Bay, Bay, number, number] = ['liso', 'liso', 0, 2]
         const n = outward(a, c), out = (p: Point, d: number): Point => [p[0] + n[0] * d, p[1] + n[1] * d]
-        if (hidden) walls.wall(a, c, 0, tall * hidden, length / BAY, hidden, color, plain, hidden < floors ? 0 : eave)
-        else walls.wall(a, c, 0, tall, bays, 1, color, [...ground, shift, 2], floors > 1 ? 0 : eave)
+        /** Loja de cada vão: teto, andares entre ela e o primeiro piso e a altura deles. */
+        const shops: { low: number; extra: number; step: number }[] = []
+        if (hidden) {
+          const [p, q] = foot(a, c)
+          walls.wall(a, c, p - base, tall * hidden, length / BAY, hidden, color, plain, hidden < floors ? 0 : eave, q - base)
+        } else {
+          // Em ladeira o térreo vai em lances que descem com a rua: as portas ficam sempre na altura da calçada.
+          // Onde o chão está bem abaixo do nível do prédio, aparece mais um andar embaixo.
+          const [p, q] = foot(a, c), runs = Math.min(bays, Math.max(1, Math.ceil(Math.abs(p - q) / 0.5)))
+          for (let r = 0; r < runs; r++) {
+            const k = Math.round((bays * r) / runs), m = Math.round((bays * (r + 1)) / runs)
+            const from = lerp(a, c, k / bays), to = lerp(a, c, m / bays), [s, t] = foot(from, to)
+            const drop = base - (s + t) / 2, extra = Math.max(0, Math.round(drop / tall)), step = (tall + drop) / (extra + 1)
+            // Teto da loja: os andares entre a calçada e o primeiro piso do prédio têm a mesma altura.
+            const low = extra ? step - drop : tall
+            walls.wall(from, to, s - base, low, m - k, 1, color, [...ground, shift + k, 2], floors > 1 || extra ? 0 : eave, t - base)
+            if (extra) walls.wall(from, to, low, tall, m - k, extra, color, [...style.upper, shift + k, style.period], floors > 1 ? 0 : eave)
+            for (let j = k; j < m; j++) shops[j] = { low, extra, step }
+          }
+        }
         const from = Math.max(1, hidden)
         if (floors > from) walls.wall(a, c, tall * from, b.h, bays, floors - from, color, [...style.upper, shift, style.period], eave)
         if (hidden) return
@@ -272,15 +301,15 @@ export function* createBuildings(own: Building[], rim: Building[], route: Point[
         const dir: Point = [(c[0] - a[0]) / length, (c[1] - a[1]) / length]
         for (let k = 0; k < bays; k++) {
           const at = lerp(a, c, (k + 0.5) / bays), other = (k + shift) % 2 === 0
-          const shop = ground[other ? 1 : 0], roll = hash(at)
+          const shop = ground[other ? 1 : 0], roll = hash(at), { low, extra, step } = shops[k], sill = height(...at) - base
           const front = out(at, 0.05)
           if (floors > 1 && style.upper[(k + shift) % style.period === 0 ? 1 : 0] === 'sacada')
-            for (let f = 1; f < Math.min(floors, 4); f++) balcony(at, dir, n, tall * f, extras, fine)
+            for (let f = 1 - extra; f < Math.min(floors, 4); f++) balcony(at, dir, n, f < 1 ? low + step * (f + extra - 1) : tall * f, extras, fine)
           if (!['enrolar', 'vitrine', 'lojaModerna'].includes(shop)) continue
           const w = (length / bays) * 0.86
-          if (roll % 5 < 2) awning(at, dir, n, tall * 0.74, w, AWNING[(id + (roll % 2)) % 4], extras)
+          if (roll % 5 < 2) awning(at, dir, n, sill + (low - sill) * 0.74, w, AWNING[(id + (roll % 2)) % 4], extras)
           if (roll % 5 < 3) {
-            const s = sign++ % SIGNS.length, v = 1 - (s + 1) / SIGNS.length, z = tall * 0.775, hh = w * 0.125
+            const s = sign++ % SIGNS.length, v = 1 - (s + 1) / SIGNS.length, z = sill + (low - sill) * 0.775, hh = w * 0.125
             const p = lerp(front, [front[0] - dir[0], front[1] - dir[1]], w / 2), q = lerp(front, [front[0] + dir[0], front[1] + dir[1]], w / 2)
             signs.face([up(p, z), up(q, z), up(q, z + hh), up(p, z + hh)], 0xffffff, [[0, v], [1, v], [1, v + 1 / SIGNS.length], [0, v + 1 / SIGNS.length]])
           }
@@ -288,7 +317,8 @@ export function* createBuildings(own: Building[], rim: Building[], route: Point[
         if (style.roof === 'platibanda' && length > 6) pediment(a, c, b.h + 0.85, color, extras)
         if (style === DECO || style.roof === 'laje') { // marquise
           const p = out(mid, 0.55)
-          solid.box(p[0], p[1], dir, length, 1.1, tall - 0.12, tall + 0.08, 0xe4ddd0)
+          const { low } = shops[bays >> 1]
+          solid.box(p[0], p[1], dir, length, 1.1, low - 0.12, low + 0.08, 0xe4ddd0)
         }
       })
     })
@@ -299,7 +329,7 @@ export function* createBuildings(own: Building[], rim: Building[], route: Point[
     else {
       const shape = new THREE.Shape(ring.map((p) => new THREE.Vector2(...p)))
       shape.holes.push(...b.p.slice(1).map((h) => new THREE.Path(h.map((p) => new THREE.Vector2(...p)))))
-      flats.push(new THREE.ShapeGeometry(shape).rotateX(-Math.PI / 2).translate(0, b.h, 0).toNonIndexed())
+      flats.push(new THREE.ShapeGeometry(shape).rotateX(-Math.PI / 2).translate(0, base + b.h, 0).toNonIndexed())
     }
     if (near && !tileRoof) {
       parapet(ring, open, b.h, 0.85, color, walls, solid)
@@ -317,6 +347,7 @@ export function* createBuildings(own: Building[], rim: Building[], route: Point[
     raise(own[i], i)
     if (i % 6 === 5) yield
   }
+  solid.base = 0
   for (const g of flats) {
     const p = g.getAttribute('position').array
     for (let i = 0; i < p.length; i += 9)

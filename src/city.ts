@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import { createBuildings } from './buildings.ts'
 import { chunks, fade } from './chunks.ts'
 import type { Batch, Walls } from './collision.ts'
+import { drape } from './drape.ts'
 import { createLanes } from './lanes.ts'
 import { FarCity } from './longe.ts'
 import { createSeafront } from './seafront.ts'
@@ -122,7 +123,7 @@ export class City {
     yield
     small.push(...createYards(map, group, patch))
     yield
-    const shade = contact.mesh(once('contato', contactMaterial), false)
+    const shade = new THREE.Mesh(drape(contact.geometry()), once('contato', contactMaterial))
     shade.renderOrder = 1
     group.add(chunks(shade, Infinity), patch.group)
     yield

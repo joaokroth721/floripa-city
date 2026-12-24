@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { ABUTMENT, curve, DECK, HALF, rise } from './deck.ts'
+import { height } from './relief.ts'
 import type { Point } from './types.ts'
 
 // Medidas da Ponte Hercílio Luz: vão central de 340 m, torres de 74 m. O resto é aproximado.
@@ -71,8 +72,9 @@ export function hercilioLuz([from, to]: Point[], bend: Point[]): THREE.Group {
     return chain(mid + quarter) + (DECK + 6 - chain(mid + quarter)) * ((d - quarter) / quarter)
   }
 
-  // Do lado da ilha o tabuleiro desce até a rua, em rampa.
-  const deck = (s: number) => rise(length - s), under = (s: number) => Math.max(0.8, Math.min(5, (deck(s) - 6) * 0.6))
+  // Do lado da ilha o tabuleiro desce em rampa suave até o alto do morro; a treliça afina onde o barranco sobe.
+  const deck = (s: number) => rise(length - s), land = (s: number) => height(from[0] + ((to[0] - from[0]) * s) / length, from[1] + ((to[1] - from[1]) * s) / length)
+  const under = (s: number) => Math.max(0.8, Math.min(5, (deck(s) - land(s)) * 0.6))
   const slope = length - 240
   for (const [a, b] of [[start, slope], [slope, length]]) road.add([a, deck(a) - 0.16, 0], [b, deck(b) - 0.16, 0], HALF * 2 - 0.6, 0.5)
   // Faixa tracejada, transversinas sob o piso e postes acesos no fim da tarde.
@@ -102,7 +104,7 @@ export function hercilioLuz([from, to]: Point[], bend: Point[]): THREE.Group {
       }
     }
     // Treliça sob o tabuleiro nos viadutos de acesso.
-    for (const [a0, a1] of [[start, west], [east, length - 84]]) {
+    for (const [a0, a1] of [[start, west], [east, length - 26]]) {
       const n = Math.round((a1 - a0) / 9), w = (a1 - a0) / n
       for (let i = 0; i < n; i++) {
         const a = a0 + i * w
@@ -146,10 +148,10 @@ export function hercilioLuz([from, to]: Point[], bend: Point[]): THREE.Group {
     }
   }
   stone.add([start - 6, DECK - 3.4, 0], [start + 2, DECK - 3.4, 0], 13, 7)
-  // Encontro da rampa: muro de pedra que acompanha a subida.
+  // Encontro com o morro: muro de pedra que acompanha a subida.
   for (let d = 0; d < ABUTMENT; d += 2) {
-    const h = rise(d) - 0.35
-    if (h > 0.05) stone.add([length - d - 2, h / 2, 0], [length - d, h / 2, 0], HALF * 2, h)
+    const top = rise(d) - 0.35, low = Math.min(land(length - d), land(length - d - 2)) - 2
+    stone.add([length - d - 2, (top + low) / 2, 0], [length - d, (top + low) / 2, 0], HALF * 2, top - low)
   }
 
   const group = new THREE.Group()

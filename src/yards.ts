@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import { once } from './shared.ts'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { chunks } from './chunks.ts'
+import { drape } from './drape.ts'
 import type { Drawn } from './actors.ts'
 import { type P3, Solid } from './solid.ts'
 import type { Patch } from './street.ts'
@@ -124,7 +125,7 @@ export function createYards(map: MapData, scene: THREE.Object3D, street: Patch):
 
   const material = once('pintura', () => new THREE.MeshLambertMaterial({ vertexColors: true }))
   const add = (geometry: THREE.BufferGeometry, size: number, far: number, shadow: boolean) => {
-    const mesh = new THREE.Mesh(geometry, material)
+    const mesh = new THREE.Mesh(drape(geometry), material)
     mesh.castShadow = shadow
     mesh.receiveShadow = true
     const group = chunks(mesh, size, far)

@@ -18,6 +18,7 @@ python tools/fetch_overture.py
 python tools/build_map.py
 python tools/build_network.py
 python tools/build_opening.py
+python tools/build_relief.py
 ```
 
-Dados do mapa: © colaboradores do OpenStreetMap e Overture Maps Foundation (ODbL), Google Open Buildings e Microsoft. Relevo: Terrain Tiles (Mapzen/AWS).
+Dados do mapa: © colaboradores do OpenStreetMap e Overture Maps Foundation (ODbL), Google Open Buildings e Microsoft. Relevo: Copernicus DEM (© DLR e.V. 2010-2014 e © Airbus Defence and Space GmbH 2014-2018, fornecido pelo programa Copernicus da União Europeia e da ESA); horizonte: Terrain Tiles (Mapzen/AWS).

@@ -59,17 +59,17 @@ Fora do escopo por enquanto: multiplayer, polícia, Lagoa, praias, monetização
   - 3.143 prédios distantes em blocos, relevo do entorno e morros do horizonte a partir de dados de altitude.
   - Refino do voo pelas fotos aéreas e da orla em `referencias-street-view` (só como referência): nuvens, mar da baía, sombras longas, fachadas e telhados
     nos prédios distantes, mata e casario nos morros, barcos, gaivotas e carros nas pontes. Árvores, casas dos morros, cores e barcos são preenchimento.
-  - O terreno junto às cabeceiras da ponte foi elevado à mão, porque o dado de relevo é grosseiro.
+  - O terreno junto às cabeceiras da ponte é ajustado à mão em `tools/build_relief.py`.
 - **Fase 3: pronta para avaliação.** Mercado (vão aberto), Alfândega, fachadas, telhados, calçadão, mobiliário, som, menu, mapa e opções.
   - Quadras sem dados foram completadas com prédios inventados no estilo do entorno.
 - **Fase 4: pronta para avaliação.** Pedestres e a missão "Entregas do Seu Nilo": três clientes em 4 minutos, com recorde.
 - **Fase 5: pronta para avaliação.** Praça XV com a Velha Figueira, Catedral, Palácio Cruz e Sousa, trânsito e carros dirigíveis.
   - Beira-Mar Norte: cerca de 1 km de avenida, com orla, ciclovia, areia e Trapiche, ligada ao Centro pelas ruas Esteves Júnior e Othon Gama d'Eça.
-  - Postes, bancos e palmeiras da orla são preenchimento. O terreno entre o Centro e a Beira-Mar é plano no jogo, embora na realidade suba cerca de 20 m.
+  - Postes, bancos e palmeiras da orla são preenchimento.
   - Lado leste do Centro: Avenida Hercílio Luz, Praça Getúlio Vargas, Teatro Álvaro de Carvalho, IEE e IFSC, até a Avenida Mauro Ramos. A área desenhada passou de 104 para 176 hectares.
   - Lado oeste: Ponte Hercílio Luz, Parque da Luz, Rita Maria, orla oeste e as quadras da Rio Branco e do Colégio Catarinense. São 245 hectares desenhados no total.
-  - A ponte pode ser atravessada a pé até a cabeceira do continente. Como o chão do jogo é plano, o viaduto da ilha desce em rampa de 240 m até a rua; na realidade ele chega nivelado ao morro. O vão central e as torres não mudaram.
-  - A Rua Almirante Lamego fica interrompida para carros junto à rampa. O Elevado Carl Hoepcke é desenhado no chão.
+  - A ponte pode ser atravessada a pé até a cabeceira do continente. O viaduto da ilha desce só 10 m, em rampa suave de 240 m, até a cabeceira no alto do morro. O vão central e as torres não mudaram.
+  - A Rua Almirante Lamego fica interrompida para carros junto à cabeceira, onde corta o barranco. O Elevado Carl Hoepcke é desenhado no chão.
   - Parte dos prédios (2.264 de 4.745), as palmeiras da orla oeste e muitas árvores são preenchimento.
   - Teatro: cor, vãos e qual ponta é a frente precisam de conferência por foto; por enquanto as duas pontas são iguais.
 - **Para completar o Centro, nesta ordem:**
@@ -81,7 +81,7 @@ Fora do escopo por enquanto: multiplayer, polícia, Lagoa, praias, monetização
   - Catedral: creme e branca, arco e relógio entre as torres, campanários de oito lados, no alto de uma escadaria em leque que se sobe a pé. Palácio: balaustrada com estátuas, esquadrias de madeira e ornamentos brancos.
   - Pisos: paralelepípedo em volta do Mercado e da Alfândega, pedra portuguesa com ondas nos calçadões e na Praça XV, blocos na orla.
   - Rua: tendas e ônibus azuis, táxis brancos e vermelhos, palmeiras-imperiais, postes de globo, muretas da Praça XV, Trapiche de postes azuis com o catamarã.
-  - Aproximado: medidas dos marcos, posição exata de tendas, táxis, palmeiras e postes, e o embasamento da Catedral (2,4 m; na realidade o terreno sobe). O braço oeste do transepto não está no mapa aberto.
+  - Aproximado: medidas dos marcos, posição exata de tendas, táxis, palmeiras e postes, e a escadaria da Catedral (2,4 m). O braço oeste do transepto não está no mapa aberto.
   - Falta usar: interior da Catedral, fiação e postes de luz das ruas residenciais, muros e jardins dos prédios da Bocaiúva, Almirante Lamego e Esteves Júnior.
 - **Visual em GLSL: pronto para avaliação.** Reboco, vidro, petit-pavé, asfalto, grama e folhas têm shader próprio (`src/surfaces.ts`).
   - Na qualidade alta do PC entram também sombras de canto, brilho e correção de cor (`src/effects.ts`). A automática desliga isso primeiro e, em aparelho fraco, volta aos materiais simples.
@@ -89,6 +89,13 @@ Fora do escopo por enquanto: multiplayer, polícia, Lagoa, praias, monetização
 - **Física da rua: pronta para avaliação.** Bancos, postes, árvores, bancas, mesas, colunas e guarda-corpos têm corpo (`src/street.ts`).
   - Dá para subir nos bancos. De carro, postes, bancos, vasos e lixeiras tombam conforme a velocidade; correndo, dá para derrubar lixeiras.
   - Os caixotes de laranja no vão do Mercado caem com um esbarrão.
+- **Relevo: pronto para avaliação.** O chão tem altura de verdade em toda a área jogável e emenda com os morros em volta.
+  - `src/relief.ts` é a única fonte de altura (`height`, `slope`, `ground`), sem Three.js. `src/drape.ts` corta os pisos nas mesmas dobras da grade: o que se vê é onde se pisa.
+  - `tools/build_relief.py` grava `src/map/relevo.json`: um nó a cada 20 m perto da cidade e a cada 40 m no entorno. Fonte: Copernicus DEM de 30 m. O geoportal da prefeitura não respondeu.
+  - O nível 0 é a orla, os aterros, o Mercado e a Alfândega (cerca de 2 m reais). A Praça XV sobe de 2 a 8 m, a Catedral fica a 10 m, o Parque da Luz a 27 m e o alto entre o Centro e a Beira-Mar a cerca de 25 m.
+  - Aproximado: o dado inclui prédios e copas, então é filtrado e suavizado; a Praça XV e a cabeceira da ponte têm alturas estimadas; ladeiras de mais de 12% foram suavizadas.
+  - Em ladeira, as lojas descem em lances com a rua, e o lado baixo do prédio ganha andares embaixo: alguns ficam mais altos do que são.
+  - Viadutos, túneis e passarelas ainda não existem; `storeys`, em `src/relief.ts`, é onde eles entram.
 - **Cidade em pedaços: pronta para avaliação.** A cidade é dividida em 58 quadrados de 240 m (`src/tiles.ts`, `src/city.ts`).
   - Só os quadrados até 320 m de quem joga (200 m no celular) ficam completos. São montados aos poucos entre os quadros e soltos, com a memória, quando ficam longe.
   - O resto aparece em versão leve, com a mesma cor, altura e fachada (`src/longe.ts`). Na abertura, o caminho do voo é montado com antecedência.
@@ -111,8 +118,8 @@ Fora do escopo por enquanto: multiplayer, polícia, Lagoa, praias, monetização
 | Dado | Fonte | Situação |
 |---|---|---|
 | Ruas, prédios, comércios | Overture Maps, versão 2026-12-16 (inclui OpenStreetMap) | testado: 5.254 prédios e 1.727 segmentos de via no Centro |
-| Relevo | Terrain Tiles na AWS | testado: grosseiro e com valores errados na Lagoa; no Centro, tratar o trecho como quase plano |
-| Relevo detalhado | Geoportal da prefeitura | a verificar |
+| Relevo | Copernicus DEM GLO-30 (30 m), na AWS | em uso, filtrado; inclui parte dos prédios. Os Terrain Tiles (SRTM), menos precisos, ficaram só no horizonte |
+| Relevo detalhado | Geoportal da prefeitura | não respondeu; seria a melhor fonte |
 | Fachadas | capturas do Street View, só como referência visual | 43 em `docs/referencias-street-view` |
 
 ## Cuidados

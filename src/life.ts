@@ -5,6 +5,7 @@ import type { Walls } from './collision.ts'
 import { Crowd, type Mover } from './crowd.ts'
 import { drive, exitSpot, type Parked, parkedCars, pushFromCars } from './drive.ts'
 import type { Edge } from './network.ts'
+import { slope } from './relief.ts'
 import { Traffic } from './traffic.ts'
 import type { Point } from './types.ts'
 
@@ -62,8 +63,8 @@ export class Life {
   }
 
   drive(dt: number, gas: number, wheel: number) {
-    const car = this.driving!
-    drive(car, gas, wheel, dt, this.walls, [...this.traffic.cars, ...this.parked.filter((c) => c !== car)])
+    const car = this.driving!, [east, north] = slope(car.x, car.y)
+    drive(car, gas, wheel, dt, this.walls, [...this.traffic.cars, ...this.parked.filter((c) => c !== car)], east * Math.sin(car.heading) + north * Math.cos(car.heading))
     return car
   }
 

@@ -6,6 +6,8 @@ export type P3 = [number, number, number]
 
 /** Junta faces soltas com cor por vértice em uma malha só. */
 export class Solid {
+  /** Altura somada a tudo o que se desenha: o nível de cada prédio. */
+  base = 0
   position: number[] = []; normal: number[] = []; color: number[] = []; uv: number[] = []
   private tint = new THREE.Color()
 
@@ -18,7 +20,7 @@ export class Solid {
     this.tint.set(color)
     for (let i = 1; i < points.length - 1; i++) for (const k of [0, i, i + 1]) {
       const p = points[k]
-      this.position.push(p[0], p[2], -p[1])
+      this.position.push(p[0], p[2] + this.base, -p[1])
       this.normal.push(n[0] / size, n[2] / size, -n[1] / size)
       this.color.push(this.tint.r, this.tint.g, this.tint.b)
       if (alpha) this.color.push(alpha[k])

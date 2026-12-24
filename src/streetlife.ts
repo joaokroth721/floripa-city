@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { once } from './shared.ts'
 import { chunks } from './chunks.ts'
+import { drape } from './drape.ts'
 import { lamp } from './props.ts'
 import { palm } from './seafront.ts'
 import { type Contact, type P3, Solid } from './solid.ts'
@@ -71,7 +72,7 @@ export function createStreetLife(map: MapData, scene: THREE.Object3D, contact: C
     s.face([[a[0], a[1], 0.118], [b[0], b[1], 0.118], [b[0] + n[0], b[1] + n[1], 0.118], [a[0] + n[0], a[1] + n[1], 0.118]], 0xf1eee6)
   })
   if (map.pier.length) catamaran(s, -690.5, 1484, [-0.36, 0.933])
-  const mesh = new THREE.Mesh(s.geometry(), once('pintura', () => new THREE.MeshLambertMaterial({ vertexColors: true })))
+  const mesh = new THREE.Mesh(drape(s.geometry()), once('pintura', () => new THREE.MeshLambertMaterial({ vertexColors: true })))
   mesh.castShadow = mesh.receiveShadow = true
   const group = chunks(mesh, 90, 420)
   scene.add(group)

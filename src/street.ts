@@ -5,6 +5,8 @@ import type { Mover } from './crowd.ts'
 import { pushFromCars } from './drive.ts'
 import { keep, once } from './shared.ts'
 import { Contact, contactMaterial, Solid } from './solid.ts'
+import { lean } from './drape.ts'
+import { height, slope } from './relief.ts'
 import type { Point } from './types.ts'
 
 /**
@@ -84,9 +86,9 @@ export class Patch {
     const m = new THREE.Matrix4(), { x, y, angle, kind } = item
     item.body = null
     item.solid!.on = true
-    item.mesh.setMatrixAt(item.at, m.makeRotationY(angle).setPosition(x, 0, -y))
+    item.mesh.setMatrixAt(item.at, lean(m.makeRotationY(angle), ...slope(x, y)).setPosition(x, height(x, y), -y))
     item.mesh.instanceMatrix.needsUpdate = true
-    this.shadows!.setMatrixAt(item.shadow, m.makeScale(kind.shade, 1, kind.shade).setPosition(x, 0, -y))
+    this.shadows!.setMatrixAt(item.shadow, lean(m.makeScale(kind.shade, 1, kind.shade), ...slope(x, y)).setPosition(x, height(x, y), -y))
     this.shadows!.instanceMatrix.needsUpdate = true
   }
 }
@@ -131,7 +133,7 @@ export class Street extends Patch {
 
   /** Solta a peça com um golpe na direção (dx, dy), na altura do para-choque. */
   private release(item: Item, dx: number, dy: number, speed: number) {
-    const { kind, x, y, angle } = item, body = item.body = new Body(x, y, 0.09, angle, kind.size)
+    const { kind, x, y, angle } = item, body = item.body = new Body(x, y, this.room.ground(x, y), angle, kind.size)
     item.solid!.on = false
     // Alto demais para sair voando inteiro: o golpe embaixo faz o poste cair sobre o carro.
     const force = speed * (kind.size[2] > 2 ? 0.45 : 0.85)
@@ -184,7 +186,7 @@ export class Street extends Patch {
         if (into > 0) b.push([(dx / d) * Math.min(0.5, into * 3), (dy / d) * Math.min(0.5, into * 3), 0], [0, 0, -0.05])
       }
       for (const car of cars) {
-        if (Math.abs(car.x - x) + Math.abs(car.y - y) > 8 || b.p[2] > 1.6) continue
+        if (Math.abs(car.x - x) + Math.abs(car.y - y) > 8 || b.p[2] - this.room.ground(x, y) > 1.6) continue
         const [px, py] = pushFromCars(x, y, b.r, [car]), out = Math.hypot(px, py)
         if (out < 1e-4) continue
         const nx = px / out, ny = py / out, vx = Math.sin(car.heading) * car.speed, vy = Math.cos(car.heading) * car.speed

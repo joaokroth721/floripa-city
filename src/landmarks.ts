@@ -1,6 +1,8 @@
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
-import { BOTTOM, REACH, RISE, STEP, TOP } from './stairs.ts'
+import { BOTTOM, REACH, RISE, STEP, TOE, TOP } from './stairs.ts'
+import { footing, height } from './relief.ts'
+import { outward, Solid } from './solid.ts'
 import type { Patch } from './street.ts'
 import type { Building, Point } from './types.ts'
 
@@ -467,10 +469,23 @@ const FRONTED: Record<string, { a: Point; b: Point; depth: number; build: (W: nu
   'Palácio Cruz e Sousa': { a: [-7.1, 321.7], b: [8, 344.9], depth: 24, build: palace },
 }
 
+/** Altura do piso de um marco. A Catedral fica no alto da escadaria, que sobe do terreno em frente. */
+const level = (b: Building) => b.n!.startsWith('Catedral') ? height(...TOE) + RISE : footing(b.p[0]).base
+
+/** Embasamento de pedra do nível do marco até abaixo do terreno: só aparece no lado baixo de uma ladeira. */
+export function skirt(b: Building): THREE.Mesh {
+  const s = new Solid(), top = level(b), { low } = footing(b.p[0])
+  if (low < top - 0.05 && !b.n!.startsWith('Catedral')) for (const [ring] of b.c ?? [b.p]) ring.forEach((a, i) => {
+    const c = ring[(i + 1) % ring.length], n = outward(a, c), out = (p: Point, z: number): [number, number, number] => [p[0] + n[0] * 0.06, p[1] + n[1] * 0.06, z]
+    s.face([out(a, low - 1), out(c, low - 1), out(c, top + 0.12), out(a, top + 0.12)], PAINT.stone)
+  })
+  return s.mesh(new THREE.MeshLambertMaterial({ vertexColors: true, name: 'reboco' }))
+}
+
 function fronted(b: Building): THREE.Mesh {
   const { a, b: end, depth, build } = FRONTED[b.n!]
   const mesh = build(Math.hypot(end[0] - a[0], end[1] - a[1]), depth, b.h)
-  mesh.position.set((a[0] + end[0]) / 2, 0.09 + (b.n!.startsWith('Catedral') ? RISE : 0), -(a[1] + end[1]) / 2)
+  mesh.position.set((a[0] + end[0]) / 2, 0.09 + level(b), -(a[1] + end[1]) / 2)
   mesh.rotation.y = Math.atan2(end[1] - a[1], end[0] - a[0])
   return mesh
 }
@@ -485,7 +500,7 @@ export function figTree(at: Point, street: Patch): THREE.Group {
   }
   for (let i = 0; i < 6; i++) {
     const a = i * 1.05
-    limb(new THREE.Vector3(Math.cos(a) * 1.25, 0, Math.sin(a) * 1.25), new THREE.Vector3(Math.cos(a) * 0.45, 3.4, Math.sin(a) * 0.45), 0.55, 0.6, bark)
+    limb(new THREE.Vector3(Math.cos(a) * 1.25, -0.2, Math.sin(a) * 1.25), new THREE.Vector3(Math.cos(a) * 0.45, 3.4, Math.sin(a) * 0.45), 0.55, 0.6, bark)
   }
   for (let i = 0; i < 9; i++) {
     const a = i * 0.698 + 0.2, far = reach * (0.78 + 0.2 * Math.sin(i * 2.3)), x = Math.cos(a), z = Math.sin(a)
@@ -493,7 +508,7 @@ export function figTree(at: Point, street: Patch): THREE.Group {
     const knee = new THREE.Vector3(x * far * 0.45, 4.6, z * far * 0.45), tip = new THREE.Vector3(x * far, 5.2, z * far)
     limb(new THREE.Vector3(x * 0.4, 3, z * 0.4), knee, 0.48, 0.32, bark)
     limb(knee, tip, 0.32, 0.12, bark)
-    limb(new THREE.Vector3(x * far * 0.72, 0, z * far * 0.72), new THREE.Vector3(x * far * 0.72, 4.8, z * far * 0.72), 0.11, 0.11, 0x9a7a55)
+    limb(new THREE.Vector3(x * far * 0.72, -1.2, z * far * 0.72), new THREE.Vector3(x * far * 0.72, 4.8, z * far * 0.72), 0.11, 0.11, 0x9a7a55)
     for (const [k, r, y] of [[1, 3, 6.1], [0.62, 3.4, 7.2]]) {
       const g = new THREE.IcosahedronGeometry(r, 1).scale(1.15, 0.62, 1.15).translate(x * far * k, y + (i % 3) * 0.25, z * far * k)
       leaf.add(g, [0x5c8a45, 0x6b9a4c, 0x527d40][(i + (k < 1 ? 1 : 0)) % 3])
@@ -509,7 +524,7 @@ export function figTree(at: Point, street: Patch): THREE.Group {
   for (let i = 0; i < 8; i++) kit.add(new THREE.BoxGeometry(0.25, 0.45, 0.25).translate(Math.cos(i * 0.785) * 3, 0.22, Math.sin(i * 0.785) * 3), PAINT.stone)
   const group = new THREE.Group()
   group.add(kit.mesh(), leaf.mesh('folhas'))
-  group.position.set(at[0], 0.05, -at[1])
+  group.position.set(at[0], 0.05 + height(...at), -at[1])
   return group
 }
 
@@ -550,7 +565,7 @@ export function landmark(b: Building, street: Patch): THREE.Object3D | null {
   const first = side(ring[0], ring[1]) > side(ring[1], ring[2]) ? 0 : 1
   const [p, q, r] = [ring[first], ring[first + 1], ring[(first + 2) % 4]]
   const mesh = build(side(p, q), side(q, r), b.h)
-  mesh.position.set((p[0] + r[0]) / 2, 0.09, -(p[1] + r[1]) / 2)
+  mesh.position.set((p[0] + r[0]) / 2, 0.09 + level(b), -(p[1] + r[1]) / 2)
   const a = mesh.rotation.y = Math.atan2(q[1] - p[1], q[0] - p[0])
   if (build === market) for (const [x, z] of TABLES) for (const [side, deep, top] of [[0, 0.9, 0.89], [-0.86, 0.44, 0.55], [0.86, 0.44, 0.55]]) {
     // A mesa e uma fileira de cadeiras de cada lado.
