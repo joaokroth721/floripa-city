@@ -61,7 +61,7 @@ for (const [view, pose] of Object.entries(views)) {
     const { player, input, renderer } = window.__game
     Object.assign(player, { x, y, heading: (deg * Math.PI) / 180 })
     // A vista do vão é de cima da ponte.
-    player.aloft = x === -1330
+    player.floor = x === -1330 ? 30 : window.__game.ground(x, y)
     Object.assign(input, { yaw: (deg * Math.PI) / 180, pitch })
     return renderer.info.render.frame
   }, pose)

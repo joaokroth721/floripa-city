@@ -5,6 +5,7 @@ import type { Wish } from './carga.ts'
 import { Dissolve, dissolving } from './dissolver.ts'
 import { layer } from './facades.ts'
 import { crownShape, hip, makeWall, matrix, plan, roofMaterial, unitBox, wallMaterial } from './outskirts.ts'
+import { type Lite, liteMaterial, liteSpots } from './overpass.ts'
 import { taken } from './places/index.ts'
 import { footing, height } from './relief.ts'
 import { once } from './shared.ts'
@@ -12,11 +13,11 @@ import { distance, type Focus, group, LEAN, SHADE, SIZE, SLACK } from './tiles.t
 import type { Fix } from './types.ts'
 
 /** Um quadrado na versão leve. looks: aparência corrigida à mão, pela ordem da caixa. feet: térreo e chão mais baixo de cada caixa. */
-export interface Light { boxes: number[]; trees: number[]; looks?: Record<string, Fix>; feet?: number[] }
+export interface Light { boxes: number[]; trees: number[]; looks?: Record<string, Fix>; feet?: number[]; decks?: Lite[] }
 export type Far = Record<string, Light>
 /** Peças iguais prontas para a placa de vídeo. */
 export interface Part { n: number; at: Float32Array; tint: Float32Array; look?: Float32Array }
-/** Caixas, telhados e copas, nesta ordem. */
+/** Caixas, telhados, copas e viadutos, nesta ordem. */
 type Parts = (Part | null)[]
 interface Sheet { mesh: THREE.InstancedMesh; kind: number; stale: boolean }
 interface Block { tiles: Map<string, Parts>; sheets: Sheet[]; hidden: Set<string> }
@@ -40,8 +41,8 @@ class Pile {
 }
 
 /** Caixas com a mesma cor, fachada, altura e nível do térreo dos prédios de verdade, e copas simples. */
-function parts({ boxes, trees, looks, feet }: Light): Parts {
-  const blocks = new Pile(), roofs = new Pile(), crowns = new Pile()
+function parts({ boxes, trees, looks, feet, decks }: Light): Parts {
+  const blocks = new Pile(), roofs = new Pile(), crowns = new Pile(), spans = new Pile()
   for (let i = 0; i < boxes.length; i += 8) {
     if (taken([boxes[i], boxes[i + 1]])) continue
     const [x, y, w, d, degrees, h, luck, plain] = boxes.slice(i, i + 8)
@@ -57,7 +58,8 @@ function parts({ boxes, trees, looks, feet }: Light): Parts {
     const [x, y] = [trees[i], trees[i + 1]], id = Math.abs(x * 7 + y * 13), s = 2.1 + (id % 5) * 0.15
     crowns.add(matrix(x, y, height(x, y) + 3.2, id, s, s, s), [0x7faa50, 0x6b9a4c, 0x94ad55, 0x5f8e4c][id % 4])
   }
-  return [blocks.done(), roofs.done(), crowns.done()]
+  for (const { at, tint } of (decks ?? []).flatMap(liteSpots)) spans.add(at, tint)
+  return [blocks.done(), roofs.done(), crowns.done(), spans.done()]
 }
 
 /**
@@ -69,7 +71,7 @@ export class FarCity {
   readonly group = new THREE.Group()
   /** Algo mudou: as sombras do voo precisam ser refeitas. */
   fresh = false
-  private shapes = [unitBox(), hip(), crownShape(1)]
+  private shapes = [unitBox(), hip(), crownShape(1), new THREE.BoxGeometry()]
   private materials: THREE.Material[]
   private fades: Dissolve
   /** Blocos em cena e os que existem, por jeito. */
@@ -86,8 +88,8 @@ export class FarCity {
 
   constructor(light: boolean) {
     this.range = light ? RANGE.touch : RANGE.desk
-    this.materials = [wallMaterial(light), roofMaterial(1), once('copas ao longe', () => new THREE.MeshLambertMaterial({ vertexColors: true }))]
-    this.fades = new Dissolve(this.shapes, [makeWall(light), roofMaterial(1), new THREE.MeshLambertMaterial({ vertexColors: true })].map(dissolving))
+    this.materials = [wallMaterial(light), roofMaterial(1), once('copas ao longe', () => new THREE.MeshLambertMaterial({ vertexColors: true })), liteMaterial()]
+    this.fades = new Dissolve(this.shapes, [makeWall(light), roofMaterial(1), new THREE.MeshLambertMaterial({ vertexColors: true }), new THREE.MeshLambertMaterial({ name: 'viaduto' })].map(dissolving))
     this.group.add(this.fades.group)
     this.names = PLACE.map((place) => place ? this.files.list(place) : [])
   }

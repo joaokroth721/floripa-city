@@ -7,6 +7,7 @@ import type { Point } from './types.ts'
 
 /** Até onde se chega de uma parede que ainda não chegou: a pé e de carro, em metros. */
 const FOOT = 1.5, CAR = 5
+const BRIDGE = 'ponte'
 /** Quantos segundos à frente se pede a cidade, no rumo de quem anda. */
 const AHEAD = 14
 
@@ -29,7 +30,8 @@ export class Wait {
   /** Antes do passo: suaviza a chegada a um pedaço que falta. now: o estado de quem joga, a pé ou sobre rodas. */
   ease(player: Player, now: State, intent: Intent, yaw: number) {
     this.blocked = 0
-    if (player.aloft) return
+    // A ponte nunca sai de cena; as outras passagens vêm com os quadrados.
+    if (player.on?.id === BRIDGE) return
     const gap = this.city.gap(player.x, player.y)
     if (gap > 40) return
     const speed = now.speed?.() ?? 0, way = now.restrain ? player.heading + (speed < 0 ? Math.PI : 0) : yaw + Math.atan2(intent.x, intent.y)
@@ -48,7 +50,7 @@ export class Wait {
 
   /** Depois do passo: se ele entrou onde ainda pode haver parede, é desfeito. */
   stop(from: Point, player: Player, now: State) {
-    if (player.aloft || (player.x === from[0] && player.y === from[1])) return
+    if (player.on?.id === BRIDGE || (player.x === from[0] && player.y === from[1])) return
     const gap = this.city.gap(player.x, player.y)
     if (gap >= (now.restrain ? CAR - 1.5 : FOOT / 2) || (gap > 0 && gap >= this.city.gap(...from))) return
     if (now.restrain) return now.restrain(0, from)

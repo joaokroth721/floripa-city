@@ -2,7 +2,7 @@ import * as THREE from 'three'
 import net from './map/malha.json'
 import { chunks } from './chunks.ts'
 import { drape } from './drape.ts'
-import { along, type Edge, type Leg, legs } from './network.ts'
+import { along, type Edge, type Leg, legs, rise } from './network.ts'
 import { once } from './shared.ts'
 import { Solid } from './solid.ts'
 import { tileAt } from './tiles.ts'
@@ -18,6 +18,8 @@ function sort(): Map<string, Dash[]> {
     if ((!twoWay && !wide) || leg.length < 14 || done.has(key)) continue
     done.add(key)
     for (let s = 5; s < leg.length - 7; s += 8) {
+      // Em uma passagem a pintura é a do tabuleiro (src/overpass.ts).
+      if (rise(leg, s) !== null || rise(leg, s + 3) !== null) continue
       const at = tileAt(...along(leg, s + 1.5, 0)), dash = { leg, s, color: twoWay ? 0xe2b13c : 0xe9e6df }, list = tiles.get(at)
       if (list) list.push(dash)
       else tiles.set(at, [dash])

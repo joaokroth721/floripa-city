@@ -6,10 +6,13 @@ import { Chart, KEEP } from './chart.ts'
 import { Ambience } from './audio.ts'
 import { Walls } from './collision.ts'
 import { hasTile, readTile, tileKeys, wishTiles } from './quadras.ts'
-import { essential, type Focus } from './tiles.ts'
+import { essential, type Focus, tileAt } from './tiles.ts'
 import { carga } from './baixados.ts'
 import { Wait } from './espera.ts'
+import { benches } from './street.ts'
 import { Deck } from './deck.ts'
+import { door } from './editor/porta.ts'
+import { outline, passages } from './passages.ts'
 import { ground as floorAt, height } from './relief.ts'
 import { upward } from './drape.ts'
 import { Actions } from './acoes/index.ts'
@@ -52,20 +55,27 @@ const camera = new THREE.PerspectiveCamera(62, 1, 0.3, 9000)
 const start = map.route[0], next = map.route[3], goal = map.route[map.route.length - 1]
 const deck = new Deck(opening.bridge as Point[], opening.bend as Point[])
 // As paredes dos outros prédios entram e saem com os quadrados da cidade.
-const walls = new Walls([...map.buildings.flatMap((b) => b.c ?? [b.p]), trunks(places).map(({ at, r }) => ring(at, r)), [deck.walls()]])
+const walls = new Walls([...map.buildings.flatMap((b) => b.c ?? [b.p]), trunks(places).map(({ at, r }) => ring(at, r))])
+const bridge = deck.passage()
+passages.add([bridge])
+walls.barriers(bridge.walls)
 const world = createWorld(map, places, touch, walls), { city } = world
 /** Onde não chove: coberturas dos terminais e dos lugares, como o pano do vão do Mercado. */
 const dry = [...roofs(places), ...map.canopies.map(({ p }) => p[0])]
 /** Altura do chão desenhado. */
 const ground = (x: number, y: number) => 0.09 + floorAt(x, y)
 world.street.settle(walls, ground)
-const player = new Player(start[0], start[1], walls, map.limit, deck)
+const player = new Player(start[0], start[1], walls, map.limit)
 const input = new Input(view)
-const chart = new Chart(map, tileKeys, { has: hasTile, read: readTile, wish: (list) => wishTiles('mapa', list) }, start, touch ? KEEP.touch : KEEP.desk)
+const chart = new Chart(map, tileKeys, { has: hasTile, read: readTile, wish: (list) => wishTiles('mapa', list) }, start, touch ? KEEP.touch : KEEP.desk, [outline(bridge)])
 const hud = new Hud(map, goal, chart)
 for (const key of essential(tileKeys, start)) chart.feed(key, readTile(key))
 const market = map.buildings.find((b) => b.n === FICHAS.mercado.name)!
-const life = new Life(walls, start, touch, parkedFleet(map), (x, y) => city.ready(x, y, 30), { paths: [...marketPaths(market), ...cathedralPaths(FICHAS.catedral.front)], still: vendors(market) })
+const life = new Life(walls, start, touch, parkedFleet(map), (x, y) => city.ready(x, y, 30), { places, paths: [...marketPaths(market), ...cathedralPaths(FICHAS.catedral.front)], still: vendors(market) })
+// Os bancos do começo do percurso são da base, não dos quadrados: entram com o quadrado em que estão.
+const own = benches(world.street.items)
+world.lived = (key, data, patch) => life.settle(key, data && { ...data, benches: [...benches(patch.items), ...own.filter((b) => tileAt(b.x, b.y) === key)] })
+world.street.struck = (x, y) => life.crowd.event('tombo', x, y)
 const ambience = new Ambience()
 input.yaw = player.heading = Math.atan2(next[0] - start[0], next[1] - start[1])
 world.scene.add(player.body, life.group)
@@ -160,7 +170,7 @@ world.scene.add(castView.group)
 
 /** Tudo o que se pode fazer na rua e o estado de quem joga: a pé, sentado, dirigindo (src/acoes). */
 const actions = new Actions({
-  player, life, input, walls, deck, street: world.street, ambience, mission, weather, scene: world.scene, limit: map.limit, light: touch, view,
+  player, life, input, walls, street: world.street, ambience, mission, weather, scene: world.scene, limit: map.limit, light: touch, view,
   toast: (text, seconds) => hud.toast(text, seconds),
 }, () => { input.enabled = steering() })
 /** Os controles valem agora? */
@@ -303,14 +313,16 @@ function gameView(dt: number): { eye: Vec3; look: Vec3 } {
   span += (want.full - span) * ease
   const eye = eyes + player.height + player.floor, full = span
   const flat = Math.cos(input.pitch), sin = Math.sin(input.yaw), cos = Math.cos(input.yaw)
-  const free = player.aloft ? 1 : walls.sight(player.x, player.y, player.x - sin * (full * flat + 0.5), player.y - cos * (full * flat + 0.5))
+  const free = walls.sight(player.x, player.y, player.x - sin * (full * flat + 0.5), player.y - cos * (full * flat + 0.5), player.floor + 1.5)
   const room = Math.max(0.9, free * (full + 0.5) - 0.5)
   // Aproxima na hora para não atravessar parede; afasta devagar.
   distance = room < distance ? room : distance + (room - distance) * Math.min(1, dt * 4)
   const [x, y] = [player.x - sin * flat * distance, player.y - cos * flat * distance]
   // Em ladeira o chão pode ficar entre a câmera e quem joga: ela sobe até a linha de visão passar por cima dele.
-  let up = Math.max(floorAt(x, y) + 0.35, eye + 0.35 + Math.sin(input.pitch) * distance)
-  if (!player.aloft) for (const t of [0.35, 0.7]) up = Math.max(up, eye + (floorAt(player.x + (x - player.x) * t, player.y + (y - player.y) * t) + 0.2 - eye) / t)
+  let up = Math.max(floorAt(x, y, player.floor) + 0.35, eye + 0.35 + Math.sin(input.pitch) * distance)
+  for (const t of [0.35, 0.7]) up = Math.max(up, eye + (floorAt(player.x + (x - player.x) * t, player.y + (y - player.y) * t, player.floor) + 0.2 - eye) / t)
+  // Embaixo de um viaduto a câmera também fica embaixo.
+  up = Math.min(up, ...[0, 0.5, 1].map((t) => passages.ceiling(player.x + (x - player.x) * t, player.y + (y - player.y) * t, player.floor) - 0.4))
   return {
     eye: [x, y, up],
     look: [player.x + sin * 2, player.y + cos * 2, eye + 0.2 - Math.sin(input.pitch) * 2],
@@ -337,11 +349,11 @@ function placeCamera(dt: number) {
   }
   const falling = stage === 'playing' ? weather.rain : 0
   world.update(player.x, player.y, camera.position, clock, mood, falling)
-  const covered = camera.position.y - low < 9 && dry.some((roof) => within(roof, camera.position.x, -camera.position.z))
+  const covered = camera.position.y - low < 9 && (dry.some((roof) => within(roof, camera.position.x, -camera.position.z)) || passages.ceiling(shot.eye[0], shot.eye[1], shot.eye[2] - 1.2) < Infinity)
   open += ((covered ? 0 : 1) - open) * Math.min(1, dt * 4)
   rain.set(falling * open, Math.min(low, ...[[-10, 0], [10, 0], [0, -10], [0, 10]].map(([i, j]) => height(shot.eye[0] + i, shot.eye[1] + j))))
   if (effects.mirrored.length) {
-    const [x, y, z] = [player.x, height(player.x, player.y) + 0.09, -player.y], { floor } = effects
+    const [x, y, z] = [player.x, player.floor + 0.09, -player.y], { floor } = effects
     floor.setFromNormalAndCoplanarPoint(floor.normal.lerp(slant.set(...upward(player.x, player.y)), Math.min(1, dt * 6)).normalize(), slant.set(x, y, z))
   }
   ambience.rain(falling * (0.5 + 0.5 * open))
@@ -371,12 +383,16 @@ function tick(dt: number) {
   actions.step(dt, intent)
   if (stage === 'playing') wait.stop(from, player, actions.now)
   const { now } = actions
-  life.update(dt, player.x, player.y, player.aloft)
+  life.rain = stage === 'playing' ? weather.rain : 0
+  life.update(dt, player.x, player.y, player.floor)
   ambience.knock(world.street.update(dt, !now.afoot || player.aloft ? null : [player.x, player.y], life.vehicles))
   if (stage === 'playing') {
     weather.update(dt)
     finish()
-    if (crates.step(dt, player.x, player.y, now.girth)) hud.toast('Ih, as laranjas!', 3)
+    if (crates.step(dt, player.x, player.y, now.girth)) {
+      hud.toast('Ih, as laranjas!', 3)
+      life.crowd.event('laranjas', ...pile.at)
+    }
   }
   hud.action(stage === 'playing' && now.controls ? actions.options() : [], now.speed?.() ?? null)
   // Na abertura a câmera está longe: o movimento do Mercado só aparece na chegada.
@@ -406,7 +422,7 @@ function show(dt: number) {
   hud.countdown(mission.running ? `Gelo: ${asTime(mission.left)}` : '', mission.left < 45)
   if ((streetTimer -= dt) <= 0) {
     streetTimer = 0.4
-    hud.street(player.x, player.y, player.aloft ? FICHAS.ponte.short : places.find((p) => (p.id === 'mercado' || p.id === 'catedral') && within(p.building!.p[0], player.x, player.y))?.short ?? '')
+    hud.street(player.x, player.y, player.on ? player.on.n : places.find((p) => (p.id === 'mercado' || p.id === 'catedral') && within(p.building!.p[0], player.x, player.y))?.short ?? '', passages.over(player.x, player.y, player.floor))
   }
   hud.pin(player.x, player.y)
   hud.minimap(player.x, player.y, input.yaw, player.heading, true, life.parked)
@@ -452,6 +468,12 @@ function draw() {
   effects.render(world.scene, camera)
 }
 
+const editor = door({
+  city, player, input, hud, street: world.street, landmarks: world.landmarks, map, camera, scene: world.scene, view, ground,
+  changed: (group, entered) => world.changed(group as THREE.Group, entered),
+  ready: () => stage === 'playing' && !menu.isOpen && actions.now.name === 'a pé', light: touch,
+})
+
 let last = performance.now()
 renderer.setAnimationLoop((now) => {
   // Em aparelho lento, vários passos curtos mantêm a física estável.
@@ -481,6 +503,7 @@ renderer.setAnimationLoop((now) => {
     rest -= dt
   } while (rest > 1e-4)
   show(spent)
+  editor()
   stream(now)
   draw()
   // Primeiro quadro pronto: sai a tela de carregamento e entram os botões.
@@ -497,4 +520,4 @@ document.addEventListener('visibilitychange', () => {
 })
 
 // Usado pelos testes automáticos.
-Object.assign(window, { __game: { carga: carga(), wait, actions, height, ground: floorAt, city, landmarks: world.landmarks, places, stream, deck, street: world.street, weather, effects, surfaces, crates, mission, governor, tick, show, draw, life, ambience, player, input, walls, map, renderer, camera, scene: world.scene, hud, bigmap, menu, suns, isDone: () => arrived, stage: () => stage, flight: () => flight } })
+Object.assign(window, { __game: { carga: carga(), wait, actions, editor, passages, height, ground: floorAt, city, landmarks: world.landmarks, places, stream, deck, street: world.street, weather, effects, surfaces, crates, mission, governor, tick, show, draw, life, ambience, player, input, walls, map, renderer, camera, scene: world.scene, hud, bigmap, menu, suns, isDone: () => arrived, stage: () => stage, flight: () => flight } })

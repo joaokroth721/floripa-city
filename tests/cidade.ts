@@ -10,7 +10,7 @@ export const tiles = new Map<string, TileData>(readdirSync(at('quadras')).map((f
 export function wholeCity(): MapData {
   const city = read('base.json'), all = [...tiles.values()]
   for (const [name, value] of Object.entries(all[0])) {
-    if (name === 'area' || name === 'rim') continue
+    if (name === 'area' || name === 'rim' || name === 'passages') continue
     city[name] = name === 'orla' ? Object.fromEntries(Object.keys(value).map((k) => [k, all.flatMap((t) => t.orla[k as keyof TileData['orla']])]))
       : [...(name === 'buildings' ? city.buildings : []), ...all.flatMap((t) => t[name as 'trees'])]
   }

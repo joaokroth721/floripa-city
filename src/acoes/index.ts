@@ -1,7 +1,6 @@
 import type * as THREE from 'three'
 import type { Ambience } from '../audio.ts'
 import type { Walls } from '../collision.ts'
-import type { Deck } from '../deck.ts'
 import type { Input } from '../input.ts'
 import type { Life } from '../life.ts'
 import type { Mission } from '../mission.ts'
@@ -20,7 +19,7 @@ import { Interactions, KEYS, type Offer, type Source } from './interacoes.ts'
 
 /** O que uma ação pode usar do jogo. */
 export interface Game {
-  player: Player; life: Life; input: Input; walls: Walls; deck: Deck; street: Street; ambience: Ambience
+  player: Player; life: Life; input: Input; walls: Walls; street: Street; ambience: Ambience
   mission: Mission; weather: Weather; scene: THREE.Scene; limit: Point[]
   /** Celular: menos peças. */
   light: boolean

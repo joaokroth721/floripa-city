@@ -10,6 +10,8 @@ export interface Index {
   files: Record<string, [path: string, bytes: number]>
   /** Até onde vão os prédios de cada quadrado, que podem passar da divisa: oeste, sul, leste, norte. */
   bounds: Record<string, [number, number, number, number]>
+  /** Caixas onde o chão é aberto para uma rua em corte: oeste, sul, leste, norte. */
+  cuts: number[][]
   /** O que precisa ter chegado antes do primeiro quadro. */
   first: string[]
   /** No arquivo único, o conteúdo vem em blocos da própria página, um <script id="dado:nome"> para cada nome. */

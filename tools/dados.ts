@@ -13,10 +13,11 @@ import { build, type Plugin, type Rolldown } from 'vite'
 import type { Index } from '../src/carga.ts'
 import { footing } from '../src/relief.ts'
 import { type Box, distance, essential, group, LEAN, SHADE, SIZE } from '../src/tiles.ts'
+import { CUT, type Passage, TUNNEL } from '../src/passages.ts'
 import type { Building, Fix, Point } from '../src/types.ts'
 
-export interface Light { boxes: number[]; trees: number[]; looks?: Record<string, Fix>; feet?: number[] }
-type Tile = { buildings: Building[] } & Record<string, unknown>
+export interface Light { boxes: number[]; trees: number[]; looks?: Record<string, Fix>; feet?: number[]; decks?: [w: number, t: number, line: number[][], flags: number[], piers: number[][]][] }
+type Tile = { buildings: Building[]; passages?: Passage[] } & Record<string, unknown>
 export interface City { tiles: Record<string, Tile>; far: Record<string, Light>; route: Point[] }
 
 const MAP = new URL('../src/map/', import.meta.url)
@@ -47,7 +48,7 @@ export function withFeet(light: Light, tile: Tile): Light {
 
 /** Prédios que aparecem sozinhos no vulto: os que passam desta altura, até tantos por quadrado. O resto é juntado de 80 em 80 m. */
 const TOWER = 26, TOWERS = 6, LUMP = SIZE / 3
-export function silhouette({ boxes, looks, feet }: Light): Light {
+export function silhouette({ boxes, looks, feet, decks }: Light): Light {
   const all = Array.from({ length: boxes.length / 8 }, (_, i) => ({ i, box: boxes.slice(i * 8, i * 8 + 8), base: feet![i * 2], low: feet![i * 2 + 1] }))
   const alone = new Set(all.filter(({ box }) => box[5] >= TOWER).sort((a, b) => b.box[5] - a.box[5]).slice(0, TOWERS))
   const lumps = new Map<string, typeof all>()
@@ -55,7 +56,7 @@ export function silhouette({ boxes, looks, feet }: Light): Light {
     const key = alone.has(v) ? `${v.i}` : `${Math.floor(v.box[0] / LUMP)} ${Math.floor(v.box[1] / LUMP)}`
     lumps.set(key, [...lumps.get(key) ?? [], v])
   }
-  const out: Required<Light> = { boxes: [], trees: [], looks: {}, feet: [] }
+  const out = { boxes: [] as number[], trees: [], looks: {} as Record<string, Fix>, feet: [] as number[], ...decks && { decks } }
   for (const list of lumps.values()) {
     const area = (v: (typeof all)[number]) => v.box[2] * v.box[3], total = list.reduce((s, v) => s + area(v), 0)
     const mean = (of: (v: (typeof all)[number]) => number) => list.reduce((s, v) => s + of(v) * area(v), 0) / total
@@ -70,8 +71,8 @@ export function silhouette({ boxes, looks, feet }: Light): Light {
   return out
 }
 
-function limits(key: string, { buildings }: Tile): Box {
-  const [x, y] = key.split('_').map((v) => Number(v) * SIZE), points = buildings.flatMap((b) => b.p[0])
+function limits(key: string, { buildings, passages = [] }: Tile): Box {
+  const [x, y] = key.split('_').map((v) => Number(v) * SIZE), points = [...buildings.flatMap((b) => b.p[0]), ...passages.flatMap(({ s, walls }) => [...s, ...walls.map((v) => [v[4], v[5], v[0], v[1]])].flatMap((v): Point[] => [[v[0], v[1]], [v[2], v[3]]]))]
   const xs = points.map((p) => p[0]), ys = points.map((p) => p[1])
   return [Math.floor(Math.min(x, ...xs)), Math.floor(Math.min(y, ...ys)), Math.ceil(Math.max(x + SIZE, ...xs)), Math.ceil(Math.max(y + SIZE, ...ys))]
 }
@@ -88,10 +89,14 @@ export function pack({ tiles, far, route }: City) {
   }
   for (const [name, block] of Object.entries(blocks)) out[name] = JSON.stringify(block)
   const bounds = Object.fromEntries(Object.entries(tiles).map(([key, tile]) => [key, limits(key, tile)]))
+  const cuts = Object.values(far).flatMap(({ decks = [] }) => decks).flatMap(([w, , line, flags]) => flags.flatMap((flag, i) => {
+    const [a, b] = [line[i], line[i + 1]], r = w / 2 + 1
+    return flag & (CUT | TUNNEL) ? [[Math.min(a[0], b[0]) - r, Math.min(a[1], b[1]) - r, Math.max(a[0], b[0]) + r, Math.max(a[1], b[1]) + r].map(Math.round)] : []
+  }))
   // O que a primeira cena usa: o chão, as ruas, os quadrados do começo do percurso e a cidade em volta, em vulto.
   const near = essential(Object.keys(tiles), route[0]).map((key) => `quadra/${key}`)
   const shades = Object.keys(blocks).filter((name) => name.startsWith('vulto/') && distance(name.slice(6), route[0][0], route[0][1], SIZE * SHADE) < 2500)
-  return { files: out, bounds, start: route[0], first: ['relevo', 'malha', 'solo', ...shades, ...near] }
+  return { files: out, bounds, cuts, start: route[0], first: ['relevo', 'malha', 'solo', ...shades, ...near] }
 }
 
 const digest = (content: string | Uint8Array) => createHash('sha256').update(content).digest('hex').slice(0, 10)
@@ -133,10 +138,10 @@ export function dados(options: { partes?: boolean; city?: () => City } = {}): Pl
   const text = (name: string) => { const c = packed.files[name]; return typeof c === 'string' ? c : `data:image/webp;base64,${c.toString('base64')}` }
   const path = (name: string) => name === 'jogo' ? `dados/jogo.${digest(made.code)}.js` : `dados/${name.replace('/', '-')}.${digest(packed.files[name])}.${name === 'solo' ? 'webp' : 'json'}`
   const index = (): Index => {
-    const { files, bounds, first } = packed, names = Object.keys(files)
-    if (serving) return { files: Object.fromEntries(names.map((name) => [name, ['', text(name).length]])), bounds, first, inline: Object.fromEntries(names.map((name) => [name, text(name)])) }
+    const { files, bounds, cuts, first } = packed, names = Object.keys(files)
+    if (serving) return { files: Object.fromEntries(names.map((name) => [name, ['', text(name).length]])), bounds, cuts, first, inline: Object.fromEntries(names.map((name) => [name, text(name)])) }
     const size = (name: string) => options.partes ? Buffer.byteLength(name === 'jogo' ? made.code : files[name]) : name === 'jogo' ? made.code.length : text(name).length
-    return { files: Object.fromEntries(['jogo', ...names].map((name) => [name, [options.partes ? path(name) : '', size(name)]])), bounds, first: ['jogo', ...first], ...!options.partes && { page: true } }
+    return { files: Object.fromEntries(['jogo', ...names].map((name) => [name, [options.partes ? path(name) : '', size(name)]])), bounds, cuts, first: ['jogo', ...first], ...!options.partes && { page: true } }
   }
   /** Primeiro o que abre o jogo; depois a cidade, do começo do percurso para fora. */
   const order = () => {

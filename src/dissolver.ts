@@ -10,7 +10,7 @@ const clock = { value: 0 }
  * Só as malhas em troca usam este material; o resto da cidade não paga por ele.
  */
 export function dissolving(material: THREE.Material): THREE.Material {
-  const before = material.onBeforeCompile, name = `${material.customProgramCacheKey()} em troca`
+  const before = material.onBeforeCompile, name = `${material.customProgramCacheKey()} ${material.name} em troca`
   material.onBeforeCompile = (shader, renderer) => {
     before.call(material, shader, renderer)
     shader.uniforms.uTroca = clock

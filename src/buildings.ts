@@ -92,7 +92,7 @@ class Walls extends Solid {
 }
 
 /** Tira vértices quase alinhados, para reconhecer prédios de quatro cantos. */
-function corners(full: Point[]): Point[] {
+export function corners(full: Point[]): Point[] {
   const ring = full.filter((p, i) => span(p, full[(i + 1) % full.length]) > 0.05)
   return ring.filter((p, i) => {
     const e = outward(ring[(i + ring.length - 1) % ring.length], p), f = outward(p, ring[(i + 1) % ring.length])

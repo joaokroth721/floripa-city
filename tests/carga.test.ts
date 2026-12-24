@@ -7,7 +7,7 @@ import { limit, pace } from '../src/espera.ts'
 function net(files: Record<string, string>, answers: Record<string, (string | number | null)[]> = {}) {
   let now = 0
   const timers: { at: number; f: () => void }[] = [], asked: string[] = [], hung: string[] = []
-  const index: Index = { files: Object.fromEntries(Object.entries(files).map(([k, v]) => [k, [`${k}.json`, v.length]])), bounds: {}, first: [] }
+  const index: Index = { files: Object.fromEntries(Object.entries(files).map(([k, v]) => [k, [`${k}.json`, v.length]])), bounds: {}, cuts: [], first: [] }
   const carga = new Carga(index, {
     now: () => now,
     later: (f, ms) => { timers.push({ at: now + ms, f }) },

@@ -17,12 +17,14 @@ export function enlarge({ tiles, far, route }: City): City {
   const out: City = { tiles: {}, far: {}, route }
   for (const [a, b] of COPIES) for (const [key, tile] of Object.entries(tiles)) {
     const [i, j] = key.split('_').map(Number), dx = a * WIDE * SIZE, dy = b * TALL * SIZE, to = `${i + a * WIDE}_${j + b * TALL}`
-    out.tiles[to] = shift(tile, dx, dy) as City['tiles'][string]
+    // As passagens têm formato próprio e não importam para a medida: ficam só no original.
+    out.tiles[to] = shift(dx || dy ? { ...tile, passages: undefined } : tile, dx, dy) as City['tiles'][string]
     if (!far[key]) continue
+    if (!dx && !dy) { out.far[to] = far[key]; continue }
     // A cor é sorteada pela posição: cada cópia tem as suas.
     const ids = new Map(tile.buildings.map((v) => { const [x, y] = v.p[0][0]; return [`${luck(v.p[0][0])} ${v.h}`, luck([round(x + dx), round(y + dy)] as Point)] }))
     const boxes = far[key].boxes.map((v, n, all) => n % 8 === 0 ? v + dx : n % 8 === 1 ? v + dy : n % 8 === 6 ? ids.get(`${v} ${all[n - 1]}`) ?? v : v)
-    out.far[to] = { ...far[key], boxes, trees: far[key].trees.map((v, n) => v + (n % 2 ? dy : dx)) } as Light
+    out.far[to] = { ...far[key], boxes, trees: far[key].trees.map((v, n) => v + (n % 2 ? dy : dx)), decks: undefined } as Light
   }
   return out
 }
