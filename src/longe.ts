@@ -3,6 +3,7 @@ import data from './map/longe.json'
 import { lookOf } from './buildings.ts'
 import { layer } from './facades.ts'
 import { crownShape, hip, matrix, plan, roofMaterial, type Spot, unitBox, wallMaterial } from './outskirts.ts'
+import { type Lite, liteSpots, liteMaterial } from './overpass.ts'
 import { taken } from './places/index.ts'
 import { footing, height } from './relief.ts'
 import { once } from './shared.ts'
@@ -13,11 +14,11 @@ import type { Fix } from './types.ts'
 const SPAN = 3
 
 /** looks: aparência corrigida à mão, pela ordem da caixa. */
-type Far = Record<string, { boxes: number[]; trees: number[]; looks?: Record<string, Fix> }>
+export type Far = Record<string, { boxes: number[]; trees: number[]; looks?: Record<string, Fix>; decks?: Lite[] }>
 interface Sheet { mesh: THREE.InstancedMesh; tiles: Map<string, Spot[]>; stale: boolean }
 
 /** Caixas com a mesma cor, fachada e altura dos prédios de verdade, e copas simples. */
-function spots({ boxes, trees, looks }: Far[string]): Spot[][] {
+function spots({ boxes, trees, looks, decks }: Far[string]): Spot[][] {
   const blocks: Spot[] = [], roofs: Spot[] = [], crowns: Spot[] = []
   for (let i = 0; i < boxes.length; i += 8) {
     if (taken([boxes[i], boxes[i + 1]])) continue
@@ -34,7 +35,7 @@ function spots({ boxes, trees, looks }: Far[string]): Spot[][] {
     const [x, y] = [trees[i], trees[i + 1]], id = Math.abs(x * 7 + y * 13), s = 2.1 + (id % 5) * 0.15
     crowns.push({ at: matrix(x, y, height(x, y) + 3.2, id, s, s, s), tint: [0x7faa50, 0x6b9a4c, 0x94ad55, 0x5f8e4c][id % 4] })
   }
-  return [blocks, roofs, crowns]
+  return [blocks, roofs, crowns, (decks ?? []).flatMap(liteSpots)]
 }
 
 /** Versão leve da cidade: aparece onde o quadrado completo não está montado. */
@@ -42,36 +43,62 @@ export class FarCity {
   readonly group = new THREE.Group()
   private sheets: Sheet[] = []
   private hidden = new Set<string>()
+  private shapes = [unitBox(), hip(), crownShape(1), new THREE.BoxGeometry()]
+  private materials: THREE.Material[]
+  /** Por bloco de quadrados e tipo de malha, o que há em cada quadrado. */
+  private cells = new Map<string, Map<string, Spot[]>[]>()
 
   constructor(light: boolean) {
-    const shapes = [unitBox(), hip(), crownShape(1)]
-    const materials = [wallMaterial(light), roofMaterial(1), once('copas ao longe', () => new THREE.MeshLambertMaterial({ vertexColors: true }))]
-    const cells = new Map<string, Map<string, Spot[]>[]>()
-    for (const [key, value] of Object.entries(data as unknown as Far)) {
-      const [x, y] = corner(key), cell = `${Math.floor(x / SIZE / SPAN)}_${Math.floor(y / SIZE / SPAN)}`
-      if (!cells.has(cell)) cells.set(cell, shapes.map(() => new Map()))
-      spots(value).forEach((list, i) => list.length && cells.get(cell)![i].set(key, list))
-    }
-    for (const kinds of cells.values()) kinds.forEach((tiles, i) => {
+    this.materials = [wallMaterial(light), roofMaterial(1), once('copas ao longe', () => new THREE.MeshLambertMaterial({ vertexColors: true })), liteMaterial()]
+    for (const [key, value] of Object.entries(data as unknown as Far)) this.place(key, value)
+    for (const kinds of this.cells.values()) this.raise(kinds)
+  }
+
+  private place(key: string, value: Far[string]) {
+    const [x, y] = corner(key), cell = `${Math.floor(x / SIZE / SPAN)}_${Math.floor(y / SIZE / SPAN)}`
+    if (!this.cells.has(cell)) this.cells.set(cell, this.shapes.map(() => new Map()))
+    const kinds = this.cells.get(cell)!
+    spots(value).forEach((list, i) => { if (list.length) kinds[i].set(key, list); else kinds[i].delete(key) })
+    return kinds
+  }
+
+  /** Cria as malhas de um bloco. */
+  private raise(kinds: Map<string, Spot[]>[]) {
+    kinds.forEach((tiles, i) => {
       const total = [...tiles.values()].reduce((n, list) => n + list.length, 0)
       if (!total) return
-      const shape = i ? shapes[i] : shapes[i].clone()
+      const shape = i ? this.shapes[i] : this.shapes[i].clone()
       if (!i) shape.setAttribute('aLook', new THREE.InstancedBufferAttribute(new Float32Array(total * 4), 4))
-      const mesh = new THREE.InstancedMesh(shape, materials[i], total)
+      const mesh = new THREE.InstancedMesh(shape, this.materials[i], total)
       mesh.setColorAt(0, new THREE.Color())
       mesh.receiveShadow = true
       const sheet = { mesh, tiles, stale: false }
-      this.fill(sheet)
+      this.fill(sheet, true)
       mesh.computeBoundingSphere() // com tudo dentro: vale para qualquer parte
+      sheet.stale = this.hidden.size > 0
       this.sheets.push(sheet)
       this.group.add(mesh)
     })
   }
 
-  private fill({ mesh, tiles }: Sheet) {
+  /** Troca o conteúdo de um quadrado que o editor mudou. */
+  replace(key: string, value: Far[string]) {
+    const kinds = this.place(key, value)
+    this.sheets = this.sheets.filter(({ mesh, tiles }) => {
+      const i = kinds.indexOf(tiles)
+      if (i < 0) return true
+      this.group.remove(mesh)
+      if (!i) mesh.geometry.dispose()
+      mesh.dispose()
+      return false
+    })
+    this.raise(kinds)
+  }
+
+  private fill({ mesh, tiles }: Sheet, all = false) {
     const look = mesh.geometry.getAttribute('aLook') as THREE.InstancedBufferAttribute | undefined, color = new THREE.Color()
     let n = 0
-    for (const [key, list] of tiles) if (!this.hidden.has(key)) for (const spot of list) {
+    for (const [key, list] of tiles) if (all || !this.hidden.has(key)) for (const spot of list) {
       mesh.setMatrixAt(n, spot.at)
       mesh.setColorAt(n, color.set(spot.tint))
       look?.set(spot.look!, n * 4)

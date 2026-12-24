@@ -5,6 +5,7 @@ quadrados em que algo mudou.
 
 base    o que o jogo precisa sempre: limites, percurso, nomes de rua, marcos e coberturas.
 longe   uma caixa por prédio e as árvores, por quadrado: a versão leve, vista de longe e no voo.
+origem  que prédios são inventados; só o editor do jogo usa.
 quadras o conteúdo completo de cada quadrado, no mesmo formato do mapa inteiro. Só é lido perto de quem joga.
 """
 import json
@@ -14,10 +15,12 @@ import shapely
 from shapely.geometry import MultiPolygon, Polygon, box
 from shapely.geometry.polygon import orient
 
+import passagens
 from correcoes import SURVEY, apply_fixes, middle, read_fixes
 from objetos import furnish, string
 from regioes import MAP, SIZE, MapError, cell_of, changed, read_regions, run, save, tile_of
 
+REACH = 25  # metros: igual a WIRED em src/postes.ts
 LAYERS = ("water", "green", "parking", "sand", "roads", "paved", "cobble", "blocks", "largo", "mosaic", "cycle")
 SPOTS = ("bays", "zebras", "stops", "buses", "taxis", "tents", "trees", "royal", "globes", "shade")
 
@@ -80,9 +83,11 @@ def mend(pieces, key):
     return list(polygons(whole.intersection(cell_of(key))))
 
 
-def cut(cities):
+def cut(cities, passages=()):
     """O conteúdo de cada quadrado e a versão leve dele."""
     tiles, far = {}, {}
+    trench = passagens.trenches(passages)
+    shapely.prepare(trench)
     tile = lambda k: tiles.setdefault(k, empty())
     for name in ("area", *LAYERS):
         owners = {}
@@ -95,6 +100,10 @@ def cut(cities):
         for k, several in owners.items():
             if len(several) > 1:
                 tiles[k][name] = mend(tiles[k][name], k)
+        # Rua em corte: o chão dali sai de todas as camadas; o piso dela vem com a passagem.
+        for k in [k for k in tiles if tiles[k][name] and trench.intersects(cell_of(k))]:
+            tiles[k][name] = [p for rings in tiles[k][name] for p in (
+                polygons(shapely.make_valid(Polygon(rings[0], rings[1:])).difference(trench)) if trench.intersects(Polygon(rings[0])) else [rings])]
 
     common = []
     for city in cities:
@@ -130,6 +139,15 @@ def cut(cities):
     for city in cities:
         for x, y in city["trees"] + city["shade"] + city["royal"]:
             blank(tile_of(x, y))["trees"] += [round(x), round(y)]
+    # Cada quadrado sabe dos postes com luz logo depois da divisa, para não pôr outro ao lado (src/postes.ts).
+    for city in cities:
+        for x, y, *_ in city.get("objetos", {}).get("posteFiacao", []):
+            for k in {tile_of(x + i, y + j) for i in (-REACH, 0, REACH) for j in (-REACH, 0, REACH)} - {tile_of(x, y)}:
+                if k in tiles:
+                    tiles[k].setdefault("nearby", []).append([x, y])
+    for k, found in passagens.pieces(passages).items():
+        tile(k)["passages"] = found
+        blank(k)["decks"] = [[p["w"], p["t"], [[round((a + c) / 2, 1), round((b + d) / 2, 1), z] for a, b, c, d, z in p["s"]], p["f"], p["piers"]] for p in found]
     for data in tiles.values():
         data["rim"] = list({json.dumps(r): r for r in data["rim"]}.values())
     return tiles, far
@@ -163,6 +181,17 @@ def base_of(cities, regions):
     bounds = [pick(c["bounds"][i] for c in cities) for i, pick in enumerate((min, min, max, max))]
     return base | {"bounds": [even(v, i > 1) for i, v in enumerate(bounds)],
                    "buildings": [{k: v for k, v in b.items() if k != "id"} for c in cities for b in c["buildings"] if b.get("n")]}
+
+
+def invented(cities):
+    """Prédios sem dado aberto, por quadrado, para o editor do jogo dizer o que é preenchimento."""
+    found = {}
+    for city in cities:
+        for b in city["buildings"]:
+            if not b.get("n") and "id" not in b:
+                x, y = b["p"][0][0]  # o mesmo código de src/editor/modelo.ts
+                found.setdefault(tile_of(*middle(b["p"][0])), []).append(abs(math.floor(x * 731.3 + y * 1917.7 + 0.5)))
+    return {k: sorted(v) for k, v in sorted(found.items())}
 
 
 def plain(points):
@@ -221,18 +250,24 @@ def read_city(region):
     return json.loads(region.path.read_text())
 
 
+def surveyed():
+    """Os bairros com as fachadas levantadas por foto, antes das correções à mão."""
+    regions = read_regions()[0]
+    return apply_fixes([read_city(r) for r in regions], read_fixes(SURVEY)), regions
+
+
 def finished():
     """Os bairros como o jogo os vê: com as correções aplicadas e os objetos por regra, que também aceitam correção."""
-    regions, fixes = read_regions()[0], read_fixes()
+    cities, regions = surveyed()
+    fixes, crossings = read_fixes(), passagens.finished()
     objects = {"objeto": fixes.pop("objeto", [])}
-    surveyed = apply_fixes([read_city(r) for r in regions], read_fixes(SURVEY))
-    cities = [furnish(c) for c in apply_fixes(surveyed, fixes)]
-    return [string(c) for c in apply_fixes(cities, objects)], regions
+    cities = [furnish(c, crossings) for c in apply_fixes(cities, fixes)]
+    return [string(c, crossings) for c in apply_fixes(cities, objects)], regions
 
 
 def main():
     cities, regions = finished()
-    tiles, far = cut(cities)
+    tiles, far = cut(cities, passagens.finished())
     base = base_of(cities, regions)
     folder = MAP / "quadras"
     for path in folder.glob("*.json"):
@@ -245,6 +280,7 @@ def main():
             save(path, data)
     save(MAP / "base.json", base)
     save(MAP / "longe.json", far)
+    save(MAP / "origem.json", invented(cities))
     sizes = sorted((folder / f"{k}.json").stat().st_size for k in tiles)
     print(f"{len(tiles)} quadrados de {SIZE} m, {sum(sizes) // 1024} KB (maior {sizes[-1] // 1024} KB), "
           f"base {(MAP / 'base.json').stat().st_size // 1024} KB, longe {(MAP / 'longe.json').stat().st_size // 1024} KB")

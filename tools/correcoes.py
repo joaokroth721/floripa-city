@@ -52,7 +52,7 @@ CHECKS = {
     "altura": (lambda v: number(v) and 1 <= v <= 300, "metros, de 1 a 300"),
     "andares": (lambda v: isinstance(v, int) and not isinstance(v, bool) and 1 <= v <= 90, "número inteiro, de 1 a 90"),
     **{k: (paint, 'no formato "#a8c6e0"') for k in ("cor", "toldo", "cor_marquise")},
-    "elementos": (lambda v: isinstance(v, list) and v and all(p in PARTS for p in v), "lista de: " + ", ".join(PARTS)),
+    "elementos": (lambda v: isinstance(v, list) and all(p in PARTS for p in v), "lista de: " + ", ".join(PARTS)),
     "telhado": (lambda v: v in ROOFS, "um de: " + ", ".join(ROOFS)),
     "janelas": (bays, "um ou dois vãos de: " + ", ".join(BAYS)), "terreo": (bays, "um ou dois vãos de: " + ", ".join(BAYS)),
     "sem_loja": (lambda v: isinstance(v, bool), "true ou false"), "marquise": (lambda v: isinstance(v, bool), "true ou false"), "remover": (lambda v: v is True, "true"),
@@ -147,6 +147,7 @@ def dressed(building, entry):
     """Cópia do prédio com a aparência pedida."""
     b, look = dict(building), dict(building.get("x", {}))
     if "altura" in entry or "andares" in entry:
+        look.pop("andares", None)  # a altura e os andares valem juntos: os de uma correção anterior saem
         b["h"] = round(float(entry.get("altura", entry.get("andares", 0) * FLOOR + 0.6)), 1)
     if "andares" in entry and "altura" in entry:
         look["andares"] = entry["andares"]
@@ -193,19 +194,19 @@ class Buildings:
         self.shapes = [shapely.make_valid(Polygon(b["p"][0], b["p"][1:])) for *_, b in self.all]
         self.tree = shapely.STRtree(self.shapes)
 
-    def at(self, x, y):
-        """O menor prédio que contém o ponto."""
-        found = [k for k in self.tree.query(Point(x, y), "intersects")]
+    def at(self, x, y, gone=()):
+        """O menor prédio que contém o ponto, sem contar os de gone."""
+        found = [k for k in self.tree.query(Point(x, y), "intersects") if k not in gone]
         return min(found, key=lambda k: self.shapes[k].area, default=None)
 
     def near(self, x, y):
         k = self.tree.nearest(Point(x, y))
         return (None, math.inf) if k is None else (k, self.shapes[k].distance(Point(x, y)))
 
-    def find(self, entry):
-        """Índices dos prédios da correção, ou o motivo de não achar."""
+    def find(self, entry, gone=()):
+        """Índices dos prédios da correção, ou o motivo de não achar. gone: os que outra correção já tirou."""
         if "ponto" in entry:
-            k = self.at(*entry["ponto"])
+            k = self.at(*entry["ponto"], gone)
             if k is not None:
                 return [k], None
             k, gap = self.near(*entry["ponto"])
@@ -226,33 +227,44 @@ def inner(shape):
 
 
 def apply_fixes(cities, fixes):
-    """Cópias dos bairros com as correções. Se alguma não achar o alvo, nenhuma vale e o erro diz todas."""
+    """Cópias dos bairros com as correções. Se alguma não achar o alvo, nenhuma vale e o erro diz todas.
+
+    Duas correções do mesmo prédio somam: onde as duas dizem o mesmo campo, vale a de baixo. É assim que o editor do jogo
+    acrescenta sem mexer no que já está escrito.
+    """
     if not any(fixes.values()):
         return cities
     errors, search = [], Buildings(cities)
     ground = [shapely.make_valid(Polygon(c["area"][0], c["area"][1:])) for c in cities]
     home = lambda x, y: next((n for n, g in enumerate(ground) if g.intersects(Point(x, y))), None)
-    changes, taken = {}, {}  # (bairro, índice) -> prédio novo, ou None para tirar
+    changes, gone = {}, {}  # (bairro, índice) -> prédio novo, ou None para tirar; e quem tirou
+    later = []  # correções por ponto que não são de prédio do mapa: talvez de um [[novo_predio]]
     for order, entry in enumerate(fixes.get("predio", []), 1):
         where = label("predio", order, entry)
-        found, problem = search.find(entry)
+        found, problem = search.find(entry, gone)
+        if "ponto" in entry and problem:
+            old = search.at(*entry["ponto"])
+            later.append((where, entry, problem if old is None else f"o prédio deste ponto já foi removido por {gone[old]}"))
+            continue
         if problem:
             errors.append(f"{where}: {problem}")
         for k in found:
             n, i, building = search.all[k]
             if building.get("n") and "marco" not in entry:
                 errors.append(f"{where}: é um marco; use marco = \"{building['n']}\"")
-            elif k in taken:
-                errors.append(f"{where}: é o mesmo prédio de {taken[k]}; junte as duas")
-            taken[k] = where
-            changes[n, i] = None if entry.get("remover") else dressed(building, entry)
+            elif k in gone:
+                errors.append(f"{where}: o prédio já foi removido por {gone[k]}")
+            elif entry.get("remover"):
+                changes[n, i], gone[k] = None, where
+            else:
+                changes[n, i] = dressed(changes.get((n, i), building), entry)
     result = [{**c, "buildings": [b for i, b in ((i, changes.get((n, i), b)) for i, b in enumerate(c["buildings"])) if b is not None],
                "orla": {k: list(v) for k, v in c["orla"].items()},
                **({"objetos": {k: list(v) for k, v in c["objetos"].items()}} if "objetos" in c else {}),
                **{name: list(c[name]) for kind in KINDS.values() for name in kind.values() if name in c}}
               for n, c in enumerate(cities)]
 
-    search = Buildings(result)
+    search, new = Buildings(result), {}  # new: contorno dos que já foram acrescentados aqui
     routes = [LineString(c["route"]) for c in cities if len(c["route"]) > 1]
     for order, entry in enumerate(fixes.get("novo_predio", []), 1):
         where, shape = label("novo_predio", order, entry), footprint(entry)
@@ -262,15 +274,27 @@ def apply_fixes(cities, fixes):
         shape = shapely.geometry.polygon.orient(shape)
         n = home(shape.centroid.x, shape.centroid.y)
         clash = [k for k in search.tree.query(shape, "intersects") if search.shapes[k].intersection(shape).area > 1]
+        clash = [search.shapes[k] for k in clash] + [s for s in new.values() if s.intersection(shape).area > 1]
         if n is None:
             errors.append(f"{where}: fica fora dos bairros desenhados")
         elif clash:
-            errors.append(f"{where}: fica por cima de prédio que já existe, em {inner(search.shapes[clash[0]])}; remova-o antes com [[predio]]")
+            errors.append(f"{where}: fica por cima de prédio que já existe, em {inner(clash[0])}; remova-o antes com [[predio]]")
         elif any(r.distance(shape) < 0.6 for r in routes):
             errors.append(f"{where}: fecha o percurso do começo do jogo")
         else:
             points = [[round(x, 2), round(y, 2)] for x, y in shape.exterior.coords[:-1]]
-            result[n]["buildings"].append(dressed({"p": [points], "h": 0, "k": 0}, entry))
+            building, removed = dressed({"p": [points], "h": 0, "k": 0}, entry), False
+            # As correções de baixo que caem neste prédio, na ordem, até a que o tira.
+            for item in [v for v in later if shape.intersects(Point(v[1]["ponto"]))]:
+                later.remove(item)
+                removed = item[1].get("remover", False)
+                if removed:
+                    break
+                building = dressed(building, item[1])
+            if not removed:
+                result[n]["buildings"].append(building)
+                new[where] = shape
+    errors += [f"{where}: {problem}" for where, _, problem in later]
     search = Buildings(result)
 
     for kind, names in KINDS.items():

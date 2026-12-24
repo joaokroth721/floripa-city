@@ -15,6 +15,8 @@ export class Input {
   enabled = false
   sensitivity = 1
   invertY = false
+  /** Mouse solto: olha-se arrastando, e ele também serve para o painel do editor. */
+  free = false
   private keys = new Set<string>()
   private stick = { id: -1, x: 0, y: 0, ox: 0, oy: 0 }
   private look = { id: -1, x: 0, y: 0 }
@@ -81,7 +83,7 @@ export class Input {
 
   /** Prende o mouse; onde o navegador recusa, arrastar continua funcionando. */
   capture() {
-    if (document.body.classList.contains('is-touch')) return
+    if (this.free || document.body.classList.contains('is-touch')) return
     try {
       const asked = this.view.requestPointerLock?.() as unknown as Promise<void> | undefined
       asked?.catch?.(() => {})

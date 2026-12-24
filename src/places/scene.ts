@@ -3,7 +3,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { SHADOW } from '../chunks.ts'
 import { landmark } from '../landmarks.ts'
 import { reveal, tiered } from '../miudezas.ts'
-import type { Patch } from '../street.ts'
+import { Patch } from '../street.ts'
 import { type Focus, SLACK } from '../tiles.ts'
 import type { Place } from './index.ts'
 
@@ -41,47 +41,73 @@ export function plain(mesh: THREE.Mesh, tiny = TINY, most = SMALL): THREE.Mesh {
   return far
 }
 
-interface Model { place: Place; full: THREE.Object3D; far: THREE.Object3D; mid: THREE.Mesh[]; shell: THREE.Mesh[] }
+interface Room { place: Place; room: THREE.Object3D; parts: THREE.Mesh[] }
+/** shell: os blocos de perto; mid: a versão do meio; rooms: o que só se vê de dentro. */
+interface Model { place: Place; full: THREE.Object3D; far: THREE.Object3D; mid: THREE.Mesh[]; shell: THREE.Mesh[]; rooms: Room[] }
+
+function make(place: Place, street: Patch): Model | null {
+  let full = landmark(place, street)
+  if (!full) return null
+  const far = new THREE.Group(), meshes: THREE.Mesh[] = [], whole = (o: THREE.Object3D) => !!o.userData.whole
+  full.traverse((o) => { if (o instanceof THREE.Mesh && !o.userData.indoor && !whole(o)) meshes.push(o) })
+  far.add(...meshes.map((m) => plain(m)))
+  far.position.copy(full.position)
+  far.quaternion.copy(full.quaternion)
+  far.visible = false
+  // Depois de feita a versão de longe, as malhas dão lugar a blocos em que as peças miúdas somem primeiro.
+  const list: THREE.Mesh[] = [], mid = meshes.map((m) => plain(m, MID_TINY, MID_SMALL))
+  mid.forEach((m, i) => { m.castShadow = meshes[i].castShadow })
+  full.traverse((o) => { if (o instanceof THREE.Mesh && o.geometry.userData.parts && !whole(o)) list.push(o) })
+  for (const mesh of list) {
+    const { parent } = mesh, blocks = tiered(mesh, mesh.userData.indoor ? 27 : 45)
+    if (mesh === full) full = blocks
+    else parent!.remove(mesh), parent!.add(blocks)
+  }
+  const shell: THREE.Mesh[] = [], rooms: Room[] = []
+  full.traverse((o) => { if (!whole(o)) o.castShadow = false })
+  const sort = (o: THREE.Object3D, into: THREE.Mesh[]) => {
+    if (o.userData.room) rooms.push({ place, room: o, parts: into = [] })
+    else if (o instanceof THREE.Mesh && o.geometry.boundingSphere) into.push(o)
+    for (const child of o.children) sort(child, into)
+  }
+  sort(full, shell)
+  full.add(...mid)
+  return { place, full, far, mid, shell, rooms }
+}
 
 /** Os marcos em cena: completos perto de quem joga e simples de longe, quando a placa de vídeo esquece o modelo completo. */
 export class Landmarks {
   readonly group = new THREE.Group()
   private models: Model[] = []
   /** O que só se vê de dentro. */
-  private rooms: { place: Place; room: THREE.Object3D; parts: THREE.Mesh[] }[] = []
+  private rooms: Room[] = []
 
   /** street recebe os corpos dos modelos, que ficam sempre. */
   constructor(places: Place[], street: Patch) {
     for (const place of places) {
-      let full = landmark(place, street)
-      if (!full) continue
-      const far = new THREE.Group(), meshes: THREE.Mesh[] = []
-      full.traverse((o) => { if (o instanceof THREE.Mesh && !o.userData.indoor) meshes.push(o) })
-      far.add(...meshes.map((m) => plain(m)))
-      far.position.copy(full.position)
-      far.quaternion.copy(full.quaternion)
-      far.visible = false
-      // Depois de feita a versão de longe, as malhas dão lugar a blocos em que as peças miúdas somem primeiro.
-      const list: THREE.Mesh[] = [], middle = meshes.map((m) => plain(m, MID_TINY, MID_SMALL))
-      middle.forEach((m, i) => { m.castShadow = meshes[i].castShadow })
-      full.traverse((o) => { if (o instanceof THREE.Mesh && o.geometry.userData.parts) list.push(o) })
-      for (const mesh of list) {
-        const { parent } = mesh, blocks = tiered(mesh, mesh.userData.indoor ? 27 : 45)
-        if (mesh === full) full = blocks
-        else parent!.remove(mesh), parent!.add(blocks)
-      }
-      const shell: THREE.Mesh[] = []
-      full.traverse((o) => { o.castShadow = false })
-      const sort = (o: THREE.Object3D, into: THREE.Mesh[]) => {
-        if (o.userData.room) this.rooms.push({ place, room: o, parts: into = [] })
-        else if (o instanceof THREE.Mesh && o.geometry.boundingSphere) into.push(o)
-        for (const child of o.children) sort(child, into)
-      }
-      sort(full, shell)
-      full.add(...middle)
-      this.models.push({ place, full, far, mid: middle, shell })
-      this.group.add(full, far)
+      const model = make(place, street)
+      if (!model) continue
+      this.models.push(model)
+      this.rooms.push(...model.rooms)
+      this.group.add(model.full, model.far)
     }
+  }
+
+  /** Muda a altura de um marco, para o editor mostrar. Os corpos na rua são os de antes. changed: o que entrou (true) e o que saiu. */
+  resize(name: string, h: number, changed: (o: THREE.Object3D, entered: boolean) => void) {
+    const i = this.models.findIndex(({ place }) => place.name === name), old = this.models[i], building = old?.place.building
+    const next = building && make({ ...old.place, building: { ...building, h } }, new Patch())
+    if (!next) return
+    for (const [o, was] of [[next.full, old.full], [next.far, old.far]]) {
+      o.visible = was.visible
+      changed(was, false)
+      was.removeFromParent()
+      was.traverse((o) => { if (o instanceof THREE.Mesh) o.geometry.dispose() })
+      this.group.add(o)
+      changed(o, true)
+    }
+    this.models[i] = next
+    this.rooms = [...this.rooms.filter(({ place }) => place !== old.place), ...next.rooms]
   }
 
   /** Pontos em volta dos quais tudo precisa estar completo: quem joga e, na abertura, o voo. */

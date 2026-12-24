@@ -2,7 +2,6 @@ import { type Action, type Actions as Kind, type Maker } from '../src/acoes/inde
 import { Walls } from '../src/collision.ts'
 import { drive } from '../src/drive.ts'
 import { park } from '../src/vagas.ts'
-import { Deck } from '../src/deck.ts'
 import { Player } from '../src/player.ts'
 import { Weather } from '../src/weather.ts'
 import { Mission } from '../src/mission.ts'
@@ -23,13 +22,13 @@ export const STILL = { x: 0, y: 0, run: false, jump: false }
 
 /** O jogo sem tela, em um descampado plano junto à orla, com um banco e um carro parados. */
 export function game(makers?: Maker[]) {
-  const at: Point = [-250, 320], walls = new Walls([]), said: string[] = [], heard: string[] = [], opening = read('abertura.json')
+  const at: Point = [-250, 320], walls = new Walls([]), said: string[] = [], heard: string[] = []
   const limit: Point[] = [[-2000, -2000], [2000, -2000], [2000, 2000], [-2000, 2000]]
-  const player = new Player(...at, walls, limit, new Deck(opening.bridge, opening.bend))
+  const player = new Player(...at, walls, limit)
   const car = park('popular', at[0] + 20, at[1], 0, 0)
   const bench = { x: at[0], y: at[1] + 20, angle: 0, body: null as object | null, kind: { size: [1.75, 0.6, 0.86], seat: { high: 0.47, front: -1 } } }
   const life = {
-    driving: null as typeof car | null, parked: [car], vehicles: [car], push: () => [0, 0], parking: { reset() {} },
+    driving: null as typeof car | null, parked: [car], vehicles: [car], push: () => [0, 0], parking: { reset() {} }, crowd: { sitting: (): Point[] => [] },
     enter(c: typeof car) { this.driving = c },
     leave() { const c = this.driving!; if (Math.abs(c.speed) > 3) return null; this.driving = null; return [c.x + 2, c.y] },
     drive(dt: number, gas: number, wheel: number) { return drive(this.driving!, gas, wheel, dt, walls, []) },
@@ -38,7 +37,7 @@ export function game(makers?: Maker[]) {
   const ambience = new Proxy({ out: null } as Record<string, unknown>, { get: (it, name) => name in it ? it[String(name)] : (value: unknown) => { heard.push(`${String(name)} ${value}`) } })
   const street = { present: [bench], strike: () => 0, bump: () => false }
   const actions = new Actions({
-    player, life, input, walls, street, ambience, limit, light: true, deck: new Deck(opening.bridge, opening.bend),
+    player, life, input, walls, street, ambience, limit, light: true,
     mission: new Mission(), weather: new Weather(), scene: { add() {} }, view: element('view'), toast: (t: string) => { said.push(t) },
   } as unknown as Kind['game'], () => {}, makers)
   return { at, player, car, bench, life, input, walls, street, actions, said, heard, machine: actions.machine }

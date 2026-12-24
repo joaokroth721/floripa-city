@@ -12,7 +12,7 @@ export function wholeCity(): MapData {
   const names = [...new Set(all.flatMap((t) => Object.keys(t.objetos ?? {})))]
   city.objetos = Object.fromEntries(names.map((n) => [n, all.flatMap((t) => t.objetos?.[n] ?? [])]))
   for (const [name, value] of Object.entries(all[0])) {
-    if (name === 'area' || name === 'rim' || name === 'objetos') continue
+    if (['area', 'rim', 'objetos', 'passages', 'nearby'].includes(name)) continue
     city[name] = name === 'orla' ? Object.fromEntries(Object.keys(value).map((k) => [k, all.flatMap((t) => t.orla[k as keyof TileData['orla']])]))
       : [...(name === 'buildings' ? city.buildings : []), ...all.flatMap((t) => t[name as 'trees'])]
   }

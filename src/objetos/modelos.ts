@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
+import { BULB } from '../glow.ts'
 import { type P3, Solid } from '../solid.ts'
 import type { Point } from '../types.ts'
 import type { Draw } from './ficha.ts'
@@ -25,7 +26,7 @@ function ball(s: Solid, x: number, y: number, z: number, r: number, detail: numb
   for (let i = 0; i < p.count; i += 3)
     s.face([0, 1, 2].map((k): P3 => [x + p.getX(i + k), y - p.getZ(i + k), z + p.getY(i + k) * squash]), color)
 }
-const globe = (s: Solid, x: number, y: number, z: number, detail = 1) => ball(s, x, y, z, 0.19, detail, new THREE.Color(0xfff3dc).multiplyScalar(1.25), 1)
+const globe = (s: Solid, x: number, y: number, z: number, detail = 1) => ball(s, x, y, z, 0.19, detail, BULB, 1)
 
 /** Vara entre dois pontos quaisquer, de seção triangular. */
 function rod(s: Solid, a: P3, b: P3, r: number, color: number) {
@@ -58,16 +59,23 @@ export const posteLonge: Draw = (s) => {
   s.cone(0, 0, 0, 0.9, 0.17, 0.08, 4, IRON)
   s.cone(0, 0, 0.9, 3.5, 0.05, 0.05, 3, IRON)
   for (const d of [EAST, [0, 1]] as Point[]) s.box(0, 0, d, 0.92, 0.05, 3.05, 3.14, IRON)
-  for (const [x, y, z] of LAMPS) globe(s, x, y, z, 0)
+  for (const [x, y, z] of GLOBES) globe(s, x, y, z, 0)
 }
 /** Os cinco globos do poste. */
-export const LAMPS: P3[] = [[0.46, 0, 3.36], [0, 0.46, 3.36], [-0.46, 0, 3.36], [0, -0.46, 3.36], [0, 0, 3.68]]
+const GLOBES: P3[] = [[0.46, 0, 3.36], [0, 0.46, 3.36], [-0.46, 0, 3.36], [0, -0.46, 3.36], [0, 0, 3.68]]
 
+/** Concreto fino, braço sobre o asfalto e a luminária na ponta. */
+export const posteRua: Draw = (s) => {
+  s.cone(0, 0, 0, 7.5, 0.13, 0.08, 6, 0xb3aea5)
+  s.box(1, 0, EAST, 2.1, 0.07, 7.32, 7.4, 0x8f9496)
+  s.box(2.1, 0, EAST, 0.7, 0.26, 7.34, 7.46, 0x7d8284)
+  s.box(2.1, 0, EAST, 0.56, 0.18, 7.29, 7.34, BULB)
+}
 export const posteOrla: Draw = (s) => {
   s.cone(0, 0, 0, 0.5, 0.17, 0.12, 6, WHITE)
   s.cone(0, 0, 0.5, 8, 0.1, 0.065, 6, WHITE)
   s.box(0, 0, EAST, 2.6, 0.08, 7.9, 8, WHITE)
-  for (const k of [-1, 1]) s.box(k * 1.3, 0, EAST, 0.62, 0.24, 7.8, 7.92, 0xf4ead0)
+  for (const k of [-1, 1]) s.box(k * 1.3, 0, EAST, 0.62, 0.24, 7.8, 7.92, BULB)
 }
 
 export const banco: Draw = (s) => {
@@ -259,7 +267,7 @@ export const posteFiacao: Draw = (s, look) => {
   // Braço da luminária.
   rod(s, [0.08, 0, 6.7], [1.7, 0, 7.45], 0.035, GALVANIZED)
   s.box(1.95, 0, EAST, 0.62, 0.24, 7.42, 7.54, 0x8b9294)
-  s.box(1.98, 0, EAST, 0.46, 0.18, 7.39, 7.42, new THREE.Color(0xfff3dc).multiplyScalar(1.1))
+  s.box(1.98, 0, EAST, 0.46, 0.18, 7.39, 7.42, BULB)
   if (look === 0) { // transformador
     s.cone(-0.42, 0, 6.6, 7.55, 0.27, 0.27, 9, 0x8f9694)
     s.box(-0.2, 0, EAST, 0.3, 0.12, 6.9, 7.0, 0x4b4f50)
@@ -270,7 +278,7 @@ export const posteFiacaoLonge: Draw = (s) => {
   s.cone(0, 0, 0, 9, 0.17, 0.1, 4, CONCRETE)
   s.box(0, 0.12, EAST, 1.7, 0.1, 8.5, 8.7, 0x6d5d4b)
   s.box(0.9, 0, EAST, 1.7, 0.06, 7.1, 7.18, GALVANIZED)
-  s.box(1.95, 0, EAST, 0.62, 0.24, 7.4, 7.54, 0xc9c6ba)
+  s.box(1.95, 0, EAST, 0.62, 0.24, 7.4, 7.54, BULB)
 }
 /** Fios de um poste ao outro, com um metro de comprimento para esticar; a barriga desce no meio. */
 const span = (N: number): Draw => (s) => {

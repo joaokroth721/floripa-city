@@ -1,4 +1,5 @@
-# Correções feitas à mão, por cima do que as ferramentas geram. Nenhum comando grava neste arquivo.
+# Correções feitas à mão, por cima do que as ferramentas geram. O editor do jogo (README.md) acrescenta blocos no fim;
+# nenhum comando muda nem apaga o que já está escrito.
 #
 # As fachadas já levantadas pelas fotos estão em fachadas.toml; o que estiver aqui vale por cima, campo a campo.
 #
@@ -26,9 +27,10 @@
 #   elementos = ["curva"]      peças com volume, nas paredes que dão para a rua; uma ou mais de:
 #                              curva (esquina arredondada), pilotis (térreo recuado atrás de colunas), balanco (térreo
 #                              recuado, sem colunas), arcos (térreo recuado sob arcos), cunhais (pedras brancas nos
-#                              cantos), balaustrada (no lugar da platibanda), aletas (pilares inclinados), torre (igreja)
+#                              cantos), balaustrada (no lugar da platibanda), aletas (pilares inclinados), torre (igreja); [] tira todas
 #   sem_loja = true            térreo de casa, escola ou escritório, sem vitrine nem toldo
 #   remover = true             sozinho: tira o prédio
+# Duas correções do mesmo prédio somam; onde as duas dizem o mesmo campo, vale a de baixo.
 # Vãos: liso, portaArco, portaReta, enrolar, vitrine, lojaModerna, guilhotina, veneziana, arco, sacada, deco,
 #       aluminio, persiana, faixa, moldura, esquadria, janelinha, varanda, varandaVidro, cortina, brise;
 #       de térreo: aco, portaria, garagem.

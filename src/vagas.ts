@@ -2,7 +2,8 @@ import type { Walls } from './collision.ts'
 import type { Mover } from './crowd.ts'
 import type { Parked } from './drive.ts'
 import { FROTA, type Kind } from './frota.ts'
-import { along, dice, type Edge, legs } from './network.ts'
+import { along, dice, type Edge, legs, rise } from './network.ts'
+import { ground } from './relief.ts'
 import { distance, tileAt } from './tiles.ts'
 import type { Point } from './types.ts'
 
@@ -19,7 +20,7 @@ const GAP = 26
 /** Um carro parado. draw: número qualquer, que decide a cor. */
 export function park(kind: Kind, x: number, y: number, heading: number, draw: number): Parked {
   const ficha = FROTA[kind], { width, length } = ficha.size, base = LOOKS[kind], look = base ? base[draw % base.length] + 11 * draw : draw * 8
-  return { x, y, heading, look, ficha, width, length, mass: ficha.mass, speed: 0, side: 0, steer: 0, skid: 0, ...(kind === 'taxi' && { taxi: true }), ...(kind === 'onibus' && { bus: true }) }
+  return { x, y, z: ground(x, y), heading, look, ficha, width, length, mass: ficha.mass, speed: 0, side: 0, steer: 0, skid: 0, ...(kind === 'taxi' && { taxi: true }), ...(kind === 'onibus' && { bus: true }) }
 }
 
 /** Todas as vagas possíveis da cidade, por quadrado, sem olhar as paredes. */
@@ -34,6 +35,8 @@ function sort(edges: Edge[]): Map<string, Slot[]> {
       let draw = random() * 100
       const spread = Math.floor(random() * 13), rank = random(), room = curb >= 4.5 && s > 13 && s < leg.length - 13
       const kind = SHARE.find(([, n]) => (draw -= n) < 0)?.[0] ?? (room ? 'onibus' : 'popular'), side = curb - (kind === 'onibus' ? 1.45 : 1.15)
+      // Em viaduto e rua em corte não se estaciona.
+      if (rise(leg, s) !== null) continue
       const [x, y] = along(leg, s, side), [ax, ay] = along(leg, s + 1, side), [bx, by] = along(leg, s - 1, side)
       const slot: Slot = { x, y, heading: Math.atan2(ax - bx, ay - by), kind, draw: spread, rank }, key = tileAt(x, y), list = tiles.get(key)
       if (list) list.push(slot)

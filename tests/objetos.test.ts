@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import * as THREE from 'three'
+import { STANDS } from '../src/bikes.ts'
 import { Walls } from '../src/collision.ts'
 import { CLIENTS, NILO } from '../src/mission.ts'
 import { OBJETOS } from '../src/objetos/catalogo.ts'
@@ -19,7 +20,7 @@ test('objeto novo é só uma ficha: aparece, tem corpo, tomba, some de longe e v
   book.cone = {
     name: 'cone de trânsito', size: [0.4, 0.4, 0.7], tall: 0.7, speed: 1, slow: 0.98, run: true, sound: 'plastico', shade: 0.3, far: 100,
     model: (s) => s.cone(0, 0, 0, 0.7, 0.2, 0.03, 8, 0xff6a1a), simple: (s) => s.cone(0, 0, 0, 0.7, 0.2, 0, 3, 0xff6a1a), swap: 20,
-    light: { at: [[0, 0, 0.7]], color: 0xff0000 },
+    light: { z: 0.7, out: 0, reach: 5 },
   }
   try {
     const [x, y] = [-60, 700], street = new Street(), walls = new Walls([])
@@ -30,13 +31,13 @@ test('objeto novo é só uma ficha: aparece, tem corpo, tomba, some de longe e v
     assert.equal(street.items.length, 3)
     assert.ok(Math.abs(new THREE.Vector3().setFromMatrixPosition(street.items[0].m).y - height(x, y)) < 1e-6, 'no chão do relevo')
     assert.ok(walls.clearance(x + 0.3, y, 1) < 0.2)
-    assert.deepEqual(street.lights().map((l) => Math.round((l.z - height(l.x, l.y)) * 10) / 10), [0.7, 0.7, 0.7])
+    assert.deepEqual(street.lamps().map((l) => Math.round((l.z - height(l.x, l.y)) * 10) / 10), [0.7, 0.7, 0.7])
     // Um completo, um simples e um longe demais, em dois desenhos e uma sombra.
     street.view(new THREE.Vector3(x, height(x, y) + 1.6, -y + 3), 1)
     assert.deepEqual(meshes(street, 'cone').map((m) => m.count), [1, 1])
     assert.ok(street.bump(x, y - 0.5, 0, 6) && street.sound === 'plastico' && street.items[0].body)
     for (let i = 0; i < 400; i++) street.update(1 / 60, null, [])
-    assert.ok(street.items[0].body.asleep && street.lights().length === 2)
+    assert.ok(street.items[0].body.asleep && street.lamps().length === 2)
     street.reset()
     assert.equal(street.items[0].body, null)
     assert.deepEqual(street.items[0].m, street.items[0].rest)
@@ -81,6 +82,7 @@ test('mapa: os objetos existem no catálogo, estão na calçada e não fecham na
     for (const { name, at } of [NILO, ...CLIENTS]) assert.ok(Math.hypot(at[0] - x, at[1] - y) > 3, `${id} em cima de ${name}`)
     for (const [zx, zy] of map.zebras) assert.ok(Math.hypot(zx - x, zy - y) > 2.2, `${id} na faixa de pedestres`)
   }
+  for (const { at, bikes } of STANDS) for (const { id, at: q } of points) assert.ok(Math.hypot(at[0] - q[0], at[1] - q[1]) > bikes * 0.4 + 1, `${id} nas bicicletas`)
   putObjects(map, street)
   assert.equal(street.names.length > 80, true, 'nomes de rua nas placas')
 })

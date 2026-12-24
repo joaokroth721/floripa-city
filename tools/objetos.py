@@ -13,6 +13,8 @@ from shapely.ops import linemerge, unary_union
 OLD_TOWN = 330      # metros em volta da figueira onde a fiação é enterrada, como na Felipe Schmidt
 SPACING = 32        # entre postes
 PASSAGE = 0.95      # o que sobra para passar entre o objeto e a parede
+# Bicicletas do jogo: x, y e quantas; igual a STANDS em src/bikes.ts.
+STANDS = ((-658, 1427.4, 3), (-398, 1472, 2), (40, 274, 2), (-236, 307.5, 2))
 CURB = 0.5          # do meio-fio ao meio do objeto
 # Prefixos de vias que não são rua de calçada: viaduto, ponte, rodovia.
 APART = ("Elevado", "Ponte", "Rodovia")
@@ -34,10 +36,16 @@ def lines_of(shape):
     return [g for part in getattr(shape, "geoms", []) for g in lines_of(part)]
 
 
+def deck(passage):
+    """O chão que uma passagem ocupa: as beiradas esquerda e direita de cada corte."""
+    rows = passage["s"]
+    return unary_union([shapely.MultiPoint([a[:2], a[2:4], b[:2], b[2:4]]).convex_hull for a, b in zip(rows, rows[1:])])
+
+
 class Ground:
     """O que há no chão de um bairro: onde se pode pôr um objeto sem atrapalhar ninguém."""
 
-    def __init__(self, city):
+    def __init__(self, city, passages=()):
         poly = lambda rings: Polygon(rings[0], rings[1:]).buffer(0)
         whole = lambda *names: unary_union([poly(r) for n in names for r in city[n]])
         self.city = city
@@ -53,6 +61,9 @@ class Ground:
             zebras.append(Polygon([(x + fx * i * 2.2 + rx * j * half, y + fy * i * 2.2 + ry * j * half) for i, j in ((-1, -1), (1, -1), (1, 1), (-1, 1))]))
         spots = [Point(p[:2]).buffer(r) for name, r in (("trees", 1), ("shade", 1.6), ("royal", 1), ("globes", 1), ("tents", 2.6), ("taxis", 2.6), ("stops", 2.9), ("buses", 6))
                  for p in city[name]] + [Point(p[:2]).buffer(1.2) for spots in city["orla"].values() for p in spots]
+        spots += [Point(x, y).buffer(n * 0.5 + 1.5) for x, y, n in STANDS]
+        # Viaduto, rampa, túnel e escada, com folga para os pilares e os muros.
+        spots += [deck(p).buffer(1.6) for p in passages]
         route = [LineString(city["route"]).buffer(8)] if len(city["route"]) > 1 else []
         # Fora do asfalto também não se tapa ciclovia, estacionamento, água, areia, escadaria nem a passagem das faixas.
         self.taken = unary_union([whole("parking", "water", "sand", "cycle", "beds", "pier", "largo"), *zebras, *spots, *route,
@@ -198,7 +209,7 @@ def poles(ground):
                     if reach is None:
                         continue
                     p = Point(x + nx * (reach + CURB), y + ny * (reach + CURB))
-                    if ground.free(p, 0.17, 0.75) and all(math.dist((p.x, p.y), q[:2]) > 17 for q in out):
+                    if ground.free(p, 0.17, 0.75) and all(math.dist((p.x, p.y), q[:2]) > 17 for q in (*out, *filter(None, row))):
                         best = [round(p.x, 1), round(p.y, 1), heading(-nx, -ny)]
                         break
                 row.append(best)
@@ -216,13 +227,13 @@ def poles(ground):
     return out
 
 
-def wires(posts, buildings):
+def wires(posts, buildings, passages=()):
     """Fios entre postes vizinhos do mesmo lado da mesma rua, a partir dos postes como ficaram depois das correções.
 
     Quem está do outro lado olha para o lado oposto. O fio sai com a rua à direita, como o desenho espera.
     """
     out, linked = [], set()
-    walls = shapely.STRtree([Polygon(b["p"][0]).buffer(0) for b in buildings])
+    walls = shapely.STRtree([Polygon(b["p"][0]).buffer(0) for b in buildings] + [deck(p) for p in passages])
     for i, (x, y, a) in enumerate(posts):
         # Vizinho para a frente: com a rua à direita de quem anda, o rumo de quem anda é o da rua menos 90 graus.
         fx, fy = math.sin(a - math.pi / 2), math.cos(a - math.pi / 2)
@@ -327,9 +338,9 @@ def racks(ground):
     return out
 
 
-def furnish(city):
+def furnish(city, passages=()):
     """O bairro com os objetos por regra, em city["objetos"]."""
-    ground = Ground(city)
+    ground = Ground(city, passages)
     corners = crossings(ground)
     # A ordem é a de quem tem menos escolha de lugar.
     things = {"semaforo": lights(ground, corners), "placa": signs(ground, corners), "posteFiacao": poles(ground),
@@ -337,9 +348,9 @@ def furnish(city):
     return {**city, "objetos": {name: sorted(spots) for name, spots in things.items() if spots}}
 
 
-def string(city):
+def string(city, passages=()):
     """Estende os fios, depois que os postes estão no lugar."""
     posts = city["objetos"].get("posteFiacao", [])
     if posts:
-        city["objetos"]["fios"] = wires(posts, city["buildings"])
+        city["objetos"]["fios"] = wires(posts, city["buildings"], passages)
     return city

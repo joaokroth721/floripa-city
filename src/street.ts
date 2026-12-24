@@ -5,6 +5,7 @@ import type { Thing as Solidity, Walls } from './collision.ts'
 import type { Mover } from './crowd.ts'
 import { lean } from './drape.ts'
 import { pushFromCars } from './drive.ts'
+import { type Lamp, paintMaterial } from './glow.ts'
 import { ficha, type ObjetoId } from './objetos/catalogo.ts'
 import type { Finish, Objeto, Shape, Sound } from './objetos/ficha.ts'
 import { lettering, letteringBytes } from './objetos/letreiro.ts'
@@ -12,6 +13,7 @@ import { painted } from './objetos/modelos.ts'
 import { height, slope } from './relief.ts'
 import { keep, once } from './shared.ts'
 import { Contact, contactMaterial, span } from './solid.ts'
+import type { Bench } from './spots.ts'
 import type { Point } from './types.ts'
 
 /** Uma peça na rua. m: onde está desenhada; rest: o lugar dela; solid: o corpo de quem pode tombar; names: o que está escrito nela. */
@@ -34,7 +36,7 @@ export function bodiesOf({ bodies, size: [w, d], tall }: Objeto, x: number, y: n
 }
 
 const material: Record<Exclude<Finish, 'letreiro'>, () => THREE.Material> = {
-  pintura: () => once('pintura', () => new THREE.MeshLambertMaterial({ vertexColors: true })),
+  pintura: () => once('pintura', paintMaterial),
   casca: () => once('casca', () => new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide })),
   folhas: () => once('folhas', () => new THREE.MeshLambertMaterial({ vertexColors: true, name: 'folhas' })),
 }
@@ -144,9 +146,14 @@ export class Patch {
   readonly group = new THREE.Group()
   readonly lots = new Map<string, Lot>()
   shadows?: THREE.InstancedMesh
+  /** Luminárias que não são de nenhum objeto: terminais, trapiche, o vão do Mercado. */
+  readonly lights: Lamp[] = []
   /** Nomes escritos nas placas deste pedaço. */
   readonly names: string[] = []
   private letters: THREE.MeshLambertMaterial | null = null
+
+  /** Luz presa a uma cobertura ou parede; z: altura sobre o chão. */
+  light(x: number, y: number, z: number, reach: number, power = 1, hidden = false) { this.lights.push({ x, y, z: height(x, y) + z, reach, power, hidden }) }
 
   /** Tronco, coluna ou poste que não sai do lugar, desenhado por outra parte do jogo. */
   post(x: number, y: number, r: number, top = Infinity) { this.fixed.push({ ring: circle(x, y, r), top }) }
@@ -246,21 +253,18 @@ export class Patch {
   /** Memória da textura das placas, em bytes. */
   get lettersBytes() { return letteringBytes(this.names.length) }
 
-  /** Lâmpadas das peças que estão de pé: leste, norte, altura e cor. */
-  lights(): { x: number; y: number; z: number; color: number }[] {
-    const v = new THREE.Vector3()
-    return this.things.flatMap(({ kind: { light }, m, body }) => !light || body ? [] : light.at.map(([i, j, k]) => {
-      v.set(i, k, -j).applyMatrix4(m)
-      return { x: v.x, y: -v.z, z: v.y, color: light.color }
-    }))
-  }
-
   /** Devolve a textura dos nomes; as malhas saem com o grupo. */
   dispose() {
     this.letters?.map?.dispose()
     this.letters?.dispose()
   }
 }
+
+/** Bancos entre as peças, para quem quiser sentar; um banco derrubado deixa de servir. */
+export const benches = (items: Item[]): Bench[] => items.flatMap((item): Bench[] => {
+  const { kind: { seat, size }, x, y, angle } = item
+  return seat ? [{ x, y, facing: seat.front > 0 ? -angle : Math.PI - angle, width: size[0], tall: seat.high, on: () => !item.body }] : []
+})
 
 /** Tudo o que há na rua além de prédios: o que só segura e o que tomba quando leva uma batida. O próprio Street guarda as peças que não saem de cena. */
 export class Street extends Patch {
@@ -271,10 +275,22 @@ export class Street extends Patch {
   private reach = 1
   /** Material da última peça que bateu em alguma coisa, para o som. */
   sound: Sound = 'pedra'
+  /** Avisa onde alguma peça acaba de tombar. */
+  struck: (x: number, y: number) => void = () => {}
   private all: Item[] | null = null
 
   /** Peças de todos os pedaços presentes. */
   get present(): Item[] { return this.all ??= this.patches.flatMap((p) => p.items) }
+
+  /** Luminárias dos pedaços presentes: as presas e as dos objetos que estão de pé; as derrubadas ficam de fora. */
+  lamps(): Lamp[] {
+    const out = this.patches.flatMap((p) => p.lights)
+    for (const patch of this.patches) for (const { kind: { light }, body, x, y, angle } of patch.things) if (light && !body)
+      out.push({ x: x + Math.cos(angle) * light.out, y: y + Math.sin(angle) * light.out, z: height(x, y) + light.z, reach: light.reach })
+    return out
+  }
+  /** Quantas peças estão soltas: muda quando um poste cai. */
+  get fallen() { return this.loose.length }
 
   /** ground: altura do chão, para o que cai. */
   settle(walls: Walls, ground: Room['ground']) {
@@ -315,6 +331,7 @@ export class Street extends Patch {
     this.sound = kind.sound ?? 'pedra'
     this.loose.push(item)
     item.lot.loosen()
+    this.struck(x, y)
     item.patch.shade(item)
   }
 
@@ -322,6 +339,8 @@ export class Street extends Patch {
   strike(car: Mover, dt: number): number {
     const speed = Math.abs(car.speed), way = Math.sign(car.speed), sin = Math.sin(car.heading), cos = Math.cos(car.heading)
     let hit = 0
+    // De cima de um viaduto não se arranca o poste que está embaixo.
+    if (car.tilt !== undefined && car.z - height(car.x, car.y) > 1) return 0
     for (const item of this.present) {
       if (item.body || speed < item.kind.speed!) continue
       const dx = item.x - car.x, dy = item.y - car.y

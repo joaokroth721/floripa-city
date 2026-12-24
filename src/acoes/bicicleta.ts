@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { type Bike, BikeView, fleet, pedal, rack, riding, STANDS } from '../bikes.ts'
+import { passages } from '../passages.ts'
 import { once } from '../shared.ts'
 import { height, slope } from '../relief.ts'
 import { stairs } from '../stairs.ts'
@@ -38,11 +39,10 @@ export const bikes: Maker = ({ player, input, life, walls, street, ambience, roa
   }
   /** A roda da frente e a de trás também não entram na parede. */
   const clear = () => {
-    if (player.aloft) return
     const sin = Math.sin(player.heading), cos = Math.cos(player.heading)
     for (const end of [0.6, -0.45]) {
-      const x = player.x + sin * end, y = player.y + cos * end, [qx, qy] = walls.move(x, y, 0, 0, 0.3, player.height)
-      if (Math.hypot(qx - x, qy - y) > 1e-4) [player.x, player.y] = walls.move(player.x, player.y, qx - x, qy - y, 0.35, player.height)
+      const x = player.x + sin * end, y = player.y + cos * end, [qx, qy] = walls.move(x, y, 0, 0, 0.3, player.above, player.level)
+      if (Math.hypot(qx - x, qy - y) > 1e-4) player.shove(qx - x, qy - y)
     }
   }
 
@@ -56,8 +56,8 @@ export const bikes: Maker = ({ player, input, life, walls, street, ambience, roa
       enter() {
         ridden = last!
         Object.assign(ridden, { speed: 0, steer: 0, lean: 0 })
-        // Só o lugar e o rumo mudam: quem está em cima da ponte continua em cima dela.
-        Object.assign(player, { x: ridden.x, y: ridden.y, heading: ridden.heading, height: 0, speed: 0 })
+        // Quem está em cima da ponte continua em cima dela.
+        player.ride(ridden.x, ridden.y, ridden.heading, ridden.floor)
       },
       leave(forced) {
         const bike = ridden!
@@ -71,7 +71,7 @@ export const bikes: Maker = ({ player, input, life, walls, street, ambience, roa
         const sin = Math.sin(bike.heading), cos = Math.cos(bike.heading)
         for (const side of [-0.7, 0.7]) {
           const to: Point = [bike.x + cos * side, bike.y - sin * side]
-          if (player.aloft || walls.sight(bike.x, bike.y, ...to) < 1 || walls.clearance(...to, 0.4) < 0.36) continue
+          if (walls.sight(bike.x, bike.y, ...to, player.floor + 0.6) < 1 || walls.clearance(...to, 0.4, player.above, player.level) < 0.36) continue
           ;[player.x, player.y] = to
           break
         }
@@ -82,11 +82,15 @@ export const bikes: Maker = ({ player, input, life, walls, street, ambience, roa
         pedal(bike, intent, dt)
         Object.assign(player, { heading: bike.heading, speed: bike.speed })
         const outside = player.advance(dt, false)
-        const [px, py] = player.aloft ? [0, 0] : life.push(player.x, player.y)
-        if (px || py) [player.x, player.y] = walls.move(player.x, player.y, px, py, 0.35, player.height)
+        const [px, py] = life.push(player.x, player.y, player.floor)
+        if (px || py) player.shove(px, py)
         clear()
         // Escadaria só se desce: subindo, a roda trava no primeiro degrau.
         if (!player.aloft && stairs(player.x, player.y) > stairs(...before)) [player.x, player.y] = before
+        if (player.floor > floor && passages.steps(player.x, player.y, player.floor)) {
+          ;[player.x, player.y] = before
+          player.floor = floor
+        }
         if (outside) toast('Por enquanto o mapa vai até aqui.', 2)
 
         const ahead = (player.x - before[0]) * Math.sin(bike.heading) + (player.y - before[1]) * Math.cos(bike.heading), want = bike.speed * dt
@@ -94,7 +98,7 @@ export const bikes: Maker = ({ player, input, life, walls, street, ambience, roa
           if (Math.abs(bike.speed) > 3) ambience.knock(Math.abs(bike.speed) * 0.5)
           bike.speed *= Math.max(0, ahead / want) * 0.9
         }
-        if (street.bump(player.x, player.y, bike.heading, bike.speed)) {
+        if (!player.aloft && street.bump(player.x, player.y, bike.heading, bike.speed)) {
           ambience.knock(4)
           bike.speed *= 0.7
         }
@@ -114,7 +118,7 @@ export const bikes: Maker = ({ player, input, life, walls, street, ambience, roa
         }
         if (intent.horn && !rang) road.bell()
         rang = !!intent.horn
-        life.rolling = { x: bike.x, y: bike.y, heading: bike.heading, speed: bike.speed + (rang ? 9 : 0), length: 1.7 }
+        life.rolling = { x: bike.x, y: bike.y, z: bike.floor, heading: bike.heading, speed: bike.speed + (rang ? 9 : 0), length: 1.7, width: 0.6, horn: rang }
       },
       offers: () => [{ text: 'Descer', at: [player.x, player.y], reach: 1, act: () => { machine.change('a pé') } }],
     }],

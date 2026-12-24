@@ -37,4 +37,6 @@ export function createProps(map: MapData, street: Patch) {
     const [id, need] = order[k % order.length]
     if (place(id, i, side, need, 3.4, 4.6)) k++
   }
+  // As lojas do percurso clareiam o calçadão de ponta a ponta.
+  for (let i = 0; i < route.length; i += 2) street.light(route[i][0], route[i][1], 3.2, 13, 0.32, true)
 }

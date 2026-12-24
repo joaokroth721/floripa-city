@@ -15,8 +15,10 @@ test('os quadrados somam a cidade inteira, sem falta nem repetição', () => {
   const area = (list: Rings[]) => list.reduce((sum, rings) => sum + rings.reduce((s, r) =>
     s + r.reduce((t, a, i) => { const b = r[(i + 1) % r.length]; return t + (a[0] * b[1] - b[0] * a[1]) / 2 }, 0), 0), 0)
   for (const name of ['water', 'green', 'parking', 'sand', 'roads', 'paved', 'cobble', 'blocks', 'cycle'] as const) {
+    // A rua em corte abre o chão: o piso dela vem com a passagem.
+    const cut = name === 'roads' || name === 'green' ? 3000 : 0
     const whole = area(cities.flatMap((c) => c[name])), sum = area(all.flatMap((t) => t[name]))
-    assert.ok(Math.abs(whole - sum) < 20 + whole * 0.002, `${name}: ${whole} m² no mapa, ${sum} m² nos quadrados. Rode tools/cut_map.py`)
+    assert.ok(Math.abs(whole - sum) < 20 + whole * 0.002 + cut, `${name}: ${whole} m² no mapa, ${sum} m² nos quadrados. Rode tools/cut_map.py`)
   }
   // Prédios, árvores e postes podem ter correções à mão: a conta deles está em tools/test_mapa.py.
   for (const name of ['bays', 'zebras', 'tents', 'taxis', 'buses'] as const)

@@ -1,0 +1,174 @@
+# Passagens: tudo o que passa por cima ou por baixo do chão (viaduto, passarela, escada, rua em corte, túnel).
+#
+# O traçado, o nome e onde começa a parte suspensa vêm do dado aberto (Overture/OpenStreetMap, segmentos com
+# is_bridge ou is_tunnel). O dado NÃO traz altura nem largura confiável: tudo o que está aqui em metros de altura
+# é estimativa, a conferir por foto ou visita. Quando conferir, ponha  estimada = false.
+#
+# Depois de editar:   python tools/mapa.py           (precisa de data/raw; refaz também o chão e a malha)
+#
+# [[passagem]]
+#   id = "nome-curto"        único
+#   via = "..."              id do segmento no dado aberto; dá o traçado, em metros a partir do primeiro ponto
+#   nome = "..."             só se o dado não tiver nome
+#   tipo = "carro"           carro (quem está a pé também sobe) ou pe (carro não entra)
+#   largura = 9.6            de guarda-corpo a guarda-corpo, em metros
+#   calcada = 2              faixa de calçada de cada lado, dentro da largura
+#   Altura, de um destes dois jeitos:
+#     altura = 6.2           acima do chão, na parte suspensa. As rampas saem sozinhas: rampa (inclinação, 0.06)
+#                            e encontro (altura do aterro onde começa a parte suspensa, 3.2)
+#     perfil = [[metro, nível], ...]   nível do jogo (0 = orla) ao longo da via; com  acima = true, altura sobre o chão
+#   de, ate                  onde começa e acaba, em metros pela via; sem eles, sai das rampas ou do perfil
+#   suspensa = [a, b]        parte sem apoio no chão; sem ela, vale a do dado aberto
+#   degraus = [[a, b]]       trechos em escada
+#   corte = true             abre o chão onde a passagem fica abaixo dele
+#   apoio = true             o relevo em volta procura acompanhar o perfil desta rua, em toda a extensão do perfil
+#   fim = [a, b]             até onde se vai, quando ela sai da área desenhada (use -1 no lado que não fecha)
+#   acesso = [[x, y], ...]  caminho até a entrada, quando ela fica perto demais da borda do mapa para se chegar lá
+#   espessura = 1.0          do tabuleiro
+#   guarda = "mureta"        mureta (concreto) ou grade
+#   nota = "..."             de onde veio a informação
+#
+# [[ignorar]]: pontes e túneis do dado que ficam de fora, com o motivo. A ferramenta reclama do que não estiver em
+# um dos dois. A Ponte Hercílio Luz usa o mesmo sistema, mas o desenho e as medidas dela estão em src/deck.ts.
+
+[[passagem]]
+id = "hoepcke"
+via = "3d656797"
+tipo = "carro"
+largura = 8.6
+altura = 6.2
+rampa = 0.065
+encontro = 1.9
+fim = [105, -1]
+estimada = true
+nota = "OSM w539428496: ponte de 70 a 426 m, nível 1. Duas faixas; altura pelo vão livre comum de 5 m mais a estrutura. A rampa acaba antes de a Paulo Fontes encostar nela."
+
+[[passagem]]
+id = "dias-velho-ida"
+via = "c3bec463"
+tipo = "carro"
+largura = 9.6
+altura = 6.2
+fim = [321, -1]
+estimada = true
+nota = "OSM w35161227, sentido Centro: ponte de 286 a 517 m, nível 1, por cima das duas pistas da Gustavo Richard."
+
+[[passagem]]
+id = "dias-velho-volta"
+via = "e9e3f77d"
+tipo = "carro"
+largura = 9.6
+altura = 6.2
+fim = [-1, 592]
+estimada = true
+nota = "OSM w35161897, sentido ponte: de 385 a 627 m, nível 1."
+
+[[passagem]]
+id = "passarela-gustavo-richard"
+via = "6f949dc8"
+nome = "Passarela da Gustavo Richard"
+tipo = "pe"
+largura = 2.6
+perfil = [[42.8, 0], [54.8, 6.0], [130, 6.0], [141.8, 0]]
+acima = true
+degraus = [[42.8, 54.8], [130, 141.8]]
+fim = [-1, 122]
+espessura = 0.5
+guarda = "grade"
+acesso = [[-139.5, -76], [-107, -107]]
+estimada = true
+nota = "OSM w582541735, nível 1 por cima da Avenida Gustavo Richard. O dado não diz como se sobe: as escadas são estimativa."
+
+[[passagem]]
+id = "lamego"
+via = "7959ef37"
+tipo = "carro"
+largura = 11
+calcada = 2
+de = 228
+ate = 446
+perfil = [[172, 10.1], [250, 12.2], [325, 13.2], [420, 12.2], [512, 13.4]]
+suspensa = [0, 0]
+corte = true
+apoio = true
+estimada = true
+nota = "Passa por baixo do viaduto da ilha da Ponte Hercílio Luz. O nível segue a tendência do Copernicus DEM fora do barranco."
+
+[[passagem]]
+id = "escada-cabeceira"
+via = "w164776345"
+nome = "Escadaria da Ponte"
+tipo = "pe"
+largura = 2.2
+perfil = [[11.6, 13.2], [13.2, 13.2], [30.4, 19.5]]
+degraus = [[13.2, 30.4]]
+suspensa = [0, 0]
+corte = true
+guarda = "grade"
+estimada = true
+nota = "Escada do dado aberto entre a Almirante Lamego e a cabeceira da ponte."
+
+[[passagem]]
+id = "getulio-oeste"
+via = "71d8b7d0"
+nome = "Praça Getúlio Vargas"
+tipo = "pe"
+largura = 1.5
+altura = 0.45
+rampa = 0.2
+encontro = 0.2
+espessura = 0.16
+guarda = "grade"
+estimada = true
+nota = "Pontezinha do chafariz; o dado diz 0,5 m de largura, pouco para ser verdade."
+
+[[passagem]]
+id = "getulio-leste"
+via = "7e7f2de6"
+nome = "Praça Getúlio Vargas"
+tipo = "pe"
+largura = 1.5
+altura = 0.45
+rampa = 0.2
+encontro = 0.2
+espessura = 0.16
+guarda = "grade"
+estimada = true
+
+[[passagem]]
+id = "getulio-sul"
+via = "d2eb39aa"
+nome = "Praça Getúlio Vargas"
+tipo = "pe"
+largura = 1.5
+altura = 0.45
+rampa = 0.2
+encontro = 0.2
+espessura = 0.16
+guarda = "grade"
+estimada = true
+
+[[passagem]]
+id = "getulio-norte"
+via = "3a95221f"
+nome = "Praça Getúlio Vargas"
+tipo = "pe"
+largura = 1.5
+altura = 0.45
+rampa = 0.2
+encontro = 0.2
+espessura = 0.16
+guarda = "grade"
+estimada = true
+
+[[ignorar]]
+via = ["992d7faa", "6f62ffc1", "7d3375e9"]
+motivo = "Ponte Hercílio Luz: src/deck.ts"
+
+[[ignorar]]
+via = ["c9bc13b2"]
+motivo = "acesso de 4 m ao prédio da Câmara Municipal, que termina na parede"
+
+[[ignorar]]
+via = ["2e35ed29", "523e41f9"]
+motivo = "rampas de garagem particular, sem saída do outro lado: não há túnel de rua na área"

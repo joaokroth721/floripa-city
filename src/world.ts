@@ -11,13 +11,15 @@ import { createStreetLife } from './streetlife.ts'
 import { createProps } from './props.ts'
 import { createSeafront } from './seafront.ts'
 import { matchFogToSky } from './atmosphere.ts'
+import { level as lit, type Lights } from './daylight.ts'
+import { CityLights, lightEverything } from './glow.ts'
 import { createScenery } from './scenery.ts'
 import { Contact, contactMaterial } from './solid.ts'
 import { readTile, tileKeys } from './quadras.ts'
 import { once } from './shared.ts'
 import { distance, type TileData } from './tiles.ts'
 import { asphaltTile, blockTile, cobbleTile, grassTile, label, pavingTile, slabTile } from './textures.ts'
-import { Street } from './street.ts'
+import { type Patch, Street } from './street.ts'
 import type { MapData, Rings } from './types.ts'
 
 /** Quanto mais alto o piso, mais cedo é desenhado: o que ele cobre não custa nada. */
@@ -65,18 +67,22 @@ export interface World {
   landmarks: Landmarks
   /** Chamado quando um quadrado entra (true) ou sai de cena. */
   changed(group: THREE.Group, entered: boolean): void
+  /** Chamado com os dados e o mobiliário do quadrado que entrou, ou null quando ele sai. */
+  lived(key: string, data: TileData | null, patch: Patch): void
   /** Mobiliário: falta entregar as formas às paredes, com settle. */
   street: Street
   beacon: THREE.Object3D
-  /** Mantém sombras, céu e mar em volta de quem joga. mood: 1 = abertura, 0 = jogo; rain: 0 a 1. */
-  update(x: number, y: number, camera: THREE.Vector3, time: number, mood: number, rain: number): void
+  /** Mantém sombras, céu e mar em volta de quem joga. mood: 1 = abertura, 0 = jogo; now: a luz da hora, de daylight(). */
+  update(x: number, y: number, camera: THREE.Vector3, time: number, mood: number, now: Lights): void
+  /** Postes e o que eles acendem. */
+  lights: CityLights
   /** Além daqui a neblina já cobriu tudo: a câmera não precisa ver. */
   far: number
   /** Qualidade: a sombra é refeita a cada every quadros; reach encurta a distância dos enfeites. */
   every: number
   reach: number
   /** Chamado uma vez por quadro, antes de desenhar. */
-  prepare(camera: THREE.Vector3): void
+  prepare(camera: THREE.Vector3, tall: number): void
 }
 
 /** Pisos de um quadrado, na ordem em que cobrem uns aos outros. As texturas e os materiais são um só para a cidade toda. */
@@ -99,7 +105,8 @@ function flooring(base: MapData, light: boolean): (data: TileData) => Iterable<T
   cobble.rotation = 0.55
   blocks.repeat.setScalar(1 / 2)
   paving.rotation = -Math.atan2(to[1] - from[1], to[0] - from[0])
-  const slab = pavement(slabs, 'lajota'), lawn = pavement(grass, 'grama'), tar = pavement(asphalt, 'asfalto')
+  // O piso dos viadutos usa os mesmos (src/overpass.ts).
+  const slab = once('lajota', () => pavement(slabs, 'lajota')), lawn = pavement(grass, 'grama'), tar = once('asfalto', () => pavement(asphalt, 'asfalto'))
   const layers: [keyof TileData, number, THREE.Material][] = [
     ['area', 0, slab], ['water', 0.03, plain(0x4d8fa3)], ['green', 0.05, lawn], ['parking', 0.065, tar], ['sand', 0.06, plain(0xe6d0a0)],
     ['roads', 0.07, tar], ['paved', 0.09, pavement(paving, 'calcada')], ['cobble', 0.09, pavement(cobble, 'pedra')], ['blocks', 0.09, pavement(blocks, 'pedra')],
@@ -113,6 +120,7 @@ function flooring(base: MapData, light: boolean): (data: TileData) => Iterable<T
 /** map: só a base, o que vale para a cidade inteira; os quadrados entram sozinhos conforme focus. */
 export function createWorld(map: MapData, places: Place[], light: boolean, walls: Walls): World {
   matchFogToSky()
+  lightEverything()
   const scene = new THREE.Scene()
   const fog = new THREE.Fog(0x000000)
   scene.fog = fog
@@ -138,13 +146,14 @@ export function createWorld(map: MapData, places: Place[], light: boolean, walls
     base: map, light, walls, street, floors: flooring(map, light),
     entered(group) { world.changed(group, true); drawn.set(NaN, 0, 0) },
     left(group) { world.changed(group, false) },
+    lived(key, data, patch) { world.lived(key, data, patch) },
   })
   scene.add(city.group)
 
   const drawn = new THREE.Vector3(NaN, 0, 0)
-  const ambient = new THREE.HemisphereLight(0xcfe3f2, 0xb58f70, 1.9)
+  const ambient = new THREE.HemisphereLight()
   scene.add(ambient)
-  const sun = new THREE.DirectionalLight(0xffdcab, 2.6)
+  const sun = new THREE.DirectionalLight()
   sun.castShadow = true
   sun.shadow.mapSize.set(light ? 1024 : 2048, light ? 1024 : 2048)
   sun.shadow.camera.left = sun.shadow.camera.bottom = -70
@@ -165,13 +174,13 @@ export function createWorld(map: MapData, places: Place[], light: boolean, walls
 
   // No voo a luz vem mais do alto e de lado que o sol que se vê: assim as sombras aparecem e não cobrem a cidade toda.
   const low = new THREE.Vector3(-0.3, 0.42, 0.86).normalize(), flown = { eye: new THREE.Vector3(-560, 0, -430), reach: light ? 70 : 560 }
-  const noon = new THREE.Vector3(-95, 105, 60).normalize(), golden = new THREE.Color(0xffba80), soft = new THREE.Color(0xffdcab)
-  const gray = new THREE.Color(0x9fb0c4), cool = new THREE.Color(0xa9bbcf), clear = new THREE.Color(0xcfe3f2)
+  const golden = new THREE.Color(0xffba80), lights = new CityLights()
+  scene.add(lights.mesh)
   const mix = THREE.MathUtils.lerp
   let frame = 0, used = false, wide = 0
   const world: World = {
-    scene, beacon, street, city, landmarks, far: 9000, every: 1, reach: 1, changed() {},
-    update(x, y, camera, time, mood, rain) {
+    scene, beacon, lights, street, city, landmarks, far: 9000, every: 1, reach: 1, changed() {}, lived() {},
+    update(x, y, camera, time, mood, now) {
       // Passos fixos evitam que as sombras tremam enquanto se anda.
       const sx = Math.round(x / 4) * 4, sz = -Math.round(y / 4) * 4
       sun.target.position.set(sx, height(sx, -sz), sz)
@@ -189,11 +198,13 @@ export function createWorld(map: MapData, places: Place[], light: boolean, walls
       }
       scenery.cast(!light && mood > 0)
       city.far.cast(!light && mood > 0)
-      sun.position.copy(noon).lerp(low, mood).normalize().multiplyScalar(155 + (reach - 70) * 1.5).add(sun.target.position)
-      sun.color.copy(soft).lerp(golden, mood).lerp(gray, rain)
-      sun.intensity = mix(2.6, 0.6, rain)
-      ambient.color.copy(clear).lerp(cool, rain)
-      ambient.intensity = mix(mix(1.9, 1.15, mood), 1.25, rain)
+      sun.position.set(...now.key).lerp(low, mood).normalize().multiplyScalar(155 + (reach - 70) * 1.5).add(sun.target.position)
+      sun.color.setRGB(...now.keyColor).lerp(golden, mood)
+      sun.intensity = now.keyPower
+      ambient.color.setRGB(...now.sky)
+      ambient.groundColor.setRGB(...now.ground)
+      ambient.intensity = now.skyPower * mix(1, 1.15 / 1.9, mood)
+      lights.update(x, y, scenery.lamps, () => street.lamps(), street.present, street.fallen)
       // Na orla o ar abre: dá para ver o mar, a ponte e o continente.
       const shore = Math.max(THREE.MathUtils.smoothstep(y, 1150, 1400), THREE.MathUtils.smoothstep(-x, 820, 1080))
       fog.near = mix(mix(light ? 110 : 140, 420, shore), 500, mood)
@@ -209,11 +220,10 @@ export function createWorld(map: MapData, places: Place[], light: boolean, walls
       scenery.distant.visible = distant
       // De dentro de um lugar só se vê a rua pelas portas.
       this.far = mood > 0 ? 9000 : landmarks.indoors(camera) ? 200 : fog.far * (light ? 1.02 : 1.4)
-      scenery.update(camera, time, fog.near, fog.far, mood > 0, rain)
-      // A cor vem do céu (matchFogToSky); aqui vai só a força da chuva.
-      fog.color.setRGB(rain, rain, rain)
+      scenery.update(camera, time, fog.near, fog.far, mood > 0)
     },
-    prepare(camera) {
+    prepare(camera, tall) {
+      lights.show(lit('LAMPS'), tall)
       // De longe, no voo, basta refazer a sombra quando o sol anda.
       const close = camera.distanceTo(sun.target.position) < 250
       // Dentro de um lugar o sol não entra: a sombra da rua, vista pelas portas, pode esperar.

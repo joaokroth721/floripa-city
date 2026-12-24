@@ -1,5 +1,5 @@
 import type * as THREE from 'three'
-import type { P3, Solid } from '../solid.ts'
+import type { Solid } from '../solid.ts'
 import type { Point } from '../types.ts'
 
 /** Desenha em volta da origem, com a frente (ou o comprimento) virada para o leste. look: variação, de 0 a looks - 1. */
@@ -46,8 +46,9 @@ export interface Objeto {
   shade?: number
   /** Dá para sentar: altura do assento e para que lado da peça ele olha. Só vale no que tomba, que é o que Street.present lista. */
   seat?: { high: number; front: 1 | -1 }
-  /** Onde ficam as lâmpadas e a cor delas. Só informa: quem ilumina é outro. */
-  light?: { at: P3[]; color: number }
+  /** Luminária, acesa à noite por src/glow.ts enquanto a peça está de pé: altura, quanto avança na direção da peça e alcance no chão, em
+   * metros. O vidro da lâmpada se pinta com BULB: é a cor que brilha. */
+  light?: { z: number; out: number; reach: number }
   /** Peça de linha (mureta, grade, fio), posta de um ponto a outro: comprimento de cada módulo; 0 estica um só. */
   step?: number
 }

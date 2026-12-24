@@ -16,15 +16,21 @@ export const OBJETOS = {
   // Postes e placas
   poste: {
     name: 'poste de globos', model: m.poste, simple: m.posteLonge, swap: 45, far: 330, size: [0.34, 0.34, 3.7], tall: 3.7,
-    speed: 7, slow: 0.62, sound: 'metal', shade: 0.5, light: { at: m.LAMPS, color: 0xffe2b0 },
+    speed: 7, slow: 0.62, sound: 'metal', shade: 0.5, light: { z: 3.45, out: 0, reach: 17 },
   },
   posteOrla: {
     name: 'poste da orla', model: m.posteOrla, far: 420, size: [0.34, 0.34, 8], tall: 8,
-    speed: 9, slow: 0.5, sound: 'metal', shade: 0.5, light: { at: [[1.3, 0, 7.8], [-1.3, 0, 7.8]], color: 0xfff0d6 },
+    speed: 9, slow: 0.5, sound: 'metal', shade: 0.5, light: { z: 7.8, out: 0, reach: 22 },
   },
+  /** Onde não há fiação aérea: avenidas e centro antigo. */
+  posteRua: {
+    name: 'poste de rua', model: m.posteRua, far: 380, size: [0.3, 0.3, 7.6], tall: 7.6,
+    speed: 9, slow: 0.5, sound: 'metal', shade: 0.45, light: { z: 7.3, out: 2, reach: 23 },
+  },
+  /** Concreto grosso, com transformador e fios: não tomba. */
   posteFiacao: {
     name: 'poste de fiação', model: m.posteFiacao, looks: 2, pick: (luck) => luck % 5 ? 1 : 0, simple: m.posteFiacaoLonge, swap: 70, far: 380, size: [0.34, 0.34, 9], tall: Infinity,
-    sound: 'pedra', shade: 0.45, light: { at: [[1.98, 0, 7.4]], color: 0xffd9a0 },
+    sound: 'pedra', shade: 0.45, light: { z: 7.4, out: 1.98, reach: 23 },
   },
   fios: { name: 'fiação', model: m.fios, simple: m.fiosLonge, swap: 45, far: 170, size: [1, 1.6, 9], tall: Infinity, bodies: [], step: 0 },
   placa: {
@@ -33,7 +39,7 @@ export const OBJETOS = {
   },
   semaforo: {
     name: 'semáforo', model: m.semaforo, far: 300, size: [0.3, 0.3, 5.7], tall: 5.7,
-    speed: 9, slow: 0.5, sound: 'metal', shade: 0.4, light: { at: [[-0.12, 3.5, 5.22], [-0.12, 0.28, 3.25]], color: 0xffb52e },
+    speed: 9, slow: 0.5, sound: 'metal', shade: 0.4,
   },
   // Para sentar
   banco: {

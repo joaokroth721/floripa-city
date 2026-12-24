@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { BULB, paintMaterial } from './glow.ts'
 import { once } from './shared.ts'
 import { chunks } from './chunks.ts'
 import { Solid } from './solid.ts'
@@ -27,11 +28,18 @@ export function createSeafront(map: MapData, scene: THREE.Object3D, street: Patc
       const dir: Point = [(b[0] - a[0]) / length, (b[1] - a[1]) / length]
       street.line('guardaCorpo', a, b)
       // Estacas, uma a cada três postes.
-      for (let k = 0; k <= n; k += 3) edge.cone(a[0] + dir[0] * (length * k) / n, a[1] + dir[1] * (length * k) / n, -3, 0, 0.22, 0.22, 6, 0x6f6a62)
+      for (let k = 0; k <= n; k += 3) {
+        const x = a[0] + dir[0] * (length * k) / n, y = a[1] + dir[1] * (length * k) / n
+        edge.cone(x, y, -3, 0, 0.22, 0.22, 6, 0x6f6a62)
+        // E uma lâmpada no alto de um poste sim, outro não.
+        if (k % 6 !== 3) continue
+        edge.box(x, y, dir, 0.2, 0.2, 1.24, 1.42, BULB)
+        street.light(x, y, 1.5, 8, 0.8)
+      }
     })
   }
 
-  const material = once('pintura', () => new THREE.MeshLambertMaterial({ vertexColors: true }))
+  const material = once('pintura', paintMaterial)
   const solidEdge = new THREE.Mesh(edge.geometry(), material)
   solidEdge.receiveShadow = true
   scene.add(chunks(solidEdge, 200))
