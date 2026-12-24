@@ -5,7 +5,7 @@ Jogo de mundo aberto em Florianópolis, no navegador. O plano e as fases estão 
 ```bash
 npm install
 npm run dev        # jogar localmente
-npm test           # colisão e rota
+npm test           # colisão, rota e o editor contra as ferramentas do mapa
 npm run build      # gera dist/index.html, um arquivo só
 npm run test:e2e   # joga o percurso e a abertura no navegador (precisa do build e do Playwright)
 ```
@@ -23,9 +23,23 @@ python -m unittest discover tools              # testes das ferramentas
 ```
 
 - Bairros: `tools/regioes.toml`. Cada um gera o próprio arquivo e não mexe no dos outros.
-- Cor, altura, fachada, prédios, árvores, postes e bancos corrigidos à mão: `tools/correcoes.toml`. O próprio arquivo explica cada campo, e nenhum comando grava nele.
+- Cor, altura, fachada, prédios, árvores, postes e bancos corrigidos à mão: `tools/correcoes.toml`. O próprio arquivo explica cada campo, e nenhum comando muda o que já está escrito; o editor do jogo só acrescenta no fim.
 - Fachadas levantadas pelas fotos de rua: `tools/fachadas.toml`, um prédio por linha. `correcoes.toml` vale por cima.
 - Só são gravados os arquivos que mudaram; a lista sai no fim.
+
+### Corrigir a cidade de dentro do jogo
+
+Não precisa programar. Serve para prédio (cor, andares, altura, telhado, janelas, térreo, loja, marquise, detalhes com volume, remover, prédio novo), árvore, poste e banco.
+Nos cinco marcos, só a altura muda.
+
+1. Abra o jogo com `#editor` no fim do endereço e entre na rua. No site publicado, entre na rua e aperte **Ctrl + Alt + E**; no celular, vá em Pausa, Controles, e toque cinco vezes no título "Controles".
+2. Ande até o lugar. Arraste para olhar em volta e clique (ou toque) no que quer corrigir. O painel mostra o que é; a cena muda na hora.
+3. Para pôr algo novo, escolha em "Acrescentar" e clique no chão. "Desfazer" volta atrás, e tudo fica guardado como rascunho naquele navegador.
+4. Terminou? "Copiar" copia o texto das correções. Cole no fim de `tools/correcoes.toml`, ou mande para quem cuida do mapa, e rode `python tools/mapa.py --correcoes`.
+5. Com `npm run dev` no próprio computador há também o botão **Gravar**: ele confere, escreve no arquivo, refaz o mapa e volta ao mesmo lugar.
+
+As correções só valem para todos depois de gravadas, com o mapa refeito e uma nova versão publicada.
+As peças que o jogo põe sozinho no começo do percurso (vasos, lixeiras e alguns postes e bancos) não estão no mapa e não dão para corrigir.
 
 As etapas também rodam separadas, nesta ordem: `fetch_overture.py`, `build_map.py`, `cut_map.py`, `build_network.py`, `build_opening.py`, `build_relief.py`.
 

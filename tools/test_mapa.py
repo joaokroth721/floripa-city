@@ -104,6 +104,24 @@ class Corrections(unittest.TestCase):
         # Frente para leste: a largura corre de sul a norte.
         self.assertEqual(Polygon(second["p"][0]).bounds, (395, 40, 405, 60))
 
+    def test_correcoes_do_mesmo_predio_somam_e_vale_a_de_baixo(self):
+        city = fixed('[[predio]]\nid = "a"\naltura = 12\nandares = 3\ncor = "#111111"\ntelhado = "laje"\n[[predio]]\nponto = [25, 25]\nandares = 5\ncor = "#222222"\n'
+                     '[[predio]]\nmarco = "Marco"\naltura = 8\n[[predio]]\nmarco = "Marco"\naltura = 11')
+        a = self.found(city, "a")
+        self.assertEqual((a["h"], a["x"]), (16.6, {"cor": 0x222222, "telhado": "laje"}))
+        self.assertEqual(city["buildings"][-1]["h"], 11.0)
+
+    def test_corrige_e_tira_um_predio_acrescentado(self):
+        new = '[[novo_predio]]\nponto = [400, 50]\nlargura = 20\nfundo = 10\naltura = 6\n'
+        self.assertEqual(fixed(new + '[[predio]]\nponto = [401, 50]\ncor = "#000001"\nandares = 2')["buildings"][-1]["x"], {"cor": 1})
+        self.assertEqual(fixed(new + '[[predio]]\nponto = [401, 50]\nremover = true'), TOWN)
+        # Tirado, refeito, tirado de novo e refeito: o que sobra é o último.
+        gone = '[[predio]]\nponto = [401, 50]\nremover = true\n'
+        city = fixed(new + gone + new.replace("= 6", "= 9") + '[[predio]]\nponto = [400, 51]\ncor = "#000002"')
+        self.assertEqual([(b["h"], b["x"]) for b in city["buildings"][len(TOWN["buildings"]):]], [(9.0, {"cor": 2})])
+        with self.assertRaisesRegex(MapError, "por cima de prédio"):
+            fixed(new + new)
+
     def test_arvores_postes_e_bancos(self):
         city = fixed('[[arvore]]\nem = [100.5, 50]\npara = [110, 55]\n[[arvore]]\nem = [300, 60]\nremover = true\n[[arvore]]\nacrescentar = [200, 60]\ntipo = "alta"\n'
                      '[[poste]]\nacrescentar = [205, 60]\n[[poste]]\nacrescentar = [210, 60]\ntipo = "orla"\nrumo = 180\n[[banco]]\nem = [50, 51]\npara = [52, 50]')
@@ -125,7 +143,8 @@ class Corrections(unittest.TestCase):
             '[[predio]]\nid = "a"\njanelas = ["arcos"]': "janelas deve ser",
             '[[predio]]\nid = "a"': "não diz o que mudar",
             '[[predio]]\naltura = 5': "diga qual é o prédio",
-            '[[predio]]\nid = "a"\naltura = 5\n[[predio]]\nponto = [25, 25]\naltura = 6': "é o mesmo prédio de",
+            '[[predio]]\nid = "a"\nremover = true\n[[predio]]\nponto = [25, 25]\naltura = 6': "já foi removido por [[predio]] nº 1",
+            '[[predio]]\nid = "a"\nremover = true\n[[predio]]\nid = "a"\naltura = 6': "já foi removido por [[predio]] nº 1",
             '[[predios]]\nid = "a"': "seção [[predios]] desconhecida",
             '[[predio]\nid = "a"': "correcoes.toml",
             '[[novo_predio]]\nponto = [65, 25]\nlargura = 9\nfundo = 9\naltura = 6': "por cima de prédio que já existe",
@@ -248,6 +267,7 @@ class CurrentMap(unittest.TestCase):
             self.assertTrue(cut_map.same(disk[key], data), f"{key}: rode python tools/mapa.py --correcoes")
         self.assertEqual(json.loads((regioes.MAP / "longe.json").read_text()), far)
         self.assertEqual(json.loads((regioes.MAP / "base.json").read_text()), json.loads(json.dumps(cut_map.base_of(cities, regions))))
+        self.assertEqual(json.loads((regioes.MAP / "origem.json").read_text()), cut_map.invented(cities))
         for name in ("trees", "shade", "royal", "globes", "buildings"):
             self.assertEqual(sum(len(t[name]) for t in tiles.values()), sum(not isinstance(v, dict) or not v.get("n") for c in cities for v in c[name]), name)
 

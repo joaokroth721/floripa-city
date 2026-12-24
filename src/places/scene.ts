@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { landmark } from '../landmarks.ts'
-import type { Patch } from '../street.ts'
+import { Patch } from '../street.ts'
 import { type Focus, SLACK } from '../tiles.ts'
 import type { Place } from './index.ts'
 
@@ -37,6 +37,18 @@ export function plain(mesh: THREE.Mesh): THREE.Mesh {
 
 interface Model { place: Place; full: THREE.Object3D; far: THREE.Object3D }
 
+function make(place: Place, street: Patch): Model | null {
+  const full = landmark(place, street)
+  if (!full) return null
+  const far = new THREE.Group(), meshes: THREE.Mesh[] = []
+  full.traverse((o) => { if (o instanceof THREE.Mesh && !o.userData.indoor) meshes.push(o) })
+  far.add(...meshes.map(plain))
+  far.position.copy(full.position)
+  far.quaternion.copy(full.quaternion)
+  far.visible = false
+  return { place, full, far }
+}
+
 /** Os marcos em cena: completos perto de quem joga e simples de longe, quando a placa de vídeo esquece o modelo completo. */
 export class Landmarks {
   readonly group = new THREE.Group()
@@ -47,18 +59,32 @@ export class Landmarks {
   /** street recebe os corpos dos modelos, que ficam sempre. */
   constructor(places: Place[], street: Patch) {
     for (const place of places) {
-      const full = landmark(place, street)
-      if (!full) continue
-      const far = new THREE.Group(), meshes: THREE.Mesh[] = []
-      full.traverse((o) => { if (o instanceof THREE.Mesh && !o.userData.indoor) meshes.push(o) })
-      full.traverse((o) => { if (o.userData.room) this.rooms.push({ place, room: o }) })
-      far.add(...meshes.map(plain))
-      far.position.copy(full.position)
-      far.quaternion.copy(full.quaternion)
-      far.visible = false
-      this.models.push({ place, full, far })
-      this.group.add(full, far)
+      const model = make(place, street)
+      if (!model) continue
+      this.models.push(model)
+      this.group.add(model.full, model.far)
+      this.enter(model)
     }
+  }
+
+  private enter({ place, full }: Model) { full.traverse((o) => { if (o.userData.room) this.rooms.push({ place, room: o }) }) }
+
+  /** Muda a altura de um marco, para o editor mostrar. Os corpos na rua são os de antes. changed: o que entrou (true) e o que saiu. */
+  resize(name: string, h: number, changed: (o: THREE.Object3D, entered: boolean) => void) {
+    const i = this.models.findIndex(({ place }) => place.name === name), old = this.models[i], building = old?.place.building
+    const next = building && make({ ...old.place, building: { ...building, h } }, new Patch())
+    if (!next) return
+    for (const [o, was] of [[next.full, old.full], [next.far, old.far]]) {
+      o.visible = was.visible
+      changed(was, false)
+      was.removeFromParent()
+      was.traverse((o) => { if (o instanceof THREE.Mesh) o.geometry.dispose() })
+      this.group.add(o)
+      changed(o, true)
+    }
+    this.models[i] = next
+    this.rooms = this.rooms.filter(({ place }) => place !== old.place)
+    this.enter(next)
   }
 
   /** Pontos em volta dos quais tudo precisa estar completo: quem joga e, na abertura, o voo. */

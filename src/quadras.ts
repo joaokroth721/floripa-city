@@ -10,3 +10,5 @@ export function readTile(key: string): TileData {
   const tile = JSON.parse(texts.get(key)!) as TileData
   return { ...tile, buildings: tile.buildings.filter((b) => !taken(middle(b.p[0]))) }
 }
+/** Troca um quadrado só nesta visita: é o editor mostrando uma correção. */
+export const writeTile = (key: string, data: TileData) => { texts.set(key, JSON.stringify(data)) }

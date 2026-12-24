@@ -7,8 +7,10 @@ import { Chart, KEEP } from './chart.ts'
 import { Ambience } from './audio.ts'
 import { Walls } from './collision.ts'
 import { readTile, tileKeys } from './quadras.ts'
-import { distance as tileDistance, type Focus } from './tiles.ts'
+import { benches } from './street.ts'
+import { distance as tileDistance, type Focus, tileAt } from './tiles.ts'
 import { Deck } from './deck.ts'
+import { door } from './editor/porta.ts'
 import { ground as floorAt, height } from './relief.ts'
 import { upward } from './drape.ts'
 import { Actions } from './acoes/index.ts'
@@ -65,7 +67,11 @@ const chart = new Chart(map, tileKeys, readTile, start, touch ? KEEP.touch : KEE
 const hud = new Hud(map, goal, chart)
 for (const key of tileKeys) if (tileDistance(key, ...start) < 420) chart.feed(key, readTile(key))
 const market = map.buildings.find((b) => b.n === FICHAS.mercado.name)!
-const life = new Life(walls, start, touch, parkedFleet(map), (x, y) => city.ready(x, y, 30), { paths: [...marketPaths(market), ...cathedralPaths(FICHAS.catedral.front)], still: vendors(market) })
+const life = new Life(walls, start, touch, parkedFleet(map), (x, y) => city.ready(x, y, 30), { places, paths: [...marketPaths(market), ...cathedralPaths(FICHAS.catedral.front)], still: vendors(market) })
+// Os bancos do começo do percurso são da base, não dos quadrados: entram com o quadrado em que estão.
+const own = benches(world.street.items)
+world.lived = (key, data, patch) => life.settle(key, data && { ...data, benches: [...benches(patch.items), ...own.filter((b) => tileAt(b.x, b.y) === key)] })
+world.street.struck = (x, y) => life.crowd.event('tombo', x, y)
 const ambience = new Ambience()
 input.yaw = player.heading = Math.atan2(next[0] - start[0], next[1] - start[1])
 world.scene.add(player.body, life.group)
@@ -367,12 +373,16 @@ function tick(dt: number) {
   player.view = input.yaw
   actions.step(dt, intent)
   const { now } = actions
+  life.rain = stage === 'playing' ? weather.rain : 0
   life.update(dt, player.x, player.y, player.aloft)
   ambience.knock(world.street.update(dt, !now.afoot || player.aloft ? null : [player.x, player.y], life.vehicles))
   if (stage === 'playing') {
     weather.update(dt)
     finish()
-    if (crates.step(dt, player.x, player.y, now.girth)) hud.toast('Ih, as laranjas!', 3)
+    if (crates.step(dt, player.x, player.y, now.girth)) {
+      hud.toast('Ih, as laranjas!', 3)
+      life.crowd.event('laranjas', ...pile.at)
+    }
   }
   hud.action(stage === 'playing' && now.controls ? actions.options() : [], now.speed?.() ?? null)
   // Na abertura a câmera está longe: o movimento do Mercado só aparece na chegada.
@@ -445,6 +455,12 @@ function draw() {
   effects.render(world.scene, camera)
 }
 
+const editor = door({
+  city, player, input, hud, street: world.street, landmarks: world.landmarks, map, camera, scene: world.scene, view, ground,
+  changed: (group, entered) => world.changed(group as THREE.Group, entered),
+  ready: () => stage === 'playing' && !menu.isOpen && actions.now.name === 'a pé', light: touch,
+})
+
 let last = performance.now()
 renderer.setAnimationLoop((now) => {
   // Em aparelho lento, vários passos curtos mantêm a física estável.
@@ -474,6 +490,7 @@ renderer.setAnimationLoop((now) => {
     rest -= dt
   } while (rest > 1e-4)
   show(spent)
+  editor()
   stream(now)
   draw()
 })
@@ -485,4 +502,4 @@ document.addEventListener('visibilitychange', () => {
 })
 
 // Usado pelos testes automáticos.
-Object.assign(window, { __game: { actions, height, ground: floorAt, city, landmarks: world.landmarks, places, stream, deck, street: world.street, weather, effects, surfaces, crates, mission, governor, tick, show, draw, life, ambience, player, input, walls, map, renderer, camera, scene: world.scene, hud, bigmap, menu, suns, isDone: () => arrived, stage: () => stage, flight: () => flight } })
+Object.assign(window, { __game: { actions, editor, height, ground: floorAt, city, landmarks: world.landmarks, places, stream, deck, street: world.street, weather, effects, surfaces, crates, mission, governor, tick, show, draw, life, ambience, player, input, walls, map, renderer, camera, scene: world.scene, hud, bigmap, menu, suns, isDone: () => arrived, stage: () => stage, flight: () => flight } })

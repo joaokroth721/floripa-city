@@ -5,6 +5,7 @@ quadrados em que algo mudou.
 
 base    o que o jogo precisa sempre: limites, percurso, nomes de rua, marcos e coberturas.
 longe   uma caixa por prédio e as árvores, por quadrado: a versão leve, vista de longe e no voo.
+origem  que prédios são inventados; só o editor do jogo usa.
 quadras o conteúdo completo de cada quadrado, no mesmo formato do mapa inteiro. Só é lido perto de quem joga.
 """
 import json
@@ -161,6 +162,17 @@ def base_of(cities, regions):
                    "buildings": [{k: v for k, v in b.items() if k != "id"} for c in cities for b in c["buildings"] if b.get("n")]}
 
 
+def invented(cities):
+    """Prédios sem dado aberto, por quadrado, para o editor do jogo dizer o que é preenchimento."""
+    found = {}
+    for city in cities:
+        for b in city["buildings"]:
+            if not b.get("n") and "id" not in b:
+                x, y = b["p"][0][0]  # o mesmo código de src/editor/modelo.ts
+                found.setdefault(tile_of(*middle(b["p"][0])), []).append(abs(math.floor(x * 731.3 + y * 1917.7 + 0.5)))
+    return {k: sorted(v) for k, v in sorted(found.items())}
+
+
 def plain(points):
     """Contorno sem depender do ponto em que começa nem de vértices sobrando na linha do corte."""
     on = lambda a, b, c: any(a[i] == b[i] == c[i] and a[i] % SIZE == 0 for i in (0, 1))
@@ -217,11 +229,16 @@ def read_city(region):
     return json.loads(region.path.read_text())
 
 
+def surveyed():
+    """Os bairros com as fachadas levantadas por foto, antes das correções à mão."""
+    regions = read_regions()[0]
+    return apply_fixes([read_city(r) for r in regions], read_fixes(SURVEY)), regions
+
+
 def finished():
     """Os bairros como o jogo os vê, com as correções aplicadas."""
-    regions = read_regions()[0]
-    surveyed = apply_fixes([read_city(r) for r in regions], read_fixes(SURVEY))
-    return apply_fixes(surveyed, read_fixes()), regions
+    cities, regions = surveyed()
+    return apply_fixes(cities, read_fixes()), regions
 
 
 def main():
@@ -239,6 +256,7 @@ def main():
             save(path, data)
     save(MAP / "base.json", base)
     save(MAP / "longe.json", far)
+    save(MAP / "origem.json", invented(cities))
     sizes = sorted((folder / f"{k}.json").stat().st_size for k in tiles)
     print(f"{len(tiles)} quadrados de {SIZE} m, {sum(sizes) // 1024} KB (maior {sizes[-1] // 1024} KB), "
           f"base {(MAP / 'base.json').stat().st_size // 1024} KB, longe {(MAP / 'longe.json').stat().st_size // 1024} KB")
