@@ -3,9 +3,10 @@ import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import * as THREE from 'three'
 import { drape, outside } from '../src/drape.ts'
-import { far, FOLD, footing, ground, height, near, slope, storeys } from '../src/relief.ts'
+import { far, FOLD, footing, ground, height, near, slope } from '../src/relief.ts'
 import { FICHAS } from '../src/places/index.ts'
 import { RISE, stairs, toe } from '../src/stairs.ts'
+import type { Edge } from '../src/network.ts'
 import { wholeCity } from './cidade.ts'
 import { SIZE } from '../src/tiles.ts'
 import { type MapData, type Point, within } from '../src/types.ts'
@@ -47,14 +48,16 @@ test('slope é a inclinação de height', () => {
 
 test('nenhuma rua com trânsito nem rua com nome passa de 12,5%', () => {
   const [bx, by] = opening.bridge[1]
-  const lines: [string, Point[]][] = [...net.roads.map((e: { p: Point[] }) => ['malha', e.p]), ...map.streets.flatMap((s) => s.l.map((l): [string, Point[]] => [s.n, l]))]
+  // Por passagens a rampa é a delas, conferida em tests/passages.test.ts.
+  const own = (e: { h?: (number | null)[] }) => !!e.h
+  const lines: [string, Point[]][] = [...net.roads.filter((e: Edge) => !own(e)).map((e: { p: Point[] }) => ['malha', e.p]), ...map.streets.flatMap((s) => s.l.map((l): [string, Point[]] => [s.n, l]))]
   for (const [name, line] of lines) for (const [a, b] of walk(line)) {
-    // Interrompida para carros, a Almirante Lamego corta o barranco embaixo da ponte.
+    // Embaixo da ponte ela segue em corte, com piso próprio.
     if (name === 'Rua Almirante Lamego' && Math.hypot(a[0] - bx, a[1] - by) < 140) continue
     const climb = Math.abs(height(...b) - height(...a)) / Math.hypot(b[0] - a[0], b[1] - a[1])
     assert.ok(climb < 0.125, `${name}: ${(climb * 100).toFixed(1)}% em ${a.map(Math.round)}`)
   }
-  for (const e of net.paths as { p: Point[] }[]) for (const [a, b] of walk(e.p)) {
+  for (const e of (net.paths as Edge[]).filter((e) => !own(e))) for (const [a, b] of walk(e.p)) {
     if (Math.hypot(a[0] - bx, a[1] - by) < 140) continue
     assert.ok(Math.abs(height(...b) - height(...a)) / Math.hypot(b[0] - a[0], b[1] - a[1]) < 0.3, `caminho em ${a.map(Math.round)}`)
   }
@@ -85,16 +88,6 @@ test('a escadaria sobe do terreno sem ficar enterrada', () => {
     assert.ok(Math.abs(ground(x, y) - base - stairs(x, y)) < 0.01, `${x},${y}`)
   }
   assert.ok(Math.abs(top - base - RISE) < 1e-6)
-})
-
-test('um andar só recolhe quem já está na altura dele', () => {
-  storeys.push((x) => (x > 0 ? 40 : null))
-  try {
-    const low = height(300, 100)
-    assert.equal(ground(300, 100, low), low)
-    assert.equal(ground(300, 100, 39.8), 40)
-    assert.equal(ground(-300, 300, 40), height(-300, 300))
-  } finally { storeys.pop() }
 })
 
 test('prédio em ladeira: o nível fica dentro do que o chão alcança em volta dele', () => {

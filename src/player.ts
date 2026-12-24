@@ -1,7 +1,7 @@
 import type * as THREE from 'three'
 import { createCharacter } from './character.ts'
 import type { Walls } from './collision.ts'
-import type { Deck } from './deck.ts'
+import { type Passage, passages } from './passages.ts'
 import { ground, height } from './relief.ts'
 import { type Point, within } from './types.ts'
 
@@ -18,16 +18,17 @@ export class Player {
   /** Pés em alguma coisa: chão, banco ou mesa. */
   grounded = true
   speed = 0
-  /** Altura do piso: terreno, degrau da escadaria ou tabuleiro da ponte. */
+  /** Altura do piso: terreno, degrau da escadaria ou passagem. */
   floor = 0
+  /** Viaduto, passarela ou rua em corte em que se está. */
+  on: Passage | null = null
   /** Quanto o piso está acima do terreno. */
   private lift = 0
-  aloft = false
   private climb = 0
   private phase = 0
   private limbs: THREE.Object3D[]
 
-  constructor(public x: number, public y: number, private walls: Walls, private limit: Point[], private deck?: Deck) {
+  constructor(public x: number, public y: number, private walls: Walls, private limit: Point[]) {
     ;({ body: this.body, limbs: this.limbs } = createCharacter())
     this.floor = ground(x, y)
     this.pose(0)
@@ -46,26 +47,18 @@ export class Player {
     const before: Point = [this.x, this.y]
     const step = this.speed * dt
     const dx = Math.sin(this.heading) * step, dy = Math.cos(this.heading) * step
-    let outside = false
-    if (this.aloft) {
-      const held = this.deck!.hold(this.x + dx, this.y + dy)
-      ;[this.x, this.y] = held.at
-      outside = held.end
-    } else {
-      ;[this.x, this.y] = this.walls.move(this.x, this.y, dx, dy, RADIUS, this.height)
-      outside = !within(this.limit, this.x, this.y)
-      if (outside) [this.x, this.y] = before
-      this.aloft = !!this.deck?.enters(before, [this.x, this.y])
-    }
-    const floor = this.aloft ? this.deck!.floor(this.x, this.y) : null
-    this.aloft = floor !== null
-    // O terreno se segue à risca; nos degraus o corpo sobe aos poucos, sem tranco.
-    const land = height(this.x, this.y)
-    this.lift = this.aloft ? 0 : this.lift + (ground(this.x, this.y, this.floor) - land - this.lift) * Math.min(1, dt * 16)
-    this.floor = floor ?? land + this.lift
+    ;[this.x, this.y] = this.walls.move(this.x, this.y, dx, dy, RADIUS, this.above, this.on ? this.floor : undefined)
+    // Em cima de uma passagem o limite é o fim dela: a ponte e os elevados saem da área desenhada.
+    const outside = this.on ? passages.closed(this.on, this.x, this.y) : !within(this.limit, this.x, this.y)
+    if (outside) [this.x, this.y] = before
+    // O terreno e as passagens se seguem à risca; nos degraus o corpo sobe aos poucos, sem tranco.
+    const land = height(this.x, this.y), next = ground(this.x, this.y, this.floor)
+    this.on = passages.on(this.x, this.y, next)
+    this.lift = this.on ? 0 : this.lift + (next - land - this.lift) * Math.min(1, dt * 16)
+    this.floor = this.on ? next : land + this.lift
 
     if (intent.jump && this.grounded) this.climb = JUMP
-    const rest = this.aloft ? 0 : this.walls.support(this.x, this.y, this.height)
+    const rest = this.on ? 0 : this.walls.support(this.x, this.y, this.height)
     this.climb -= GRAVITY * dt
     this.height = Math.max(rest, this.height + this.climb * dt)
     this.grounded = this.height === rest && this.climb <= 0
@@ -75,6 +68,11 @@ export class Player {
     this.pose(Math.min(1, this.speed / RUN))
     return outside
   }
+
+  /** Altura dos pés para o que está pousado no chão: um banco embaixo do viaduto não segura quem está em cima. */
+  get above() { return this.height + (this.on ? Math.max(0, this.floor - height(this.x, this.y)) : 0) }
+  /** Bem acima do chão, longe do que há na rua. */
+  get aloft() { return this.above - this.height > 1 }
 
   private pose(effort: number) {
     const swing = !this.grounded ? 0.5 : Math.sin(this.phase) * Math.min(1, effort * 1.9) * (0.45 + effort * 0.4)

@@ -1,6 +1,8 @@
 import type { Walls } from './collision.ts'
-import type { Mover } from './crowd.ts'
+import { apart, type Mover } from './crowd.ts'
 import { along, type Edge, legs } from './network.ts'
+import { passages } from './passages.ts'
+import { ground, height } from './relief.ts'
 import type { Point } from './types.ts'
 
 const TOP = 15, REVERSE = -4.5, BODY = 0.95, AXLE = 1.15
@@ -17,7 +19,7 @@ export function parkedCars(edges: Edge[], walls: Walls, near: Point, count: numb
       const [x, y] = along(leg, s, side), [ax, ay] = along(leg, s + 1, side), [bx, by] = along(leg, s - 1, side)
       const heading = Math.atan2(ax - bx, ay - by)
       const free = [-1.5, 0, 1.5].every((d) => walls.clearance(x + Math.sin(heading) * d, y + Math.cos(heading) * d, 1.3) >= 1.3)
-      if (free) found.push({ x, y, heading, speed: 0, length: 4, look: 0 })
+      if (free) found.push({ x, y, z: ground(x, y), heading, speed: 0, length: 4, look: 0 })
     }
     return found
   }).sort((a, b) => Math.hypot(a.x - near[0], a.y - near[1]) - Math.hypot(b.x - near[0], b.y - near[1]))
@@ -42,18 +44,19 @@ export function drive(car: Mover, gas: number, wheel: number, dt: number, walls:
 
   const steps = Math.max(1, Math.ceil((Math.abs(car.speed) * dt) / 0.3))
   for (let i = 0; i < steps; i++) {
-    const from = [car.x, car.y]
+    const from = [car.x, car.y], up = passages.on(car.x, car.y, car.z), level = up ? car.z : undefined
     const sin = Math.sin(car.heading), cos = Math.cos(car.heading)
     car.x += (sin * car.speed * dt) / steps
     car.y += (cos * car.speed * dt) / steps
     let pushX = 0, pushY = 0
     for (const end of [AXLE, -AXLE]) {
       const px = car.x + sin * end, py = car.y + cos * end
-      const [qx, qy] = walls.move(px, py, 0, 0, BODY)
+      const [qx, qy] = walls.move(px, py, 0, 0, BODY, up ? Math.max(0, car.z - height(px, py)) : 0, level)
       pushX += qx - px
       pushY += qy - py
-      if (walls.sight(from[0], from[1], px, py) < 1) pushX = NaN
+      if (walls.sight(from[0], from[1], px, py, car.z + 0.5) < 1) pushX = NaN
       for (const o of others) {
+        if (apart(o, car)) continue
         const os = Math.sin(o.heading), oc = Math.cos(o.heading)
         const reach = Math.max(0, o.length / 2 - BODY)
         const t = Math.max(-reach, Math.min(reach, (px - o.x) * os + (py - o.y) * oc))
@@ -76,22 +79,33 @@ export function drive(car: Mover, gas: number, wheel: number, dt: number, walls:
       const hit = Math.abs(pushX * sin + pushY * cos) / Math.hypot(pushX, pushY)
       car.speed *= 1 - 0.7 * hit
     }
+    settle(car)
   }
+}
+
+/** Apoia o carro no piso que ele alcança: a rua ou a passagem em que já estava. */
+export function settle(car: Mover) {
+  const sin = Math.sin(car.heading), cos = Math.cos(car.heading), axle = car.length * 0.31
+  car.z = ground(car.x, car.y, car.z)
+  car.tilt = passages.on(car.x, car.y, car.z)
+    ? (ground(car.x + sin * axle, car.y + cos * axle, car.z) - ground(car.x - sin * axle, car.y - cos * axle, car.z)) / axle / 2 : undefined
 }
 
 /** Lugar livre ao lado do carro para descer, ou null se estiver cercado. */
 export function exitSpot(car: Mover, walls: Walls): Point | null {
   for (const side of [-1.6, 1.6, -2.3, 2.3]) {
     const x = car.x + Math.cos(car.heading) * side, y = car.y - Math.sin(car.heading) * side
-    if (walls.sight(car.x, car.y, x, y) === 1 && walls.clearance(x, y, 0.5) >= 0.4) return [x, y]
+    const level = car.tilt === undefined ? undefined : car.z, above = level === undefined ? 0 : Math.max(0, car.z - height(x, y))
+    if (walls.sight(car.x, car.y, x, y, car.z + 0.5) === 1 && walls.clearance(x, y, 0.5, above, level) >= 0.4) return [x, y]
   }
   return null
 }
 
 /** Tira um círculo de cima dos carros; devolve o empurrão. */
-export function pushFromCars(x: number, y: number, r: number, cars: Mover[]): Point {
+export function pushFromCars(x: number, y: number, r: number, cars: Mover[], z = ground(x, y)): Point {
   let px = 0, py = 0
   for (const c of cars) {
+    if (Math.abs(c.z - z) > 2.2) continue
     const sin = Math.sin(c.heading), cos = Math.cos(c.heading), dx = x - c.x, dy = y - c.y
     const ahead = dx * sin + dy * cos, side = dx * cos - dy * sin
     const overA = c.length / 2 + r - Math.abs(ahead), overS = BODY + r - Math.abs(side)

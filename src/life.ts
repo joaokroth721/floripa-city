@@ -5,7 +5,7 @@ import type { Walls } from './collision.ts'
 import { Crowd, type Mover } from './crowd.ts'
 import { drive, exitSpot, type Parked, parkedCars, pushFromCars } from './drive.ts'
 import type { Edge } from './network.ts'
-import { slope } from './relief.ts'
+import { height, slope } from './relief.ts'
 import { Traffic } from './traffic.ts'
 import type { Point } from './types.ts'
 
@@ -20,8 +20,8 @@ export class Life {
   private people: PeopleView
   /** Listas fixas, para não montar outras a cada passo: todos os carros e quem o trânsito precisa respeitar. */
   readonly vehicles: Mover[]
-  private me = { x: 0, y: 0 }
-  private afoot: { x: number; y: number }[]
+  private me = { x: 0, y: 0, z: 0 }
+  private afoot: { x: number; y: number; z: number }[]
   private cars: CarsView
   /** O que a câmera vê neste quadro. */
   readonly sight = new Sight()
@@ -39,16 +39,16 @@ export class Life {
   }
 
   /** Carro estacionado ao alcance da mão. */
-  nearby(x: number, y: number): Parked | null {
+  nearby(x: number, y: number, z = height(x, y)): Parked | null {
     let best = 3.2, found: Parked | null = null
     for (const c of this.parked) {
       const d = Math.hypot(c.x - x, c.y - y)
-      if (d < best) [best, found] = [d, c]
+      if (d < best && Math.abs(c.z - z) < 2) [best, found] = [d, c]
     }
     return found
   }
 
-  enter(x: number, y: number) { return (this.driving = this.nearby(x, y)) }
+  enter(x: number, y: number, z?: number) { return (this.driving = this.nearby(x, y, z)) }
 
   /** Desce do carro; devolve onde a pessoa fica, ou null se não couber ou ainda estiver rápido. */
   leave(): Point | null {
@@ -64,20 +64,21 @@ export class Life {
 
   drive(dt: number, gas: number, wheel: number) {
     const car = this.driving!, [east, north] = slope(car.x, car.y)
-    drive(car, gas, wheel, dt, this.walls, [...this.traffic.cars, ...this.parked.filter((c) => c !== car)], east * Math.sin(car.heading) + north * Math.cos(car.heading))
+    drive(car, gas, wheel, dt, this.walls, [...this.traffic.cars, ...this.parked.filter((c) => c !== car)], car.tilt ?? east * Math.sin(car.heading) + north * Math.cos(car.heading))
     return car
   }
 
   /** Empurrão que impede quem está a pé de atravessar carros. */
-  push(x: number, y: number): Point { return pushFromCars(x, y, 0.35, this.vehicles) }
+  push(x: number, y: number, z?: number): Point { return pushFromCars(x, y, 0.35, this.vehicles, z) }
 
-  /** aloft: quem joga está em cima da ponte, fora do caminho dos carros. */
-  update(dt: number, x: number, y: number, aloft = false) {
+  /** z: altura do piso de quem joga; os carros só respeitam quem está no nível deles. */
+  update(dt: number, x: number, y: number, z = height(x, y)) {
     // Dirigindo, quem joga ocupa o lugar do próprio carro.
-    this.me.x = aloft ? Infinity : x
+    this.me.x = x
     this.me.y = y
+    this.me.z = z
     this.traffic.update(dt, x, y, this.afoot)
-    this.crowd.update(dt, x, y, this.driving ? [...this.traffic.cars, this.driving] : this.traffic.cars)
+    this.crowd.update(dt, x, y, this.driving ? [...this.traffic.cars, this.driving] : this.traffic.cars, z)
   }
 
   /** Só desenha; roda uma vez por quadro. */

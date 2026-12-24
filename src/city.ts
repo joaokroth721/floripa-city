@@ -5,6 +5,8 @@ import type { Batch, Walls } from './collision.ts'
 import { drape } from './drape.ts'
 import { createLanes } from './lanes.ts'
 import { FarCity } from './longe.ts'
+import { createPassages, footings } from './overpass.ts'
+import { passages } from './passages.ts'
 import { createSeafront } from './seafront.ts'
 import { once } from './shared.ts'
 import { Contact, contactMaterial } from './solid.ts'
@@ -16,7 +18,7 @@ import type { MapData, Rings } from './types.ts'
 import { createYards, parkedWalls } from './yards.ts'
 
 /** O que um quadrado montado precisa devolver quando sai de cena. */
-interface Tile { group: THREE.Group; small: THREE.Group[]; patch: Patch; walls: Batch | null }
+interface Tile { group: THREE.Group; small: THREE.Group[]; patch: Patch; walls: Batch | null; leave?: () => void }
 interface Job { key: string; tile: Tile; steps: Generator<void, void> }
 
 export interface Kit {
@@ -111,6 +113,10 @@ export class City {
       group.add(floor)
       yield
     }
+    if (data.passages) {
+      group.add(...createPassages(data.passages))
+      yield
+    }
     small.push(...yield* createBuildings(data.buildings, data.rim, base.route, group, light, contact))
     yield
     small.push(createLanes(key, group))
@@ -130,7 +136,12 @@ export class City {
     tile.walls = walls.collect(() => {
       walls.solid([...parkedWalls(map), ...data.buildings.map((b) => b.p as Rings)])
       patch.build(walls)
+      for (const p of data.passages ?? []) {
+        walls.barriers(p.walls)
+        for (const { ring, low, high } of footings(p)) walls.pillar(ring, low, high)
+      }
     })
+    if (data.passages) tile.leave = passages.add(data.passages)
   }
 
   private release(key: string) {
@@ -144,7 +155,8 @@ export class City {
   }
 
   /** Devolve a memória, menos a do que toda a cidade divide. */
-  private discard({ group, walls }: Tile) {
+  private discard({ group, walls, leave }: Tile) {
+    leave?.()
     if (walls) this.kit.walls.remove(walls)
     group.traverse((o) => {
       if (!(o instanceof THREE.Mesh)) return

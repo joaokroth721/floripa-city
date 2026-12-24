@@ -9,6 +9,7 @@ import { Walls } from './collision.ts'
 import { readTile, tileKeys } from './quadras.ts'
 import { distance as tileDistance, type Focus } from './tiles.ts'
 import { Deck } from './deck.ts'
+import { outline, type Passage, passages } from './passages.ts'
 import { stairs } from './stairs.ts'
 import { ground as floorAt, height } from './relief.ts'
 import { upward } from './drape.ts'
@@ -49,16 +50,19 @@ const camera = new THREE.PerspectiveCamera(62, 1, 0.3, 9000)
 const start = map.route[0], next = map.route[3], goal = map.route[map.route.length - 1]
 const deck = new Deck(opening.bridge as Point[], opening.bend as Point[])
 // As paredes dos outros prédios entram e saem com os quadrados da cidade.
-const walls = new Walls([...map.buildings.flatMap((b) => b.c ?? [b.p]), trunks(places).map(({ at, r }) => ring(at, r)), [deck.walls()]])
+const walls = new Walls([...map.buildings.flatMap((b) => b.c ?? [b.p]), trunks(places).map(({ at, r }) => ring(at, r))])
+const bridge = deck.passage()
+passages.add([bridge])
+walls.barriers(bridge.walls)
 const world = createWorld(map, places, touch, walls), { city } = world
 /** Onde não chove: coberturas dos terminais e dos lugares, como o pano do vão do Mercado. */
 const dry = [...roofs(places), ...map.canopies.map(({ p }) => p[0])]
 /** Altura do chão desenhado. */
 const ground = (x: number, y: number) => 0.09 + floorAt(x, y)
 world.street.settle(walls, ground)
-const player = new Player(start[0], start[1], walls, map.limit, deck)
+const player = new Player(start[0], start[1], walls, map.limit)
 const input = new Input(view)
-const chart = new Chart(map, tileKeys, readTile, start, touch ? KEEP.touch : KEEP.desk)
+const chart = new Chart(map, tileKeys, readTile, start, touch ? KEEP.touch : KEEP.desk, [outline(bridge)])
 const hud = new Hud(map, goal, chart)
 // Os carros que dá para dirigir ficam perto do começo: basta conferir as paredes de lá.
 const nearby = tileKeys.filter((key) => tileDistance(key, ...start) < 420).map((key) => {
@@ -190,15 +194,15 @@ function useCar() {
   if (stage !== 'playing' || menu.isOpen) return
   if (!byId('talk').hidden) return nextLine()
   if (life.driving) {
-    const moving = Math.abs(life.driving.speed) > 3, spot = life.leave()
+    const moving = Math.abs(life.driving.speed) > 3, from = life.driving.z, spot = life.leave()
     if (!spot) return hud.toast(moving ? 'Pare o carro para descer.' : 'Não há espaço para descer aqui.', 2)
     ;[player.x, player.y] = spot
+    player.floor = floorAt(...spot, from)
+    player.on = passages.on(...spot, player.floor)
     player.body.visible = true
-  } else if (player.aloft) {
+  } else if (!player.on && talk()) {
     return
-  } else if (talk()) {
-    return
-  } else if (life.enter(player.x, player.y)) {
+  } else if (life.enter(player.x, player.y, player.floor)) {
     player.body.visible = false
     input.pitch = 0.2
   }
@@ -218,7 +222,7 @@ function restart() {
   input.pitch = 0.2
   player.height = 0
   player.floor = floorAt(...start)
-  player.aloft = false
+  player.on = null
   player.update(1, { x: 0, y: 0, run: false, jump: false }, input.yaw) // perde o embalo e o pulo
   arrived = false
   elapsed = 0
@@ -344,14 +348,16 @@ function gameView(dt: number): { eye: Vec3; look: Vec3 } {
   const eye = (life.driving ? 1.9 : 1.55) + player.height + player.floor
   const flat = Math.cos(input.pitch), sin = Math.sin(input.yaw), cos = Math.cos(input.yaw)
   const full = life.driving ? 7.6 : 5.2
-  const free = player.aloft ? 1 : walls.sight(player.x, player.y, player.x - sin * (full * flat + 0.5), player.y - cos * (full * flat + 0.5))
+  const free = walls.sight(player.x, player.y, player.x - sin * (full * flat + 0.5), player.y - cos * (full * flat + 0.5), player.floor + 1.5)
   const room = Math.max(0.9, free * (full + 0.5) - 0.5)
   // Aproxima na hora para não atravessar parede; afasta devagar.
   distance = room < distance ? room : distance + (room - distance) * Math.min(1, dt * 4)
   const [x, y] = [player.x - sin * flat * distance, player.y - cos * flat * distance]
   // Em ladeira o chão pode ficar entre a câmera e quem joga: ela sobe até a linha de visão passar por cima dele.
-  let up = Math.max(floorAt(x, y) + 0.35, eye + 0.35 + Math.sin(input.pitch) * distance)
-  if (!player.aloft) for (const t of [0.35, 0.7]) up = Math.max(up, eye + (floorAt(player.x + (x - player.x) * t, player.y + (y - player.y) * t) + 0.2 - eye) / t)
+  let up = Math.max(floorAt(x, y, player.floor) + 0.35, eye + 0.35 + Math.sin(input.pitch) * distance)
+  for (const t of [0.35, 0.7]) up = Math.max(up, eye + (floorAt(player.x + (x - player.x) * t, player.y + (y - player.y) * t, player.floor) + 0.2 - eye) / t)
+  // Embaixo de um viaduto a câmera também fica embaixo.
+  up = Math.min(up, ...[0, 0.5, 1].map((t) => passages.ceiling(player.x + (x - player.x) * t, player.y + (y - player.y) * t, player.floor) - 0.4))
   return {
     eye: [x, y, up],
     look: [player.x + sin * 2, player.y + cos * 2, eye + 0.2 - Math.sin(input.pitch) * 2],
@@ -378,11 +384,11 @@ function placeCamera(dt: number) {
   }
   const falling = stage === 'playing' ? weather.rain : 0
   world.update(player.x, player.y, camera.position, clock, mood, falling)
-  const covered = camera.position.y - low < 9 && dry.some((roof) => within(roof, camera.position.x, -camera.position.z))
+  const covered = camera.position.y - low < 9 && (dry.some((roof) => within(roof, camera.position.x, -camera.position.z)) || passages.ceiling(shot.eye[0], shot.eye[1], shot.eye[2] - 1.2) < Infinity)
   open += ((covered ? 0 : 1) - open) * Math.min(1, dt * 4)
   rain.set(falling * open, Math.min(low, ...[[-10, 0], [10, 0], [0, -10], [0, 10]].map(([i, j]) => height(shot.eye[0] + i, shot.eye[1] + j))))
   if (effects.mirrored.length) {
-    const [x, y, z] = [player.x, height(player.x, player.y) + 0.09, -player.y], { floor } = effects
+    const [x, y, z] = [player.x, player.floor + 0.09, -player.y], { floor } = effects
     floor.setFromNormalAndCoplanarPoint(floor.normal.lerp(slant.set(...upward(player.x, player.y)), Math.min(1, dt * 6)).normalize(), slant.set(x, y, z))
   }
   ambience.rain(falling * (0.5 + 0.5 * open))
@@ -408,34 +414,39 @@ function tick(dt: number) {
   }
   const from = [player.x, player.y]
   const car = life.driving
-  let outside = false
+  let outside = false, foot: Passage | null = null
   if (car) {
-    const before = [car.x, car.y]
+    const before = [car.x, car.y, car.z]
     ambience.knock(world.street.strike(car, dt))
     life.drive(dt, intent.y, intent.x)
-    outside = !within(map.limit, car.x, car.y) || deck.blocks(car.x, car.y) || stairs(car.x, car.y) > 0
+    const nose = [car.x + Math.sin(car.heading) * 1.6 * Math.sign(car.speed), car.y + Math.cos(car.heading) * 1.6 * Math.sign(car.speed)] as const
+    const on = passages.on(car.x, car.y, car.z), way = passages.on(...nose, car.z)
+    if (way?.k === 'pe' || on?.k === 'pe') foot = way ?? on
+    outside = !!foot || (on ? passages.closed(on, car.x, car.y) : !within(map.limit, car.x, car.y)) || stairs(car.x, car.y) > 0
     if (outside) {
-      ;[car.x, car.y] = before
+      ;[car.x, car.y, car.z] = before
       car.speed *= -0.2
     }
     ;[player.x, player.y, player.heading] = [car.x, car.y, car.heading]
+    player.floor = car.z
+    player.on = passages.on(car.x, car.y, car.z)
     // A câmera volta para trás do carro quando ninguém está mexendo nela.
     if (Math.abs(car.speed) > 1 && performance.now() / 1000 - input.lastLook > 1) input.yaw += Math.sin(car.heading - input.yaw) * dt * 2.6
   } else {
     outside = player.update(dt, intent, input.yaw)
-    const [px, py] = player.aloft ? [0, 0] : life.push(player.x, player.y)
-    if (px || py) [player.x, player.y] = walls.move(player.x, player.y, px, py, 0.35, player.height)
+    const [px, py] = life.push(player.x, player.y, player.floor)
+    if (px || py) [player.x, player.y] = walls.move(player.x, player.y, px, py, 0.35, player.above, player.on ? player.floor : undefined)
     if (player.grounded && !player.aloft && world.street.bump(player.x, player.y, player.heading, player.speed)) ambience.knock(4)
   }
-  if (outside) hud.toast(car && deck.blocks(car.x + Math.sin(car.heading) * 2, car.y + Math.cos(car.heading) * 2) ? 'A ponte é só para quem está a pé.' : 'Por enquanto o mapa vai até aqui.', 2)
-  life.update(dt, player.x, player.y, player.aloft)
+  if (outside) hud.toast(foot ? foot === bridge ? 'A ponte é só para quem está a pé.' : 'Aqui só passa quem está a pé.' : 'Por enquanto o mapa vai até aqui.', 2)
+  life.update(dt, player.x, player.y, player.floor)
   ambience.knock(world.street.update(dt, car || player.aloft ? null : [player.x, player.y], life.vehicles))
   if (stage === 'playing') {
     weather.update(dt)
     finish()
     if (crates.step(dt, player.x, player.y, car ? 1.1 : 0.3)) hud.toast('Ih, as laranjas!', 3)
   }
-  hud.action(stage !== 'playing' || player.aloft ? '' : !byId('talk').hidden ? '' : car ? 'Descer' : mission.near(player.x, player.y) ? 'Conversar' : life.nearby(player.x, player.y) ? 'Entrar no carro' : '', car ? car.speed : null)
+  hud.action(stage !== 'playing' ? '' : !byId('talk').hidden ? '' : car ? 'Descer' : !player.on && mission.near(player.x, player.y) ? 'Conversar' : life.nearby(player.x, player.y, player.floor) ? 'Entrar no carro' : '', car ? car.speed : null)
   ambience.engine(car ? Math.abs(car.speed) : null)
   // Na abertura a câmera está longe: o movimento do Mercado só aparece na chegada.
   const away = stage === 'playing' ? 0 : Math.max(0, DURATION - flight) * 12
@@ -464,7 +475,7 @@ function show(dt: number) {
   hud.countdown(mission.running ? `Gelo: ${asTime(mission.left)}` : '', mission.left < 45)
   if ((streetTimer -= dt) <= 0) {
     streetTimer = 0.4
-    hud.street(player.x, player.y, player.aloft ? FICHAS.ponte.short : '')
+    hud.street(player.x, player.y, player.on ? player.on.n : '', passages.over(player.x, player.y, player.floor))
   }
   hud.pin(player.x, player.y)
   hud.minimap(player.x, player.y, input.yaw, player.heading, true, life.parked)
@@ -547,4 +558,4 @@ document.addEventListener('visibilitychange', () => {
 })
 
 // Usado pelos testes automáticos.
-Object.assign(window, { __game: { height, ground: floorAt, city, landmarks: world.landmarks, places, stream, deck, street: world.street, weather, effects, surfaces, crates, mission, governor, tick, show, draw, life, ambience, player, input, walls, map, renderer, camera, scene: world.scene, hud, bigmap, menu, suns, isDone: () => arrived, stage: () => stage, flight: () => flight } })
+Object.assign(window, { __game: { passages, height, ground: floorAt, city, landmarks: world.landmarks, places, stream, deck, street: world.street, weather, effects, surfaces, crates, mission, governor, tick, show, draw, life, ambience, player, input, walls, map, renderer, camera, scene: world.scene, hud, bigmap, menu, suns, isDone: () => arrived, stage: () => stage, flight: () => flight } })

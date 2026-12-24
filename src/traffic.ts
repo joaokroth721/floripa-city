@@ -1,5 +1,6 @@
-import type { Mover } from './crowd.ts'
-import { along, dice, wrap, type Edge, type Leg, Network } from './network.ts'
+import { apart, type Mover } from './crowd.ts'
+import { along, dice, wrap, type Edge, type Leg, Network, rise } from './network.ts'
+import { ground } from './relief.ts'
 
 const FAR = 300, HIDDEN = 95
 
@@ -36,20 +37,42 @@ export class Traffic {
       }
     }
     car.next = this.net.next(car.leg, this.random, false)
+    this.level(car)
     const [ax, ay] = this.point(car, car.s + 1), [bx, by] = this.point(car, car.s - 1)
     car.heading = Math.atan2(ax - bx, ay - by)
     car.speed = 3
     car.wait = car.force = 0
   }
 
-  private point(car: Car, s: number) {
-    const [leg, d] = s < 0 && car.prev !== car.leg ? [car.prev, car.prev.length + s]
+  /** Trecho e distância nele, contando o anterior e o seguinte. */
+  private spot(car: Car, s: number): [Leg, number] {
+    return s < 0 && car.prev !== car.leg ? [car.prev, car.prev.length + s]
       : s > car.leg.length && car.next ? [car.next, s - car.leg.length] : [car.leg, s]
+  }
+
+  private point(car: Car, s: number) {
+    const [leg, d] = this.spot(car, s)
     return along(leg, d, leg.edge.o ?? 0)
   }
 
+  /** Altura e inclinação: em uma passagem vêm do traçado, que vale mesmo onde a cidade não está montada. */
+  private level(car: Car) {
+    const axle = car.length * 0.31, at = (s: number) => {
+      const [leg, d] = this.spot(car, s), [x, y] = along(leg, d, leg.edge.o ?? 0)
+      return rise(leg, d) ?? ground(x, y)
+    }
+    if (rise(...this.spot(car, car.s + axle)) === null && rise(...this.spot(car, car.s - axle)) === null) {
+      car.z = ground(car.x, car.y)
+      car.tilt = undefined
+      return
+    }
+    const front = at(car.s + axle), back = at(car.s - axle)
+    car.z = (front + back) / 2
+    car.tilt = (front - back) / axle / 2
+  }
+
   /** others: quem joga, pedestres e carros fora do trânsito. */
-  update(dt: number, x: number, y: number, others: { x: number; y: number }[]) {
+  update(dt: number, x: number, y: number, others: { x: number; y: number; z: number }[]) {
     for (const car of this.cars) {
       const half = car.length / 2, sin = Math.sin(car.heading), cos = Math.cos(car.heading)
       let want = (car.leg.edge.v ?? 8) * (car.bus ? 0.7 : 0.85)
@@ -66,7 +89,7 @@ export class Traffic {
         want = Math.min(want, limit)
       }
       // Além dessa distância ninguém faz o carro frear.
-      const far = (o: { x: number; y: number }) => Math.abs(o.x - car.x) + Math.abs(o.y - car.y) > 40
+      const far = (o: { x: number; y: number; z: number }) => Math.abs(o.x - car.x) + Math.abs(o.y - car.y) > 40 || apart(o, car)
       for (const o of others) if (!far(o)) yield_(o.x, o.y, 0.3, 1.5)
       if (car.force > 0) car.force -= dt
       else for (const o of this.cars) if (o !== car && !far(o)) yield_(o.x, o.y, o.length / 2, 1.9)
@@ -100,6 +123,7 @@ export class Traffic {
       car.x += (mx - car.x) * ease
       car.y += (my - car.y) * ease
       if (Math.hypot(fx - rx, fy - ry) > 0.2) car.heading += wrap(Math.atan2(fx - rx, fy - ry) - car.heading) * ease
+      this.level(car)
     }
   }
 

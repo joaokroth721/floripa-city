@@ -1,3 +1,4 @@
+import type { Passage } from './passages.ts'
 import type { MapData, Point } from './types.ts'
 
 /** Lado de cada quadrado da cidade, em metros; igual a SIZE em tools/cut_map.py. */
@@ -5,7 +6,7 @@ export const SIZE = 240
 
 /** Um quadrado tem o mesmo formato do mapa inteiro, só com o que está nele. rim: vizinhos de parede de fora. */
 export type TileData = Omit<MapData, 'area' | 'bounds' | 'limit' | 'route' | 'fig' | 'streets' | 'places' | 'coast' | 'pier'>
-  & { area: MapData['area'][]; rim: MapData['buildings'] }
+  & { area: MapData['area'][]; rim: MapData['buildings']; passages?: Passage[] }
 
 /** Ponto em volta do qual a cidade precisa estar pronta. */
 export interface Focus { x: number; y: number; reach: number }
