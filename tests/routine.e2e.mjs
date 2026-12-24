@@ -73,7 +73,13 @@ const shot = async (name) => {
 
 const square = await go(10, 285, 0, 90)
 console.log('praça', square)
-assert.ok(square.sentados >= 5, 'ninguém sentado na praça')
+// Cada um leva um tempo diferente para chegar ao banco: espera até quatro minutos de jogo, mas têm de ser cinco.
+const seated = await page.evaluate(() => {
+  const { tick, life } = window.__game, count = () => life.crowd.people.filter((p) => p.move === 'sentado').length
+  for (let i = 0; i < 4800 && count() < 5; i++) tick(0.05)
+  return count()
+})
+assert.ok(seated >= 5, `só ${seated} sentados na praça`)
 assert.ok(await seek(`p.move === 'sentado'`, 3.5), 'sem quem fotografar sentado')
 await shot('1-praca-sentados')
 assert.ok(await seek(`p.activity === 'conversa' && p.state === 'ficando' && !p.seat`), 'ninguém conversando')
