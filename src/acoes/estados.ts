@@ -2,8 +2,8 @@ import type { Buttons } from '../input.ts'
 import type { Intent } from '../player.ts'
 import type { Offer } from './interacoes.ts'
 
-/** Acrescentar aqui o nome de um estado novo, como 'barco' ou 'nadando'. */
-export type StateName = 'a pé' | 'conversando' | 'sentado' | 'dirigindo'
+/** Acrescentar aqui o nome de um estado novo, como 'no barco' ou 'nadando'. */
+export type StateName = 'a pé' | 'conversando' | 'sentado' | 'dirigindo' | 'pedalando'
 
 /** Um jeito de estar no jogo, com todas as suas regras. */
 export interface State {

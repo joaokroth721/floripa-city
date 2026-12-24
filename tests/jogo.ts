@@ -13,6 +13,7 @@ export const element = (id: string) => {
   if (!parts.has(id)) parts.set(id, { id, hidden: false, textContent: '', focus() {}, addEventListener() {}, classList: { toggle() {}, add() {}, remove() {} } })
   return parts.get(id)
 }
+// As peças do desenho não são usadas aqui, mas a página precisa existir para as ações.
 Object.assign(globalThis, { document: { getElementById: element, body: element('body') } })
 
 const { Actions } = await import('../src/acoes/index.ts')
@@ -31,7 +32,7 @@ export function game(makers?: Maker[]) {
     drive(dt: number, gas: number) { this.driving!.speed += gas * 5 * dt; this.driving!.y += this.driving!.speed * dt },
   }
   const input = { buttons: null as object | null, yaw: 0, pitch: 0, assign(b: object) { this.buttons = b }, follow() {}, reset() {}, capture() {} }
-  const ambience = new Proxy({}, { get: (_, name) => (value: unknown) => { heard.push(`${String(name)} ${value}`) } })
+  const ambience = new Proxy({ out: null } as Record<string, unknown>, { get: (it, name) => name in it ? it[String(name)] : (value: unknown) => { heard.push(`${String(name)} ${value}`) } })
   const street = { present: [bench], strike: () => 0, bump: () => false }
   const actions = new Actions({
     player, life, input, walls, street, ambience, limit, light: true, deck: new Deck(opening.bridge, opening.bend),

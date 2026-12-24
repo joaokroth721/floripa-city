@@ -9,8 +9,10 @@ import type { Intent, Player } from '../player.ts'
 import type { Street } from '../street.ts'
 import type { Point } from '../types.ts'
 import type { Weather } from '../weather.ts'
+import { RoadSounds } from '../roadsounds.ts'
 import { onFoot } from './a-pe.ts'
 import { benches } from './banco.ts'
+import { bikes } from './bicicleta.ts'
 import { cars } from './carro.ts'
 import { talks } from './conversa.ts'
 import { Machine, type State } from './estados.ts'
@@ -24,6 +26,8 @@ export interface Game {
   light: boolean
   view: HTMLElement
   toast(text: string, seconds?: number): void
+  /** Sons de quem anda sobre rodas. */
+  road: RoadSounds
 }
 
 /** Uma ação: o que oferece a quem está perto e, se precisar, o estado em que deixa quem joga. */
@@ -38,7 +42,7 @@ export interface Action {
 export type Maker = (game: Game, actions: Actions) => Action
 
 /** Tudo o que se pode fazer. Ação nova: um arquivo nesta pasta e uma linha aqui. O primeiro traz o estado de repouso. */
-const ACTIONS: Maker[] = [onFoot, talks, cars, benches]
+const ACTIONS: Maker[] = [onFoot, talks, cars, bikes, benches]
 
 export class Actions {
   readonly interactions = new Interactions()
@@ -47,11 +51,13 @@ export class Actions {
   private all: Action[]
 
   /** changed: chamado depois de toda troca de estado. */
-  constructor(game: Game, changed: (now: State) => void, makers = ACTIONS) {
-    this.game = game
+  constructor(base: Omit<Game, 'road'>, changed: (now: State) => void, makers = ACTIONS) {
+    const game = this.game = { ...base, road: new RoadSounds(() => base.ambience.out) }
     this.machine = new Machine((now) => {
       game.player.body.visible = now.visible
       game.input.assign(now.buttons)
+      game.life.rolling = null
+      game.road.hush()
       changed(now)
     })
     this.all = makers.map((make) => make(game, this))
@@ -59,6 +65,7 @@ export class Actions {
       states?.forEach((state) => this.machine.add(state))
       if (offers) this.interactions.add(offers)
     }
+    game.input.assign(this.now.buttons)
   }
 
   get now() { return this.machine.now }
@@ -78,6 +85,7 @@ export class Actions {
       if (driving) this.machine.change('dirigindo')
     }
     this.now.step(dt, intent)
+    if (!this.machine.is('dirigindo')) this.game.ambience.engine(null)
     for (const action of this.all) action.update?.(dt)
   }
 

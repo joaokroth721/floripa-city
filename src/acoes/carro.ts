@@ -28,7 +28,6 @@ export const cars: Maker = ({ player, life, input, street, deck, ambience, limit
         }
         car.speed = 0
         life.driving = null
-        ambience.engine(null)
         if (spot) player.stand(...spot)
         return true
       },
@@ -44,6 +43,7 @@ export const cars: Maker = ({ player, life, input, street, deck, ambience, limit
         player.ride(car.x, car.y, car.heading)
         input.follow(car.heading, Math.abs(car.speed) > 1 ? dt * 2.6 : 0)
         ambience.engine(Math.abs(car.speed))
+        life.rolling = car
       },
       offers: () => [{ text: 'Descer', at: [player.x, player.y], reach: 1, act: () => { machine.change('a pé') } }],
     }],

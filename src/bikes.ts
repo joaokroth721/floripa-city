@@ -32,7 +32,7 @@ export const CRUISE = 5.4, FAST = 8.6, LIMIT = 11.5
 
 /** Um passo dos pedais e do guidão: muda velocidade, rumo e inclinação; quem anda é o personagem. */
 export function pedal(bike: Bike, { x: wheel, y: gas, run, hand }: Intent, dt: number) {
-  const top = run ? FAST : CRUISE
+  const top = (run ? FAST : CRUISE) * Math.max(0.35, 1 - Math.max(0, bike.climb) * 2.6)
   if (hand) bike.speed -= Math.sign(bike.speed) * Math.min(Math.abs(bike.speed), 8 * dt)
   else if (gas > 0.08) {
     if (bike.speed < top * gas) bike.speed += (bike.speed < 0 ? 6 : 3.4) * (1 - Math.max(0, bike.speed / (top * 1.25)) ** 2) * dt

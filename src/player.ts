@@ -54,6 +54,11 @@ export class Player {
       const turn = Math.atan2(Math.sin(want - this.heading), Math.cos(want - this.heading))
       this.heading += turn * Math.min(1, dt * 12)
     }
+    return this.advance(dt, intent.jump)
+  }
+
+  /** Avança com a velocidade e o rumo atuais, sobre qualquer piso; a bicicleta também anda por aqui. Devolve true se bateu no limite do mapa. */
+  advance(dt: number, jump: boolean): boolean {
     const before: Point = [this.x, this.y]
     const step = this.speed * dt
     const dx = Math.sin(this.heading) * step, dy = Math.cos(this.heading) * step
@@ -75,7 +80,7 @@ export class Player {
     this.lift = this.aloft ? 0 : this.lift + (ground(this.x, this.y, this.floor) - land - this.lift) * Math.min(1, dt * 16)
     this.floor = floor ?? land + this.lift
 
-    if (intent.jump && this.grounded) this.climb = JUMP
+    if (jump && this.grounded) this.climb = JUMP
     const rest = this.aloft ? 0 : this.walls.support(this.x, this.y, this.height)
     this.climb -= GRAVITY * dt
     this.height = Math.max(rest, this.height + this.climb * dt)
@@ -100,16 +105,24 @@ export class Player {
     this.floor = ground(x, y, this.floor)
   }
 
-  /** Postura sem andar. hip: altura do quadril; lean e roll: inclinação para a frente e para a direita; turns: pernas e braços, esquerda e direita. */
-  pose(hip: number, lean: number, roll: number, turns: number[]) {
-    turns.forEach((a, i) => { this.limbs[i].rotation.x = a })
-    this.body.position.set(this.x, 0.09 + this.floor + hip - HIP, -this.y)
+  /** Postura sem andar. hip: altura do quadril; lean e roll: inclinação para a frente e para a direita; turns: ângulo de pernas e braços, esquerda e direita; stretch: comprimento de cada um. */
+  pose(hip: number, lean: number, roll: number, turns: number[], stretch = [1, 1, 1, 1]) {
+    turns.forEach((a, i) => {
+      this.limbs[i].rotation.x = a
+      this.limbs[i].scale.y = stretch[i]
+    })
+    // O corpo se inclina em volta do quadril, e não dos pés.
+    const back = Math.sin(lean) * HIP
+    this.body.position.set(this.x - Math.sin(this.heading) * back, 0.09 + this.floor + this.height + hip - HIP * Math.cos(lean), -(this.y - Math.cos(this.heading) * back))
     this.body.rotation.set(-lean, -this.heading, -roll, 'YXZ')
   }
 
   private walk(effort: number) {
     const swing = !this.grounded ? 0.5 : Math.sin(this.phase) * Math.min(1, effort * 1.9) * (0.45 + effort * 0.4)
-    ;[swing, -swing, -swing * 0.8, swing * 0.8].forEach((a, i) => { this.limbs[i].rotation.x = a })
+    ;[swing, -swing, -swing * 0.8, swing * 0.8].forEach((a, i) => {
+      this.limbs[i].rotation.x = a
+      this.limbs[i].scale.y = 1
+    })
     this.body.position.set(this.x, 0.09 + this.floor + this.height + Math.abs(Math.cos(this.phase)) * 0.05 * effort, -this.y)
     this.body.rotation.set(-0.12 * effort, -this.heading, 0, 'YXZ')
   }

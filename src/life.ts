@@ -16,6 +16,8 @@ export class Life {
   readonly traffic: Traffic
   readonly parked: Parked[]
   driving: Parked | null = null
+  /** Quem joga sobre rodas: os pedestres saem da frente. Com a buzina, a velocidade daqui é maior e eles saem antes. */
+  rolling: Mover | null = null
   private walls: Walls
   private people: PeopleView
   /** Listas fixas, para não montar outras a cada passo: todos os carros e quem o trânsito precisa respeitar. */
@@ -77,7 +79,7 @@ export class Life {
     this.me.x = aloft ? Infinity : x
     this.me.y = y
     this.traffic.update(dt, x, y, this.afoot)
-    this.crowd.update(dt, x, y, this.driving ? [...this.traffic.cars, this.driving] : this.traffic.cars)
+    this.crowd.update(dt, x, y, this.rolling ? [...this.traffic.cars, this.rolling] : this.traffic.cars)
   }
 
   /** Só desenha; roda uma vez por quadro. */

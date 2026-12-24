@@ -1,3 +1,5 @@
+import type { Out } from './roadsounds.ts'
+
 const GAIN = 3.2
 
 /** Som ambiente gerado na hora, sem arquivos: brisa, conversa no Mercado, pássaros e passos. */
@@ -25,6 +27,9 @@ export class Ambience {
       void this.context!.resume().then(() => { if (!this.wanted) this.pause() }, () => {})
     } catch { /* sem áudio */ }
   }
+
+  /** Para ligar outros sons; null enquanto o áudio não estiver correndo. */
+  get out(): Out | null { return this.context?.state === 'running' ? { context: this.context, to: this.master!, noise: this.noise! } : null }
 
   pause() {
     this.wanted = false

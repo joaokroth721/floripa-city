@@ -57,10 +57,10 @@ export class RoadSounds {
   skid(level: number, wet = 0) {
     const want = Math.round(level * 10) / 10
     if (want === (this.squeal?.level ?? 0)) return
-    const out = this.out()
-    if (!out) return
-    const { context: c, to, noise } = out
     if (!this.squeal) {
+      const out = this.out()
+      if (!out) return
+      const { context: c, to, noise } = out
       const source = c.createBufferSource(), band = c.createBiquadFilter(), amp = c.createGain()
       source.buffer = noise
       source.loop = true
@@ -73,7 +73,7 @@ export class RoadSounds {
       this.squeal = { amp, level: 0 }
     }
     this.squeal.level = want
-    this.squeal.amp.gain.setTargetAtTime(want * 0.3 * (1 - wet * 0.6), c.currentTime, 0.05)
+    this.squeal.amp.gain.setTargetAtTime(want * 0.3 * (1 - wet * 0.6), this.squeal.amp.context.currentTime, 0.05)
   }
 
   /** Um clique da catraca. */
