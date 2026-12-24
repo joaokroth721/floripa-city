@@ -2,10 +2,15 @@ import * as THREE from 'three'
 import net from './map/malha.json'
 import { CarsView, type Drawn, PeopleView, Sight } from './actors.ts'
 import type { Walls } from './collision.ts'
-import { Crowd, type Mover } from './crowd.ts'
+import { Crowd, type Mover, type Scene } from './crowd.ts'
 import { drive, exitSpot, type Parked, parkedCars, pushFromCars } from './drive.ts'
+import { Bubbles } from './bubbles.ts'
 import type { Edge } from './network.ts'
+import type { Place } from './places/index.ts'
 import { slope } from './relief.ts'
+import { DUSK } from './routines.ts'
+import type { Source } from './spots.ts'
+import { corner, SIZE } from './tiles.ts'
 import { Traffic } from './traffic.ts'
 import type { Point } from './types.ts'
 
@@ -16,6 +21,11 @@ export class Life {
   readonly traffic: Traffic
   readonly parked: Parked[]
   driving: Parked | null = null
+  /** Hora do dia, de 0 a 24, e força da chuva: mudam o que as pessoas fazem e quantas há na rua. */
+  hour = DUSK
+  rain = 0
+  private scene: Scene = {}
+  private bubbles = new Bubbles()
   private walls: Walls
   private people: PeopleView
   /** Listas fixas, para não montar outras a cada passo: todos os carros e quem o trânsito precisa respeitar. */
@@ -26,9 +36,9 @@ export class Life {
   /** O que a câmera vê neste quadro. */
   readonly sight = new Sight()
 
-  constructor(walls: Walls, start: Point, light: boolean, still: Drawn[] = [], parking = walls) {
+  constructor(walls: Walls, start: Point, light: boolean, still: Drawn[] = [], parking = walls, places: Place[] = []) {
     this.walls = walls
-    this.crowd = new Crowd(net.paths as Edge[], walls, light ? 38 : 70, ...start)
+    this.crowd = new Crowd(net.paths as Edge[], walls, light ? 38 : 70, ...start, { roads: net.roads as Edge[], places })
     this.traffic = new Traffic(net.roads as Edge[], light ? 16 : 26, ...start)
     this.parked = parkedCars(net.roads as Edge[], parking, start, light ? 10 : 16)
     this.vehicles = [...this.traffic.cars, ...this.parked]
@@ -77,7 +87,19 @@ export class Life {
     this.me.x = aloft ? Infinity : x
     this.me.y = y
     this.traffic.update(dt, x, y, this.afoot)
-    this.crowd.update(dt, x, y, this.driving ? [...this.traffic.cars, this.driving] : this.traffic.cars)
+    const { scene } = this
+    scene.hour = this.hour
+    scene.rain = this.rain
+    scene.mine = this.driving
+    scene.absent = aloft || !!this.driving
+    this.crowd.update(dt, x, y, this.vehicles, scene)
+  }
+
+  /** Um quadrado da cidade entrou (com os bancos dele) ou, com null, saiu: dali vêm os lugares de sentar, esperar e comprar. */
+  settle(key: string, source: Source | null) {
+    if (!source) return this.crowd.forget(key)
+    const [west, south] = corner(key)
+    this.crowd.feed(key, source, (x, y) => x >= west && x < west + SIZE && y >= south && y < south + SIZE)
   }
 
   /** Só desenha; roda uma vez por quadro. */
@@ -85,5 +107,6 @@ export class Life {
     this.sight.aim(camera)
     this.people.update(this.crowd.people, this.sight)
     this.cars.update(this.sight)
+    this.bubbles.update(this.crowd.voices, camera)
   }
 }

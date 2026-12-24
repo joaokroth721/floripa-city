@@ -7,7 +7,8 @@ import { Chart, KEEP } from './chart.ts'
 import { Ambience } from './audio.ts'
 import { Walls } from './collision.ts'
 import { readTile, tileKeys } from './quadras.ts'
-import { distance as tileDistance, type Focus } from './tiles.ts'
+import { benches } from './street.ts'
+import { distance as tileDistance, type Focus, tileAt } from './tiles.ts'
 import { Deck } from './deck.ts'
 import { stairs } from './stairs.ts'
 import { ground as floorAt, height } from './relief.ts'
@@ -67,7 +68,10 @@ const nearby = tileKeys.filter((key) => tileDistance(key, ...start) < 420).map((
   return tile
 })
 const parking = new Walls([...parkedWalls(map), ...map.buildings.flatMap((b) => b.c ?? [b.p]), ...nearby.flatMap((t) => t.buildings.map((b) => b.p))])
-const life = new Life(walls, start, touch, parkedFleet(map), parking)
+const life = new Life(walls, start, touch, parkedFleet(map), parking, places)
+// Os bancos do começo do percurso são da base, não dos quadrados: entram com o quadrado em que estão.
+const own = benches(world.street.items)
+world.lived = (key, data, patch) => life.settle(key, data && { ...data, benches: [...benches(patch.items), ...own.filter((b) => tileAt(b.x, b.y) === key)] })
 const ambience = new Ambience()
 input.yaw = player.heading = Math.atan2(next[0] - start[0], next[1] - start[1])
 world.scene.add(player.body, life.group)
@@ -411,7 +415,9 @@ function tick(dt: number) {
   let outside = false
   if (car) {
     const before = [car.x, car.y]
-    ambience.knock(world.street.strike(car, dt))
+    const hit = world.street.strike(car, dt)
+    if (hit) life.crowd.event('tombo', car.x + Math.sin(car.heading) * 3, car.y + Math.cos(car.heading) * 3)
+    ambience.knock(hit)
     life.drive(dt, intent.y, intent.x)
     outside = !within(map.limit, car.x, car.y) || deck.blocks(car.x, car.y) || stairs(car.x, car.y) > 0
     if (outside) {
@@ -425,15 +431,22 @@ function tick(dt: number) {
     outside = player.update(dt, intent, input.yaw)
     const [px, py] = player.aloft ? [0, 0] : life.push(player.x, player.y)
     if (px || py) [player.x, player.y] = walls.move(player.x, player.y, px, py, 0.35, player.height)
-    if (player.grounded && !player.aloft && world.street.bump(player.x, player.y, player.heading, player.speed)) ambience.knock(4)
+    if (player.grounded && !player.aloft && world.street.bump(player.x, player.y, player.heading, player.speed)) {
+      ambience.knock(4)
+      life.crowd.event('tombo', player.x, player.y)
+    }
   }
   if (outside) hud.toast(car && deck.blocks(car.x + Math.sin(car.heading) * 2, car.y + Math.cos(car.heading) * 2) ? 'A ponte é só para quem está a pé.' : 'Por enquanto o mapa vai até aqui.', 2)
+  life.rain = stage === 'playing' ? weather.rain : 0
   life.update(dt, player.x, player.y, player.aloft)
   ambience.knock(world.street.update(dt, car || player.aloft ? null : [player.x, player.y], life.vehicles))
   if (stage === 'playing') {
     weather.update(dt)
     finish()
-    if (crates.step(dt, player.x, player.y, car ? 1.1 : 0.3)) hud.toast('Ih, as laranjas!', 3)
+    if (crates.step(dt, player.x, player.y, car ? 1.1 : 0.3)) {
+      hud.toast('Ih, as laranjas!', 3)
+      life.crowd.event('laranjas', ...pile.at)
+    }
   }
   hud.action(stage !== 'playing' || player.aloft ? '' : !byId('talk').hidden ? '' : car ? 'Descer' : mission.near(player.x, player.y) ? 'Conversar' : life.nearby(player.x, player.y) ? 'Entrar no carro' : '', car ? car.speed : null)
   ambience.engine(car ? Math.abs(car.speed) : null)

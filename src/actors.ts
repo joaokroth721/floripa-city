@@ -7,7 +7,7 @@ import type { Mover, Person as Walker } from './crowd.ts'
 import { modelOf, MODELS, paintOf } from './vehicles.ts'
 
 /** O que é preciso para desenhar alguém. */
-type Person = Pick<Walker, 'x' | 'y' | 'heading' | 'speed' | 'phase' | 'look' | 'size'>
+type Person = Pick<Walker, 'x' | 'y' | 'heading' | 'speed' | 'phase' | 'look' | 'size'> & Partial<Pick<Walker, 'seat'>>
 
 /** Até onde se usa o modelo detalhado e até onde há sombra, em metros. */
 const PERSON = { fine: 28, shadow: 65 }, CAR_VIEW = { fine: 26, middle: 70, shadow: 80, still: 380 }
@@ -171,6 +171,8 @@ export class PeopleView {
   }
 
   private put(slots: Slots, p: Person, floor: number) {
+    // Provisório: enquanto não há pose de sentar, quem senta desce até o quadril tocar o assento.
+    if (p.seat) floor += p.seat - 0.82
     const effort = Math.min(1, p.speed / 1.3), k = p.look, skin = (k * 7) % 5, top = TOP_AT + (k * 3) % 10
     const i = slots.add(p.x, floor + 0.1 + Math.abs(Math.cos(p.phase)) * 0.03 * effort, -p.y, p.heading, p.size)
     slots.extra[0].setXYZ(i, Math.sin(p.phase) * 0.5 * effort, k % 2, k % 3 ? skin : top)
