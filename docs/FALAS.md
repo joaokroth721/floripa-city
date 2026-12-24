@@ -87,7 +87,7 @@ Frases curtas que aparecem sobre a cabeça de quem passa. Os gatilhos marcados c
 
 - "Isso, descansa. A pressa não paga."
 - "Levanta daí, mandrião!" *(rindo)*
-- "Esse banco é do Didi, não tem? Depois não diz que não avisei."
+- "Esse banco é do Didi. Depois não diz que não avisei."
 
 ### Com o Pirão ao lado
 
