@@ -6,9 +6,12 @@ import { ground, height } from './relief.ts'
 import { type Point, within } from './types.ts'
 
 const RADIUS = 0.35
+/** Altura do quadril em pé, de onde saem as pernas. */
+const HIP = 0.9
 const WALK = 2.6, RUN = 6.5, JUMP = 4.6, GRAVITY = 13
 
-export interface Intent { x: number; y: number; run: boolean; jump: boolean }
+/** hand: freio de mão; horn: buzina. */
+export interface Intent { x: number; y: number; run: boolean; jump: boolean; hand?: boolean; horn?: boolean }
 
 export class Player {
   readonly body: THREE.Group
@@ -23,14 +26,22 @@ export class Player {
   /** Quanto o piso está acima do terreno. */
   private lift = 0
   aloft = false
+  /** Para onde a câmera olha: o que é "para a frente" quando se anda. */
+  view = 0
   private climb = 0
   private phase = 0
   private limbs: THREE.Object3D[]
+  x!: number
+  y!: number
+  private walls!: Walls
+  private limit!: Point[]
+  private deck?: Deck
 
-  constructor(public x: number, public y: number, private walls: Walls, private limit: Point[], private deck?: Deck) {
+  constructor(x: number, y: number, walls: Walls, limit: Point[], deck?: Deck) {
+    Object.assign(this, { x, y, walls, limit, deck })
     ;({ body: this.body, limbs: this.limbs } = createCharacter())
     this.floor = ground(x, y)
-    this.pose(0)
+    this.walk(0)
   }
 
   /** Anda na direção pedida em relação à câmera. Devolve true se bateu no limite do mapa. */
@@ -72,11 +83,31 @@ export class Player {
     if (this.grounded) this.climb = 0
 
     this.phase += Math.hypot(this.x - before[0], this.y - before[1]) * (this.speed > 4 ? 2.1 : 3.4)
-    this.pose(Math.min(1, this.speed / RUN))
+    this.walk(Math.min(1, this.speed / RUN))
     return outside
   }
 
-  private pose(effort: number) {
+  /** Põe quem joga em pé neste ponto, parado. up: altura do que há debaixo dos pés, como um assento. */
+  stand(x: number, y: number, up = 0) {
+    this.ride(x, y, this.heading)
+    this.height = up
+    this.walk(0)
+  }
+
+  /** Vai junto com um carro ou um assento: outra coisa decide o lugar. */
+  ride(x: number, y: number, heading: number) {
+    Object.assign(this, { x, y, heading, height: 0, climb: 0, speed: 0, lift: 0, aloft: false, grounded: true })
+    this.floor = ground(x, y, this.floor)
+  }
+
+  /** Postura sem andar. hip: altura do quadril; lean e roll: inclinação para a frente e para a direita; turns: pernas e braços, esquerda e direita. */
+  pose(hip: number, lean: number, roll: number, turns: number[]) {
+    turns.forEach((a, i) => { this.limbs[i].rotation.x = a })
+    this.body.position.set(this.x, 0.09 + this.floor + hip - HIP, -this.y)
+    this.body.rotation.set(-lean, -this.heading, -roll, 'YXZ')
+  }
+
+  private walk(effort: number) {
     const swing = !this.grounded ? 0.5 : Math.sin(this.phase) * Math.min(1, effort * 1.9) * (0.45 + effort * 0.4)
     ;[swing, -swing, -swing * 0.8, swing * 0.8].forEach((a, i) => { this.limbs[i].rotation.x = a })
     this.body.position.set(this.x, 0.09 + this.floor + this.height + Math.abs(Math.cos(this.phase)) * 0.05 * effort, -this.y)

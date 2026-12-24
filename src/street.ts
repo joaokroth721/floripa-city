@@ -12,14 +12,14 @@ import type { Point } from './types.ts'
 /**
  * Mobiliário que se solta: tamanho (na direção da peça, profundidade, altura até onde bate),
  * velocidade que o carro precisa para arrancar, quanto o carro perde e raio da sombra no chão.
- * run: correndo, também se derruba a pé.
+ * run: correndo, também se derruba a pé. seat: dá para sentar; altura do assento e para que lado da peça ele olha.
  */
-interface Kind { size: [number, number, number]; tall: number; speed: number; slow: number; shade: number; run?: boolean }
+interface Kind { size: [number, number, number]; tall: number; speed: number; slow: number; shade: number; run?: boolean; seat?: { high: number; front: 1 | -1 } }
 const KINDS = {
   poste: { size: [0.34, 0.34, 3.7], tall: 3.7, speed: 7, slow: 0.62, shade: 0.5 },
   posteOrla: { size: [0.34, 0.34, 8], tall: 8, speed: 9, slow: 0.5, shade: 0.5 },
-  banco: { size: [1.75, 0.6, 0.86], tall: 0.47, speed: 3, slow: 0.75, shade: 1.1 },
-  bancoOrla: { size: [1.8, 0.6, 0.95], tall: 0.5, speed: 3, slow: 0.75, shade: 1 },
+  banco: { size: [1.75, 0.6, 0.86], tall: 0.47, speed: 3, slow: 0.75, shade: 1.1, seat: { high: 0.47, front: -1 } },
+  bancoOrla: { size: [1.8, 0.6, 0.95], tall: 0.5, speed: 3, slow: 0.75, shade: 1, seat: { high: 0.5, front: 1 } },
   vaso: { size: [1.1, 1.1, 0.85], tall: 1.2, speed: 4, slow: 0.55, shade: 0.95 },
   lixeira: { size: [0.5, 0.5, 0.92], tall: 0.92, speed: 1, slow: 0.95, shade: 0.5, run: true },
 } satisfies Record<string, Kind>
