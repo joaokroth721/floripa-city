@@ -156,6 +156,15 @@ Fora do escopo por enquanto: multiplayer, polícia, Lagoa, praias, monetização
   - Carros parados aparecem na cidade toda, até 26 no PC e 14 no celular. Surgem a 90 m ou mais; o último dirigido fica onde foi largado.
   - Bicicletas em quatro paraciclos (`STANDS`, em `src/bikes.ts`): dois na Beira-Mar, um na Praça XV e um no Mercado.
   - Provisório: sentar e pedalar usam pernas e braços retos, até o personagem ter joelho e cotovelo.
+- **Rotina dos pedestres: pronta para avaliação.** Cada pessoa tem perfil, destino e duração; quem anda junto anda junto. A lógica (`src/crowd.ts`) não usa Three.js e o sorteio é repetível.
+  - Nenhum lugar é escrito à mão: bancos, muretas, pontos, terminais, tendas, vitrines, rodas de conversa, vistas para foto, bancas do Mercado e nave da Catedral saem dos dados de cada quadrado e das fichas (`src/spots.ts`). Bairro novo já nasce com eles.
+  - Os caminhos saem da malha (`src/ways.ts`), que liga na carga as calçadas soltas de cada quadra, sempre em esquinas e nunca cortando avenida.
+  - **Criar uma rotina:** uma linha em `ACTIVITIES`, em `src/routines.ts` (onde se faz, quanto dura, movimentos, pressa, horário), e o peso dela em `likes`, nos perfis de `PROFILES`. Lugar de outro tipo: mais um `SpotKind` e um `yield` em `drafts`, em `src/spots.ts`.
+  - **Criar uma fala:** uma frase de até 60 caracteres em `LINES`, em `src/speech.ts`, na situação certa. O arquivo só tem textos.
+  - **Ligar o corpo articulado:** cada pessoa traz `move` (andar, correr, parado, sentado, conversando, acenando, susto, olhando) e `seat`, a altura do assento (0 em pé). Por enquanto `PeopleView.put`, em `src/actors.ts`, só abaixa quem está sentado; com a pose pronta, essa linha sai.
+  - **Ligar o relógio:** escrever `life.hour`, de 0 a 24. Sem isso vale 17,5 (fim de tarde). A chuva vem de `life.rain`.
+  - **Assustar ou chamar a atenção:** `life.crowd.event('tombo', x, y)`; a buzina vai em `life.rolling.horn`.
+  - Limites: ninguém senta nos bancos dos terminais, nem nas cadeiras do Mercado e da Catedral; as pessoas não abrem guarda-chuva; travessia é na esquina, sem olhar a faixa pintada.
 - Falta medir os quadros por segundo em aparelhos reais: os testes automáticos rodam sem placa de vídeo.
 - Cores, janelas e alturas dos prédios que não aparecem nas fotos continuam provisórias.
 

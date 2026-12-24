@@ -7,6 +7,7 @@ import { keep, once } from './shared.ts'
 import { Contact, contactMaterial, Solid } from './solid.ts'
 import { lean } from './drape.ts'
 import { height, slope } from './relief.ts'
+import type { Bench } from './spots.ts'
 import type { Point } from './types.ts'
 
 /**
@@ -93,11 +94,19 @@ export class Patch {
   }
 }
 
+/** Bancos entre as peças, para quem quiser sentar; um banco derrubado deixa de servir. */
+export const benches = (items: Item[]): Bench[] => items.flatMap((item): Bench[] => {
+  const { kind: { seat, size }, x, y, angle } = item
+  return seat ? [{ x, y, facing: seat.front > 0 ? -angle : Math.PI - angle, width: size[0], tall: seat.high, on: () => !item.body }] : []
+})
+
 /** Tudo o que há na rua além de prédios: o que só segura e o que tomba quando leva uma batida. O próprio Street guarda as peças que não saem de cena. */
 export class Street extends Patch {
   private patches: Patch[] = [this]
   private loose: Item[] = []
   private room!: Room
+  /** Avisa onde alguma peça acaba de tombar. */
+  struck: (x: number, y: number) => void = () => {}
   private all: Item[] | null = null
 
   /** Peças de todos os pedaços presentes. */
@@ -139,6 +148,7 @@ export class Street extends Patch {
     const force = speed * (kind.size[2] > 2 ? 0.45 : 0.85)
     body.push([dx * force, dy * force, speed * 0.16], [-dx * kind.size[0] / 2, -dy * kind.size[1] / 2, Math.min(0.45 - kind.size[2] / 2, kind.size[2] * 0.12)])
     this.loose.push(item)
+    this.struck(x, y)
     item.patch.shadows!.setMatrixAt(item.shadow, new THREE.Matrix4().makeScale(0, 0, 0))
     item.patch.shadows!.instanceMatrix.needsUpdate = true
   }

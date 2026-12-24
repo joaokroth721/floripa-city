@@ -17,7 +17,7 @@ import { readTile, tileKeys } from './quadras.ts'
 import { once } from './shared.ts'
 import { distance, type TileData } from './tiles.ts'
 import { asphaltTile, blockTile, cobbleTile, grassTile, label, pavingTile, slabTile } from './textures.ts'
-import { Street } from './street.ts'
+import { type Patch, Street } from './street.ts'
 import type { MapData, Rings } from './types.ts'
 
 /** Quanto mais alto o piso, mais cedo é desenhado: o que ele cobre não custa nada. */
@@ -65,6 +65,8 @@ export interface World {
   landmarks: Landmarks
   /** Chamado quando um quadrado entra (true) ou sai de cena. */
   changed(group: THREE.Group, entered: boolean): void
+  /** Chamado com os dados e o mobiliário do quadrado que entrou, ou null quando ele sai. */
+  lived(key: string, data: TileData | null, patch: Patch): void
   /** Mobiliário: falta entregar as formas às paredes, com settle. */
   street: Street
   beacon: THREE.Object3D
@@ -136,6 +138,7 @@ export function createWorld(map: MapData, places: Place[], light: boolean, walls
     base: map, light, walls, street, floors: flooring(map, light),
     entered(group) { world.changed(group, true); drawn.set(NaN, 0, 0) },
     left(group) { world.changed(group, false) },
+    lived(key, data, patch) { world.lived(key, data, patch) },
   })
   scene.add(city.group)
 
@@ -168,7 +171,7 @@ export function createWorld(map: MapData, places: Place[], light: boolean, walls
   const mix = THREE.MathUtils.lerp
   let frame = 0, used = false, wide = 0
   const world: World = {
-    scene, beacon, street, city, landmarks, far: 9000, every: 1, reach: 1, changed() {},
+    scene, beacon, street, city, landmarks, far: 9000, every: 1, reach: 1, changed() {}, lived() {},
     update(x, y, camera, time, mood, rain) {
       // Passos fixos evitam que as sombras tremam enquanto se anda.
       const sx = Math.round(x / 4) * 4, sz = -Math.round(y / 4) * 4

@@ -77,7 +77,7 @@ export const cars: Maker = ({ player, life, input, street, deck, ambience, road,
         road.skid(car.skid, wet)
         scratch(car)
         // Quem ouve a buzina sai da frente antes.
-        life.rolling = { x: car.x, y: car.y, heading: car.heading, length: car.length, speed: car.speed + (intent.horn ? 14 : 0) }
+        life.rolling = { x: car.x, y: car.y, heading: car.heading, length: car.length, width: car.width, horn: !!intent.horn, speed: car.speed + (intent.horn ? 14 : 0) }
       },
       offers: () => [{ text: 'Descer', at: [player.x, player.y], reach: 1, act: () => { machine.change('a pé') } }],
     }],

@@ -16,7 +16,7 @@ import type { MapData, Rings } from './types.ts'
 import { createYards, parkedWalls } from './yards.ts'
 
 /** O que um quadrado montado precisa devolver quando sai de cena. */
-interface Tile { group: THREE.Group; small: THREE.Group[]; patch: Patch; walls: Batch | null }
+interface Tile { group: THREE.Group; small: THREE.Group[]; patch: Patch; walls: Batch | null; data?: TileData }
 interface Job { key: string; tile: Tile; steps: Generator<void, void> }
 
 export interface Kit {
@@ -29,6 +29,8 @@ export interface Kit {
   /** Um quadrado entrou ou saiu. */
   entered(group: THREE.Group): void
   left(group: THREE.Group): void
+  /** Os dados do quadrado que entrou, com o mobiliário dele, ou null quando sai. */
+  lived(key: string, data: TileData | null, patch: Patch): void
 }
 
 /** Dentro desta distância o chão que se pisa está sempre pronto, nem que o quadro atrase. */
@@ -103,6 +105,8 @@ export class City {
     this.kit.street.open(tile.patch)
     this.far.toggle(key, false)
     this.kit.entered(tile.group)
+    this.kit.lived(key, tile.data!, tile.patch)
+    tile.data = undefined
   }
 
   /** Remonta na hora um quadrado que o editor mudou; o antigo só sai quando o novo está pronto. */
@@ -154,6 +158,7 @@ export class City {
       walls.solid([...parkedWalls(map), ...data.buildings.map((b) => b.p as Rings)])
       patch.build(walls)
     })
+    tile.data = data
   }
 
   private release(key: string) {
@@ -162,6 +167,7 @@ export class City {
     this.group.remove(tile.group)
     this.kit.street.close(tile.patch)
     this.kit.left(tile.group)
+    this.kit.lived(key, null, tile.patch)
     this.far.toggle(key, true)
     this.discard(tile)
   }

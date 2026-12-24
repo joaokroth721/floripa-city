@@ -114,7 +114,7 @@ export const bikes: Maker = ({ player, input, life, walls, street, ambience, roa
         }
         if (intent.horn && !rang) road.bell()
         rang = !!intent.horn
-        life.rolling = { x: bike.x, y: bike.y, heading: bike.heading, speed: bike.speed + (rang ? 9 : 0), length: 1.7 }
+        life.rolling = { x: bike.x, y: bike.y, heading: bike.heading, speed: bike.speed + (rang ? 9 : 0), length: 1.7, width: 0.6, horn: rang }
       },
       offers: () => [{ text: 'Descer', at: [player.x, player.y], reach: 1, act: () => { machine.change('a pé') } }],
     }],

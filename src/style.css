@@ -16,6 +16,9 @@ body { font: 16px/1.45 "Trebuchet MS", "Segoe UI", system-ui, sans-serif; color:
 #pause i { width: 14px; height: 16px; border: solid #fff; border-width: 0 5px; }
 #toast { position: absolute; left: 50%; top: 24%; transform: translateX(-50%); width: min(90vw, 460px); margin: 0; text-align: center; font-size: 21px; font-weight: 700; opacity: 0; transition: opacity .3s; }
 #toast.on { opacity: 1; }
+.bubble { position: absolute; left: 0; top: 0; margin: 0; max-width: min(240px, 60vw); width: max-content; padding: 5px 12px 6px; border-radius: 14px; background: #fffffff0; color: #17323d; font-size: 15px; line-height: 1.25; font-weight: 700; text-align: center; text-shadow: none; }
+.bubble::after { content: ""; position: absolute; left: 50%; top: 100%; margin-left: -6px; border: solid transparent; border-width: 7px 6px 0; border-top-color: #fffffff0; }
+body:not(.playing) .bubble, .talking .bubble { display: none; }
 #credits { position: absolute; right: 10px; bottom: 6px; margin: 0; font-size: 13px; text-align: right; }
 #credits a { color: inherit; pointer-events: auto; }
 #stick, #buttons { display: none; }
