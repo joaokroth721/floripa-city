@@ -17,7 +17,7 @@ pip install -r tools/requirements.txt          # Python 3.11 ou mais novo
 python tools/mapa.py                           # tudo; baixa os dados abertos se faltarem
 python tools/mapa.py --bairro centro           # só um bairro, ou uma parte dele (--listar mostra os nomes)
 python tools/mapa.py --quadras -2_5,-1_5       # só estes quadrados de 240 m
-python tools/mapa.py --correcoes               # só aplica as correções à mão, em 1 segundo e sem baixar nada
+python tools/mapa.py --correcoes               # só aplica as correções à mão, em poucos segundos e sem baixar nada
 python tools/mapa.py --procurar -300,250       # que prédio, árvore ou poste há em um ponto (--gps: latitude,longitude)
 python -m unittest discover tools              # testes das ferramentas
 ```
@@ -25,6 +25,8 @@ python -m unittest discover tools              # testes das ferramentas
 - Bairros: `tools/regioes.toml`. Cada um gera o próprio arquivo e não mexe no dos outros.
 - Cor, altura, fachada, prédios, árvores, postes e bancos corrigidos à mão: `tools/correcoes.toml`. O próprio arquivo explica cada campo, e nenhum comando grava nele.
 - Só são gravados os arquivos que mudaram; a lista sai no fim.
+
+- Placas, semáforos, postes de fiação, lixeiras de casa, orelhões e bicicletários são postos por regra em `tools/objetos.py`, sempre que os quadrados são cortados.
 
 As etapas também rodam separadas, nesta ordem: `fetch_overture.py`, `build_map.py`, `cut_map.py`, `build_network.py`, `build_opening.py`, `build_relief.py`.
 

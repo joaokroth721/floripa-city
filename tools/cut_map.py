@@ -15,6 +15,7 @@ from shapely.geometry import MultiPolygon, Polygon, box
 from shapely.geometry.polygon import orient
 
 from correcoes import apply_fixes, middle, read_fixes
+from objetos import furnish, string
 from regioes import MAP, SIZE, MapError, cell_of, changed, read_regions, run, save, tile_of
 
 LAYERS = ("water", "green", "parking", "sand", "roads", "paved", "cobble", "blocks", "largo", "mosaic", "cycle")
@@ -103,6 +104,9 @@ def cut(cities):
         for name, spots in city["orla"].items():
             for spot in spots:
                 tile(tile_of(*spot[:2]))["orla"][name].append(spot)
+        for name, spots in city.get("objetos", {}).items():
+            for spot in spots:
+                tile(tile_of(*spot[:2])).setdefault("objetos", {}).setdefault(name, []).append(spot)
         for bed in city["beds"]:
             tile(tile_of(*middle(bed[0])))["beds"].append(bed)
         for canopy in city["canopies"]:
@@ -171,7 +175,7 @@ def plain(points):
 
 def essence(value, name=""):
     """Para comparar dois quadrados pelo que desenham: ordem das listas e início dos contornos não contam."""
-    if name == "orla":
+    if name in ("orla", "objetos"):
         return {k: sorted(v) for k, v in value.items()}
     if name in ("area", *LAYERS):
         value = [[plain(rings[0]), *sorted(map(plain, rings[1:]))] for rings in value]
@@ -218,9 +222,11 @@ def read_city(region):
 
 
 def finished():
-    """Os bairros como o jogo os vê, com as correções aplicadas."""
-    regions = read_regions()[0]
-    return apply_fixes([read_city(r) for r in regions], read_fixes()), regions
+    """Os bairros como o jogo os vê: com as correções aplicadas e os objetos por regra, que também aceitam correção."""
+    regions, fixes = read_regions()[0], read_fixes()
+    objects = {"objeto": fixes.pop("objeto", [])}
+    cities = [furnish(c) for c in apply_fixes([read_city(r) for r in regions], fixes)]
+    return [string(c) for c in apply_fixes(cities, objects)], regions
 
 
 def main():

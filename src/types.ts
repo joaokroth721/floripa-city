@@ -31,7 +31,10 @@ export interface MapData {
   places: { n: string; at: Point }[]
   /** Árvores altas da Praça XV; o piso do largo da Catedral e o desenho dele. */
   shade: Point[]; largo: Rings[]; mosaic: Rings[]
-  trees: Point[]; streets: { n: string; l: Point[][] }[]
+  trees: Point[]
+  /** Outros objetos do catálogo (src/objetos), pelo nome: x, y, rumo e o que vai escrito; ou, nos de linha, os dois pontos. */
+  objetos?: Record<string, (number | string)[][]>
+  streets: { n: string; l: Point[][] }[]
 }
 
 /** O ponto está dentro do contorno? */

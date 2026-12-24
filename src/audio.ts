@@ -1,4 +1,13 @@
+import type { Sound } from './objetos/ficha.ts'
+
 const GAIN = 3.2
+/** Batida de cada material: corte do ruído, quanto ele dura e as notas que ficam soando. */
+const HITS: Record<Sound, { cut: number; last: number; ring: number[] }> = {
+  pedra: { cut: 240, last: 0.16, ring: [] },
+  madeira: { cut: 420, last: 0.1, ring: [185, 310] },
+  plastico: { cut: 700, last: 0.12, ring: [140] },
+  metal: { cut: 900, last: 0.1, ring: [523, 1240, 2130] },
+}
 
 /** Som ambiente gerado na hora, sem arquivos: brisa, conversa no Mercado, pássaros e passos. */
 export class Ambience {
@@ -101,16 +110,26 @@ export class Ambience {
   }
 
   /** Batida de alguma coisa no chão ou no carro; force em m/s. */
-  knock(force: number) {
+  knock(force: number, sound: Sound = 'pedra') {
     if (this.context?.state !== 'running' || force < 0.7 || this.context.currentTime - this.hit < 0.08) return
     const c = this.context, now = this.hit = c.currentTime, source = c.createBufferSource(), filter = c.createBiquadFilter(), amp = c.createGain()
+    const { cut, last, ring } = HITS[sound]
     source.buffer = this.noise!
     filter.type = 'lowpass'
-    filter.frequency.value = 240 + force * 120
+    filter.frequency.value = cut + force * 120
     amp.gain.setValueAtTime(Math.min(0.6, force * 0.07), now)
-    amp.gain.exponentialRampToValueAtTime(0.001, now + 0.16)
+    amp.gain.exponentialRampToValueAtTime(0.001, now + last)
     source.connect(filter).connect(amp).connect(this.master!)
-    source.start(0, Math.random() * 3, 0.18)
+    source.start(0, Math.random() * 3, last + 0.02)
+    ring.forEach((note, i) => {
+      const tone = c.createOscillator(), fall = c.createGain(), end = now + (sound === 'metal' ? 0.5 : 0.14) / (i + 1)
+      tone.frequency.value = note * (0.94 + Math.random() * 0.12)
+      fall.gain.setValueAtTime(Math.min(0.09, force * 0.012) / (i + 1), now)
+      fall.gain.exponentialRampToValueAtTime(0.0005, end)
+      tone.connect(fall).connect(this.master!)
+      tone.start(now)
+      tone.stop(end)
+    })
   }
 
   /** Força da chuva, de 0 a 1. */

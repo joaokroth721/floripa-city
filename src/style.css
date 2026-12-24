@@ -6,6 +6,12 @@ body { font: 16px/1.45 "Trebuchet MS", "Segoe UI", system-ui, sans-serif; color:
 #where { position: absolute; top: 16px; left: 16px; right: 170px; display: grid; }
 #where strong { font-size: 20px; line-height: 1.2; }
 #fps { font-size: 14px; font-variant-numeric: tabular-nums; }
+#medidor { font-size: 13px; font-variant-numeric: tabular-nums; }
+#medidor p { margin: 0; white-space: pre-line; }
+/* Com o mouse preso não dá para clicar aqui: no PC o botão fica nas opções. */
+#medidor button { display: none; }
+.is-touch #medidor button { display: block; margin-top: 6px; padding: 0 16px; pointer-events: auto; background: #2a1a3088; }
+#copy-options { margin: 0 0 12px; }
 #pin::before { content: ""; display: inline-block; width: 10px; height: 10px; margin: 0 9px 0 4px; background: #0b5d7a; border: 2px solid #fff; box-sizing: content-box; transform: rotate(45deg) scale(.8); }
 #corner { position: absolute; top: 16px; right: 16px; display: grid; justify-items: end; gap: 12px; }
 #corner button { min-height: 0; padding: 0; border-radius: 50%; border: 3px solid #fff; pointer-events: auto; }

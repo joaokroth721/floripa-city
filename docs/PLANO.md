@@ -82,7 +82,7 @@ Fora do escopo por enquanto: multiplayer, polícia, Lagoa, praias, monetização
   - Pisos: paralelepípedo em volta do Mercado e da Alfândega, pedra portuguesa com ondas nos calçadões e na Praça XV, blocos na orla.
   - Rua: tendas e ônibus azuis, táxis brancos e vermelhos, palmeiras-imperiais, postes de globo, muretas da Praça XV, Trapiche de postes azuis com o catamarã.
   - Aproximado: medidas dos marcos, posição exata de tendas, táxis, palmeiras e postes, e a escadaria da Catedral (2,4 m). O braço oeste do transepto não está no mapa aberto.
-  - Falta usar: interior da Catedral, fiação e postes de luz das ruas residenciais, muros e jardins dos prédios da Bocaiúva, Almirante Lamego e Esteves Júnior.
+  - Falta usar: interior da Catedral, muros e jardins dos prédios da Bocaiúva, Almirante Lamego e Esteves Júnior.
 - **Visual em GLSL: pronto para avaliação.** Reboco, vidro, petit-pavé, asfalto, grama e folhas têm shader próprio (`src/surfaces.ts`).
   - Na qualidade alta do PC entram também sombras de canto, brilho e correção de cor (`src/effects.ts`). A automática desliga isso primeiro e, em aparelho fraco, volta aos materiais simples.
   - Tempo variável, sol ou chuva, nas opções. Com chuva, o chão reflete a rua; embaixo dos terminais não chove.
@@ -122,7 +122,21 @@ Fora do escopo por enquanto: multiplayer, polícia, Lagoa, praias, monetização
   - Missões apontam para o id e um ponto de encontro (`spots`), por exemplo `spot('mercado', 'vao')`.
   - Prédio marcado com nome em `tools/build_map.py` precisa de ficha com modelo; `tests/places.test.ts` confere.
   - Limite conhecido: os modelos ainda são todos construídos na carga (de 10 a 60 ms cada nesta máquina). Com dezenas de marcos, passar a construir só os que estiverem perto.
-- Falta medir os quadros por segundo em aparelhos reais: os testes automáticos rodam sem placa de vídeo.
+- **Biblioteca de objetos: pronta para avaliação** (`src/objetos`). Tudo o que há na calçada vem de um catálogo: uma ficha por objeto, com desenho, corpo, tombo, som, sombra, versão simples, lâmpada e assento.
+  - Para criar um objeto, escrever uma ficha em `src/objetos/catalogo.ts` e o desenho dela em `src/objetos/modelos.ts`. Os campos estão explicados em `src/objetos/ficha.ts`, e `tests/objetos.test.ts` confere se a ficha está completa.
+  - Para pôr na rua: `street.stand('orelhao', x, y, direção)`, ou `street.line('mureta', a, b)` para o que vai de um ponto a outro. O relevo, as paredes, a sombra e a troca pela versão simples saem sozinhos.
+  - No mapa, vai em `objetos`, pelo nome: por regra em `tools/objetos.py`, ou à mão com `[[objeto]]` em `tools/correcoes.toml` (o tipo novo entra em `KINDS`, em `tools/correcoes.py`).
+  - Cada tipo é um desenho só por quadrado, mais um para a versão simples. Todas as árvores perto de quem joga têm agora a copa completa e projetam sombra; antes, só as do começo do percurso.
+  - Novos, por regra: 245 placas com o nome das ruas, 95 semáforos, 568 postes com fiação, 376 lixeiras de casa, 36 orelhões e 13 bicicletários. São preenchimento: a posição real precisa de foto ou visita.
+  - A regra respeita asfalto, faixas, ciclovia, percurso e missões, e deixa pelo menos 95 cm até a parede (75 cm nos postes). Não há fiação a menos de 330 m da figueira, nem em avenida, praça ou calçadão.
+  - Os semáforos ficam no amarelo piscante, sem piscar: o trânsito ainda não os vê.
+- **Limites de peso: pronto para avaliação** (`src/peso.ts`). Cada quadrado tem um teto de triângulos, vértices, desenhos, memória e trabalho de montagem, um para PC e outro para celular.
+  - `tests/peso.e2e.mjs` monta todos os quadrados e acusa os que passam. Conta trabalho, não tempo: o resultado é igual em qualquer máquina. Roda no GitHub a cada mudança; com `tabela` no fim do comando, lista todos.
+  - **Aviso de peso:** a frase diz o quadrado, a medida, o quanto passou e o que mais pesa nele. Por exemplo: "Quadrado -5_3, no PC: triângulos acima do teto, 200 mil para 160 mil (25% a mais). O que mais pesa: árvore 81%, piso 4%".
+  - O que fazer, nesta ordem: dar uma versão simples ao objeto que mais pesa, ou trazer mais para perto a troca (`swap`) e o sumiço (`far`); tirar peças; dividir em mais etapas, se o aviso for de "uma etapa só". Subir o teto é a última saída, e só com medida em aparelho real.
+  - Sobra uns 20% no PC e 15% no celular. Os mais pesados são o Parque da Luz (-5_3, árvores) e a Conselheiro Mafra (-2_1, prédios).
+  - Para medir em aparelho real: Opções, "Mostrar quadros por segundo". Aparecem o ritmo, os quadros lentos, o quadrado, os triângulos e a memória, e "Copiar medidas" leva tudo, com o nome do aparelho e da placa.
+- Falta medir os quadros por segundo em aparelhos reais: os testes automáticos rodam sem placa de vídeo. O resumo acima já serve para isso.
 - Cores, janelas e boa parte das alturas são provisórias até a fase 3.
 
 ## Técnica

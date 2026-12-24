@@ -119,7 +119,7 @@ export function createWorld(map: MapData, places: Place[], light: boolean, walls
   const scenery = createScenery(scene, map.area[0], light, () => drawn.set(NaN, 0, 0))
 
   // O que nunca sai de cena: marcos, a costa, o trapiche e o mobiliário do começo do percurso.
-  const contact = new Contact(), street = new Street(), none = { tents: [], royal: [], globes: [], beds: [], cycle: [], orla: { lamps: [], benches: [], palms: [] } }
+  const contact = new Contact(), street = new Street(), none = { cycle: [] }
   const landmarks = new Landmarks(places, street)
   scene.add(landmarks.group, ...places.flatMap((place) => skirt(place) ?? []))
   for (const b of map.buildings) for (const [ring] of b.c ?? [b.p]) contact.outline(ring)
@@ -127,7 +127,9 @@ export function createWorld(map: MapData, places: Place[], light: boolean, walls
   scene.add(flat(map.pier, 0.13, new THREE.MeshLambertMaterial({ color: 0xc4a08c })))
   const around = tileKeys.filter((key) => map.route.some(([x, y]) => distance(key, x, y) < 12)).map(readTile)
   const start = { ...map, trees: around.flatMap((t) => t.trees), roads: around.flatMap((t) => t.roads), buildings: [...map.buildings, ...around.flatMap((t) => t.buildings)] }
-  const small = [createProps(start, scene, contact, street), createStreetLife({ ...map, ...none }, scene, contact, street), createSeafront({ ...map, ...none }, scene, contact, street)]
+  const small = [createStreetLife({ ...map, ...none }, scene)]
+  createProps(start, street)
+  createSeafront(map, scene, street)
   const shade = new THREE.Mesh(drape(contact.geometry()), once('contato', contactMaterial))
   shade.renderOrder = 1
   scene.add(chunks(shade, 200), street.group)

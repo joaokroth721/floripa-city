@@ -17,9 +17,12 @@ import { Input } from './input.ts'
 import { Life } from './life.ts'
 import { clock as asTime, Mission } from './mission.ts'
 import { PeopleView } from './actors.ts'
+import { Medidor } from './medidor.ts'
 import { Menu } from './menu.ts'
+import { OBJETOS } from './objetos/catalogo.ts'
 import { DURATION, openingKeys, sample, TITLE, type Vec3 } from './path.ts'
 import { earshot, FICHAS, furnish, locate, roofs, spot, trunks } from './places/index.ts'
+import { complaints, heaviest, LIMITS, SEEN } from './peso.ts'
 import { Player } from './player.ts'
 import { Governor, ladder, type Level } from './quality.ts'
 import { LEVELS, load, type Settings } from './settings.ts'
@@ -28,6 +31,7 @@ import { createWorld } from './world.ts'
 import { Effects } from './effects.ts'
 import { Crates } from './oranges.ts'
 import { createRain } from './rain.ts'
+import { bodiesOf } from './street.ts'
 import { shared, Surfaces } from './surfaces.ts'
 import { Weather } from './weather.ts'
 import { type MapData, type Point, within } from './types.ts'
@@ -66,7 +70,8 @@ const nearby = tileKeys.filter((key) => tileDistance(key, ...start) < 420).map((
   chart.feed(key, tile)
   return tile
 })
-const parking = new Walls([...parkedWalls(map), ...map.buildings.flatMap((b) => b.c ?? [b.p]), ...nearby.flatMap((t) => t.buildings.map((b) => b.p))])
+const tents = map.tents.flatMap(([x, y, a]) => bodiesOf(OBJETOS.tenda, x, y, [Math.sin(a), Math.cos(a)]).map(({ ring }) => [ring]))
+const parking = new Walls([...parkedWalls(map), ...tents, ...map.buildings.flatMap((b) => b.c ?? [b.p]), ...nearby.flatMap((t) => t.buildings.map((b) => b.p))])
 const life = new Life(walls, start, touch, parkedFleet(map), parking)
 const ambience = new Ambience()
 input.yaw = player.heading = Math.atan2(next[0] - start[0], next[1] - start[1])
@@ -85,7 +90,7 @@ let open = 1, detail: Level
 
 type Stage = 'menu' | 'opening' | 'playing'
 let stage: Stage = 'menu', flight = 0, clock = 0
-let stale = true, frames = 0, counted = 0
+let stale = true
 let arrived = false, elapsed = 0, distance = 5.2, streetTimer = 0
 
 function resize() {
@@ -242,6 +247,9 @@ function setGoal(at: Point) {
 const suns: THREE.DirectionalLight[] = []
 world.scene.traverse((o) => { if (o instanceof THREE.DirectionalLight && o.castShadow) suns.push(o) })
 
+/** Ritmo e peso, para medir em aparelho de verdade. */
+let chosen: Settings['quality'] = 'auto'
+const medidor = new Medidor({ renderer, city, at: () => player, quality: () => chosen === 'auto' ? `automática, degrau ${governor.level + 1} de ${steps.length}` : chosen })
 const steps = ladder(touch, devicePixelRatio), governor = new Governor(steps.length)
 let automatic = true, refresh = 1
 
@@ -296,7 +304,8 @@ function apply(settings: Settings) {
   ambience.volume(settings.volume)
   weather.mode = settings.weather
   document.body.classList.toggle('no-minimap', !settings.minimap)
-  byId('fps').hidden = !settings.fps
+  medidor.on = settings.fps
+  chosen = settings.quality
   hud.pace = settings.minimap ? touch ? 50 : 33 : Infinity
   automatic = settings.quality === 'auto'
   tune(settings.quality === 'auto' ? steps[governor.level] : LEVELS[settings.quality])
@@ -411,7 +420,7 @@ function tick(dt: number) {
   let outside = false
   if (car) {
     const before = [car.x, car.y]
-    ambience.knock(world.street.strike(car, dt))
+    ambience.knock(world.street.strike(car, dt), world.street.sound)
     life.drive(dt, intent.y, intent.x)
     outside = !within(map.limit, car.x, car.y) || deck.blocks(car.x, car.y) || stairs(car.x, car.y) > 0
     if (outside) {
@@ -425,11 +434,11 @@ function tick(dt: number) {
     outside = player.update(dt, intent, input.yaw)
     const [px, py] = player.aloft ? [0, 0] : life.push(player.x, player.y)
     if (px || py) [player.x, player.y] = walls.move(player.x, player.y, px, py, 0.35, player.height)
-    if (player.grounded && !player.aloft && world.street.bump(player.x, player.y, player.heading, player.speed)) ambience.knock(4)
+    if (player.grounded && !player.aloft && world.street.bump(player.x, player.y, player.heading, player.speed)) ambience.knock(4, world.street.sound)
   }
   if (outside) hud.toast(car && deck.blocks(car.x + Math.sin(car.heading) * 2, car.y + Math.cos(car.heading) * 2) ? 'A ponte é só para quem está a pé.' : 'Por enquanto o mapa vai até aqui.', 2)
   life.update(dt, player.x, player.y, player.aloft)
-  ambience.knock(world.street.update(dt, car || player.aloft ? null : [player.x, player.y], life.vehicles))
+  ambience.knock(world.street.update(dt, car || player.aloft ? null : [player.x, player.y], life.vehicles), world.street.sound)
   if (stage === 'playing') {
     weather.update(dt)
     finish()
@@ -517,18 +526,12 @@ renderer.setAnimationLoop((now) => {
   if (menu.isOpen) {
     if (stale) draw()
     stale = false
-    frames = 0
-    counted = now
+    medidor.rest(now)
     governor.rest()
     return
   }
   if (automatic && stage !== 'menu' && governor.frame(gap, stage === 'playing')) tune(steps[governor.level])
-  frames++
-  if (now - counted > 500) {
-    byId('fps').textContent = `${Math.round((frames * 1000) / (now - counted))} fps`
-    frames = 0
-    counted = now
-  }
+  medidor.frame(now, gap)
   const spent = rest
   do {
     const dt = Math.min(rest, 0.05)
@@ -547,4 +550,4 @@ document.addEventListener('visibilitychange', () => {
 })
 
 // Usado pelos testes automáticos.
-Object.assign(window, { __game: { height, ground: floorAt, city, landmarks: world.landmarks, places, stream, deck, street: world.street, weather, effects, surfaces, crates, mission, governor, tick, show, draw, life, ambience, player, input, walls, map, renderer, camera, scene: world.scene, hud, bigmap, menu, suns, isDone: () => arrived, stage: () => stage, flight: () => flight } })
+Object.assign(window, { __game: { height, ground: floorAt, city, landmarks: world.landmarks, places, stream, deck, street: world.street, weather, effects, surfaces, crates, mission, governor, tick, show, draw, life, ambience, player, input, walls, map, renderer, camera, scene: world.scene, hud, bigmap, menu, medidor, peso: { LIMITS, SEEN, complaints, heaviest }, tileKeys, suns, isDone: () => arrived, stage: () => stage, flight: () => flight } })
