@@ -16,7 +16,8 @@ ROOFS = ("telha", "platibanda", "laje")
 # Os mesmos de BAYS em src/facades.ts.
 BAYS = ("liso", "portaArco", "portaReta", "enrolar", "vitrine", "lojaModerna", "guilhotina", "veneziana", "arco", "sacada",
         "deco", "aluminio", "persiana", "faixa", "aco", "portaria", "garagem", "moldura", "esquadria", "janelinha", "varanda",
-        "varandaVidro", "cortina", "brise")
+        "varandaVidro", "cortina", "brise",
+        "padaria", "cafe", "tecidos", "armarinho", "livros", "sapatos", "flores", "otica")
 # Os mesmos de Elemento em src/types.ts.
 PARTS = ("curva", "pilotis", "balanco", "arcos", "cunhais", "balaustrada", "aletas", "torre")
 LOOK = {"altura", "andares", "cor", "telhado", "janelas", "terreo", "sem_loja", "marquise", "elementos", "toldo", "cor_marquise"}

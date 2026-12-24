@@ -1,8 +1,8 @@
 import * as THREE from 'three'
 import data from './map/longe.json'
 import { lookOf } from './buildings.ts'
-import { layer } from './facades.ts'
-import { crownShape, hip, matrix, plan, roofMaterial, type Spot, unitBox, wallMaterial } from './outskirts.ts'
+import { LONGER } from './kits.ts'
+import { crownShape, faces, hip, matrix, plan, roofMaterial, type Spot, unitBox, wallMaterial } from './outskirts.ts'
 import { taken } from './places/index.ts'
 import { footing, height } from './relief.ts'
 import { once } from './shared.ts'
@@ -24,7 +24,9 @@ function spots({ boxes, trees, looks }: Far[string]): Spot[][] {
     const [x, y, w, d, degrees, h, luck, plain] = boxes.slice(i, i + 8)
     const { floors, style, color } = lookOf(luck, h, [x, y], looks?.[i / 8]), angle = (degrees * Math.PI) / 180
     const { base, low } = footing(plan(x, y, angle, w, d)), foot = Math.min(base - 3, low - 1)
-    blocks.push({ at: matrix(x, y, foot, angle, w, base + h - foot, d), tint: color, look: [layer(style.upper[0]), layer(style.upper[1]), (luck % 97) / 97, style.period] })
+    // Prédio comprido: as laterais são as faces estreitas, como nos quadrados completos.
+    const side = style.side && Math.max(w, d) >= LONGER * Math.min(w, d) ? style.side : style.upper
+    blocks.push({ at: matrix(x, y, foot, angle, w, base + h - foot, d), tint: color, look: [...(w >= d ? faces(style.upper, side) : faces(side, style.upper)), (luck % 97) / 97, style.period] })
     if (plain && (style.roof === 'telha' || (floors <= 4 && style.roof === 'platibanda'))) {
       const long = w >= d, [a, b] = long ? [w, d] : [d, w], eave = style.roof === 'telha' ? 1.1 : -0.4
       roofs.push({ at: matrix(x, y, base + h - 0.05, long ? angle : angle + Math.PI / 2, a + eave, Math.min(4.5, b * (style.roof === 'telha' ? 0.27 : 0.15)), b + eave), tint: [0xffffff, 0xf0ded2, 0xe2cfc6][luck % 3] })

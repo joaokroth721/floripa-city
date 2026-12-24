@@ -187,6 +187,48 @@ class Survey(unittest.TestCase):
         self.assertEqual(len(targets), len(set(targets)))
 
 
+class Kits(unittest.TestCase):
+    TEXT = """
+[[bairro]]
+nome = "um"
+kit = "orla"
+[[bairro.parte]]
+nome = "a"
+centro = [0, 0]
+raio = 9
+[[bairro.parte]]
+nome = "b"
+kit = "residencial"
+centro = [9, 0]
+raio = 9
+[[fachada]]
+kit = "centro-moderno"
+ruas = ["Rua A"]
+ate = 10
+[terreno]
+aterro = [[0, 0], [1, 0], [1, 1]]
+"""
+
+    def rules(self, text):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "regioes.toml"
+            path.write_text(text)
+            return regioes.read_kits(path)
+
+    def test_rua_vem_antes_do_bairro_e_a_parte_antes_do_kit_dele(self):
+        rules = self.rules(self.TEXT)
+        self.assertEqual([regioes.KITS[r[0]] for r in rules], ["centro-moderno", "orla", "residencial"])
+        zones = cut_map.kits_of([{"streets": [{"n": "Rua A", "l": [[[0, 0], [100, 0]]]}]}], rules)
+        self.assertTrue(Polygon(zones[0]["rings"][0]).contains(box(0, -8, 100, 8)))
+        with self.assertRaisesRegex(MapError, "não há rua com o nome Rua A"):
+            cut_map.kits_of([{"streets": []}], rules)
+
+    def test_enganos(self):
+        for old, new, expected in (('"orla"', '"orl"', "não conheço o kit de fachada orl"), ('ruas = ["Rua A"]\n', "", "diga onde vale")):
+            with self.assertRaisesRegex(MapError, expected):
+                self.rules(self.TEXT.replace(old, new))
+
+
 class Cutting(unittest.TestCase):
     def test_correcao_chega_a_versao_completa_e_a_leve_no_quadrado_certo(self):
         plain, corrected = cut_map.cut([TOWN]), cut_map.cut([fixed('[[predio]]\nid = "b"\ncor = "#0000ff"')])
@@ -268,6 +310,7 @@ class CurrentMap(unittest.TestCase):
         self.assertEqual(json.loads((regioes.MAP / "longe.json").read_text()), far)
         self.assertEqual(json.loads((regioes.MAP / "base.json").read_text()), json.loads(json.dumps(cut_map.base_of(cities, regions))))
         self.assertEqual(json.loads((regioes.MAP / "origem.json").read_text()), cut_map.invented(cities))
+        self.assertEqual(json.loads((regioes.MAP / "kits.json").read_text()), json.loads(json.dumps(cut_map.kits_of(cities, regioes.read_kits()))))
         for name in ("trees", "shade", "royal", "globes", "buildings"):
             self.assertEqual(sum(len(t[name]) for t in tiles.values()), sum(not isinstance(v, dict) or not v.get("n") for c in cities for v in c[name]), name)
 

@@ -13,6 +13,8 @@ from shapely.ops import unary_union
 ROOT = Path(__file__).resolve().parent.parent
 MAP = ROOT / "src" / "map"
 SIZE = 240  # lado do quadrado em metros; igual a SIZE em src/tiles.ts
+# Kits de fachada, na mesma ordem de KITS em src/kits.ts. Kit novo entra no fim.
+KITS = ("centro-antigo", "geral", "centro-moderno", "orla", "residencial")
 changed = []  # arquivos gravados ou apagados nesta execução
 
 
@@ -46,6 +48,34 @@ def outline(points, where):
     if shape.is_empty or not shape.is_valid:
         raise MapError(f"{where}: contorno inválido (as linhas se cruzam ou faltam pontos)")
     return shape
+
+
+def read_kits(path=ROOT / "tools" / "regioes.toml"):
+    """Onde vale cada kit de fachada, na ordem em que vale: regras [[fachada]], depois o kit de cada parte de bairro.
+    Cada item é (número do kit, contorno ou None, ruas, metros até a rua)."""
+    data, rules = tomllib.loads(path.read_text()), []
+
+    def number(name, where):
+        if name not in KITS:
+            raise MapError(f"{path.name}, {where}: não conheço o kit de fachada {name}; use {', '.join(KITS)}")
+        return KITS.index(name)
+
+    for order, rule in enumerate(data.get("fachada", []), 1):
+        where = f"[[fachada]] nº {order}"
+        kit = number(rule.get("kit"), where)
+        if "ruas" in rule:
+            rules.append((kit, None, rule["ruas"], rule.get("ate", 35)))
+        elif "raio" in rule or "contorno" in rule:
+            rules.append((kit, Point(rule["centro"]).buffer(rule["raio"]) if "raio" in rule else outline(rule["contorno"], where), (), 0))
+        else:
+            raise MapError(f"{path.name}, {where}: diga onde vale, com ruas, contorno ou centro e raio")
+    regions, _ = read_regions(path)
+    for entry, region in zip(data["bairro"], regions):
+        for part in entry["parte"]:
+            name = part.get("kit", entry.get("kit"))
+            if name:
+                rules.append((number(name, f"parte {part['nome']}"), region.parts[part["nome"]], (), 0))
+    return rules
 
 
 def read_regions(path=ROOT / "tools" / "regioes.toml"):

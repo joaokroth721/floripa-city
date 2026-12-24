@@ -47,7 +47,7 @@ function outlineOf(b: Building, model: Model): Outline {
   const [x, y] = middleOf(b), r = Math.max(...b.p[0].map((p) => span(p, [x, y]))), away = (p: Point) => Math.min(...route.map((q) => span(p, q)))
   o = { ...footing(b.p[0]), x, y, r, edge: b.n ? 4 : 0, pitch: 0, long: [], crest: new Set() }
   if (!b.n) {
-    const { floors, style: { roof } } = lookOf(hash(b.p[0][0]), b.h, b.p[0][0], b.x), ring = corners(b.p[0]), quad = ring.length === 4, tiled = roof === 'telha' && quad && b.p.length === 1
+    const { floors, style: { roof } } = lookOf(hash(b.p[0][0]), b.h, middleOf(b), b.x), ring = corners(b.p[0]), quad = ring.length === 4, tiled = roof === 'telha' && quad && b.p.length === 1
     const next = (p: Point[], i: number) => p[(i + 1) % p.length]
     if (!tiled && (!light || ring.some((p, i) => away(p) < 55 || away(half(p, next(ring, i))) < 55))) o.edge = 0.85
     o.pitch = tiled ? 0.52 : quad && floors <= 4 && roof === 'platibanda' ? 0.3 : 0

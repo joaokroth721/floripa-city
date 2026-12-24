@@ -33,7 +33,7 @@
 # Duas correções do mesmo prédio somam; onde as duas dizem o mesmo campo, vale a de baixo.
 # Vãos: liso, portaArco, portaReta, enrolar, vitrine, lojaModerna, guilhotina, veneziana, arco, sacada, deco,
 #       aluminio, persiana, faixa, moldura, esquadria, janelinha, varanda, varandaVidro, cortina, brise;
-#       de térreo: aco, portaria, garagem.
+#       de térreo: aco, portaria, garagem e as vitrines padaria, cafe, tecidos, armarinho, livros, sapatos, flores, otica.
 #
 # Exemplo (fictício):
 #   [[predio]]

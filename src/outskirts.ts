@@ -83,6 +83,9 @@ const TOWERS: [Bay, Bay, number][] = [['aluminio', 'persiana', 2], ['faixa', 'fa
 const TOWER = [0xece8e0, 0xe2ddd2, 0xd3cfc8, 0xf1eee8, 0xc9c6c1, 0xdccdb4, 0xe9dcc4, 0xb9bdbf, 0xf0ede6, 0xc98f78, 0x8fb0a8, 0xd9b36c, 0xa9adb0]
 const HOME = [0xf0e4cd, 0xe9d3ad, 0xdfa98a, 0xf3efe6, 0xb9cfc4, 0xc3d2dc, 0xe6c3b8, 0xd9c79f, 0xcfcac2]
 
+/** Vãos das faces ao longo da largura e do fundo, em dois números por caixa: cada um leva um vão de cada par. */
+export const faces = (x: [Bay, Bay], z: [Bay, Bay] = x) => [layer(x[0]) + 64 * layer(z[0]), layer(x[1]) + 64 * layer(z[1])]
+
 export const wallMaterial = (light: boolean) => once('parede ao longe', () => makeWall(light))
 function makeWall(light: boolean): THREE.Material {
   const material = new THREE.MeshLambertMaterial()
@@ -94,6 +97,7 @@ function makeWall(light: boolean): THREE.Material {
       ${shader.vertexShader}`.replace('#include <begin_vertex>', `#include <begin_vertex>
       vec3 size = vec3(length(instanceMatrix[0]), length(instanceMatrix[1]), length(instanceMatrix[2]));
       vRoof = step(0.5, normal.y); vLook = aLook;
+      vLook.xy = abs(normal.x) > 0.5 ? floor(aLook.xy / 64.0) : mod(aLook.xy, 64.0);
       vSize = vRoof > 0.5 ? size.xz : vec2(abs(normal.x) > 0.5 ? size.z : size.x, size.y);
       vBay = vRoof > 0.5 ? uv * vSize : uv * max(vec2(1.0), floor(vSize / 3.2 + 0.5));
       vHigh = position.y * size.y;
@@ -203,7 +207,7 @@ class Skyline {
       const angle = (degrees * Math.PI) / 180, low = h < 11, tint = low ? pick(HOME) : pick(TOWER), chance = next()
       const [main, alt, period] = low ? [...pick(HOMES), 2] : pick(TOWERS)
       const z = height(x, y), foot = Math.min(z - 3, ...plan(x, y, angle, w, d).map((p) => height(...p) - 1))
-      blocks.push({ at: matrix(x, y, foot, angle, w, z + h - foot, d), tint, look: [layer(main), layer(alt), chance, period] })
+      blocks.push({ at: matrix(x, y, foot, angle, w, z + h - foot, d), tint, look: [...faces([main, alt]), chance, period] })
       if (low && w * d < 900 && next() < 0.72) {
         const long = w >= d, [a, b] = long ? [w, d] : [d, w]
         roofs.push({ at: matrix(x, y, z + h - 0.05, long ? angle : angle + Math.PI / 2, a + 0.9, Math.min(4, b * 0.27), b + 0.9), tint: pick([0xe6dcd6, 0xcdbfb8, 0xb9aaa4, 0xe0cfc0]) })

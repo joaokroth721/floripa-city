@@ -92,6 +92,15 @@ Fora do escopo por enquanto: multiplayer, polícia, Lagoa, praias, monetização
   - Peças com volume: esquina curva, pilotis, térreo em balanço, arcos, cunhais, balaustrada, pilares inclinados, torre de igreja, toldo e marquise coloridos (69 prédios anotados pelas fotos), mais ar-condicionado, brises, cornijas, caixas-d'água e antenas em todos. O térreo recuado é só visual: a parede de colisão continua no contorno do prédio.
   - Vão do Mercado refeito pelas fotos de dentro: cobertura em guarda-chuva invertido sobre colunas azul-escuras, aduelas brancas, portas verdes, lojas acesas, mesas de madeira e aquecedores.
   - Falta usar: fiação, muros e jardins na frente dos edifícios, paredes cegas com mural e os outros interiores (Palácio, Teatro, Museu da Escola).
+- **Kits de fachada por bairro: pronto para avaliação** (`src/kits.ts`). Os 4.234 prédios sem levantamento por foto sorteiam estilo, cor, telhado e topo de regras do bairro.
+  - São cinco: `centro-antigo` (o casario, com as regras que já existiam), `geral` (quadras comuns, idem), `centro-moderno` (concreto, vidro em faixa, brises, esquina curva), `orla` (torres claras de sacada corrida, laterais quase cegas e cobertura recuada) e `residencial` (apartamentos com portaria e garagem, casas de telha, cores quentes).
+  - Quem manda: `tools/correcoes.toml`, depois `tools/fachadas.toml`, depois o kit. Prédio com cor levantada por foto não usa kit nem vitrine sorteada.
+  - Onde vale: `kit` no bairro ou na parte e blocos `[[fachada]]` (rua, contorno ou círculo), em `tools/regioes.toml`. Bairro novo sem `kit` fica com `geral`. O jogo lê os contornos em `src/map/kits.json`.
+  - Para criar um kit: 1) um bloco no fim de `KITS`, em `src/kits.ts`: famílias de estilo com chance em partes de 20 (`low`, até quatro andares; `tall`, acima), cores, `round` (esquina curva) e `crown` (cobertura); 2) o nome no fim de `KITS`, em `tools/regioes.py`; 3) onde vale, em `tools/regioes.toml`; 4) `python tools/mapa.py --correcoes`, `npm test` e `npm run test:mapa`.
+  - Vitrines: cada um dos oito letreiros tem a sua (`src/vitrines.ts`), nos prédios sem foto. Cada vão desenhado custa 1,3 MB na placa de vídeo do PC e 0,33 MB no celular; são 32.
+  - Peso: sacadas seguidas são uma peça só e as que não dão para a rua ficam no desenho da parede.
+  - Aproximado: qual prédio é de que estilo é sorteio. De longe, menos de 1% dos prédios, nas divisas entre kits, muda de estilo ao chegar perto.
+  - Falta: muros, grades e jardins na frente dos prédios residenciais. Há um rascunho no commit `081530d`, que pede conferir calçadas e carros parados.
 - **Alas do Mercado por dentro: prontas para avaliação** (`src/market.ts`). Entra-se a pé pelas pontas, pela rua e pelo vão: doze portas abertas.
   - Cada ala tem um corredor de 5 m com 36 bancas (peixe, frutas, grãos, frios, bares, cestaria e algumas fechadas), telha aparente, tesouras verdes, lanternim e gaivotas penduradas. Há quem atenda atrás dos balcões e fregueses andando.
   - Nomes e números das bancas são inventados; a posição de portas, passagens e bancas é aproximada. Nas bancas não se entra.

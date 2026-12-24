@@ -5,6 +5,7 @@ quadrados em que algo mudou.
 
 base    o que o jogo precisa sempre: limites, percurso, nomes de rua, marcos e coberturas.
 longe   uma caixa por prédio e as árvores, por quadrado: a versão leve, vista de longe e no voo.
+kits    onde vale cada kit de fachada (src/kits.ts), do que vale primeiro ao último.
 origem  que prédios são inventados; só o editor do jogo usa.
 quadras o conteúdo completo de cada quadrado, no mesmo formato do mapa inteiro. Só é lido perto de quem joga.
 """
@@ -12,11 +13,11 @@ import json
 import math
 
 import shapely
-from shapely.geometry import MultiPolygon, Polygon, box
+from shapely.geometry import LineString, MultiPolygon, Polygon, box
 from shapely.geometry.polygon import orient
 
 from correcoes import SURVEY, apply_fixes, middle, read_fixes
-from regioes import MAP, SIZE, MapError, cell_of, changed, read_regions, run, save, tile_of
+from regioes import MAP, SIZE, MapError, cell_of, changed, read_kits, read_regions, run, save, tile_of
 
 LAYERS = ("water", "green", "parking", "sand", "roads", "paved", "cobble", "blocks", "largo", "mosaic", "cycle")
 SPOTS = ("bays", "zebras", "stops", "buses", "taxis", "tents", "trees", "royal", "globes", "shade")
@@ -162,6 +163,23 @@ def base_of(cities, regions):
                    "buildings": [{k: v for k, v in b.items() if k != "id"} for c in cities for b in c["buildings"] if b.get("n")]}
 
 
+def kits_of(cities, rules):
+    """Contornos dos kits de fachada, na ordem em que valem. O de uma rua é a faixa em volta dela."""
+    streets = {}
+    for city in cities:
+        for street in city["streets"]:
+            streets.setdefault(street["n"], []).extend(LineString(line) for line in street["l"] if len(line) > 1)
+    zones = []
+    for kit, shape, names, reach in rules:
+        lost = [n for n in names if n not in streets]
+        if lost:
+            raise MapError(f"[[fachada]]: não há rua com o nome {', '.join(lost)} no mapa")
+        if names:
+            shape = shapely.unary_union([line for n in names for line in streets[n]]).buffer(reach)
+        zones += [{"kit": kit, "rings": [[[round(x), round(y)] for x, y in r] for r in rings]} for rings in polygons(shape.simplify(1.5))]
+    return zones
+
+
 def invented(cities):
     """Prédios sem dado aberto, por quadrado, para o editor do jogo dizer o que é preenchimento."""
     found = {}
@@ -256,6 +274,7 @@ def main():
             save(path, data)
     save(MAP / "base.json", base)
     save(MAP / "longe.json", far)
+    save(MAP / "kits.json", kits_of(cities, read_kits()))
     save(MAP / "origem.json", invented(cities))
     sizes = sorted((folder / f"{k}.json").stat().st_size for k in tiles)
     print(f"{len(tiles)} quadrados de {SIZE} m, {sum(sizes) // 1024} KB (maior {sizes[-1] // 1024} KB), "
