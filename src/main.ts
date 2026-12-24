@@ -1,5 +1,8 @@
 import * as THREE from 'three'
 import './style.css'
+import { Bag, bagPart, Wallet } from './bag/bag.ts'
+import { reward, square } from './bag/entregas.ts'
+import { BagUi } from './bag/ui.ts'
 import { BigMap } from './bigmap.ts'
 import data from './map/base.json'
 import opening from './map/abertura.json'
@@ -326,7 +329,10 @@ const menu = new Menu({
     document.exitPointerLock?.()
     session.now()
   },
-  opened(panel) { if (panel === 'salvo') saves.opened() },
+  opened(panel) {
+    if (panel === 'salvo') saves.opened()
+    if (panel === 'mochila') bags.opened()
+  },
   resume() {
     input.enabled = stage === 'playing' && !!byId('talk').hidden
     if (stage !== 'menu') ambience.start()
@@ -369,10 +375,13 @@ function put({ x, y, rumo, ponte }: Stand) {
   else home()
 }
 
+const bag = new Bag(), wallet = new Wallet(), bags = new BagUi(bag, wallet)
+reward(mission, bag, wallet)
 const store = new Store()
 const session = new Session([
   playerPart(() => ({ x: player.x, y: player.y, rumo: player.heading, ponte: player.aloft }), put, home),
   missionPart(mission),
+  bagPart(bag, wallet),
   timePart(weather),
   worldPart(() => ({ passeio: arrived, marcador: hud.marker }), ({ passeio, marcador }) => {
     arrived = passeio
@@ -383,6 +392,7 @@ session.lost = () => hud.toast(SAVED.lost, 5)
 mission.listen(() => session.ask())
 const saves = new SaveUi(session, store, {
   loaded(bad) {
+    square(mission, bag)
     veil()
     hud.toast(bad.length ? SAVED.partly : displaced ? SAVED.moved : SAVED.resumed, 4)
   },
@@ -611,4 +621,4 @@ document.addEventListener('visibilitychange', () => {
 })
 
 // Usado pelos testes automáticos.
-Object.assign(window, { __game: { height, session, store, ground: floorAt, city, landmarks: world.landmarks, places, stream, deck, street: world.street, weather, effects, surfaces, crates, mission, governor, tick, show, draw, life, ambience, player, input, walls, map, renderer, camera, scene: world.scene, hud, bigmap, menu, suns, isDone: () => arrived, stage: () => stage, flight: () => flight } })
+Object.assign(window, { __game: { height, bag, wallet, session, store, ground: floorAt, city, landmarks: world.landmarks, places, stream, deck, street: world.street, weather, effects, surfaces, crates, mission, governor, tick, show, draw, life, ambience, player, input, walls, map, renderer, camera, scene: world.scene, hud, bigmap, menu, suns, isDone: () => arrived, stage: () => stage, flight: () => flight } })

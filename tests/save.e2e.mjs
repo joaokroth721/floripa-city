@@ -1,5 +1,5 @@
 // Jogo salvo no navegador, no PC e no celular: fechar no meio da missão, continuar e terminar; salvo estragado, de versão
-// antiga e bloqueado; copiar, colar e apagar. Uso: npm run build && node tests/save.e2e.mjs [pc|celular|deitado|bloqueado]
+// antiga e bloqueado; copiar, colar e apagar. Uso: npm run build && node tests/save.e2e.mjs [pc|antigos|celular|deitado|bloqueado]
 import assert from 'node:assert/strict'
 import { mkdirSync, readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
@@ -25,6 +25,7 @@ async function session(name, options, run, setup) {
     const kit = {
       context,
       get page() { return page },
+      keys: !options.hasTouch,
       /** Fecha a aba, se houver, e abre outra: só o que foi guardado passa de uma para a outra. */
       async open(before) {
         if (page) await page.close({ runBeforeUnload: false })
@@ -40,8 +41,8 @@ async function session(name, options, run, setup) {
       press: (selector) => (options.hasTouch ? page.tap(selector) : page.click(selector)),
       shot: (step) => photo(page, `test-output/save/${name}-${step}.png`),
       state: () => page.evaluate(() => {
-        const { mission, player, stage, weather, hud } = window.__game
-        return { estado: mission.state, alvo: mission.target.id, resta: mission.left, recorde: mission.best, x: player.x, y: player.y, rumo: player.heading, fase: stage(), tempo: weather.state(), marcador: hud.marker }
+        const { mission, player, stage, weather, hud, bag, wallet } = window.__game
+        return { estado: mission.state, alvo: mission.target.id, resta: mission.left, recorde: mission.best, x: player.x, y: player.y, rumo: player.heading, fase: stage(), tempo: weather.state(), marcador: hud.marker, peixes: bag.count('tainha'), saldo: wallet.balance }
       }),
       kept: (key = KEY) => page.evaluate((k) => localStorage.getItem(k), key),
       playing: () => page.waitForFunction(() => window.__game.stage() === 'playing'),
@@ -91,8 +92,14 @@ async function whole(k) {
   assert.equal(await k.visible('#continue'), false, 'sem jogo salvo não há o que continuar')
   await k.press('#direct')
   await k.playing()
+  assert.equal(await k.visible('#money'), false)
   await k.talk('nilo')
+  assert.deepEqual([(await k.state()).peixes, (await k.state()).saldo], [3, 0])
   await k.talk('zenaide')
+  assert.deepEqual([(await k.state()).peixes, (await k.state()).saldo], [2, 1200])
+  assert.match(await k.page.textContent('#gain'), /12,00.*Entrega/)
+  await k.shot('0-ganho')
+  await k.fits()
   await k.page.evaluate(() => {
     const { hud, weather } = window.__game
     hud.marker = [-200, 300]
@@ -110,7 +117,7 @@ async function whole(k) {
   await k.open()
   await k.shot('1-continuar')
   await k.fits()
-  assert.match(await k.page.textContent('#saved'), /Jogo salvo em .*entrega em andamento/)
+  assert.match(await k.page.textContent('#saved'), /Jogo salvo em .*entrega em andamento, R\$.12,00/)
   // Jogar pergunta antes, e voltar atrás não muda nada.
   await k.press('#play')
   assert.ok(await k.visible('#start-ask'))
@@ -119,12 +126,12 @@ async function whole(k) {
   await k.press('#start-keep')
   assert.deepEqual([await k.visible('#start-ask'), (await k.state()).fase], [false, 'menu'])
 
-  const from = Date.now()
-  await k.press('#continue')
+  const took = await k.page.evaluate(() => { const t = performance.now(); document.querySelector('#continue').click(); return performance.now() - t })
   assert.equal((await k.state()).fase, 'playing', 'a abertura não se repete')
   const after = await k.state()
-  console.log(`  continuar levou ${Date.now() - from} ms`)
+  console.log(`  continuar levou ${took.toFixed(0)} ms`)
   assert.deepEqual([after.estado, after.alvo], ['entregando', 'didi'])
+  assert.deepEqual([after.peixes, after.saldo], [2, 1200])
   assert.ok(before.resta - after.resta < 3 && before.resta >= after.resta - 0.01, `gelo: ${before.resta} -> ${after.resta}`)
   assert.ok(Math.hypot(after.x - before.x, after.y - before.y) < 1, 'mesmo lugar')
   assert.ok(Math.abs(Math.sin(after.rumo - before.rumo)) < 0.05, 'mesmo rumo')
@@ -138,7 +145,19 @@ async function whole(k) {
   const end = await k.state()
   assert.equal(end.estado, 'feita')
   assert.ok(end.recorde > 0)
-  return end
+  assert.equal(end.peixes, 0)
+  assert.ok(end.saldo > 3600, `saldo ${end.saldo}`)
+
+  // Mochila: por tecla no PC, pelo botão no celular; a mesma tecla fecha.
+  if (k.keys) await k.page.keyboard.press('KeyI')
+  else await k.press('#bag')
+  assert.match(await k.page.textContent('#bag-list'), /Nada na mochila/)
+  assert.match(await k.page.textContent('#bag-history'), /Gorjeta.*Entrega/)
+  await k.shot('4a-mochila-vazia')
+  await k.fits()
+  if (k.keys) await k.page.keyboard.press('KeyI')
+  else await k.press('[data-name=mochila] [data-back]')
+  assert.equal(await k.page.evaluate(() => window.__game.menu.isOpen), false)
 }
 
 /** Leva o jogo por texto e apaga tudo. */
@@ -171,11 +190,16 @@ async function carry(k) {
   await k.press('#save-yes')
   assert.equal(await k.page.evaluate(() => window.__game.menu.isOpen), false)
   const now = await k.state()
-  assert.deepEqual([now.estado, now.alvo, now.recorde], ['entregando', 'didi', 92.4])
+  assert.deepEqual([now.estado, now.alvo, now.recorde, now.peixes, now.saldo], ['entregando', 'didi', 92.4, 2, 1200])
   assert.ok(Math.hypot(now.x + 150.25, now.y - 262.5) < 1)
   assert.ok(await k.kept(SPARE), 'o jogo substituído fica guardado')
   await k.page.waitForFunction(([key]) => localStorage.getItem(key).includes('parte-que-nao-existe'), [KEY])
 
+  await k.panel('mochila')
+  assert.match(await k.page.textContent('#bag-list'), /Tainha.*× 2/)
+  await k.shot('6a-mochila')
+  await k.fits()
+  await k.press('[data-name=mochila] [data-back]')
   await k.panel('salvo')
   await k.press('#save-erase')
   await k.shot('7-apagar')
@@ -185,7 +209,7 @@ async function carry(k) {
   await k.press('#save-erase')
   await k.press('#save-yes')
   const gone = await k.state()
-  assert.deepEqual([gone.estado, gone.recorde, gone.marcador], ['livre', null, null])
+  assert.deepEqual([gone.estado, gone.recorde, gone.marcador, gone.peixes, gone.saldo], ['livre', null, null, 0, 0])
   assert.equal(await k.kept(SPARE), null)
 }
 
@@ -193,7 +217,9 @@ const runs = {
   pc: () => session('pc', { viewport: { width: 960, height: 540 }, permissions: ['clipboard-read', 'clipboard-write'] }, async (k) => {
     await whole(k)
     await carry(k)
+  }),
 
+  antigos: () => session('antigos', { viewport: { width: 640, height: 360 } }, async (k) => {
     // Jogar do zero: some a missão, fica o recorde.
     await k.open([KEY, sample('v2.json')])
     await k.press('#direct')
@@ -262,6 +288,12 @@ const runs = {
     await k.fits()
     await k.panel('salvo')
     await k.shot('4-jogo-salvo')
+    await k.fits()
+    await k.press('[data-name=salvo] [data-back]')
+    await k.shot('5-pausa')
+    await k.fits()
+    await k.panel('mochila')
+    await k.shot('6-mochila')
     await k.fits()
   }),
 

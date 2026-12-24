@@ -122,6 +122,22 @@ Fora do escopo por enquanto: multiplayer, polícia, Lagoa, praias, monetização
   - Missões apontam para o id e um ponto de encontro (`spots`), por exemplo `spot('mercado', 'vao')`.
   - Prédio marcado com nome em `tools/build_map.py` precisa de ficha com modelo; `tests/places.test.ts` confere.
   - Limite conhecido: os modelos ainda são todos construídos na carga (de 10 a 60 ms cada nesta máquina). Com dezenas de marcos, passar a construir só os que estiverem perto.
+- **Jogo salvo: pronto para avaliação** (`src/save`). Um texto só, com versão, dividido em partes: `jogador`, `missoes`, `inventario`, `tempo` e `mundo`.
+  - Grava a cada 15 s, ao pausar, ao esconder ou fechar a aba e a cada passo da missão. Sem `localStorage`, o jogo segue e avisa.
+  - "Continuar" aparece na tela inicial. Na pausa, "Jogo salvo" copia, cola e apaga. Jogar do zero pergunta antes e mantém o recorde.
+  - Parte estragada ou desconhecida não derruba as outras. O desconhecido volta para o arquivo como veio. O que sairia de cena fica em `floripa-city:jogo-anterior`, só o mais recente e ainda sem botão para recuperar.
+  - Lugar salvo que não serve mais vira o ponto livre mais próximo de onde se consegue sair andando (`src/save/place.ts`); sem nenhum a 40 m, o começo.
+  - **Dado novo:** em `src/save/parts.ts`, acrescentar o campo em `write` e em `check`, aceitando a falta dele, que é o caso dos jogos já salvos. Sistema novo: uma `Part` com id próprio, na lista de `Session` em `src/main.ts`. Para gravar na hora, `session.ask()`.
+  - Apontar sempre para ids (lugar, missão, cliente, item), nunca para a posição em uma lista. Um id publicado não muda.
+  - **Versão nova:** só quando um campo muda de nome ou de sentido. Somar 1 em `VERSION`, acrescentar um passo em `STEPS` (`src/save/format.ts`) e um exemplo em `tests/salvos`. Passos e exemplos já publicados não mudam mais.
+  - **Relógio do dia e da noite:** passar um `Clock` a `timePart`; a hora já tem lugar no arquivo.
+  - Limites: o carro que se dirigia não volta, a pessoa reaparece a pé onde ele estava; laranjas e postes derrubados voltam ao lugar; com duas abas abertas, vale a última que gravar.
+- **Mochila e dinheiro: prontos para avaliação** (`src/bag`). Sem loja por enquanto. Tecla I, botão abaixo da pausa ou menu.
+  - **Item novo:** uma ficha em `src/bag/itens.ts`; a chave é o id, e o desenho é o miolo de um SVG de 48 x 48. Pôr e tirar com `bag.add(id, n)` e `bag.remove(id, n)`, que dizem se deu certo; é tudo ou nada.
+  - A mochila tem 12 lugares (`SLOTS`). Item de missão não ocupa lugar, para uma mochila cheia não travar a missão.
+  - Dinheiro em centavos inteiros: `wallet.move(valor, motivo)`, negativo para gasto. O texto de cada motivo fica em `src/bag/ui.ts`.
+  - Os valores ficam todos em `src/bag/valores.ts`: R$ 12,00 por entrega e R$ 0,10 por segundo de gelo que sobrar.
+  - A missão só avisa o que aconteceu (`mission.listen`); `src/bag/entregas.ts` é quem mexe na mochila e no dinheiro. Se o gelo derreter, os peixes saem e o que já foi pago fica.
 - Falta medir os quadros por segundo em aparelhos reais: os testes automáticos rodam sem placa de vídeo.
 - Cores, janelas e boa parte das alturas são provisórias até a fase 3.
 

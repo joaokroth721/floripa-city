@@ -9,10 +9,11 @@
 <body>
 <canvas id="view" aria-label="Vista do jogo" tabindex="-1"></canvas>
 <div id="hud">
-  <div id="where"><strong id="street">Rua Conselheiro Mafra</strong><span id="goal"></span><b id="countdown" hidden></b><span id="pin" hidden></span><span id="fps" hidden></span></div>
+  <div id="where"><strong id="street">Rua Conselheiro Mafra</strong><span id="goal"></span><b id="countdown" hidden></b><span id="money" hidden><b id="balance"></b> <em id="gain" role="status"></em></span><span id="pin" hidden></span><span id="fps" hidden></span></div>
   <div id="corner">
     <button id="radar" type="button" aria-label="Abrir mapa"><canvas id="minimap"></canvas></button>
     <button id="pause" type="button" aria-label="Pausar"><i></i></button>
+    <button id="bag" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6V4.5a3 3 0 0 1 6 0V6M5 11a5 5 0 0 1 5-5h4a5 5 0 0 1 5 5v8a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2ZM8.5 14h7v3.5h-7Z"/></svg><b id="bag-count" hidden></b></button>
   </div>
   <p id="toast" role="status"></p>
   <p id="credits">Mapa © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">colaboradores do OpenStreetMap</a>, <a href="https://docs.overturemaps.org/attribution/" target="_blank" rel="noopener">Overture Maps</a>, Google e Microsoft. Relevo: Copernicus DEM</p>
@@ -34,6 +35,7 @@
     <div><dt>Espaço</dt><dd>pular</dd></div>
     <div><dt>E</dt><dd>conversar e entrar no carro</dd></div>
     <div><dt>M</dt><dd>mapa</dd></div>
+    <div><dt>I</dt><dd>mochila</dd></div>
     <div><dt>Esc</dt><dd>pausar</dd></div>
   </dl>
   <p class="touch">Lado esquerdo da tela para andar, lado direito para olhar.</p>
@@ -50,6 +52,7 @@
     <div class="list">
       <button id="resume" class="main" type="button" data-first>Continuar</button>
       <button type="button" data-open="mapa">Mapa</button>
+      <button type="button" data-open="mochila">Mochila</button>
       <button type="button" data-open="opcoes">Opções</button>
       <button type="button" data-open="controles">Controles</button>
       <button type="button" data-open="salvo">Jogo salvo</button>
@@ -96,6 +99,7 @@
       <div><dt>Espaço</dt><dd>pular</dd></div>
       <div><dt>E</dt><dd>conversar, entrar no carro ou descer</dd></div>
       <div><dt>M</dt><dd>abrir o mapa</dd></div>
+      <div><dt>I</dt><dd>abrir a mochila</dd></div>
       <div><dt>Esc ou P</dt><dd>pausar</dd></div>
     </dl>
     <p class="for-keys">Clique na cena para prender o mouse. Se o navegador não deixar, segure o botão e arraste.</p>
@@ -106,7 +110,16 @@
       <div><dt>Pular</dt><dd>pular</dd></div>
       <div><dt>Conversar e Entrar no carro</dt><dd>aparecem perto de alguém ou de um carro estacionado</dd></div>
       <div><dt>Minimapa</dt><dd>abrir o mapa</dd></div>
+      <div><dt>Mochila, ao lado da pausa</dt><dd>ver itens e dinheiro</dd></div>
     </dl>
+    <button type="button" class="main" data-back data-first>Voltar</button>
+  </section>
+  <section data-name="mochila" hidden>
+    <h2 id="h-mochila">Mochila</h2>
+    <p class="total"><span>Dinheiro</span> <strong id="bag-balance"></strong></p>
+    <ul id="bag-list"></ul>
+    <p id="bag-room"></p>
+    <div id="bag-earned"><h3>Últimos ganhos e gastos</h3><ul id="bag-history"></ul></div>
     <button type="button" class="main" data-back data-first>Voltar</button>
   </section>
   <section data-name="salvo" hidden>

@@ -2,7 +2,7 @@ import type { BigMap } from './bigmap.ts'
 import type { Sky } from './weather.ts'
 import { type Quality, save, type Settings } from './settings.ts'
 
-export type Panel = 'pausa' | 'mapa' | 'opcoes' | 'controles' | 'salvo'
+export type Panel = 'pausa' | 'mapa' | 'opcoes' | 'controles' | 'salvo' | 'mochila'
 
 export interface Game {
   playing(): boolean
@@ -34,6 +34,7 @@ export class Menu {
     const click = (id: string, act: () => void) => byId(id).addEventListener('click', act)
     click('pause', () => this.open('pausa'))
     click('radar', () => this.open('mapa'))
+    click('bag', () => this.open('mochila'))
     click('start-options', () => this.open('opcoes'))
     click('resume', () => this.close())
     click('restart', () => { this.game.restart(); this.close() })
@@ -116,6 +117,7 @@ export class Menu {
       if (!this.game.playing()) return
       if (e.code === 'Escape' || e.code === 'KeyP') this.open('pausa')
       else if (e.code === 'KeyM') this.open('mapa')
+      else if (e.code === 'KeyI') this.open('mochila')
       else return
     } else if (e.code === 'Escape') {
       // Alguns navegadores soltam o mouse e ainda entregam o mesmo Esc.
@@ -123,6 +125,8 @@ export class Menu {
     } else if (e.code === 'KeyP' && this.game.playing()) this.close()
     else if (e.code === 'KeyM' && this.panel === 'mapa') this.back()
     else if (e.code === 'KeyM' && this.panel === 'pausa') this.open('mapa')
+    else if (e.code === 'KeyI' && this.panel === 'mochila') this.back()
+    else if (e.code === 'KeyI' && this.panel === 'pausa') this.open('mochila')
     else if (this.panel === 'pausa' && /^Arrow(Up|Down)$/.test(e.code)) {
       const list = [...this.box.querySelectorAll<HTMLElement>('[data-name=pausa] button')]
       const at = list.indexOf(document.activeElement as HTMLElement)

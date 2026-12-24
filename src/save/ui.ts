@@ -1,3 +1,4 @@
+import { reais } from '../bag/ui.ts'
 import { pack, type Reading, type SaveFile, unpack } from './format.ts'
 import { Session } from './session.ts'
 import type { Store } from './store.ts'
@@ -18,7 +19,7 @@ export const TEXT = {
   wrong: { vazio: 'Cole o texto no campo antes de conferir.', estragado: 'Este texto não é um jogo salvo, ou está incompleto.', 'mais-nova': 'Este jogo foi salvo por uma versão mais nova. Atualize a página e tente de novo.' },
   replace: (what: string) => `${what}. Ele substitui o jogo de agora.`,
   replaceYes: 'Usar este jogo',
-  erase: 'Apagar posição, missão, tempo e recorde, e começar do zero? Não dá para desfazer.',
+  erase: 'Apagar posição, missão, mochila, dinheiro e recorde, e começar do zero? Não dá para desfazer.',
   eraseYes: 'Apagar tudo',
   resumed: 'Jogo retomado.',
   moved: 'O mapa mudou aqui. Você está no ponto livre mais próximo.',
@@ -167,7 +168,8 @@ export class SaveUi {
   private describe(file: SaveFile): string {
     const date = new Date(file.quando), known = file.quando > 0 && !Number.isNaN(date.getTime())
     const missions = this.session.view(file, 'missoes') as { entregas: { estado: string } } | null
+    const bag = this.session.view(file, 'inventario') as { dinheiro: number } | null
     return [known ? TEXT.when(date.toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })) : TEXT.undated,
-      TEXT.states[missions?.entregas.estado ?? '']].filter(Boolean).join(', ')
+      TEXT.states[missions?.entregas.estado ?? ''], bag?.dinheiro ? reais(bag.dinheiro) : ''].filter(Boolean).join(', ')
   }
 }
