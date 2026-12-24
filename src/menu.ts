@@ -88,7 +88,9 @@ export class Menu {
     this.box.scrollTop = 0
     if (panel === 'mapa') this.map.open()
     this.game.opened(panel)
-    ;(focus ?? section.querySelector<HTMLElement>('[data-first]'))?.focus()
+    ;// Sem rolar: em tela baixa, o primeiro botão pode estar no fim, e o painel abre pelo título.
+    if (focus) focus.focus()
+    else section.querySelector<HTMLElement>('[data-first]')?.focus({ preventScroll: true })
   }
 
   back() {

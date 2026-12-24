@@ -7,7 +7,7 @@ export const TEXT = {
   empty: 'Nada na mochila.',
   used: (used: number, all: number) => `${used} de ${all} lugares ocupados`,
   quest: 'De missão, não ocupa lugar',
-  reasons: { entrega: 'Entrega de peixe', bonus: 'Gorjeta pelo gelo que sobrou' } as Record<string, string>,
+  reasons: { entrega: 'Entrega', bonus: 'Gorjeta do gelo' } as Record<string, string>,
   other: 'Outros',
 }
 
@@ -60,7 +60,10 @@ export class BagUi {
     box.textContent = `${cents > 0 ? '+' : ''}${reais(cents)}  ${text}`
     box.classList.add('on')
     clearTimeout(this.timer)
-    this.timer = window.setTimeout(() => box.classList.remove('on'), 5000)
+    this.timer = window.setTimeout(() => {
+      box.classList.remove('on')
+      box.textContent = '' // vazio não ocupa lugar
+    }, 5000)
   }
 
   /** Refaz o painel; o jogo está parado enquanto ele aparece. */

@@ -3,8 +3,10 @@ import type { Bay } from './facades.ts'
 export type Point = [number, number]
 /** Contorno externo seguido dos furos. x = leste, y = norte, em metros. */
 export type Rings = Point[][]
+/** Peças com volume, vistas nas fotos: tools/correcoes.toml explica cada uma. */
+export type Elemento = 'curva' | 'pilotis' | 'balanco' | 'arcos' | 'cunhais' | 'balaustrada' | 'aletas' | 'torre'
 /** Aparência pedida em tools/correcoes.toml, no lugar da sorteada. janelas e terreo: os dois vãos que se alternam. */
-export interface Fix { cor?: number; andares?: number; telhado?: 'telha' | 'platibanda' | 'laje'; janelas?: [Bay, Bay]; terreo?: [Bay, Bay] }
+export interface Fix { cor?: number; andares?: number; telhado?: 'telha' | 'platibanda' | 'laje'; janelas?: [Bay, Bay]; terreo?: [Bay, Bay]; marquise?: boolean; elementos?: Elemento[]; toldo?: number; laje?: number }
 /** p = contorno, h = altura, k = altura conhecida, n = nome, c = paredes reais quando há passagem, s = 1 sem loja no térreo, x = correção à mão. */
 export interface Building { p: Rings; h: number; k: number; n?: string; c?: Rings[]; s?: number; x?: Fix }
 export interface MapData {

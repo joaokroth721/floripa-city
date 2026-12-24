@@ -8,7 +8,7 @@ export const TEXT = {
   when: (date: string) => `Jogo salvo em ${date}`,
   undated: 'Jogo salvo',
   states: { entregando: 'entrega em andamento', voltando: 'falta avisar Seu Nilo' } as Record<string, string>,
-  ask: (what: string) => `Começar do zero? ${what} será substituído. O recorde continua.`,
+  ask: (what: string) => `Começar do zero e substituir o jogo guardado? ${what}. O recorde continua.`,
   broken: 'O jogo salvo está estragado e não pôde ser lido. Jogar começa um novo.',
   newer: 'O jogo salvo é de uma versão mais nova do jogo e não abre aqui. Jogar começa um novo.',
   noStore: 'Este navegador não guarda o progresso. No jogo, a pausa tem “Copiar jogo salvo”.',

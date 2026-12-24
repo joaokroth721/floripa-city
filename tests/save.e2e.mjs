@@ -1,5 +1,5 @@
 // Jogo salvo no navegador, no PC e no celular: fechar no meio da missão, continuar e terminar; salvo estragado, de versão
-// antiga e bloqueado; copiar, colar e apagar. Uso: npm run build && node tests/save.e2e.mjs [pc|antigos|celular|deitado|bloqueado]
+// antiga e bloqueado; copiar, colar e apagar. Uso: npm run build && node tests/save.e2e.mjs [pc|antigos|estados|celular|deitado|bloqueado]
 import assert from 'node:assert/strict'
 import { mkdirSync, readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
@@ -266,6 +266,87 @@ const runs = {
     await k.press('#continue')
     await k.playing()
     assert.deepEqual(await k.page.evaluate(() => [window.__game.player.aloft, Math.round(window.__game.player.floor)]), [true, 30])
+  }),
+
+  // De qualquer jeito que se feche, volta-se a pé, em um lugar de onde dá para sair andando.
+  estados: () => session('estados', { viewport: { width: 640, height: 360 } }, async (k) => {
+    await k.open()
+    await k.press('#direct')
+    for (const [name, near, way] of [
+      ['dirigindo', 5, 'carro'], ['pedalando', 3, 'bicicleta'], ['sentado', 3, 'banco'], ['pedalando na ponte', 1, 'ponte'],
+      ['na Catedral', 0.5, [20, 0]], ['na ala do Mercado', 0.5, 'mercado'], ['conversando', 1, 'nilo'],
+    ]) {
+      await k.playing()
+      const from = await k.page.evaluate(async (way) => {
+        const { actions, player, life, street, deck, places, mission, input, session, city, tick } = window.__game
+        const take = (text, x, y) => {
+          player.stand(x, y)
+          city.ensure(x, y)
+          const offer = actions.options().find((o) => o.text === text)
+          if (!offer) throw new Error(`sem ${text}: ${actions.options().map((o) => o.text)}`)
+          offer.act()
+        }
+        const bike = () => [...actions.interactions.sources].flatMap((s) => [...s(player)]).find((o) => o.text === 'Pedalar').at
+        actions.reset()
+        if (way === 'carro') {
+          const c = life.parked[0]
+          take(c.ficha.enter, c.x + Math.cos(c.heading) * 1.6, c.y - Math.sin(c.heading) * 1.6)
+          input.read = () => ({ x: 0, y: 1, run: false, jump: false })
+          for (let i = 0; i < 90; i++) tick(1 / 30)
+        } else if (way === 'bicicleta' || way === 'ponte') {
+          take('Pedalar', ...bike())
+          if (way === 'ponte') {
+            ;[player.x, player.y] = deck.at(300, 1)
+            player.aloft = true
+          }
+          input.read = () => ({ x: 0, y: 0.5, run: false, jump: false })
+          for (let i = 0; i < 40; i++) tick(1 / 30)
+        } else if (way === 'banco') {
+          const b = street.present.find((s) => s.kind.seat && !s.body), out = [-Math.sin(b.angle) * b.kind.seat.front, Math.cos(b.angle) * b.kind.seat.front]
+          take('Sentar', b.x + out[0] * 0.8, b.y + out[1] * 0.8)
+          tick(1 / 30)
+        } else if (way === 'nilo') {
+          const c = mission.contacts[0]
+          take('Conversar', c.at[0] + Math.sin(c.facing) * 1.5, c.at[1] + Math.cos(c.facing) * 1.5)
+        } else if (way === 'mercado') {
+          player.stand(-288.5, 325.4) // corredor da ala norte
+        } else {
+          const { front: { a, b } } = places.find((p) => p.id === 'catedral'), l = Math.hypot(b[0] - a[0], b[1] - a[1]), c = (b[0] - a[0]) / l, s = (b[1] - a[1]) / l
+          player.stand((a[0] + b[0]) / 2 - way[0] * s, (a[1] + b[1]) / 2 + way[0] * c)
+        }
+        const now = { x: player.x, y: player.y, floor: player.floor, state: actions.now.name }
+        session.now()
+        // O que acontecer daqui até fechar não conta.
+        session.active = false
+        return now
+      }, way)
+      const expect = { carro: 'dirigindo', bicicleta: 'pedalando', ponte: 'pedalando', banco: 'sentado', nilo: 'conversando' }[way] ?? 'a pé'
+      assert.equal(from.state, expect)
+      await k.open()
+      await k.press('#continue')
+      await k.playing()
+      const got = await k.page.evaluate(() => {
+        const { actions, player, walls, input, tick } = window.__game, { x, y, floor } = player
+        const out = { state: actions.now.name, body: player.body.visible, enabled: input.enabled, x, y, floor, room: player.aloft ? 1 : walls.clearance(x, y, 0.35), toast: document.querySelector('#toast').textContent }
+        // Anda para os quatro lados: em algum deles precisa haver saída.
+        out.walked = Math.max(...[0, 1.57, 3.14, 4.71].map((yaw) => {
+          player.stand(x, y)
+          Object.assign(player, { aloft: floor > 25, floor })
+          input.read = () => ({ x: 0, y: 1, run: false, jump: false })
+          input.yaw = yaw
+          for (let i = 0; i < 30; i++) tick(1 / 30)
+          return Math.hypot(player.x - x, player.y - y)
+        }))
+        return out
+      })
+      const moved = Math.hypot(got.x - from.x, got.y - from.y)
+      console.log(`  ${name}: a ${moved.toFixed(2)} m, piso ${from.floor.toFixed(1)} -> ${got.floor.toFixed(1)}, andou ${got.walked.toFixed(1)} m`)
+      assert.deepEqual([got.state, got.body, got.enabled], ['a pé', true, true], name)
+      assert.ok(moved <= near && Math.abs(got.floor - from.floor) < 0.6, name)
+      assert.ok(got.room > 0.33 && got.walked > 1, name)
+      assert.match(got.toast, /retomado/)
+      await k.shot(name.replaceAll(' ', '-'))
+    }
   }),
 
   celular: () => session('celular', { ...phone, permissions: ['clipboard-read', 'clipboard-write'] }, async (k) => {

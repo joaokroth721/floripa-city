@@ -17,8 +17,9 @@ body { font: 16px/1.45 "Trebuchet MS", "Segoe UI", system-ui, sans-serif; color:
 #bag svg { width: 26px; height: 26px; fill: none; stroke: #fff; stroke-width: 2; stroke-linejoin: round; }
 #bag-count { position: absolute; right: -5px; bottom: -5px; min-width: 22px; height: 22px; padding: 0 5px; border-radius: 11px; background: #ffd23f; color: #17323d; font-size: 14px; line-height: 22px; text-align: center; text-shadow: none; }
 #balance { font-size: 18px; font-variant-numeric: tabular-nums; }
-#gain { font-style: normal; font-weight: 700; color: #ffe07a; opacity: 0; transition: opacity .4s; }
+#gain { display: inline-block; white-space: nowrap; font-style: normal; font-weight: 700; padding: 1px 10px; border-radius: 12px; background: #ffd23f; color: #17323d; text-shadow: none; opacity: 0; transition: opacity .4s; }
 #gain.on { opacity: 1; }
+#gain:empty { display: none; }
 #pause i { width: 14px; height: 16px; border: solid #fff; border-width: 0 5px; }
 #toast { position: absolute; left: 50%; top: 24%; transform: translateX(-50%); width: min(90vw, 460px); margin: 0; text-align: center; font-size: 21px; font-weight: 700; opacity: 0; transition: opacity .3s; }
 #toast.on { opacity: 1; }
@@ -108,7 +109,7 @@ body:not(.playing) #where, body:not(.playing) #corner { opacity: 0; visibility: 
 #bag-room { margin: 0; padding: 10px 0; border-top: 1px solid #ffffff40; font-size: 14px; }
 #menu h3 { margin: 12px 0 2px; font-size: 18px; }
 #bag-history li { display: flex; justify-content: space-between; gap: 16px; padding: 5px 0; font-variant-numeric: tabular-nums; }
-#menu [data-name=salvo] > .main { margin-top: 6px; min-width: 140px; }
+#menu [data-name=salvo] > .main { margin-top: 18px; min-width: 140px; }
 #menu textarea { width: 100%; padding: 10px 12px; border: 2px solid #fff; border-radius: 10px; background: #fff; color: #17323d; font: 16px/1.4 ui-monospace, monospace; resize: none; word-break: break-all; user-select: text; -webkit-user-select: text; }
 #menu textarea:focus-visible { outline: 3px solid #ffd23f; outline-offset: 2px; }
 #save-in { display: grid; gap: 8px; }
@@ -145,18 +146,22 @@ body:not(.playing) #where, body:not(.playing) #corner { opacity: 0; visibility: 
   #menu .list { grid-template-columns: 1fr 1fr; }
   #menu header, #menu footer { min-height: 0; padding-top: 4px; padding-bottom: 4px; }
   #menu footer p { min-height: 0; }
-  #corner { grid-auto-flow: column; }
-  #pause { order: -1; }
+  /* Pausa e mochila empilhadas ao lado do minimapa. */
+  #corner { grid-template-columns: auto auto; }
+  #radar { grid-area: 1 / 2 / 3 / 3; }
+  #pause { grid-area: 1 / 1; }
+  #bag { grid-area: 2 / 1; }
   #where { right: 230px; }
 }
 
 #drive { position: fixed; left: 50%; bottom: 44px; transform: translateX(-50%); display: grid; justify-items: center; gap: 10px; pointer-events: none; }
 #drive [hidden] { display: none; }
 #speed { font-size: 26px; font-weight: 700; text-shadow: 0 1px 4px #2a1a30cc; font-variant-numeric: tabular-nums; }
-#action { display: flex; align-items: center; gap: 10px; pointer-events: auto; white-space: nowrap; }
-#action kbd { font: inherit; min-width: 28px; padding: 1px 8px; border-radius: 6px; background: #ffd23f; color: #17323d; }
+#drive button { display: flex; align-items: center; gap: 10px; pointer-events: auto; white-space: nowrap; }
+#drive kbd { font: inherit; min-width: 28px; padding: 1px 8px; border-radius: 6px; background: #ffd23f; color: #17323d; }
+#drive .other { background: #2a1a30b3; }
 body:not(.playing) #drive { display: none; }
-.is-touch #action kbd { display: none; }
+.is-touch #drive kbd { display: none; }
 .is-touch #drive { bottom: 176px; }
 @media (max-height: 480px) { .is-touch #drive { bottom: 60px; } }
 
