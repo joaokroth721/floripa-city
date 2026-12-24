@@ -103,6 +103,9 @@ export const shadowy = (color: number) => follows(new THREE.MeshBasicMaterial({ 
 export const bulbs = (color: THREE.ColorRepresentation = 0xffffff, vertexColors = false) =>
   follows(new THREE.MeshBasicMaterial({ color, vertexColors, name: 'lâmpada' }), '(1.0 + L_LAMPS)')
 
+/** Janela clara vista de dentro: tem a luz que houver lá fora. */
+export const daylit = () => follows(new THREE.MeshBasicMaterial({ vertexColors: true }), 'max(L_PANES, 0.05)')
+
 /** Monumento iluminado de baixo para cima. base: altura do pé, em metros; tall: até onde a luz sobe. */
 export function floodlit(material: THREE.Material, base: number, tall: number, power = 1): THREE.Material {
   const old = material.onBeforeCompile
