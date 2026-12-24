@@ -6,14 +6,14 @@ Roteiro detalhado do Centro. O enredo completo está em [ENREDO.md](ENREDO.md).
 - **Quando:** agosto, em dois dias. As missões 1 a 3 são o primeiro dia; as 4 a 7, o segundo.
 - **O que o jogador sente:** chegar sem conhecer ninguém e sair com gente para se despedir.
 - **Coordenadas:** em metros, no mesmo sistema de `src/mission.ts`. Todos os pontos a pé foram conferidos: dá para chegar neles a partir do início do jogo.
-- **Falas:** não indicam o gênero de Mochila.
+- **Protagonista:** Davi, 24 anos, de Lages. A ficha dele está em [ENREDO.md](ENREDO.md#davi-o-protagonista).
 
 ## Só para quem escreve: o que Caio fez antes
 
-1. Meses atrás, trabalhava em uma sala da Ilha Nova na Rua Trajano. Foi esse o endereço que mandou para Mochila.
+1. Meses atrás, trabalhava em uma sala da Ilha Nova na Rua Trajano. Foi esse o endereço que mandou para Davi.
 2. Descobriu o golpe, saiu de lá e foi trabalhar com Seu Nilo. Morava no Rio Vermelho.
 3. Pediu dinheiro emprestado a Seu Valmor para devolver a caução de uma família.
-4. Fugiu na véspera da chegada de Mochila. **O "ajudante que sumiu", da fala que Nilo já tem no jogo, é o Caio.**
+4. Fugiu na véspera da chegada de Davi. **O "ajudante que sumiu", da fala que Nilo já tem no jogo, é o Caio.**
 
 ## Elenco do capítulo
 
@@ -26,11 +26,12 @@ Roteiro detalhado do Centro. O enredo completo está em [ENREDO.md](ENREDO.md).
 | **Seu Valmor** | Vão do Mercado `[-290, 311]` | Seco; no fundo, magoado |
 | **Duda** | Rua Trajano `[-86, 309]` | Simpática, resolve tudo, sempre no celular |
 | **Pirão** | Começa no vão do Mercado | Late, abana o rabo, foge |
+| **Dona Lurdes** | Só ao telefone | Carinhosa, pergunta pouco e percebe tudo |
 | **Caio** | Só em áudio | Animado; na última escuta, dá para notar o cansaço |
 
 ## Dinheiro
 
-Mochila chega com **R$ 40**. O dinheiro nunca trava a história; ele muda conversas.
+Davi chega com **R$ 40**. O dinheiro nunca trava a história; ele muda conversas.
 
 | Origem | Valor |
 |---|---|
@@ -47,7 +48,7 @@ Mochila chega com **R$ 40**. O dinheiro nunca trava a história; ele muda conver
 
 **Abertura:** a câmera desce, como já acontece hoje, e toca o áudio:
 
-> **Caio (áudio):** Vem, que aqui tem lugar pra ti! Sala 3 da Rua Trajano, não tem erro. Chegando, eu te pago um pastel.
+> **Caio (áudio):** Vem, piá, que aqui tem lugar pra ti! Sala 3 da Rua Trajano, não tem erro. Chegando, eu te pago um pastel.
 
 **Objetivos**
 1. Vá até o endereço do Caio, na Rua Trajano.
@@ -58,12 +59,12 @@ Mochila chega com **R$ 40**. O dinheiro nunca trava a história; ele muda conver
 **Falas**
 
 > **Duda:** Oi! Veio ver a sala? Acabou de vagar.
-> **Mochila:** Eu procuro o Caio. Ele me passou este endereço.
+> **Davi:** Eu procuro o Caio. Ele me passou este endereço.
 > **Duda:** Caio? Nunca ouvi falar. Aqui está vazio faz tempo.
 > **Duda:** Olha, eu trabalho com aluguel. Se precisares de um canto, me procura. Sou a Duda.
 
 > **Telefone:** O número chamado está desligado ou fora da área de cobertura.
-> **Mochila:** Quarenta reais e nenhum pastel. Começamos bem.
+> **Davi:** Quarenta reais e nenhum pastel. Bah. Começamos bem.
 
 **Pista escondida:** Duda diz que a sala "acabou de vagar" e, em seguida, que está vazia "faz tempo".
 **Recompensa:** contato da Duda.
@@ -75,9 +76,10 @@ Mochila chega com **R$ 40**. O dinheiro nunca trava a história; ele muda conver
 
 As falas atuais ficam. Entram apenas estas, no fim:
 
-> **Seu Nilo:** Tudo entregue! Toma, sessenta reais. E como é que te chamam?
-> **Seu Nilo:** Deixa pra lá, nome eu esqueço. Com esse trambolho nas costas, vais ser **Mochila**.
-> **Mochila:** O senhor sabe de um lugar pra dormir?
+> **Seu Nilo:** Tudo entregue! Toma, sessenta reais. E essa jaqueta, com o sol que está? És de onde?
+> **Davi:** De Lages. Meu nome é...
+> **Seu Nilo:** Nome eu esqueço. Vais ser o **Serrano**.
+> **Davi:** O senhor sabe de um lugar pra dormir?
 > **Seu Nilo:** Fala com o Tainha, no ponto de táxi. Ele tem um sofá e nenhum juízo.
 
 **Se o tempo acabar:** Nilo reclama, dá mais gelo e deixa tentar de novo.
@@ -108,10 +110,16 @@ As três conversas parecem soltas. Juntas, apresentam o tema do jogo.
 **Pagamento:** R$ 30 por corrida. Cada batida tira R$ 5, até o mínimo de R$ 10 por corrida.
 **Se falhar:** a corrida recomeça do embarque, sem repetir as anteriores.
 
-**Cena final:** a tela escurece. Só se ouvem a mola do sofá, um ronco e o áudio:
+**Cena final:** já no sofá, o telefone toca.
 
-> **Caio (áudio):** Vem, que aqui tem lugar pra ti...
-> **Tainha (do outro quarto):** Dorme, Mochila! Amanhã a cidade te conhece.
+> **Dona Lurdes:** Chegaste bem, filho? O Caio foi te buscar?
+
+**Escolha:** *"Foi, mãe. Tá tudo certo."*, *"Ele se atrasou."* ou *"Ainda não achei ele."* A resposta muda o tom das próximas ligações.
+
+A tela escurece. Só se ouvem a mola do sofá, um ronco e o áudio, de novo:
+
+> **Caio (áudio):** Vem, piá, que aqui tem lugar pra ti...
+> **Tainha (do outro quarto):** Dorme, Serrano! Amanhã a cidade te conhece.
 
 **Recompensa:** até R$ 90, o sofá como ponto de salvamento e o direito de pegar o táxi.
 
@@ -123,7 +131,7 @@ As três conversas parecem soltas. Juntas, apresentam o tema do jogo.
 Nilo manda buscar um caixote na banca do Valmor.
 
 > **Seu Valmor:** És novo por aqui? Tens família na ilha?
-> **Mochila:** Tenho. O Caio.
+> **Davi:** Tenho. O Caio.
 > **Seu Valmor:** *(larga o caixote)* O Caio me levou cento e cinquenta reais e sumiu anteontem.
 
 **Escolha**
@@ -136,7 +144,7 @@ Nilo manda buscar um caixote na banca do Valmor.
 
 Depois, com Nilo:
 
-> **Seu Nilo:** Tu és da família do Caio? Ele é o ajudante que me sumiu!
+> **Seu Nilo:** Tu és irmão do Caio? Ele é o ajudante que me sumiu!
 > **Seu Nilo:** Trabalhava direito, o guri. Largou o avental, largou o cachorro... quem é que larga um cachorro?
 
 **Recompensa:** o primeiro rastro do Caio.
@@ -146,7 +154,7 @@ Depois, com Nilo:
 **Local:** começa no vão do Mercado, ao lado do Nilo.
 **Ensina:** seguir alguém.
 
-Pirão cheira a mochila, reconhece algo e sai correndo.
+Pirão cheira a jaqueta de Davi, reconhece o cheiro da família e sai correndo.
 
 **Caminho do cachorro**
 
@@ -157,11 +165,11 @@ Pirão cheira a mochila, reconhece algo e sai correndo.
 | 3. Rua Trajano | `[-86, 309]` | Arranha a porta da sala vazia e chora |
 | 4. Armário no Mercado | `[-250, 287]` | Senta diante de um armário trancado e late |
 
-**Regras:** Pirão corre um pouco mais devagar que Mochila e espera nas paradas. A mais de 35 m de distância, ele para e late para orientar. Não há como perder a missão.
+**Regras:** Pirão corre um pouco mais devagar que Davi e espera nas paradas. A mais de 35 m de distância, ele para e late para orientar. Não há como perder a missão.
 
 **Cena marcante:** na porta da Trajano, não há marcador nem objetivo por alguns segundos. O jogador só pode se aproximar e fazer carinho.
 
-> **Mochila:** Ele também não veio te buscar, né?
+> **Davi:** Ele também não veio te buscar, né?
 
 **Pista escondida:** se Duda disse a verdade, por que o cachorro do Caio conhece aquela porta?
 **Recompensa:** Pirão passa a acompanhar o jogador no Centro.
@@ -171,7 +179,7 @@ Pirão cheira a mochila, reconhece algo e sai correndo.
 **Local:** frente da Catedral `[50, 359.5]`.
 
 > **Dona Marlene:** A chave está comigo, sim. O Caio pediu que eu só entregasse a quem merecesse.
-> **Mochila:** E como é que se merece?
+> **Davi:** E como é que se merece?
 > **Dona Marlene:** Ajudando sem perguntar quanto paga.
 
 **Os três favores**, em qualquer ordem:
@@ -185,9 +193,13 @@ Pirão cheira a mochila, reconhece algo e sai correndo.
 **Escolha:** *"Ouvir o lado dele"*, *"Ir embora"* ou *"Não sei"*. Nenhuma é errada. O jogo guarda a resposta, e Caio a menciona no capítulo 7.
 
 > **Dona Marlene:** Ele deu dinheiro a uma família que nem conhecia. Quem rouba não faz isso. Toma a chave.
+> **Dona Marlene:** E Serrano é apelido. Qual é o teu nome?
+> **Davi:** Davi.
+
+É a primeira pessoa da ilha a perguntar. Daqui em diante, ela é a única do Centro que o chama pelo nome.
 
 **No armário** `[-250, 287]`
-- Uma foto de Mochila e Caio crianças.
+- Uma foto de Davi e Caio crianças, na porteira da fazenda.
 - A guia do Pirão.
 - Um **recibo de aluguel no Rio Vermelho**, pago até dezembro, em nome de "Caio e família".
 
@@ -206,16 +218,16 @@ Pirão cheira a mochila, reconhece algo e sai correndo.
 
 > **Seu Nilo:** Leva este peixe. Não é presente, é pra não chegares de mão vazia.
 > **Tainha:** O sofá fica. A mola também.
-> **Dona Marlene:** Chegar é fácil, Mochila. Difícil é ter pra quem voltar.
+> **Dona Marlene:** Chegar é fácil, Davi. Difícil é ter pra quem voltar.
 
 **No carro**
 
 > **Duda:** Rio Vermelho? É caminho meu! Dirige tu, que eu tenho umas mensagens.
 > **Duda:** E o Pirão, vai atrás? Que fofo.
-> **Mochila:** Vai. Ele não desgruda mais.
+> **Davi:** Vai. Ele não desgruda mais.
 > **Duda:** E no armário, só tinha o recibo? Nada escrito?
 
-**Pista escondida:** Mochila nunca disse a ela o nome do cachorro nem falou do armário. O jogo não comenta. Quem percebe pode escolher *"Como sabes disso?"*, e Duda responde: *"O Mercado inteiro sabe, amor."*
+**Pista escondida:** Davi nunca disse a ela o nome do cachorro nem falou do armário. O jogo não comenta. Quem percebe pode escolher *"Como sabes disso?"*, e Duda responde: *"O Mercado inteiro sabe, amor."*
 
 **Encerramento:** na Beira-Mar, a câmera sobe e mostra a ponte ao fundo. O celular da Duda acende no painel, com a mensagem visível por um instante:
 
@@ -244,7 +256,7 @@ Enquanto o Rio Vermelho não existir, aparece "Continua" e o Centro fica livre, 
 | Seu Ademar perdeu a casa | Final, na audiência |
 | Dívida do Valmor | Final: ele testemunha, com boa ou má vontade |
 | Resposta dada a Marlene | Capítulo 7 |
-| Recibo em nome de "Caio e família" | Capítulo 2: Bilica já espera por Mochila |
+| Recibo em nome de "Caio e família" | Capítulo 2: Bilica já espera por Davi |
 
 ---
 
@@ -262,6 +274,7 @@ Enquanto o Rio Vermelho não existir, aparece "Continua" e o Centro fica livre, 
 | Cachorro: modelo, corrida e acompanhamento | 5, 6 |
 | Carregar objeto frágil e achar objetos no chão | 6 |
 | Armário e porta da sala como objetos com que se interage | 1, 5, 6 |
+| Davi: trocar boné e camiseta listrada por jaqueta xadrez, jeans e botina | todas |
 | Aparência própria para Duda, Valmor e Tainha | 1, 3, 4 |
 
 **Ordem sugerida, com algo jogável em cada entrega**
