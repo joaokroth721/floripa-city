@@ -184,6 +184,8 @@ for (const [name, options] of [['pc', { viewport: { width: 960, height: 540 } }]
   // De cada estado: perder o foco, abrir e fechar o menu, recomeçar e rever a abertura.
   const enter = {
     'sentado': () => page.evaluate(() => {
+      // Em máquina lenta pode ainda estar sentado: levanta antes, para o banco voltar a oferecer o lugar.
+      window.__game.actions.reset()
       const g = window.__game, seat = g.street.items.find((i) => i.kind.seat && !i.body), f = seat.kind.seat.front
       g.go(seat.x - Math.sin(seat.angle) * f, seat.y + Math.cos(seat.angle) * f, 0)
       g.actions.options().find((o) => o.text === 'Sentar').act()
