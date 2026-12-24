@@ -1,0 +1,4 @@
+# Letreiros
+
+# Placas em cima das portas das lojas, repetidas nesta ordem. Palavras genéricas, sem loja real, com até 10 letras.
+lojas = ["PADARIA", "CAFÉ", "TECIDOS", "ARMARINHO", "LIVROS", "SAPATOS", "FLORES", "ÓTICA"]

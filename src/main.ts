@@ -29,6 +29,7 @@ import { Effects } from './effects.ts'
 import { Crates } from './oranges.ts'
 import { createRain } from './rain.ts'
 import { shared, Surfaces } from './surfaces.ts'
+import { texto } from './textos/index.ts'
 import { Weather } from './weather.ts'
 import { type MapData, type Point, within } from './types.ts'
 
@@ -166,7 +167,7 @@ function nextLine() {
   input.enabled = !line && stage === 'playing' && !menu.isOpen
   if (line) {
     byId('talk-text').textContent = line
-    byId('talk-next').textContent = lines.length ? 'Continuar' : 'Fechar'
+    byId('talk-next').textContent = lines.length ? texto('jogo.continuar_conversa') : texto('jogo.fechar_conversa')
     byId('talk-next').focus()
   } else view.focus()
 }
@@ -191,7 +192,7 @@ function useCar() {
   if (!byId('talk').hidden) return nextLine()
   if (life.driving) {
     const moving = Math.abs(life.driving.speed) > 3, spot = life.leave()
-    if (!spot) return hud.toast(moving ? 'Pare o carro para descer.' : 'Não há espaço para descer aqui.', 2)
+    if (!spot) return hud.toast(moving ? texto('avisos.carro_andando') : texto('avisos.sem_espaco'), 2)
     ;[player.x, player.y] = spot
     player.body.visible = true
   } else if (player.aloft) {
@@ -427,15 +428,15 @@ function tick(dt: number) {
     if (px || py) [player.x, player.y] = walls.move(player.x, player.y, px, py, 0.35, player.height)
     if (player.grounded && !player.aloft && world.street.bump(player.x, player.y, player.heading, player.speed)) ambience.knock(4)
   }
-  if (outside) hud.toast(car && deck.blocks(car.x + Math.sin(car.heading) * 2, car.y + Math.cos(car.heading) * 2) ? 'A ponte é só para quem está a pé.' : 'Por enquanto o mapa vai até aqui.', 2)
+  if (outside) hud.toast(car && deck.blocks(car.x + Math.sin(car.heading) * 2, car.y + Math.cos(car.heading) * 2) ? texto('avisos.ponte_a_pe') : texto('avisos.fim_do_mapa'), 2)
   life.update(dt, player.x, player.y, player.aloft)
   ambience.knock(world.street.update(dt, car || player.aloft ? null : [player.x, player.y], life.vehicles))
   if (stage === 'playing') {
     weather.update(dt)
     finish()
-    if (crates.step(dt, player.x, player.y, car ? 1.1 : 0.3)) hud.toast('Ih, as laranjas!', 3)
+    if (crates.step(dt, player.x, player.y, car ? 1.1 : 0.3)) hud.toast(texto('avisos.laranjas'), 3)
   }
-  hud.action(stage !== 'playing' || player.aloft ? '' : !byId('talk').hidden ? '' : car ? 'Descer' : mission.near(player.x, player.y) ? 'Conversar' : life.nearby(player.x, player.y) ? 'Entrar no carro' : '', car ? car.speed : null)
+  hud.action(stage !== 'playing' || player.aloft ? '' : !byId('talk').hidden ? '' : car ? texto('jogo.descer') : mission.near(player.x, player.y) ? texto('jogo.conversar') : life.nearby(player.x, player.y) ? texto('jogo.entrar_no_carro') : '', car ? car.speed : null)
   ambience.engine(car ? Math.abs(car.speed) : null)
   // Na abertura a câmera está longe: o movimento do Mercado só aparece na chegada.
   const away = stage === 'playing' ? 0 : Math.max(0, DURATION - flight) * 12
@@ -444,11 +445,11 @@ function tick(dt: number) {
   if (input.enabled && !arrived) elapsed += dt
 
   if (stage === 'playing' && byId('talk').hidden && mission.update(dt) === 'falhou')
-    hud.toast('O gelo derreteu! Fale com Seu Nilo para tentar de novo.', 5)
+    hud.toast(texto('entregas.derreteu'), 5)
   const left = Math.hypot(goal[0] - player.x, goal[1] - player.y)
   if (!arrived && left < 2.5) {
     arrived = true
-    if (mission.state === 'livre') hud.toast('Casa da Alfândega! Agora fale com Seu Nilo, no vão do Mercado.', 7)
+    if (mission.state === 'livre') hud.toast(texto('avisos.chegou_alfandega'), 7)
   }
 }
 
@@ -459,9 +460,9 @@ function show(dt: number) {
   const walking = !arrived && mission.state === 'livre'
   const target = walking ? goal : mission.target.at
   if (hud.goal !== target) setGoal(target)
-  hud.objective(walking ? `${FICHAS.alfandega.short} a ${Math.round(left)} m`
-    : `${mission.objective} (${Math.round(Math.hypot(target[0] - player.x, target[1] - player.y))} m)`)
-  hud.countdown(mission.running ? `Gelo: ${asTime(mission.left)}` : '', mission.left < 45)
+  hud.objective(walking ? texto('jogo.primeiro_destino', { lugar: FICHAS.alfandega.short, metros: Math.round(left) })
+    : texto('jogo.objetivo', { objetivo: mission.objective, metros: Math.round(Math.hypot(target[0] - player.x, target[1] - player.y)) }))
+  hud.countdown(mission.running ? texto('entregas.relogio', { tempo: asTime(mission.left) }) : '', mission.left < 45)
   if ((streetTimer -= dt) <= 0) {
     streetTimer = 0.4
     hud.street(player.x, player.y, player.aloft ? FICHAS.ponte.short : '')
@@ -525,7 +526,7 @@ renderer.setAnimationLoop((now) => {
   if (automatic && stage !== 'menu' && governor.frame(gap, stage === 'playing')) tune(steps[governor.level])
   frames++
   if (now - counted > 500) {
-    byId('fps').textContent = `${Math.round((frames * 1000) / (now - counted))} fps`
+    byId('fps').textContent = texto('jogo.quadros', { quadros: Math.round((frames * 1000) / (now - counted)) })
     frames = 0
     counted = now
   }

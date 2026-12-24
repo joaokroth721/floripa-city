@@ -4,6 +4,7 @@ import { type Bay, facadeMaterial, layer } from './facades.ts'
 import { type Contact, inside, offset, outward, type P3, Solid, span } from './solid.ts'
 import { footing, height } from './relief.ts'
 import { once } from './shared.ts'
+import { falas } from './textos/index.ts'
 import { roofTile } from './textures.ts'
 import type { Building, Fix, Point } from './types.ts'
 
@@ -15,7 +16,7 @@ const TALL = [0xf0ede6, 0xe4ddd0, 0xd3c6b0, 0xe6e4e1, 0xc6cdd1, 0xeadcc6, 0xf3f1
 const TRIM = 0xf5ecdb
 const AWNING = [[0xb8402f, 0xf3ead8], [0x2f6d5b, 0xf3ead8], [0x2b5d86, 0xf3ead8], [0xd99a2b, 0xf3ead8]]
 /** Palavras genéricas: nenhuma loja real. */
-const SIGNS = ['PADARIA', 'CAFÉ', 'TECIDOS', 'ARMARINHO', 'LIVROS', 'SAPATOS', 'FLORES', 'ÓTICA']
+const SIGNS = falas('letreiros.lojas')
 const SIGN_COLORS = ['#7a2f25', '#2f5d50', '#234f73', '#5a3b26', '#33414a', '#8a5a1c', '#5b3a5e', '#1f5f6b']
 
 interface Style { ground: [Bay, Bay][]; upper: [Bay, Bay]; roof: NonNullable<Fix['telhado']>; period: number }
@@ -186,7 +187,7 @@ function signTexture(): THREE.CanvasTexture {
   canvas.width = 512; canvas.height = 64 * SIGNS.length
   const c = canvas.getContext('2d')!
   SIGNS.forEach((word, i) => {
-    c.fillStyle = SIGN_COLORS[i]; c.fillRect(0, i * 64, 512, 64)
+    c.fillStyle = SIGN_COLORS[i % SIGN_COLORS.length]; c.fillRect(0, i * 64, 512, 64)
     c.strokeStyle = '#f1dfb4'; c.lineWidth = 3; c.strokeRect(7, i * 64 + 7, 498, 50)
     c.fillStyle = '#f6e8c6'; c.font = 'bold 38px Georgia, "Times New Roman", serif'
     c.textAlign = 'center'; c.textBaseline = 'middle'

@@ -1,6 +1,7 @@
 import type { BigMap } from './bigmap.ts'
 import type { Sky } from './weather.ts'
 import { type Quality, save, type Settings } from './settings.ts'
+import { decimal, texto } from './textos/index.ts'
 
 export type Panel = 'pausa' | 'mapa' | 'opcoes' | 'controles'
 
@@ -131,8 +132,8 @@ export class Menu {
     const volume = byId<HTMLInputElement>('volume')
     const speed = byId<HTMLInputElement>('sensitivity')
     const changed = () => {
-      byId('volume-value').textContent = s.volume ? `${Math.round(s.volume * 100)}%` : 'Mudo'
-      byId('sensitivity-value').textContent = `${s.sensitivity.toFixed(1).replace('.', ',')}×`
+      byId('volume-value').textContent = s.volume ? texto('menu.volume_atual', { porcento: Math.round(s.volume * 100) }) : texto('menu.mudo')
+      byId('sensitivity-value').textContent = texto('menu.sensibilidade_atual', { vezes: decimal(s.sensitivity, 1) })
       this.game.apply(s)
     }
     const commit = () => { changed(); save(s) }

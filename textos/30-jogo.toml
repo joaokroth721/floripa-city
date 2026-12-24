@@ -1,0 +1,48 @@
+# Durante o jogo
+
+# Placa no alto da tela, antes de o jogo descobrir em que rua a pessoa está.
+rua_inicial = "Rua Conselheiro Mafra"
+
+# Placa no alto da tela, onde não há rua com nome por perto.
+sem_rua = "Centro"
+
+# Embaixo da placa da rua, no primeiro passeio, antes de falar com Seu Nilo.
+# {lugar}: nome curto do lugar
+# {metros}: distância até ele
+primeiro_destino = "{lugar} a {metros} m"
+
+# Embaixo da placa da rua, durante as missões.
+# {objetivo}: o que fazer agora (os objetivos estão em 70-entregas.toml)
+# {metros}: distância até lá
+objetivo = "{objetivo} ({metros} m)"
+
+# Embaixo da placa da rua, quando há marcador no mapa. Também no rodapé do mapa.
+# {metros}: distância até o marcador
+marcador = "Marcador a {metros} m"
+
+# Embaixo da placa da rua, só para quem liga "Mostrar quadros por segundo".
+# {quadros}: quadros por segundo
+quadros = "{quadros} fps"
+
+# Velocidade do carro.
+# {velocidade}: em quilômetros por hora
+velocidade = "{velocidade} km/h"
+
+# Tecla desenhada no botão de ação (PC).
+tecla_acao = "E"
+
+# Botão de ação, conforme o que há por perto.
+descer = "Descer"
+conversar = "Conversar"
+entrar_no_carro = "Entrar no carro"
+
+# Botões do celular. Os nomes também aparecem no painel Controles.
+correr = "Correr"
+pular = "Pular"
+
+# Botão da caixa de conversa: enquanto há mais falas, e na última.
+continuar_conversa = "Continuar"
+fechar_conversa = "Fechar"
+
+# Créditos do mapa, no pé da tela. O endereço entre parênteses é do link e não aparece.
+creditos = "Mapa © [colaboradores do OpenStreetMap](https://www.openstreetmap.org/copyright), [Overture Maps](https://docs.overturemaps.org/attribution/), Google e Microsoft. Relevo: Copernicus DEM"

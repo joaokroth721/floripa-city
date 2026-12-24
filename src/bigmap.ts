@@ -3,6 +3,7 @@ import type { Chart } from './chart.ts'
 import { drawArrow, drawPin } from './hud.ts'
 import { Crowd, MapView, streetLabels, type StreetLabel } from './mapview.ts'
 import type { Place } from './places/index.ts'
+import { texto } from './textos/index.ts'
 import type { MapData, Point } from './types.ts'
 
 const FONT = '"Trebuchet MS", "Segoe UI", system-ui, sans-serif'
@@ -95,12 +96,12 @@ export class BigMap {
     const me = this.read()
     this.remove.hidden = !me.marker
     this.status.textContent = problem ?? (me.marker
-      ? `Marcador a ${Math.round(Math.hypot(me.marker[0] - me.x, me.marker[1] - me.y))} m`
-      : 'Toque ou clique no mapa para marcar um ponto.')
+      ? texto('jogo.marcador', { metros: Math.round(Math.hypot(me.marker[0] - me.x, me.marker[1] - me.y)) })
+      : texto('mapa.como_marcar'))
   }
 
   private setMark(point: Point | null) {
-    if (point && !this.view.walkable(point)) return this.describe('Por enquanto não dá para andar até aí.')
+    if (point && !this.view.walkable(point)) return this.describe(texto('mapa.longe_demais'))
     this.mark(point)
     this.describe()
     this.redraw()

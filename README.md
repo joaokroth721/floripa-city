@@ -7,8 +7,28 @@ npm install
 npm run dev        # jogar localmente
 npm test           # colisão e rota
 npm run build      # gera dist/index.html, um arquivo só
+npm run textos     # confere os textos e grava folha-de-textos.md, com todas as frases em uma página
 npm run test:e2e   # joga o percurso e a abertura no navegador (precisa do build e do Playwright)
 ```
+
+## Textos
+
+Tudo o que aparece ao jogador está em `textos/`, um arquivo por assunto, na ordem em que se joga. Para mudar uma fala:
+
+1. Ache a frase: `npm run textos` grava `folha-de-textos.md`, com todas elas e o arquivo e a linha de cada uma. No GitHub, a busca também serve.
+2. Abra o arquivo, por exemplo `textos/70-entregas.toml`, e mude só o que está entre aspas. Dentro da frase, use “estas” aspas.
+3. Deixe `{metros}`, `{tempo}` e parecidos com o mesmo nome: o jogo põe o valor ali.
+4. Salve. Se houver erro de digitação, `npm run textos` (ou o teste no GitHub) diz o arquivo e a linha.
+
+Os nomes dos lugares ficam em `src/places/fichas.ts`.
+
+Texto novo, para quem programa:
+
+1. Ponha a frase no assunto certo, com um comentário em cima dizendo onde aparece (`# Quem fala: ...` nas falas). Assunto novo é um arquivo novo, como `45-mochila.toml`; as chaves passam a começar por `mochila.`.
+2. No código, `texto('mochila.vazia')`; para uma lista, `falas('pedestres.bom_dia')`. No `index.html`, `{{mochila.vazia}}`. A chave vai sempre escrita inteira.
+3. Valor no meio da frase: explique no comentário do bloco, `# {moedas}: quantas há`, e passe `texto('mochila.saldo', { moedas })`. Vale para todas as chaves do bloco, até a linha em branco.
+4. Quantidade: `{ um = "{moedas} moeda", outros = "{moedas} moedas" }`, e `nenhum`, se zero tiver frase própria. Frase inteira em cada forma, nunca colada aos pedaços.
+5. `npm test` acusa texto escrito direto no código (com arquivo e linha), chave faltando e texto sem uso. `src/textos/gerado.ts` é refeito por `dev`, `build`, `test` e `textos` e não vai para o git.
 
 ## Mapa
 

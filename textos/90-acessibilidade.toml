@@ -1,0 +1,17 @@
+# Acessibilidade: o que o leitor de tela fala
+
+# A cena do jogo.
+cena = "Vista do jogo"
+
+# Botões do alto da tela, que só têm desenho.
+abrir_mapa = "Abrir mapa"
+pausar = "Pausar"
+
+# O desenho do mapa grande.
+mapa = "Mapa do Centro. Setas movem, mais e menos mudam o zoom, Enter marca o ponto do meio."
+
+# Botões do mapa grande.
+aproximar = "Aproximar"
+afastar = "Afastar"
+centralizar = "Centralizar em você"
+remover_marcador = "Remover marcador"

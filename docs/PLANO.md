@@ -115,6 +115,10 @@ Fora do escopo por enquanto: multiplayer, polícia, Lagoa, praias, monetização
   - As alturas provisórias dos cinco marcos já estão lá. Ainda não há cor corrigida: nas fotos de referência não dá para ligar com certeza cada fachada ao prédio do mapa.
   - Limites: altura corrigida só muda a estimativa dos vizinhos sem dado se for de um marco, e quando o bairro é gerado de novo; telha exige prédio de quatro cantos; de longe, o número de andares aparece pela altura.
   - Bairro à beira-mar pede estender `[terreno].orla`; fora da área baixada, aumentar `BBOX` em `tools/fetch_overture.py`.
+- **Textos em um só lugar: pronto.** Falas, avisos, botões e dicas ficam em `textos/*.toml` (passo a passo no `README.md`).
+  - Escolhido TOML porque já é o formato das correções do mapa, aceita comentário e não depende de recuo. O leitor é próprio (`tools/textos/ler.ts`), para os erros saírem em português com a linha.
+  - A compilação confere cada chave e cada valor. O `index.html` é preenchido no build, então os textos aparecem antes de o jogo carregar.
+  - Outra língua, um dia: outra pasta com as mesmas chaves. Falta decidir o que fazer com os nomes das fichas (`no vão do Mercado`), que entram no meio das frases.
 - **Ficha dos lugares** (`src/places`). Cada lugar tem uma ficha em `src/places/fichas.ts`; letreiro, mapa grande, som, chuva, escadaria, paredes e missão leem dela.
   - Para criar um lugar, acrescentar uma ficha: a chave é o id, e `name` e `short` são obrigatórios. Os outros campos estão explicados em `src/places/ficha.ts`.
   - Só um nome no mapa: `at` e `map: true`. Prédio com desenho próprio: `plot` (contorno e altura) e `model`; o prédio comum que estiver ali sai sozinho, de perto e de longe.

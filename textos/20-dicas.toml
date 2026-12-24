@@ -1,0 +1,45 @@
+# Dicas de controles
+
+# Teclas, à esquerda de cada dica, no painel inicial (PC).
+tecla_andar = "W A S D"
+tecla_olhar = "Mouse"
+tecla_correr = "Shift"
+tecla_pular = "Espaço"
+tecla_acao = "E"
+tecla_mapa = "M"
+tecla_pausar = "Esc"
+
+# Teclas que o painel Controles da pausa mostra de outro jeito (PC).
+tecla_andar_ou = "W A S D ou setas"
+tecla_pausar_ou = "Esc ou P"
+
+# O que cada tecla faz, no painel inicial e no painel Controles.
+andar = "andar"
+olhar = "olhar"
+correr = "correr"
+pular = "pular"
+pausar = "pausar"
+
+# O que as teclas E e M fazem, só no painel inicial.
+acao_curta = "conversar e entrar no carro"
+mapa_curta = "mapa"
+
+# O que as teclas E e M fazem, no painel Controles. A do mapa também vale para o minimapa no celular.
+acao = "conversar, entrar no carro ou descer"
+mapa = "abrir o mapa"
+
+# Embaixo da lista do painel Controles (PC).
+prender_mouse = "Clique na cena para prender o mouse. Se o navegador não deixar, segure o botão e arraste."
+
+# Painel inicial (celular).
+toque = "Lado esquerdo da tela para andar, lado direito para olhar."
+
+# Partes da tela, à esquerda de cada dica, no painel Controles (celular). Correr e Pular são os nomes dos botões, em 30-jogo.toml.
+lado_esquerdo = "Lado esquerdo"
+lado_direito = "Lado direito"
+botao_acao = "Conversar e Entrar no carro"
+minimapa = "Minimapa"
+
+# O que o botão Correr e o de ação fazem, no painel Controles (celular).
+liga_corrida = "liga e desliga a corrida"
+quando_aparece = "aparecem perto de alguém ou de um carro estacionado"
