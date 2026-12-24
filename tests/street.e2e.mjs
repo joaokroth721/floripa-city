@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict'
 import { mkdirSync } from 'node:fs'
 import { createRequire } from 'node:module'
+import { holdable, photo } from './foto.mjs'
 const { chromium } = createRequire(import.meta.url)('playwright')
 
 mkdirSync('test-output/street', { recursive: true })
@@ -11,6 +12,7 @@ for (const [name, options, quality, dry, wet] of [
   ['celular', { viewport: { width: 480, height: 270 }, hasTouch: true, isMobile: true }, 'baixa', 'plain', 'plain'],
 ]) {
   const page = await browser.newPage(options), errors = []
+  await holdable(page)
   page.on('pageerror', (e) => errors.push(e.message))
   page.on('console', (m) => m.type() === 'error' && errors.push(m.text()))
   await page.addInitScript((quality) => localStorage.setItem('floripa-city:opcoes', JSON.stringify({ quality, weather: 'sol' })), quality)
@@ -46,7 +48,7 @@ for (const [name, options, quality, dry, wet] of [
   assert.ok(jump.blocked < 1.6, `atravessou o banco: ${JSON.stringify(jump)}`)
   assert.equal(jump.top, 0.47)
   assert.equal(jump.end, 0.47)
-  await page.screenshot({ path: `test-output/street/${name}-banco.png` })
+  await photo(page, `test-output/street/${name}-banco.png`)
 
   const crates = await page.evaluate(() => {
     const { crates, player, input, tick, show, draw } = window.__game, { x, z } = crates.group.position
@@ -59,7 +61,7 @@ for (const [name, options, quality, dry, wet] of [
     return crates.oranges.count
   })
   assert.equal(crates, 120)
-  await page.screenshot({ path: `test-output/street/${name}-laranjas.png` })
+  await photo(page, `test-output/street/${name}-laranjas.png`)
 
   const rain = await page.evaluate(() => {
     const { weather, surfaces, tick, show, draw } = window.__game, before = surfaces.current
