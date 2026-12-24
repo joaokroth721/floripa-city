@@ -157,6 +157,8 @@ export class Street extends Patch {
   strike(car: Mover, dt: number): number {
     const speed = Math.abs(car.speed), way = Math.sign(car.speed), sin = Math.sin(car.heading), cos = Math.cos(car.heading)
     let hit = 0
+    // De cima de um viaduto não se arranca o poste que está embaixo.
+    if (car.tilt !== undefined && car.z - height(car.x, car.y) > 1) return 0
     for (const item of this.present) {
       if (item.body || speed < item.kind.speed) continue
       const dx = item.x - car.x, dy = item.y - car.y

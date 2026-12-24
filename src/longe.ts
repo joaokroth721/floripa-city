@@ -3,6 +3,7 @@ import data from './map/longe.json'
 import { lookOf } from './buildings.ts'
 import { layer } from './facades.ts'
 import { crownShape, hip, matrix, plan, roofMaterial, type Spot, unitBox, wallMaterial } from './outskirts.ts'
+import { type Lite, liteSpots, liteMaterial } from './overpass.ts'
 import { taken } from './places/index.ts'
 import { footing, height } from './relief.ts'
 import { once } from './shared.ts'
@@ -13,11 +14,11 @@ import type { Fix } from './types.ts'
 const SPAN = 3
 
 /** looks: aparência corrigida à mão, pela ordem da caixa. */
-export type Far = Record<string, { boxes: number[]; trees: number[]; looks?: Record<string, Fix> }>
+export type Far = Record<string, { boxes: number[]; trees: number[]; looks?: Record<string, Fix>; decks?: Lite[] }>
 interface Sheet { mesh: THREE.InstancedMesh; tiles: Map<string, Spot[]>; stale: boolean }
 
 /** Caixas com a mesma cor, fachada e altura dos prédios de verdade, e copas simples. */
-function spots({ boxes, trees, looks }: Far[string]): Spot[][] {
+function spots({ boxes, trees, looks, decks }: Far[string]): Spot[][] {
   const blocks: Spot[] = [], roofs: Spot[] = [], crowns: Spot[] = []
   for (let i = 0; i < boxes.length; i += 8) {
     if (taken([boxes[i], boxes[i + 1]])) continue
@@ -34,7 +35,7 @@ function spots({ boxes, trees, looks }: Far[string]): Spot[][] {
     const [x, y] = [trees[i], trees[i + 1]], id = Math.abs(x * 7 + y * 13), s = 2.1 + (id % 5) * 0.15
     crowns.push({ at: matrix(x, y, height(x, y) + 3.2, id, s, s, s), tint: [0x7faa50, 0x6b9a4c, 0x94ad55, 0x5f8e4c][id % 4] })
   }
-  return [blocks, roofs, crowns]
+  return [blocks, roofs, crowns, (decks ?? []).flatMap(liteSpots)]
 }
 
 /** Versão leve da cidade: aparece onde o quadrado completo não está montado. */
@@ -42,13 +43,13 @@ export class FarCity {
   readonly group = new THREE.Group()
   private sheets: Sheet[] = []
   private hidden = new Set<string>()
-  private shapes = [unitBox(), hip(), crownShape(1)]
+  private shapes = [unitBox(), hip(), crownShape(1), new THREE.BoxGeometry()]
   private materials: THREE.Material[]
   /** Por bloco de quadrados e tipo de malha, o que há em cada quadrado. */
   private cells = new Map<string, Map<string, Spot[]>[]>()
 
   constructor(light: boolean) {
-    this.materials = [wallMaterial(light), roofMaterial(1), once('copas ao longe', () => new THREE.MeshLambertMaterial({ vertexColors: true }))]
+    this.materials = [wallMaterial(light), roofMaterial(1), once('copas ao longe', () => new THREE.MeshLambertMaterial({ vertexColors: true })), liteMaterial()]
     for (const [key, value] of Object.entries(data as unknown as Far)) this.place(key, value)
     for (const kinds of this.cells.values()) this.raise(kinds)
   }

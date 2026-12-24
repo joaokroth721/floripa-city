@@ -101,7 +101,8 @@ function flooring(base: MapData, light: boolean): (data: TileData) => Iterable<T
   cobble.rotation = 0.55
   blocks.repeat.setScalar(1 / 2)
   paving.rotation = -Math.atan2(to[1] - from[1], to[0] - from[0])
-  const slab = pavement(slabs, 'lajota'), lawn = pavement(grass, 'grama'), tar = pavement(asphalt, 'asfalto')
+  // O piso dos viadutos usa os mesmos (src/overpass.ts).
+  const slab = once('lajota', () => pavement(slabs, 'lajota')), lawn = pavement(grass, 'grama'), tar = once('asfalto', () => pavement(asphalt, 'asfalto'))
   const layers: [keyof TileData, number, THREE.Material][] = [
     ['area', 0, slab], ['water', 0.03, plain(0x4d8fa3)], ['green', 0.05, lawn], ['parking', 0.065, tar], ['sand', 0.06, plain(0xe6d0a0)],
     ['roads', 0.07, tar], ['paved', 0.09, pavement(paving, 'calcada')], ['cobble', 0.09, pavement(cobble, 'pedra')], ['blocks', 0.09, pavement(blocks, 'pedra')],

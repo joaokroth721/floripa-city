@@ -46,24 +46,38 @@ export function slope(x: number, y: number): Point {
     : [(h[n + cols + 1] - h[n + cols]) / cell, (h[n + cols + 1] - h[n + 1]) / cell]
 }
 
-/**
- * Andares acima ou abaixo do terreno (viaduto, túnel, passarela): altura do piso naquele ponto, ou null fora dele.
- * Ainda não há nenhum: a ponte cuida do próprio tabuleiro em src/deck.ts.
- */
-export const storeys: ((x: number, y: number) => number | null)[] = []
+/** Diz a visit todos os pisos que há em um ponto. open: ali o terreno foi aberto e deixa de existir. */
+export type Floor = (x: number, y: number, visit: (z: number, open: boolean) => void) => void
+/** Pisos acima e abaixo do terreno; hoje, só as passagens de src/passages.ts. */
+export const FLOORS: Floor[] = []
 /** O que se sobe andando, sem pular. */
-const STEP = 0.5
+export const STEP = 0.5
 
-/** Altura de onde se pisa: terreno, escadaria e, entre os andares, o mais alto que se alcança a partir da altura from. */
-export function ground(x: number, y: number, from = 0): number {
+const pick = { from: 0, best: -Infinity, low: Infinity, open: false }
+const consider = (z: number, open: boolean) => {
+  if (z <= pick.from + STEP && z > pick.best) pick.best = z
+  if (z < pick.low) pick.low = z
+  if (open) pick.open = true
+}
+
+/**
+ * Altura de onde se pisa: terreno, escadaria ou passagem. from é a altura em que os pés estavam: vale o piso mais alto
+ * que se alcança dali. Sem from, é o nível da rua: o terreno, ou o fundo de uma rua em corte.
+ */
+export function ground(x: number, y: number, from?: number): number {
   const step = climb(x, y)
   let floor = height(x, y)
   if (step) floor = Math.max(floor, height(...toe(step.flight)) + step.up)
-  for (const storey of storeys) {
-    const z = storey(x, y)
-    if (z !== null && z > floor && z <= from + STEP) floor = z
-  }
-  return floor
+  pick.from = from ?? floor
+  pick.best = -Infinity
+  pick.low = Infinity
+  pick.open = false
+  for (const each of FLOORS) each(x, y, consider)
+  if (pick.low === Infinity) return floor
+  if (from === undefined && pick.open) return pick.low
+  // De longe demais do terreno para subir nele, mas com um piso por baixo: é quem está em um túnel.
+  if (!pick.open && (floor <= pick.from + STEP || pick.best === -Infinity)) return Math.max(floor, pick.best)
+  return pick.best === -Infinity ? pick.low : pick.best
 }
 
 /** Parte que fica enterrada, no lado alto, de um prédio em ladeira. */

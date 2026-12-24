@@ -35,7 +35,7 @@ test('sem rascunho, os vizinhos e a versão leve são os do mapa', () => {
   const m = make()
   for (const key of tiles.keys()) {
     assert.deepEqual(sorted(m.rim(key, (k) => m.original(k)).map((b) => [b.p, b.h])), sorted(m.original(key).rim.map((b) => [b.p, b.h])), key)
-    assert.deepEqual(m.far(key), { boxes: far[key]?.boxes ?? [], trees: far[key]?.trees ?? [], ...(far[key]?.looks ? { looks: far[key].looks } : {}) }, key)
+    assert.deepEqual(m.far(key), { boxes: far[key]?.boxes ?? [], trees: far[key]?.trees ?? [], ...(far[key]?.looks ? { looks: far[key].looks } : {}), ...(far[key]?.decks ? { decks: far[key].decks } : {}) }, key)
   }
 })
 

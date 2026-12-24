@@ -143,24 +143,28 @@ def main(argv=None):
         work = targets(regions, chosen.bairro, chosen.quadras) if chosen.bairro or chosen.quadras else {r.name: None for r in regions}
         ensure_data()
         generate(regions, work)
-    cut_map.main()
     if has_data():
         import build_network
+        import passagens
         build_network.main()
+        # O cenário distante só muda quando muda o que é desenhado em detalhe.
+        if not chosen.correcoes and not chosen.sem_abertura and None in work.values():
+            import build_opening
+            build_opening.main()
+        # As ruas, a orla e os marcos dizem onde o terreno precisa ser suave ou plano.
+        if not chosen.correcoes:
+            import build_relief
+            try:
+                build_relief.main()
+            except OSError as e:
+                raise MapError(f"o mapa saiu, mas não consegui baixar as altitudes: {e}. Repita só python tools/build_relief.py") from None
+            # Com o terreno pronto, as passagens; a malha é refeita para levar a altura delas.
+            passagens.main()
+            build_network.main()
     else:
         print("Atenção: sem data/raw, a malha de carros e pedestres não foi refeita. Se a correção põe ou tira prédio, "
               "rode python tools/fetch_overture.py e repita.")
-    # O cenário distante só muda quando muda o que é desenhado em detalhe.
-    if not chosen.correcoes and not chosen.sem_abertura and None in work.values():
-        import build_opening
-        build_opening.main()
-    # Por último: as ruas, a orla e os marcos dizem onde o terreno precisa ser suave ou plano.
-    if has_data() and not chosen.correcoes:
-        import build_relief
-        try:
-            build_relief.main()
-        except OSError as e:
-            raise MapError(f"o mapa saiu, mas não consegui baixar as altitudes: {e}. Repita só python tools/build_relief.py") from None
+    cut_map.main()
     print(f"Pronto em {time.time() - start:.0f} s.")
 
 

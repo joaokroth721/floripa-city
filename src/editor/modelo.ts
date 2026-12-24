@@ -1,3 +1,4 @@
+import type { Lite } from '../overpass.ts'
 import { type Bay, BAYS } from '../facades.ts'
 import { distance, tileAt, type TileData } from '../tiles.ts'
 import { type Building, type Elemento, type Fix as Dress, type Point, type Rings, within } from '../types.ts'
@@ -28,7 +29,7 @@ export interface Block { kind: 'predio'; b: Building; fix?: OldFix | NewFix }
 export interface Spot { kind: Kind; tipo: string; at: Point; rumo: number | null; fix?: SpotFix }
 export type Thing = Block | Spot
 
-export interface FarTile { boxes: number[]; trees: number[]; looks?: Record<string, Dress> }
+export interface FarTile { boxes: number[]; trees: number[]; looks?: Record<string, Dress>; decks?: Lite[] }
 export interface Source {
   keys: string[]
   read(key: string): TileData
@@ -361,7 +362,7 @@ export class Model {
 
   /** Versão leve de um quadrado, no formato de longe.json. */
   far(key: string): FarTile {
-    const was = this.source.far[key] ?? { boxes: [], trees: [] }, tile = this.tile(key), out: FarTile = { boxes: [], trees: [] }
+    const was = this.source.far[key] ?? { boxes: [], trees: [] }, tile = this.tile(key), out: FarTile = { boxes: [], trees: [], ...(was.decks ? { decks: was.decks } : {}) }
     // Prédio minúsculo não tem caixa: as que há seguem a ordem dos prédios.
     const boxOf = new Map<number, number[]>()
     let j = 0

@@ -15,6 +15,7 @@ import shapely
 from shapely.geometry import MultiPolygon, Polygon, box
 from shapely.geometry.polygon import orient
 
+import passagens
 from correcoes import SURVEY, apply_fixes, middle, read_fixes
 from regioes import MAP, SIZE, MapError, cell_of, changed, read_regions, run, save, tile_of
 
@@ -80,9 +81,11 @@ def mend(pieces, key):
     return list(polygons(whole.intersection(cell_of(key))))
 
 
-def cut(cities):
+def cut(cities, passages=()):
     """O conteúdo de cada quadrado e a versão leve dele."""
     tiles, far = {}, {}
+    trench = passagens.trenches(passages)
+    shapely.prepare(trench)
     tile = lambda k: tiles.setdefault(k, empty())
     for name in ("area", *LAYERS):
         owners = {}
@@ -95,6 +98,10 @@ def cut(cities):
         for k, several in owners.items():
             if len(several) > 1:
                 tiles[k][name] = mend(tiles[k][name], k)
+        # Rua em corte: o chão dali sai de todas as camadas; o piso dela vem com a passagem.
+        for k in [k for k in tiles if tiles[k][name] and trench.intersects(cell_of(k))]:
+            tiles[k][name] = [p for rings in tiles[k][name] for p in (
+                polygons(shapely.make_valid(Polygon(rings[0], rings[1:])).difference(trench)) if trench.intersects(Polygon(rings[0])) else [rings])]
 
     common = []
     for city in cities:
@@ -127,6 +134,9 @@ def cut(cities):
     for city in cities:
         for x, y in city["trees"] + city["shade"] + city["royal"]:
             blank(tile_of(x, y))["trees"] += [round(x), round(y)]
+    for k, found in passagens.pieces(passages).items():
+        tile(k)["passages"] = found
+        blank(k)["decks"] = [[p["w"], p["t"], [[round((a + c) / 2, 1), round((b + d) / 2, 1), z] for a, b, c, d, z in p["s"]], p["f"], p["piers"]] for p in found]
     for data in tiles.values():
         data["rim"] = list({json.dumps(r): r for r in data["rim"]}.values())
     return tiles, far
@@ -243,7 +253,7 @@ def finished():
 
 def main():
     cities, regions = finished()
-    tiles, far = cut(cities)
+    tiles, far = cut(cities, passagens.finished())
     base = base_of(cities, regions)
     folder = MAP / "quadras"
     for path in folder.glob("*.json"):
