@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { mkdirSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { holdable, photo } from './foto.mjs'
+import { jogo } from './servidor.mjs'
 const { chromium } = createRequire(import.meta.url)('playwright')
 
 mkdirSync('test-output/life', { recursive: true })
@@ -16,7 +17,7 @@ const shot = (name) => photo(page, `test-output/life/${name}.png`)
 const car = () => page.evaluate(() => { const c = window.__game.life.driving; return c && { x: c.x, y: c.y, v: c.speed } })
 // Com o mouse preso, o navegador sem tela acumula quadros até travar; só menu.e2e.mjs testa isso.
 await page.addInitScript(() => { Element.prototype.requestPointerLock = undefined })
-await page.goto(new URL('../dist/index.html', import.meta.url).href)
+await page.goto(jogo)
 await page.waitForFunction(() => window.__game?.renderer.info.render.frame > 1)
 await page.click('#direct')
 await page.waitForTimeout(2500)

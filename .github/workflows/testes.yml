@@ -36,6 +36,9 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run build
+      # Só para os roteiros: o arquivo único, que abre do disco, e uma cidade de mentira dez vezes maior.
+      - run: npm run build:unico
+      - run: npx vite build --config tests/cidade10.config.ts
       - run: npm test
       # Cada roteiro vira um trabalho; um arquivo novo em tests/ entra sozinho.
       - name: Listar os roteiros do navegador
@@ -46,7 +49,10 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: dist
-          path: dist
+          path: |
+            dist
+            dist-unico
+            dist-teste
           if-no-files-found: error
           retention-days: 3
 
@@ -104,7 +110,7 @@ jobs:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: dist
-          path: dist
+          path: .
       # Global, como na máquina de desenvolvimento: o jogo não ganha dependência nova.
       - name: Instalar o Playwright e o Chromium
         run: |

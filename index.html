@@ -6,7 +6,7 @@
 <meta name="claude:search" content="Jogo 3D de mundo aberto no Centro de Florianópolis, em versão inicial. Abre com um voo ao entardecer pela Ponte Hercílio Luz. Depois a pessoa caminha em terceira pessoa pelo calçadão da Rua Conselheiro Mafra, do Mercado Público à Casa da Alfândega, com teclado e mouse ou toque. Há uma missão de entregas contra o relógio, pedestres, trânsito e carros estacionados para dirigir, em luz de fim de tarde. De vez em quando chove, e a rua molhada reflete o casario.">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
 </head>
-<body>
+<body class="loading">
 <canvas id="view" aria-label="Vista do jogo" tabindex="-1"></canvas>
 <div id="hud">
   <div id="where"><strong id="street">Rua Conselheiro Mafra</strong><span id="goal"></span><b id="countdown" hidden></b><span id="pin" hidden></span><span id="fps" hidden></span></div>
@@ -15,6 +15,7 @@
     <button id="pause" type="button" aria-label="Pausar"><i></i></button>
   </div>
   <p id="toast" role="status"></p>
+  <p id="net" role="status" hidden></p>
   <p id="credits">Mapa © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">colaboradores do OpenStreetMap</a>, <a href="https://docs.overturemaps.org/attribution/" target="_blank" rel="noopener">Overture Maps</a>, Google e Microsoft. Relevo: Copernicus DEM</p>
 </div>
 <div id="drive"><output id="speed" hidden></output><button id="action" type="button" hidden><kbd>E</kbd><span id="action-label"></span></button></div>
@@ -37,6 +38,7 @@
     <div><dt>Esc</dt><dd>pausar</dd></div>
   </dl>
   <p class="touch">Lado esquerdo da tela para andar, lado direito para olhar.</p>
+  <div id="load"><progress id="load-bar" aria-label="Carregando o jogo"></progress><p id="load-note" role="status">Abrindo…</p><button id="load-again" type="button" hidden>Tentar agora</button></div>
   <div class="row"><button id="play" type="button">Jogar</button><button id="direct" type="button">Ir direto para a rua</button><button id="start-options" type="button">Opções</button></div>
 </section>
 <dialog id="menu">
@@ -120,6 +122,6 @@
     </footer>
   </section>
 </dialog>
-<script type="module" src="/src/main.ts"></script>
+<script type="module" src="/src/partida.ts"></script>
 </body>
 </html>

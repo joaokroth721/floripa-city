@@ -4,6 +4,7 @@ import assert from 'node:assert/strict'
 import { mkdirSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { holdable, photo } from './foto.mjs'
+import { jogo } from './servidor.mjs'
 const { chromium, devices } = createRequire(import.meta.url)('playwright')
 
 mkdirSync('test-output', { recursive: true })
@@ -15,7 +16,7 @@ for (const [name, options] of [['pc', { viewport: { width: 480, height: 270 } }]
   await holdable(page)
   page.on('pageerror', (e) => errors.push(e.message))
   page.on('console', (m) => m.type() === 'error' && errors.push(m.text()))
-  await page.goto(new URL('../dist/index.html', import.meta.url).href)
+  await page.goto(jogo)
   await page.waitForFunction(() => window.__game?.renderer.info.render.frame > 1)
   await page.click('#direct')
   // Só a posição inicial e o olhar são escolhidos; o caminho é andado com as teclas de verdade.

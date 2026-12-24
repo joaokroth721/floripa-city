@@ -140,3 +140,27 @@ body:not(.playing) #drive { display: none; }
 #talk p { margin: 4px 0 14px; font-size: 18px; min-height: 3em; }
 #talk button { background: #ffd23f; color: #17323d; }
 .talking #stick, .talking #buttons { visibility: hidden; }
+
+/* Tela de carregamento: o mesmo painel do início, com o andamento no lugar dos botões. */
+#load { display: none; }
+.loading { background: linear-gradient(#5b93bd, #f3c9a0 60%); }
+.loading #load { display: grid; grid-template-columns: minmax(0, 460px) auto; align-items: center; gap: 8px 16px; min-height: 48px; }
+.loading #start .row, .loading #hud { visibility: hidden; }
+.loading #start .row { position: absolute; }
+.loading #view { visibility: hidden; }
+#start #load-note { margin: 0; grid-column: 1; font-variant-numeric: tabular-nums; }
+#load-bar { appearance: none; width: 100%; height: 10px; border: 0; border-radius: 5px; overflow: hidden; background: #ffffff38; grid-column: 1; }
+#load-bar::-webkit-progress-bar { background: transparent; }
+#load-bar::-webkit-progress-value { background: #ffd23f; border-radius: 5px; transition: width .2s; }
+#load-bar::-moz-progress-bar { background: #ffd23f; border-radius: 5px; }
+#load-bar:indeterminate { background: #ffd23f; animation: load-pulse 1s ease-in-out infinite alternate; }
+#load-bar:indeterminate::-moz-progress-bar { background: transparent; }
+.broken #load-bar { display: none; }
+#load-again { grid-column: 2; grid-row: 1 / 3; }
+#load-again[hidden] { display: none; }
+@keyframes load-pulse { from { opacity: .45; } }
+@media (prefers-reduced-motion: reduce) { #load-bar:indeterminate { animation: none; } }
+
+/* Aviso de rede: discreto, fora do caminho dos controles. */
+#net { position: absolute; left: 50%; bottom: 44px; transform: translateX(-50%); width: max-content; max-width: 86vw; margin: 0; padding: 7px 14px; border-radius: 18px; background: #2a1a30b3; font-size: 15px; text-align: center; }
+#net[hidden] { display: none; }

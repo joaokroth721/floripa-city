@@ -1,13 +1,14 @@
 import * as THREE from 'three'
-import './style.css'
 import { BigMap } from './bigmap.ts'
 import data from './map/base.json'
 import opening from './map/abertura.json'
 import { Chart, KEEP } from './chart.ts'
 import { Ambience } from './audio.ts'
 import { Walls } from './collision.ts'
-import { readTile, tileKeys } from './quadras.ts'
-import { distance as tileDistance, type Focus } from './tiles.ts'
+import { hasTile, readTile, tileKeys, wishTiles } from './quadras.ts'
+import { essential, type Focus } from './tiles.ts'
+import { carga } from './baixados.ts'
+import { Wait } from './espera.ts'
 import { Deck } from './deck.ts'
 import { stairs } from './stairs.ts'
 import { ground as floorAt, height } from './relief.ts'
@@ -37,7 +38,6 @@ const map = furnish(data as unknown as MapData), places = locate(map)
 /** Contorno de um obstáculo redondo. */
 const ring = (at: Point, r: number) => Array.from({ length: 8 }, (_, i): Point => [at[0] + Math.cos(i * 0.785) * r, at[1] + Math.sin(i * 0.785) * r])
 const touch = matchMedia('(pointer: coarse)').matches
-document.body.classList.toggle('is-touch', touch)
 
 const view = document.getElementById('view') as HTMLCanvasElement
 const renderer = new THREE.WebGLRenderer({ canvas: view, antialias: true, powerPreference: 'high-performance' })
@@ -58,10 +58,10 @@ const ground = (x: number, y: number) => 0.09 + floorAt(x, y)
 world.street.settle(walls, ground)
 const player = new Player(start[0], start[1], walls, map.limit, deck)
 const input = new Input(view)
-const chart = new Chart(map, tileKeys, readTile, start, touch ? KEEP.touch : KEEP.desk)
+const chart = new Chart(map, tileKeys, { has: hasTile, read: readTile, wish: (list) => wishTiles('mapa', list) }, start, touch ? KEEP.touch : KEEP.desk)
 const hud = new Hud(map, goal, chart)
 // Os carros que dá para dirigir ficam perto do começo: basta conferir as paredes de lá.
-const nearby = tileKeys.filter((key) => tileDistance(key, ...start) < 420).map((key) => {
+const nearby = essential(tileKeys, start).map((key) => {
   const tile = readTile(key)
   chart.feed(key, tile)
   return tile
@@ -86,6 +86,8 @@ let open = 1, detail: Level
 type Stage = 'menu' | 'opening' | 'playing'
 let stage: Stage = 'menu', flight = 0, clock = 0
 let stale = true, frames = 0, counted = 0
+/** Segura quem chega antes da rua. */
+const wait = new Wait(city)
 let arrived = false, elapsed = 0, distance = 5.2, streetTimer = 0
 
 function resize() {
@@ -406,8 +408,9 @@ function tick(dt: number) {
   if (!life.driving && moving && intent.y > -0.2 && performance.now() / 1000 - input.lastLook > 1.5 && document.pointerLockElement !== view) {
     input.yaw += Math.sin(player.heading - input.yaw) * dt * 1.1
   }
-  const from = [player.x, player.y]
+  const from: Point = [player.x, player.y]
   const car = life.driving
+  if (stage === 'playing') wait.ease(player, car, intent, input.yaw)
   let outside = false
   if (car) {
     const before = [car.x, car.y]
@@ -426,6 +429,12 @@ function tick(dt: number) {
     const [px, py] = player.aloft ? [0, 0] : life.push(player.x, player.y)
     if (px || py) [player.x, player.y] = walls.move(player.x, player.y, px, py, 0.35, player.height)
     if (player.grounded && !player.aloft && world.street.bump(player.x, player.y, player.heading, player.speed)) ambience.knock(4)
+  }
+  if (stage === 'playing' && wait.stop(from, player, car)) {
+    ;[player.x, player.y] = from
+    player.body.position.x = from[0]
+    player.body.position.z = -from[1]
+    if (car) [car.x, car.y, car.speed] = [...from, 0]
   }
   if (outside) hud.toast(car && deck.blocks(car.x + Math.sin(car.heading) * 2, car.y + Math.cos(car.heading) * 2) ? 'A ponte é só para quem está a pé.' : 'Por enquanto o mapa vai até aqui.', 2)
   life.update(dt, player.x, player.y, player.aloft)
@@ -469,6 +478,7 @@ function show(dt: number) {
   hud.pin(player.x, player.y)
   hud.minimap(player.x, player.y, input.yaw, player.heading, true, life.parked)
   placeCamera(dt)
+  wait.show(stage)
 }
 
 /** Alcance da cidade completa em volta de quem joga; além dele fica a versão leve. */
@@ -481,7 +491,7 @@ function stream(now: number) {
     planned = now
     const here: Focus = { x: player.x, y: player.y, reach: REACH }
     if (stage === 'playing') {
-      city.focus([here])
+      city.focus([here], wait.ahead(player, now))
       world.landmarks.focus([here])
     } else {
       const keys = openingKeys(gameView(0)), path: Focus[] = []
@@ -538,6 +548,11 @@ renderer.setAnimationLoop((now) => {
   show(spent)
   stream(now)
   draw()
+  // Primeiro quadro pronto: sai a tela de carregamento e entram os botões.
+  if (document.body.classList.contains('loading')) {
+    document.body.classList.remove('loading')
+    resize()
+  }
 })
 
 document.addEventListener('visibilitychange', () => {
@@ -547,4 +562,4 @@ document.addEventListener('visibilitychange', () => {
 })
 
 // Usado pelos testes automáticos.
-Object.assign(window, { __game: { height, ground: floorAt, city, landmarks: world.landmarks, places, stream, deck, street: world.street, weather, effects, surfaces, crates, mission, governor, tick, show, draw, life, ambience, player, input, walls, map, renderer, camera, scene: world.scene, hud, bigmap, menu, suns, isDone: () => arrived, stage: () => stage, flight: () => flight } })
+Object.assign(window, { __game: { carga: carga(), wait, height, ground: floorAt, city, landmarks: world.landmarks, places, stream, deck, street: world.street, weather, effects, surfaces, crates, mission, governor, tick, show, draw, life, ambience, player, input, walls, map, renderer, camera, scene: world.scene, hud, bigmap, menu, suns, isDone: () => arrived, stage: () => stage, flight: () => flight } })

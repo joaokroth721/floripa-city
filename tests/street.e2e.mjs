@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { mkdirSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { holdable, photo } from './foto.mjs'
+import { jogo } from './servidor.mjs'
 const { chromium } = createRequire(import.meta.url)('playwright')
 
 mkdirSync('test-output/street', { recursive: true })
@@ -16,7 +17,7 @@ for (const [name, options, quality, dry, wet] of [
   page.on('pageerror', (e) => errors.push(e.message))
   page.on('console', (m) => m.type() === 'error' && errors.push(m.text()))
   await page.addInitScript((quality) => localStorage.setItem('floripa-city:opcoes', JSON.stringify({ quality, weather: 'sol' })), quality)
-  await page.goto(new URL('../dist/index.html', import.meta.url).href)
+  await page.goto(jogo)
   await page.waitForFunction(() => window.__game?.renderer.info.render.frame > 1)
   // O teste dá os passos: o resultado não depende da velocidade da máquina.
   await page.evaluate(() => window.__game.renderer.setAnimationLoop(null))

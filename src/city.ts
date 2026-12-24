@@ -31,8 +31,22 @@ export interface Kit {
   left(group: THREE.Group): void
 }
 
+/** De onde vêm os quadrados. */
+export interface Store {
+  keys: string[]
+  /** O quadrado já chegou e pode ser lido? */
+  has(key: string): boolean
+  read(key: string): TileData
+  /** Pede quadrados que faltam, no lugar do pedido anterior. */
+  wish(list: { key: string; rank: number }[]): void
+  /** Distância até o que o quadrado traz, contando os prédios que passam da divisa. */
+  reach(key: string, x: number, y: number): number
+}
+
 /** Dentro desta distância o chão que se pisa está sempre pronto, nem que o quadro atrase. */
 const MUST = 40
+/** Folga entre o que se monta e o que já se baixa: em rede lenta, o próximo quadrado chega antes de fazer falta. */
+const AHEAD = 260
 
 /** A cidade em quadrados: monta os que estão perto, aos poucos, e solta os que ficaram longe. */
 export class City {
@@ -42,16 +56,22 @@ export class City {
   private job: Job | null = null
   private queue: string[] = []
   private slowest = 0
+  /** Quadrados que saíram e esperam a versão leve terminar de aparecer. */
+  private leaving: { tile: Tile; until: number }[] = []
 
-  constructor(private keys: string[], private read: (key: string) => TileData, private kit: Kit) {
+  constructor(private store: Store, private kit: Kit) {
     this.far = new FarCity(kit.light)
     this.group.add(this.far.group)
   }
 
-  /** Decide o que montar e soltar em volta dos pontos dados; os primeiros têm preferência. */
-  focus(points: Focus[]) {
-    const { load, drop } = plan(this.keys, (key) => this.tiles.has(key), points)
+  /** Decide o que baixar, montar e soltar em volta dos pontos dados; os primeiros têm preferência. ahead: para onde se vai, que só é baixado. */
+  focus(points: Focus[], ahead: Focus[] = []) {
+    const { keys } = this.store, held = (key: string) => this.tiles.has(key)
+    const { load, drop } = plan(keys, held, points)
     this.queue = load
+    const wide = plan(keys, (key) => held(key) || this.store.has(key), [...points.map((p) => ({ ...p, reach: p.reach + AHEAD })), ...ahead]).load
+    this.store.wish(wide.map((key, rank) => ({ key, rank: rank < 2 ? rank : 100 + rank })))
+    this.far.focus(points)
     // Um quadrado começado e que já não interessa é abandonado.
     if (this.job && !load.includes(this.job.key)) this.discard(this.job.tile), this.job = null
     for (const key of drop) this.release(key)
@@ -60,13 +80,28 @@ export class City {
   /** Continua a montagem por até ms milissegundos. */
   work(ms: number) {
     const end = performance.now() + ms
-    while ((this.job || this.queue.length) && performance.now() < end) this.step()
-    this.far.update()
+    while (performance.now() < end) {
+      // A versão leve vem antes: é rápida de montar e mostra a cidade toda.
+      if (!this.job && this.far.ready) this.far.step()
+      else if (this.job || this.next()) this.step()
+      else break
+    }
+    const now = performance.now()
+    this.far.update(now)
+    if (this.leaving.length) this.leaving = this.leaving.filter(({ tile, until }) => {
+      if (now < until) return true
+      this.group.remove(tile.group)
+      this.discard(tile)
+      return false
+    })
   }
 
-  /** Garante, na hora, o que está em volta de quem anda. */
+  /** O próximo da fila que já chegou. */
+  private next() { return this.queue.find((key) => this.store.has(key)) }
+
+  /** Garante, na hora, o que está em volta de quem anda e já foi baixado. O que não foi aparece em gap. */
   ensure(x: number, y: number) {
-    for (const key of this.keys) if (!this.tiles.has(key) && distance(key, x, y) <= MUST) {
+    for (const key of this.store.keys) if (!this.tiles.has(key) && (distance(key, x, y) <= MUST || this.store.reach(key, x, y) <= 15) && this.store.has(key)) {
       if (this.job?.key !== key) {
         if (this.job) this.discard(this.job.tile)
         this.job = this.begin(key)
@@ -75,14 +110,25 @@ export class City {
     }
   }
 
-  get busy() { return !!this.job || this.queue.length > 0 }
-  info() { return { montados: this.tiles.size, total: this.keys.length, fila: this.queue.length, maiorEtapaMs: Math.round(this.slowest) } }
+  /** Metros até a primeira parede que pode existir e ainda não está em cena; 0 embaixo dela. */
+  gap(x: number, y: number): number {
+    let best = Infinity
+    for (const key of this.store.keys) if (!this.tiles.has(key)) best = Math.min(best, this.store.reach(key, x, y))
+    return best
+  }
+
+  /** Há o que montar com o que já chegou, ou troca em andamento? O que falta baixar aparece em info. */
+  get busy() { return !!this.job || !!this.next() || this.far.ready || this.far.fading > 0 || this.leaving.length > 0 }
+  info() {
+    return { montados: this.tiles.size, total: this.store.keys.length, fila: this.queue.length, faltam: this.queue.filter((key) => !this.store.has(key)).length + this.far.waiting,
+      maiorEtapaMs: Math.round(this.slowest), ...this.far.info() }
+  }
 
   /** Esconde os enfeites pequenos demais para se notar de longe. */
   view(eye: THREE.Vector3, reach: number) { for (const { small } of this.tiles.values()) fade(small, eye, reach) }
 
   private step() {
-    this.job ??= this.begin(this.queue.shift()!)
+    this.job ??= this.begin(this.next()!)
     const from = performance.now(), { key, tile, steps } = this.job
     if (steps.next().done) {
       this.job = null
@@ -103,7 +149,7 @@ export class City {
 
   private *build(key: string, tile: Tile): Generator<void, void> {
     const { base, light, walls, floors } = this.kit, { group, small, patch } = tile, contact = new Contact()
-    const data = this.read(key)
+    const data = this.store.read(key)
     // O quadrado tem o formato do mapa; o que é da cidade inteira fica com a base.
     const map = { ...data, area: base.area, route: base.route, coast: [], pier: [] } as unknown as MapData
     yield
@@ -136,11 +182,13 @@ export class City {
   private release(key: string) {
     const tile = this.tiles.get(key)!
     this.tiles.delete(key)
-    this.group.remove(tile.group)
     this.kit.street.close(tile.patch)
     this.kit.left(tile.group)
+    if (tile.walls) this.kit.walls.remove(tile.walls)
+    tile.walls = null
     this.far.toggle(key, true)
-    this.discard(tile)
+    // Fica mais um instante: a versão leve aparece por cima dele em pontilhado.
+    this.leaving.push({ tile, until: performance.now() + 450 })
   }
 
   /** Devolve a memória, menos a do que toda a cidade divide. */

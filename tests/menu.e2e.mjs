@@ -4,9 +4,10 @@ import assert from 'node:assert/strict'
 import { mkdirSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { holdable, photo } from './foto.mjs'
+import { jogo } from './servidor.mjs'
 const { chromium, devices } = createRequire(import.meta.url)('playwright')
 
-const url = new URL('../dist/index.html', import.meta.url).href
+const url = jogo
 mkdirSync('test-output/menu', { recursive: true })
 
 async function session(name, options, run, setup) {

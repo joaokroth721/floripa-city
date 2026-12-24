@@ -13,7 +13,7 @@ import { createSeafront } from './seafront.ts'
 import { matchFogToSky } from './atmosphere.ts'
 import { createScenery } from './scenery.ts'
 import { Contact, contactMaterial } from './solid.ts'
-import { readTile, tileKeys } from './quadras.ts'
+import { hasTile, readTile, solidDistance, tileKeys, wishTiles } from './quadras.ts'
 import { once } from './shared.ts'
 import { distance, type TileData } from './tiles.ts'
 import { asphaltTile, blockTile, cobbleTile, grassTile, label, pavingTile, slabTile } from './textures.ts'
@@ -132,7 +132,7 @@ export function createWorld(map: MapData, places: Place[], light: boolean, walls
   shade.renderOrder = 1
   scene.add(chunks(shade, 200), street.group)
 
-  const city = new City(tileKeys, readTile, {
+  const city = new City({ keys: tileKeys, has: hasTile, read: readTile, wish: (list) => wishTiles('cidade', list), reach: solidDistance }, {
     base: map, light, walls, street, floors: flooring(map, light),
     entered(group) { world.changed(group, true); drawn.set(NaN, 0, 0) },
     left(group) { world.changed(group, false) },
@@ -213,6 +213,8 @@ export function createWorld(map: MapData, places: Place[], light: boolean, walls
     prepare(camera) {
       // De longe, no voo, basta refazer a sombra quando o sol anda.
       const close = camera.distanceTo(sun.target.position) < 250
+      if (city.far.fresh) drawn.set(NaN, 0, 0)
+      city.far.fresh = false
       if ((close && ++frame % this.every === 0) || !drawn.equals(sun.position)) {
         sun.shadow.needsUpdate = true
         drawn.copy(sun.position)

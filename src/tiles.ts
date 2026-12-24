@@ -10,14 +10,25 @@ export type TileData = Omit<MapData, 'area' | 'bounds' | 'limit' | 'route' | 'fi
 /** Ponto em volta do qual a cidade precisa estar pronta. */
 export interface Focus { x: number; y: number; reach: number }
 
+/** Caixa no mapa: oeste, sul, leste, norte. */
+export type Box = [number, number, number, number]
+
 export const tileAt = (x: number, y: number) => `${Math.floor(x / SIZE)}_${Math.floor(y / SIZE)}`
 export const corner = (key: string): Point => key.split('_').map((v) => Number(v) * SIZE) as Point
 
-/** Distância de um ponto até a borda do quadrado; dentro dele, zero. */
-export function distance(key: string, x: number, y: number): number {
-  const [west, south] = corner(key)
-  return Math.hypot(Math.max(west - x, 0, x - west - SIZE), Math.max(south - y, 0, y - south - SIZE))
+/** Distância de um ponto até a borda do quadrado; dentro dele, zero. side: lado, para os blocos de quadrados. */
+export function distance(key: string, x: number, y: number, side = SIZE): number {
+  const [west, south] = key.split('_').map((v) => Number(v) * side)
+  return Math.hypot(Math.max(west - x, 0, x - west - side), Math.max(south - y, 0, y - south - side))
 }
+
+/** Quadrados por lado em cada bloco da versão leve e do vulto. */
+export const LEAN = 3, SHADE = 12
+/** Bloco de span x span quadrados em que um quadrado está. */
+export const group = (key: string, span: number) => key.split('_').map((v) => Math.floor(Number(v) / span)).join('_')
+
+/** Quadrados que precisam estar à mão antes do primeiro quadro: em volta do começo, até onde ficam os carros que dá para dirigir. */
+export const essential = (keys: string[], start: Point) => keys.filter((key) => distance(key, ...start) < 160)
 
 /** Sobra além do alcance antes de soltar um quadrado: quem anda na divisa não o monta e desmonta sem parar. */
 export const SLACK = 90
