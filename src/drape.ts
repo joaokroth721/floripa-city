@@ -18,6 +18,9 @@ function level(x0: number, y0: number, x1: number, y1: number): boolean {
   return sums[j1 * cols + i1] - sums[j0 * cols + i1] - sums[j1 * cols + i0] + sums[j0 * cols + i0] === 0
 }
 
+/** Os dois valores caem entre as mesmas dobras? */
+const same = (low: number, high: number) => Math.floor(low / FOLD) === Math.floor(high / FOLD)
+
 /** Direção para cima do terreno, suavizada: a luz não mostra as dobras da grade. */
 export function upward(x: number, y: number): [number, number, number] {
   const gx = (height(x + FOLD, y) - height(x - FOLD, y)) / FOLD / 2, gy = (height(x, y + FOLD) - height(x, y - FOLD)) / FOLD / 2
@@ -40,7 +43,7 @@ export function drape(geometry: THREE.BufferGeometry, lit = false): THREE.Buffer
     return up ? geometry.translate(0, up, 0) : geometry
   }
   const names = Object.keys(geometry.attributes), sizes = names.map((n) => geometry.getAttribute(n).itemSize)
-  const data = names.map((n) => Array.from(geometry.getAttribute(n).array)), p = data[names.indexOf('position')]
+  const data = names.map((n) => Array.from(geometry.getAttribute(n).array as Float32Array)), p = data[names.indexOf('position')]
   const from = geometry.index?.array, corners = from?.length ?? at.count, order: number[] = []
   const cuts = new Map<number, number>()
   let count = at.count
@@ -91,7 +94,10 @@ export function drape(geometry: THREE.BufferGeometry, lit = false): THREE.Buffer
     const t = from ? [from[i], from[i + 1], from[i + 2]] : [i, i + 1, i + 2], [a, b, c] = t
     const x0 = Math.min(p[a * 3], p[b * 3], p[c * 3]), x1 = Math.max(p[a * 3], p[b * 3], p[c * 3])
     const y0 = -Math.max(p[a * 3 + 2], p[b * 3 + 2], p[c * 3 + 2]), y1 = -Math.min(p[a * 3 + 2], p[b * 3 + 2], p[c * 3 + 2])
-    if (level(x0, y0, x1, y1)) order.push(a, b, c)
+    // Pequeno demais para cruzar uma dobra: é o caso da maioria (meio-fio, faixas, sombras).
+    const s0 = p[a * 3] - p[a * 3 + 2], s1 = p[b * 3] - p[b * 3 + 2], s2 = p[c * 3] - p[c * 3 + 2]
+    const single = same(x0, x1) && same(y0, y1) && same(Math.min(s0, s1, s2), Math.max(s0, s1, s2))
+    if (single || level(x0, y0, x1, y1)) order.push(a, b, c)
     else fold(t, 0)
   }
   const n = lit ? data[names.indexOf('normal')] : null

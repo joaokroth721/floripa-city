@@ -25,7 +25,7 @@ export interface Kit {
   walls: Walls
   street: Street
   /** Desenha os pisos de um quadrado. */
-  floors(data: TileData): THREE.Object3D[]
+  floors(data: TileData): Iterable<THREE.Object3D>
   /** Um quadrado entrou ou saiu. */
   entered(group: THREE.Group): void
   left(group: THREE.Group): void
@@ -121,7 +121,7 @@ export class City {
     yield
     small.push(createSeafront(map, group, contact, patch))
     yield
-    small.push(...createYards(map, group, patch))
+    small.push(...yield* createYards(map, group, patch))
     yield
     const shade = new THREE.Mesh(drape(contact.geometry()), once('contato', contactMaterial))
     shade.renderOrder = 1

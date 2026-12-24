@@ -80,7 +80,7 @@ export interface World {
 }
 
 /** Pisos de um quadrado, na ordem em que cobrem uns aos outros. As texturas e os materiais são um só para a cidade toda. */
-function flooring(base: MapData, light: boolean): (data: TileData) => THREE.Mesh[] {
+function flooring(base: MapData, light: boolean): (data: TileData) => Iterable<THREE.Mesh> {
   const plain = (color: number) => new THREE.MeshLambertMaterial({ color })
   const detail = light ? 512 : 1024
   const grass = grassTile()
@@ -104,7 +104,10 @@ function flooring(base: MapData, light: boolean): (data: TileData) => THREE.Mesh
     ['area', 0, slab], ['water', 0.03, plain(0x4d8fa3)], ['green', 0.05, lawn], ['parking', 0.065, tar], ['sand', 0.06, plain(0xe6d0a0)],
     ['roads', 0.07, tar], ['paved', 0.09, pavement(paving, 'calcada')], ['cobble', 0.09, pavement(cobble, 'pedra')], ['blocks', 0.09, pavement(blocks, 'pedra')],
     ['largo', 0.1, pavement(stones, 'calcada')], ['mosaic', 0.115, plain(0x6b625a)], ['cycle', 0.11, plain(0xb8443a)]]
-  return (data) => layers.flatMap(([name, y, material]) => (data[name] as Rings[]).length ? [flat(data[name] as Rings[], y, material)] : [])
+  // Uma camada por vez: quem monta o quadrado para entre elas.
+  return function* (data) {
+    for (const [name, y, material] of layers) if ((data[name] as Rings[]).length) yield flat(data[name] as Rings[], y, material)
+  }
 }
 
 /** map: só a base, o que vale para a cidade inteira; os quadrados entram sozinhos conforme focus. */

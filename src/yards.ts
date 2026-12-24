@@ -81,7 +81,7 @@ const plate = (rings: Point[][], y: number, color: number, down = false) => {
 }
 
 /** Pátios: vagas, terminais, faixas de pedestres, pontos e meio-fio. */
-export function createYards(map: MapData, scene: THREE.Object3D, street: Patch): THREE.Group[] {
+export function* createYards(map: MapData, scene: THREE.Object3D, street: Patch): Generator<void, THREE.Group[]> {
   const paint = new Solid(), frame = new Solid(), small = new Solid()
   const line = (x: number, y: number, dir: Point, w: number, d: number, color = WHITE) => {
     const at = (i: number, j: number): P3 => [x + dir[0] * w * i - dir[1] * d * j, y + dir[1] * w * i + dir[0] * d * j, 0.105]
@@ -133,5 +133,8 @@ export function createYards(map: MapData, scene: THREE.Object3D, street: Patch):
     return group
   }
   if (roofs.length) add(mergeGeometries([frame.geometry(), ...roofs]), 200, 0, true)
-  return [add(paint.geometry(), 110, 240, false), add(small.geometry(), 90, 260, true)]
+  yield
+  const lines = add(paint.geometry(), 110, 240, false)
+  yield
+  return [lines, add(small.geometry(), 90, 260, true)]
 }

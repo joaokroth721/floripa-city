@@ -92,7 +92,7 @@ Fora do escopo por enquanto: multiplayer, polícia, Lagoa, praias, monetização
 - **Relevo: pronto para avaliação.** O chão tem altura de verdade em toda a área jogável e emenda com os morros em volta.
   - `src/relief.ts` é a única fonte de altura (`height`, `slope`, `ground`), sem Three.js. `src/drape.ts` corta os pisos nas mesmas dobras da grade: o que se vê é onde se pisa.
   - `tools/build_relief.py` grava `src/map/relevo.json`: um nó a cada 20 m perto da cidade e a cada 40 m no entorno. Fonte: Copernicus DEM de 30 m. O geoportal da prefeitura não respondeu.
-  - O nível 0 é a orla, os aterros, o Mercado e a Alfândega (cerca de 2 m reais). A Praça XV sobe de 2 a 8 m, a Catedral fica a 10 m, o Parque da Luz a 27 m e o alto entre o Centro e a Beira-Mar também chega a uns 27 m.
+  - O nível 0 é a orla, os aterros, o Mercado e a Alfândega (cerca de 2 m reais). A Praça XV sobe de 2 a 8 m, a Catedral fica a 10 m, o Parque da Luz a 27 m e o alto entre o Centro e a Beira-Mar chega a 30 m.
   - Aproximado: o dado inclui prédios e copas, então é filtrado e suavizado; a Praça XV e a cabeceira da ponte têm alturas estimadas; ladeiras de mais de 12% foram suavizadas.
   - Em ladeira, as lojas descem em lances com a rua, e o lado baixo do prédio ganha andares embaixo: alguns ficam mais altos do que são.
   - Viadutos, túneis e passarelas ainda não existem; `storeys`, em `src/relief.ts`, é onde eles entram.
