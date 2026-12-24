@@ -27,6 +27,7 @@ import { parkedFleet, parkedWalls } from './yards.ts'
 import { createWorld } from './world.ts'
 import { Effects } from './effects.ts'
 import { Crates } from './oranges.ts'
+import { cathedralPaths } from './cathedral.ts'
 import { marketPaths, vendors } from './market.ts'
 import { createRain } from './rain.ts'
 import { shared, Surfaces } from './surfaces.ts'
@@ -69,7 +70,7 @@ const nearby = tileKeys.filter((key) => tileDistance(key, ...start) < 420).map((
 })
 const parking = new Walls([...parkedWalls(map), ...map.buildings.flatMap((b) => b.c ?? [b.p]), ...nearby.flatMap((t) => t.buildings.map((b) => b.p))])
 const market = map.buildings.find((b) => b.n === FICHAS.mercado.name)!
-const life = new Life(walls, start, touch, parkedFleet(map), parking, { paths: marketPaths(market), still: vendors(market) })
+const life = new Life(walls, start, touch, parkedFleet(map), parking, { paths: [...marketPaths(market), ...cathedralPaths(FICHAS.catedral.front)], still: vendors(market) })
 const ambience = new Ambience()
 input.yaw = player.heading = Math.atan2(next[0] - start[0], next[1] - start[1])
 world.scene.add(player.body, life.group)
@@ -466,7 +467,7 @@ function show(dt: number) {
   hud.countdown(mission.running ? `Gelo: ${asTime(mission.left)}` : '', mission.left < 45)
   if ((streetTimer -= dt) <= 0) {
     streetTimer = 0.4
-    hud.street(player.x, player.y, player.aloft ? FICHAS.ponte.short : within(market.p[0], player.x, player.y) ? FICHAS.mercado.short : '')
+    hud.street(player.x, player.y, player.aloft ? FICHAS.ponte.short : places.find((p) => (p.id === 'mercado' || p.id === 'catedral') && within(p.building!.p[0], player.x, player.y))?.short ?? '')
   }
   hud.pin(player.x, player.y)
   hud.minimap(player.x, player.y, input.yaw, player.heading, true, life.parked)

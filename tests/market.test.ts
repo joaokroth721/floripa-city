@@ -49,7 +49,7 @@ test('os caminhos dos fregueses se ligam entre si e não atravessam parede', () 
 })
 
 test('o miolo do Mercado só é desenhado de perto e não entra na versão simples', () => {
-  const places = locate(map), marks = new Landmarks(places, new Street()), [x, y] = places.find((p) => p.id === 'mercado')!.at
+  const places = locate(map), marks = new Landmarks(places.filter((p) => p.id === 'mercado'), new Street()), [x, y] = places.find((p) => p.id === 'mercado')!.at
   const rooms: THREE.Object3D[] = []
   marks.group.traverse((o) => { if (o.userData.room) rooms.push(o) })
   assert.equal(rooms.length, 1)

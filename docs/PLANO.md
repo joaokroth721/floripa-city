@@ -82,7 +82,7 @@ Fora do escopo por enquanto: multiplayer, polícia, Lagoa, praias, monetização
   - Pisos: paralelepípedo em volta do Mercado e da Alfândega, pedra portuguesa com ondas nos calçadões e na Praça XV, blocos na orla.
   - Rua: tendas e ônibus azuis, táxis brancos e vermelhos, palmeiras-imperiais, postes de globo, muretas da Praça XV, Trapiche de postes azuis com o catamarã.
   - Aproximado: medidas dos marcos, posição exata de tendas, táxis, palmeiras e postes, e a escadaria da Catedral (2,4 m). O braço oeste do transepto não está no mapa aberto.
-  - Falta usar: interior da Catedral, fiação e postes de luz das ruas residenciais, muros e jardins dos prédios da Bocaiúva, Almirante Lamego e Esteves Júnior.
+  - Falta usar: fiação e postes de luz das ruas residenciais, muros e jardins dos prédios da Bocaiúva, Almirante Lamego e Esteves Júnior.
 - **Fachadas pelas fotos de rua: pronto para avaliação.** O mapa não cresceu; mudou a arquitetura do que já existia.
   - As fotos do KartaView têm posição e direção: o contorno dos prédios foi projetado em 351 delas, e 498 prédios foram identificados. Cor, andares, telhado, janelas, térreo e marquise de cada um estão em `tools/fachadas.toml`, com o número da foto.
   - Mais 368 prédios inventados, encostados em torres, viraram embasamento de 1 ou 2 andares: antes tapavam as torres de verdade.
@@ -91,12 +91,16 @@ Fora do escopo por enquanto: multiplayer, polícia, Lagoa, praias, monetização
   - Aproximado: cores a olho (clareadas, porque a luz do jogo satura), andares de torre com erro de uns 2 e 303 das 498 identificações são prováveis, e não certas.
   - Peças com volume: esquina curva, pilotis, térreo em balanço, arcos, cunhais, balaustrada, pilares inclinados, torre de igreja, toldo e marquise coloridos (69 prédios anotados pelas fotos), mais ar-condicionado, brises, cornijas, caixas-d'água e antenas em todos. O térreo recuado é só visual: a parede de colisão continua no contorno do prédio.
   - Vão do Mercado refeito pelas fotos de dentro: cobertura em guarda-chuva invertido sobre colunas azul-escuras, aduelas brancas, portas verdes, lojas acesas, mesas de madeira e aquecedores.
-  - Falta usar: fiação, muros e jardins na frente dos edifícios, paredes cegas com mural e os outros interiores (Catedral, Palácio, Teatro, Museu da Escola).
+  - Falta usar: fiação, muros e jardins na frente dos edifícios, paredes cegas com mural e os outros interiores (Palácio, Teatro, Museu da Escola).
 - **Alas do Mercado por dentro: prontas para avaliação** (`src/market.ts`). Entra-se a pé pelas pontas, pela rua e pelo vão: doze portas abertas.
   - Cada ala tem um corredor de 5 m com 36 bancas (peixe, frutas, grãos, frios, bares, cestaria e algumas fechadas), telha aparente, tesouras verdes, lanternim e gaivotas penduradas. Há quem atenda atrás dos balcões e fregueses andando.
   - Nomes e números das bancas são inventados; a posição de portas, passagens e bancas é aproximada. Nas bancas não se entra.
   - As medidas do corredor estão em dois lugares, que precisam mudar juntos: `src/market.ts` (desenho) e `market_walls`, em `tools/build_map.py` (paredes); `tests/market.test.ts` confere.
   - Para outro interior: marcar o grupo com `userData.room` e as malhas com `userData.indoor`; ele só é desenhado a até 85 m e fica fora da versão vista de longe.
+- **Catedral por dentro: pronta para avaliação** (`src/cathedral.ts`). Sobe-se a escadaria e entra-se a pé pela porta da frente.
+  - Pelas fotos: entrada embaixo do coro com o órgão, nave de abóbada branca, corredor de faixas rosa em V, 30 bancos, transepto com os vitrais, arco com a faixa pintada, seis altares laterais e a capela-mor com retábulo. Há fiéis sentados e visitantes andando.
+  - Vitrais e pinturas são desenhos próprios, no espírito dos originais. Medidas, número de altares laterais e imagens são aproximados. Ao coro não se sobe.
+  - O piso de dentro está em `hall`, na ficha do lugar. As medidas se repetem em `src/cathedral.ts`, na ficha e em `cathedral_walls` (`tools/build_map.py`); `tests/cathedral.test.ts` confere.
 - **Visual em GLSL: pronto para avaliação.** Reboco, vidro, petit-pavé, asfalto, grama e folhas têm shader próprio (`src/surfaces.ts`).
   - Na qualidade alta do PC entram também sombras de canto, brilho e correção de cor (`src/effects.ts`). A automática desliga isso primeiro e, em aparelho fraco, volta aos materiais simples.
   - Tempo variável, sol ou chuva, nas opções. Com chuva, o chão reflete a rua; embaixo dos terminais não chove.

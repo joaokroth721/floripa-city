@@ -24,14 +24,14 @@ const wings = (W: number): Wing[] => [-1, 1].map((s) => {
   return { s, z0, z1, mid: (z0 + z1) / 2 }
 })
 
-/** Parede com portas em arco abertas até o chão. at: +z para fora, no meio da parede; doors: posição de cada porta. */
-function pierced(kit: Kit, at: THREE.Matrix4, length: number, height: number, doors: number[], color: number, depth = WALL, back = 0) {
+/** Parede com portas em arco abertas até o chão. at: +z para fora, no meio da parede; doors: posição de cada porta; r e high: meia largura e altura. */
+export function pierced(kit: Kit, at: THREE.Matrix4, length: number, height: number, doors: number[], color: number, depth = WALL, back = 0, r = DOOR, high = DOOR_HIGH) {
   const s = new THREE.Shape(), half = length / 2
   s.moveTo(-half, 0)
   for (const d of [...doors].sort((a, b) => a - b)) {
-    s.lineTo(d - DOOR, 0); s.lineTo(d - DOOR, DOOR_HIGH - DOOR)
-    s.absarc(d, DOOR_HIGH - DOOR, DOOR, Math.PI, 0, true)
-    s.lineTo(d + DOOR, 0)
+    s.lineTo(d - r, 0); s.lineTo(d - r, high - r)
+    s.absarc(d, high - r, r, Math.PI, 0, true)
+    s.lineTo(d + r, 0)
   }
   s.lineTo(half, 0); s.lineTo(half, height); s.lineTo(-half, height); s.lineTo(-half, 0)
   kit.add(slab(s, depth).translate(0, 0, -depth - back), color, at)

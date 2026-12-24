@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { BOTTOM, REACH, RISE, STEP, toe, TOP } from './stairs.ts'
+import { body, furniture, interior as nave } from './cathedral.ts'
 import { clutter, interior, shell } from './market.ts'
 import { footing, height } from './relief.ts'
 import { outward, Solid } from './solid.ts'
@@ -62,7 +63,7 @@ export const arch = (w: number, h: number) => {
 export const slab = (shape: THREE.Shape, depth: number) => new THREE.ExtrudeGeometry(shape, { depth, bevelEnabled: false, curveSegments: 5 })
 
 /** Vão em arco aplicado à parede: moldura, folha e bandeira. */
-function opening(kit: Kit, at: THREE.Matrix4, w: number, h: number, base: number, color: number, frame = PAINT.trim) {
+export function opening(kit: Kit, at: THREE.Matrix4, w: number, h: number, base: number, color: number, frame = PAINT.trim) {
   const up = at.clone().multiply(new THREE.Matrix4().makeTranslation(0, base, 0))
   kit.add(slab(arch(w + 0.6, h + 0.3), 0.16), frame, up)
   kit.add(slab(arch(w, h), 0.2), color, up)
@@ -378,7 +379,7 @@ const front = (w: number, inset: number, z = 0): [number, number, number, number
 /** Catedral: nave e transepto em cruz, anexos dos fundos, alpendre com colunas e frontão, e as duas torres de 1922. */
 function cathedral(W: number, D: number, H: number): THREE.Mesh {
   const kit = new Kit(), c = PAINT.church, x = W / 2, t = 6, face = -2.4
-  kit.box(-x + 1, x - 1, 0, H, -D, face - 0.5, c)
+  body(kit, D, H, c)
   kit.box(-x + 0.6, x - 0.6, H - 0.2, H + 0.3, -D, face, PAINT.trim)
   // Telhado de duas águas ao longo da nave.
   const roof = new THREE.Shape()
@@ -386,7 +387,6 @@ function cathedral(W: number, D: number, H: number): THREE.Mesh {
   kit.add(slab(roof, D - 6).translate(0, H + 0.3, -D), PAINT.tile)
   // Transepto: os braços saem da nave e o telhado cruza na mesma altura.
   const [arm, near, far] = [16.9, 14.1, 27.3], half = (far - near) / 2
-  kit.box(-arm, arm, 0, H, -far, -near, c)
   kit.box(-arm - 0.3, arm + 0.3, H - 0.2, H + 0.3, -far - 0.3, -near + 0.3, PAINT.trim)
   const cross = new THREE.Shape()
   cross.moveTo(-half - 0.3, 0); cross.lineTo(half + 0.3, 0); cross.lineTo(0, 5); cross.lineTo(-half - 0.3, 0)
@@ -395,7 +395,6 @@ function cathedral(W: number, D: number, H: number): THREE.Mesh {
   across(-arm + 0.2, arm * 2 - 0.4, PAINT.tile)
   for (const s of [-1, 1]) {
     across(s > 0 ? arm - 0.2 : -arm - 0.1, 0.3, PAINT.trim)
-    row(kit, s > 0 ? [arm, -near - 1, arm, -far + 1] : [-arm, -far + 1, -arm, -near - 1], 4, 1.7, 4, 5, PAINT.dark)
   }
   // Anexos dos fundos e do lado leste, pelo contorno do mapa.
   block(kit, -4.5, 13.9, -53.5, -D, 8.5, c, 3)
@@ -422,7 +421,6 @@ function cathedral(W: number, D: number, H: number): THREE.Mesh {
   for (const e of [-1, 1]) balustrade(kit, [e * (TOP + REACH + 0.4), 0], [e * (x - 0.3), 0], 0, false)
   // Corpo baixo da frente, com frontão e óculo; atrás dele, a parede do arco une as torres.
   const inner = x - t
-  kit.box(-inner, inner, 0, 8.4, face - 1.6, face, c)
   kit.add(slab(gable(inner + 0.5, 3.6), 1.7).translate(0, 8.4, face - 1.65), PAINT.trim)
   kit.add(slab(gable(inner - 0.7, 2.7), 1.8).translate(0, 8.7, face - 1.65), c)
   oculus(kit, new THREE.Matrix4().setPosition(0, 0, face), 0.95, 7.7, PAINT.trim)
@@ -434,7 +432,7 @@ function cathedral(W: number, D: number, H: number): THREE.Mesh {
   balustrade(kit, [-inner, face - 2.6], [inner, face - 2.6], 19.4, false)
   // Alpendre branco de colunas quadradas, com telhado baixo.
   const pw = x - t + 0.4
-  kit.box(-pw, pw, 0, 0.18, face, 0, PAINT.stone)
+  kit.box(-pw, pw, -0.1, 0.02, face, 0.1, PAINT.stone)
   kit.box(-pw - 0.2, pw + 0.2, 4.7, 5.6, face, 0.1, PAINT.trim)
   kit.box(-pw - 0.4, pw + 0.4, 5.6, 5.8, face, 0.3, PAINT.trim)
   kit.add(slab(gable(pw, 0.9), 2.4).translate(0, 5.8, face), PAINT.trim)
@@ -443,7 +441,6 @@ function cathedral(W: number, D: number, H: number): THREE.Mesh {
     kit.box(px - 0.42, px + 0.42, 0.18, 4.7, -0.95, -0.11, PAINT.trim)
     kit.box(px - 0.52, px + 0.52, 0.18, 0.8, -1.05, -0.01, PAINT.trim)
   }
-  opening(kit, new THREE.Matrix4().setPosition(0, 0, face), 2.4, 4, 0.18, PAINT.wood)
   for (const s of [-1, 1]) {
     const tx = s * (x - t / 2), z0 = face - t, r = t / 2, top = 20, mid = face - r
     kit.box(tx - r, tx + r, 0, top, z0, face, c)
@@ -469,8 +466,9 @@ function cathedral(W: number, D: number, H: number): THREE.Mesh {
     kit.box(tx - 0.07, tx + 0.07, top + 8.4, top + 10.2, mid - 0.07, mid + 0.07, PAINT.slate)
     kit.box(tx - 0.5, tx + 0.5, top + 9.5, top + 9.64, mid - 0.07, mid + 0.07, PAINT.slate)
   }
-  for (const s of [-1, 1]) row(kit, s > 0 ? [x - 1, face - t - 1, x - 1, -D + 1] : [-x + 1, -D + 1, -x + 1, face - t - 1], 5.2, 1.7, 4, 5, PAINT.dark)
-  return kit.mesh()
+  const mesh = kit.mesh()
+  mesh.add(nave())
+  return mesh
 }
 
 /** Palácio: rosa com ornamentos brancos, esquadrias de madeira e platibanda de balaústres com estátuas e vasos. */
@@ -698,7 +696,10 @@ const MODELS: Record<string, (place: Place, street: Patch) => THREE.Object3D> = 
   mercado: (place, street) => tables(fitted(place, market), street, place),
   alfandega: (place) => fitted(place, customs),
   teatro: (place, street) => porch(fitted(place, theatre), place, street),
-  catedral: (place) => fronted(place, cathedral),
+  catedral(place, street) {
+    furniture(place.front!, street)
+    return fronted(place, cathedral)
+  },
   palacio: (place) => fronted(place, palace),
   figueira: (place, street) => figTree(place.at, street),
 }

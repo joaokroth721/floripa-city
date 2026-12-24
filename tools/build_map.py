@@ -157,6 +157,17 @@ def market_walls(outline):
     return [encode(p) for p in polygons(solid, 0.3)]
 
 
+def cathedral_walls(outline):
+    """A Catedral sem o alpendre, a porta e o vão de dentro. As medidas são as de src/cathedral.ts: meia largura e de
+    quantos a quantos metros para dentro da fachada."""
+    (ax, ay), (bx, by) = CATHEDRAL_FRONT
+    n = math.dist((ax, ay), (bx, by))
+    ux, uy, mx, my = (bx - ax) / n, (by - ay) / n, (ax + bx) / 2, (ay + by) / 2
+    room = lambda half, near, far: Polygon([(mx + ux * i - uy * j, my + uy * i + ux * j) for i, j in ((-half, near), (half, near), (half, far), (-half, far))])
+    inside = [room(*r) for r in ((5.7, -1, 2.4), (1.3, 2.3, 4.1), (5.3, 4, 8.9), (10, 8.85, 28.5), (16.3, 14.7, 26.7), (3.6, 28.4, 29.5), (4, 29.4, 37.6))]
+    return [encode(p) for p in polygons(Polygon(outline.exterior).difference(unary_union(inside)), 0.3)]
+
+
 INSTITUTIONS = {"school", "kindergarten", "university", "college", "hospital", "military", "religious"}
 
 
@@ -659,7 +670,8 @@ def build(region):
         "route": [[round(p.x, 2), round(p.y, 2)] for p in route],
         "buildings": [{**({"id": b["id"]} if b.get("id") else {}), "p": encode(b["geom"]), "h": round(b["height"], 1), "k": int(b["known"]), **({"s": 1} if grounds.contains(b["geom"].centroid) else {}),
                        **({"n": b["name"]} if b["name"] in LANDMARKS else {}),
-                       **({"c": market_walls(b["geom"])} if b["name"] == MARKET else {})} for b in buildings],
+                       **({"c": market_walls(b["geom"])} if b["name"] == MARKET else {}),
+                       **({"c": cathedral_walls(b["geom"])} if b["name"] == CATHEDRAL else {})} for b in buildings],
         "roads": [encode(p) for p in polygons(roads.simplify(0.15))],
         "paved": [encode(p) for p in polygons(petit.simplify(0.15))],
         "green": [encode(p) for p in polygons(green.simplify(0.3), 15)],
