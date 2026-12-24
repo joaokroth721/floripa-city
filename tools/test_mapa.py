@@ -151,6 +151,16 @@ class Survey(unittest.TestCase):
         b = next(b for b in fixed('[[predio]]\nid = "b"\ncor = "#ff0000"', surveyed)["buildings"] if b.get("id") == "b")
         self.assertEqual(b["x"], {"cor": 0xff0000, "marquise": True})
 
+    def test_elementos_toldo_e_cor_da_marquise(self):
+        b = next(b for b in fixed('[[predio]]\nid = "b"\nelementos = ["curva", "arcos"]\ntoldo = "#00ff00"\ncor_marquise = "#0000ff"')["buildings"] if b.get("id") == "b")
+        self.assertEqual(b["x"], {"toldo": 0x00ff00, "laje": 0x0000ff, "elementos": ["curva", "arcos"]})
+        with self.assertRaises(MapError):
+            fixed('[[predio]]\nid = "b"\nelementos = ["chafariz"]')
+
+    def test_elementos_sao_os_do_jogo(self):
+        line = next(v for v in (regioes.ROOT / "src" / "types.ts").read_text().splitlines() if "type Elemento" in v)
+        self.assertEqual(tuple(v.strip().strip("'") for v in line.split("=")[1].split("|")), correcoes.PARTS)
+
     def test_levantamento_por_foto_e_valido_e_nao_repete_predio(self):
         entries = correcoes.read_fixes(correcoes.SURVEY)["predio"]
         targets = [e.get("id") or tuple(e["ponto"]) for e in entries]

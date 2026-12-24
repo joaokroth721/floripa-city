@@ -89,7 +89,9 @@ Fora do escopo por enquanto: multiplayer, polícia, Lagoa, praias, monetização
   - Dez vãos novos em `src/facades.ts`: porta de aço, portaria, garagem, janela com moldura, esquadria, janelinha com ar-condicionado, sacada de alvenaria e de vidro, pele de vidro e brise. Sacadas de apartamento e marquises têm volume.
   - Quem não aparece nas fotos continua sorteado, com cores e estilos na proporção vista nelas: casario no núcleo antigo, apartamentos e comércio de laje em volta. Parede sem rua na frente não tem mais loja.
   - Aproximado: cores a olho (clareadas, porque a luz do jogo satura), andares de torre com erro de uns 2 e 303 das 498 identificações são prováveis, e não certas.
-  - Falta usar: fiação, muros e jardins na frente dos edifícios, cantos arredondados, pilotis e paredes cegas com mural.
+  - Peças com volume: esquina curva, pilotis, térreo em balanço, arcos, cunhais, balaustrada, pilares inclinados, torre de igreja, toldo e marquise coloridos (69 prédios anotados pelas fotos), mais ar-condicionado, brises, cornijas, caixas-d'água e antenas em todos. O térreo recuado é só visual: a parede de colisão continua no contorno do prédio.
+  - Vão do Mercado refeito pelas fotos de dentro: cobertura em guarda-chuva invertido sobre colunas azul-escuras, aduelas brancas, portas verdes, lojas acesas, mesas de madeira e aquecedores.
+  - Falta usar: fiação, muros e jardins na frente dos edifícios, paredes cegas com mural e os interiores (alas do Mercado, Catedral, Palácio, Teatro, Museu da Escola).
 - **Visual em GLSL: pronto para avaliação.** Reboco, vidro, petit-pavé, asfalto, grama e folhas têm shader próprio (`src/surfaces.ts`).
   - Na qualidade alta do PC entram também sombras de canto, brilho e correção de cor (`src/effects.ts`). A automática desliga isso primeiro e, em aparelho fraco, volta aos materiais simples.
   - Tempo variável, sol ou chuva, nas opções. Com chuva, o chão reflete a rua; embaixo dos terminais não chove.

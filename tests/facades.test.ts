@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { readdirSync, readFileSync } from 'node:fs'
 import test from 'node:test'
-import { frontage, lookOf } from '../src/buildings.ts'
+import { frontage, lookOf, rounded } from '../src/buildings.ts'
 import { BAYS } from '../src/facades.ts'
 import type { Building } from '../src/types.ts'
 
@@ -32,4 +32,20 @@ test('a aparência levantada por foto vale no lugar da sorteada', () => {
   assert.equal(look.color, 0x123456)
   assert.deepEqual([look.style.upper, look.style.ground, look.style.marquise], [['varanda', 'janelinha'], [['portaria', 'garagem']], false])
   assert.ok(buildings.filter((b) => b.x?.cor !== undefined).length > 400)
+})
+
+test('a esquina curva só arredonda o canto entre duas ruas e fecha o contorno', () => {
+  const square: [number, number][] = [[0, 0], [12, 0], [12, 12], [0, 12]]
+  // Ruas ao sul e a leste: só o canto [12, 0] vira curva.
+  const { ring, arc } = rounded(square, frontage([{ l: [[[-40, -8], [40, -8]], [[20, -40], [20, 40]]] }]))
+  assert.deepEqual(arc.filter((k) => k >= 0), [0, 1, 2, 3])
+  assert.equal(ring.length, 8)
+  assert.ok(!ring.some(([x, y]) => x === 12 && y === 0))
+  for (const [x, y] of ring) assert.ok(x >= 0 && x <= 12 && y >= 0 && y <= 12)
+})
+
+test('prédio levantado por foto só tem as peças anotadas', () => {
+  assert.deepEqual(lookOf(7, 20, [0, 0], { cor: 1, elementos: ['pilotis'] }).parts, ['pilotis'])
+  assert.deepEqual(lookOf(7, 20, [0, 0], { cor: 1 }).parts, [])
+  assert.ok(buildings.filter((b) => b.x?.elementos).length > 40)
 })

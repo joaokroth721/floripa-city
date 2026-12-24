@@ -156,6 +156,9 @@ function block(kit: Kit, x0: number, x1: number, z0: number, z1: number, h: numb
   if (roof) kit.hip(x0 + 0.5, x1 - 0.5, z0 + 0.5, z1 - 0.5, h + 0.1, roof, tile)
 }
 
+/** Aquecedores e colunas da cobertura no vão central, no espaço do modelo. */
+const HEATERS: Point[] = [[-18.2, 3.4], [-2.6, -3.4], [13, 3.4]]
+const POSTS = [-19.5, -6.5, 6.5, 19.5]
 /** Mesas compridas do vão central, no espaço do modelo. */
 const TABLES = Array.from({ length: 22 }, (_, n): Point => [((n >> 1) - 5) * 5.2, n % 2 ? 5.2 : -5.2])
 
@@ -224,41 +227,88 @@ function market(L: number, W: number, H: number): THREE.Mesh {
       opening(kit, at, 1.1, 2.3, mouth + 1.5, PAINT.dark)
     }
   }
-  // Mesas compridas com toalha, cadeiras de lona e varais de bandeirinhas.
+  // Vão central pelas fotos de dentro: aduelas brancas em relevo nos arcos, portas verdes com luz na bandeira,
+  // mesas de madeira de pé em X, cadeiras de lona e aquecedores.
+  for (const s of [-1, 1]) {
+    const inn: [number, number, number, number] = s > 0 ? [end, court, -end, court] : [-end, -court, end, -court]
+    const length = end * 2, n = Math.floor(length / 4.4)
+    for (let i = 0; i < n; i++) {
+      const at = facing(...inn, (length * (i + 0.5)) / n), lit = i % 3 !== 1
+      for (let k = 0; k <= 10; k += 2) { // pedras alternadas, mais longas que a moldura
+        const a = (Math.PI * k) / 10
+        kit.add(new THREE.BoxGeometry(0.55, 0.42, 0.26).rotateZ(a).translate(Math.cos(a) * 1.36, 3.1 + Math.sin(a) * 1.36, 0.09), PAINT.trim, at)
+      }
+      kit.add(new THREE.CircleGeometry(1, 14, 0, Math.PI).translate(0, 3.12, 0.215), lit ? 0xf3c877 : PAINT.dark, at)
+      for (const e of [-1, 1]) { // folhas da porta: abertas nas lojas, fechadas nas outras
+        if (lit) kit.add(new THREE.BoxGeometry(0.07, 3, 0.85).translate(e * 1.1, 1.5, 0.6), PAINT.wood, at)
+        else for (const y of [0.85, 2.3]) kit.add(new THREE.BoxGeometry(0.98, 1.36, 0.1).translate(e * 0.53, y, 0.2), PAINT.wood, at)
+      }
+      if (lit) { // balcão e prateleiras à mostra
+        kit.add(new THREE.PlaneGeometry(2.1, 2.9).translate(0, 1.5, 0.205), 0xc99a5c, at)
+        for (const y of [1.25, 1.75, 2.25, 2.7]) kit.add(new THREE.BoxGeometry(2, 0.05, 0.16).translate(0, y, 0.24), 0x6b4a30, at)
+        for (let g = 0; g < 12; g++) kit.add(new THREE.BoxGeometry(0.24, 0.24 + (g % 3) * 0.05, 0.12).translate(-0.85 + (g % 4) * 0.56, 1.42 + Math.floor(g / 4) * 0.5, 0.26), [0xb9523f, 0xe3d6b8, 0x5d7d4c, 0xd19a3f, 0x7d5a48][(g + i) % 5], at)
+        kit.add(new THREE.BoxGeometry(1.9, 1, 0.4).translate(0, 0.5, 0.36), i % 2 ? 0x2f5f9e : 0x6b4a30, at)
+        kit.add(new THREE.BoxGeometry(1.96, 0.06, 0.5).translate(0, 1.02, 0.38), PAINT.cloth, at)
+      }
+      // Plaquinha preta e arandela entre os arcos.
+      kit.add(new THREE.BoxGeometry(0.62, 0.42, 0.06).translate(1.98, 2.3, 0.05), 0x2a2d2a, at)
+      kit.add(new THREE.BoxGeometry(0.14, 0.34, 0.2).translate(1.98, 3.3, 0.12), 0xf6dfa8, at)
+    }
+  }
   for (const [px, pz] of TABLES) {
-    const i = Math.round(px / 5.2), s = Math.sign(pz), cloth = (i + s) % 3 ? 0x2f5fb0 : PAINT.cloth
-    kit.box(px - 1.5, px + 1.5, 0.74, 0.8, pz - 0.45, pz + 0.45, cloth)
-    for (const e of [-0.46, 0.46]) kit.box(px - 1.5, px + 1.5, 0.52, 0.76, pz + e - 0.01, pz + e + 0.01, cloth)
-    for (const a of [-1.2, 1.2]) kit.box(px + a - 0.04, px + a + 0.04, 0, 0.74, pz - 0.3, pz + 0.3, PAINT.dark)
+    const i = Math.round(px / 5.2), s = Math.sign(pz), cloth = (i + s) % 4 === 0
+    kit.box(px - 1.5, px + 1.5, 0.73, 0.8, pz - 0.45, pz + 0.45, cloth ? 0x2f5fb0 : 0x7a4b2c)
+    if (cloth) for (const e of [-0.46, 0.46]) kit.box(px - 1.5, px + 1.5, 0.52, 0.76, pz + e - 0.01, pz + e + 0.01, 0x2f5fb0)
+    for (const a of [-1.2, 1.2]) for (const turn of [-0.72, 0.72]) kit.add(new THREE.BoxGeometry(0.06, 1.0, 0.07).rotateX(turn).translate(px + a, 0.37, pz), 0x4a2f1e)
     for (const a of [-1, 0, 1]) for (const b of [-1, 1]) {
       kit.box(px + a - 0.2, px + a + 0.2, 0.42, 0.46, pz + b * 0.85 - 0.2, pz + b * 0.85 + 0.2, PAINT.cloth)
       kit.box(px + a - 0.2, px + a + 0.2, 0.62, 0.86, pz + b * 1.05 - 0.02, pz + b * 1.05 + 0.02, PAINT.cloth)
       for (const k of [-0.18, 0.18]) kit.box(px + a + k - 0.02, px + a + k + 0.02, 0, 0.8, pz + b * 1.02 - 0.03, pz + b * 1.02 + 0.03, 0x5a3b26)
     }
   }
+  // Colunas azul-escuras da cobertura.
+  for (const px of POSTS) {
+    kit.add(new THREE.CylinderGeometry(0.3, 0.3, h - 0.4, 16).translate(px, (h - 0.4) / 2, 0), 0x1f2c44)
+    kit.add(new THREE.CylinderGeometry(0.42, 0.46, 0.35, 16).translate(px, 0.18, 0), 0x2b3a56)
+  }
+  for (const [px, pz] of HEATERS) {
+    kit.add(new THREE.CylinderGeometry(0.2, 0.26, 0.75, 10).translate(px, 0.38, pz), 0x3a3a3c)
+    kit.add(new THREE.CylinderGeometry(0.04, 0.04, 1.4, 6).translate(px, 1.4, pz), 0x6b6d70)
+    kit.add(new THREE.CylinderGeometry(0.13, 0.1, 0.26, 8).translate(px, 2.1, pz), 0x8a5a3a)
+    kit.add(new THREE.CylinderGeometry(0.12, 0.5, 0.16, 12).translate(px, 2.3, pz), 0x3a3a3c)
+  }
   for (let i = -3; i <= 3; i++) for (let k = 0; k < 26; k++) {
     const t = k / 25, pz = -court + court * 2 * t
-    kit.box(i * 7.8 - 0.01, i * 7.8 + 0.01, h - 1.3 - 3.4 * t * (1 - t), h - 0.85 - 3.4 * t * (1 - t), pz - 0.17, pz + 0.17, [0xc9383a, 0xf3ead8, 0xd9554a][k % 3])
+    kit.box(i * 7.8 - 0.01, i * 7.8 + 0.01, h - 1.5 - 2.2 * t * (1 - t), h - 1.1 - 2.2 * t * (1 - t), pz - 0.17, pz + 0.17, [0xc9383a, 0xf3ead8, 0xd9554a][k % 3])
   }
   const mesh = kit.mesh()
   mesh.add(canopy(end, court, h))
   return mesh
 }
 
-/** Cobertura clara do vão central, em oito panos. Não faz sombra: o tecido deixa passar a luz. */
+/**
+ * Cobertura do vão central: guarda-chuvas invertidos sobre quatro colunas azul-escuras no meio. Os panos ripados sobem
+ * da viga central para as paredes, sem encostar nelas. Não faz sombra: a lona deixa passar a luz.
+ */
 function canopy(end: number, court: number, h: number): THREE.Mesh {
-  const kit = new Kit(), bays = 8, step = (end * 2) / bays, low = h + 0.5, high = h + 2.3
-  const cloth = new THREE.Shape()
-  cloth.moveTo(-court, low); cloth.lineTo(0, high); cloth.lineTo(court, low)
-  cloth.lineTo(court, low + 0.12); cloth.lineTo(0, high + 0.12); cloth.lineTo(-court, low + 0.12)
-  const bow = new THREE.Shape()
-  bow.moveTo(-court, low - 0.2); bow.lineTo(0, high - 0.2); bow.lineTo(court, low - 0.2)
-  bow.lineTo(court, low + 0.2); bow.lineTo(0, high + 0.2); bow.lineTo(-court, low + 0.2)
-  for (let i = 0; i <= bays; i++) {
-    const at = -end + i * step
-    for (let k = 0; i < bays && k < 14; k++) kit.add(slab(cloth, (step / 14) * 0.8).rotateY(Math.PI / 2).translate(at + (step * k) / 14, 0, 0), k % 2 ? PAINT.cloth : 0xd9d3c6)
-    kit.add(slab(bow, 0.2).rotateY(Math.PI / 2).translate(at - 0.1, 0, 0), PAINT.trim)
-    for (const s of [-1, 1]) kit.box(at - 0.08, at + 0.08, h - 0.3, low, s * court - 0.08, s * court + 0.08, PAINT.slate)
+  const kit = new Kit(), low = h - 0.1, high = h + 1.5, half = (POSTS[1] - POSTS[0]) / 2, edge = court - 0.5
+  // Ripas ao longo do vão, em cada água.
+  const from = Math.max(-end + 0.6, POSTS[0] - half), to = Math.min(end - 0.6, POSTS[3] + half), slats = 15
+  for (const s of [-1, 1]) for (let k = 0; k < slats; k++) {
+    const [t0, t1] = [k / slats, (k + 0.8) / slats], z = (t: number) => s * (0.25 + (edge - 0.25) * t), y = (t: number) => low + (high - low) * t
+    const g = new THREE.BoxGeometry(to - from, 0.07, Math.hypot(z(t1) - z(t0), y(t1) - y(t0)))
+    kit.add(g.rotateX(-s * Math.atan2(high - low, edge)).translate((from + to) / 2, (y(t0) + y(t1)) / 2, (z(t0) + z(t1)) / 2), k % 2 ? 0xf4f1ea : 0xdedad0)
+  }
+  kit.box(from, to, low - 0.45, low - 0.05, -0.22, 0.22, 0xa9adb0)
+  const beam = (a: THREE.Vector3, b: THREE.Vector3, w: number, color: number) => {
+    const d = b.clone().sub(a), g = new THREE.BoxGeometry(w, w * 1.5, d.length())
+    kit.add(g, color, new THREE.Matrix4().lookAt(b, a, new THREE.Vector3(0, 1, 0)).setPosition(a.clone().add(b).multiplyScalar(0.5)))
+  }
+  for (const s of [-1, 1]) beam(new THREE.Vector3(from, high - 0.1, s * edge), new THREE.Vector3(to, high - 0.1, s * edge), 0.16, 0xc9ccca)
+  for (const x of POSTS) {
+    // Nervuras do pé da cobertura para os cantos e o meio de cada módulo.
+    for (const s of [-1, 1]) for (const dx of [-half, 0, half])
+      beam(new THREE.Vector3(x, low - 0.3, 0), new THREE.Vector3(Math.max(from, Math.min(to, x + dx)), high - 0.12, s * edge), 0.15, 0xb9bdbc)
   }
   const mesh = kit.mesh()
   mesh.castShadow = mesh.receiveShadow = false
@@ -635,6 +685,8 @@ function tables(mesh: THREE.Mesh, street: Patch) {
     const n = z + side
     street.block(mesh.position.x + x * Math.cos(a) + n * Math.sin(a), -mesh.position.z + x * Math.sin(a) - n * Math.cos(a), [Math.cos(a), Math.sin(a)], side ? 2.4 : 3, deep, top)
   }
+  for (const [x, z, r] of [...POSTS.map((x) => [x, 0, 0.42]), ...HEATERS.map(([x, z]) => [x, z, 0.28])])
+    street.post(mesh.position.x + x * Math.cos(a) + z * Math.sin(a), -mesh.position.z + x * Math.sin(a) - z * Math.cos(a), r)
   return mesh
 }
 
