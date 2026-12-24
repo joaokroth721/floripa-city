@@ -179,19 +179,20 @@ export const ponto: Draw = (s) => {
 }
 
 /** Folhas em arco: três segmentos que caem para fora. */
-const palm = (royal: boolean): Draw => (s, look) => {
-  const LEAF = [0x5f8e4c, 0x6f9c50, 0x54803f], tall = royal ? 10.4 : 7.6, lean = royal ? 0.1 : [0.55, 0.95][look % 2], around = 11
-  for (let i = 0; i < 8; i++) {
-    const [a, b] = [lean * (i / 8) ** 2, lean * ((i + 1) / 8) ** 2]
-    s.cone((a + b) / 2, 0, (tall * i) / 8, (tall * (i + 1)) / 8 + 0.05, (royal ? 0.28 : 0.2) - i * 0.01, (royal ? 0.275 : 0.19) - i * 0.01, 6, royal ? 0xc3bcae : 0x8d7458)
+const palm = (royal: boolean, far = false): Draw => (s, look) => {
+  const LEAF = [0x5f8e4c, 0x6f9c50, 0x54803f], tall = royal ? 10.4 : 7.6, lean = royal ? 0.1 : [0.55, 0.95][look % 2], around = 11, rings = far ? 3 : 8
+  for (let i = 0; i < rings; i++) {
+    const [t, u] = [i / rings, (i + 1) / rings], thick = (royal ? 0.28 : 0.2) - t * 0.08
+    s.cone((lean * (t * t + u * u)) / 2, 0, tall * t, tall * u + 0.05, thick, thick - (far ? 0.02 : royal ? 0.005 : 0.01), far ? 4 : 6, royal ? 0xc3bcae : 0x8d7458)
   }
   // Na imperial, o palmito verde fica entre o tronco e as folhas.
-  if (royal) s.cone(lean, 0, tall - 1.1, tall + 0.2, 0.2, 0.12, 6, 0x7fa350)
+  if (royal) s.cone(lean, 0, tall - 1.1, tall + 0.2, 0.2, 0.12, far ? 4 : 6, 0x7fa350)
   for (let i = 0; i < around; i++) {
     const a = (i * Math.PI * 2) / around, dx = Math.cos(a), dy = Math.sin(a), low = i % 2 ? 0.7 : 0, color = LEAF[(look + i) % 3]
-    const line: Point[] = [[0, tall], [1.2, tall + 0.7 - low * 0.6], [2.4, tall + 0.3 - low], [3.2, tall - 0.9 - low]]
-    for (let k = 0; k < 3; k++) {
-      const w0 = [0.12, 0.34, 0.28][k], w1 = [0.34, 0.28, 0.03][k], [r0, h0] = line[k], [r1, h1] = line[k + 1]
+    const line: Point[] = [[0, tall], [1.2, tall + 0.7 - low * 0.6], [2.4, tall + 0.3 - low], [3.2, tall - 0.9 - low]], wide = [0.12, 0.34, 0.28, 0.03]
+    // De longe, dois segmentos por folha.
+    for (const [k, m] of far ? [[0, 2], [2, 3]] : [[0, 1], [1, 2], [2, 3]]) {
+      const [r0, h0] = line[k], [r1, h1] = line[m], [w0, w1] = [wide[k] + (far && !k ? 0.1 : 0), wide[m]]
       const p = (r: number, w: number, h: number): P3 => [lean + dx * r - dy * w, dy * r + dx * w, h]
       const leaf = [p(r0, -w0, h0), p(r0, w0, h0), p(r1, w1, h1), p(r1, -w1, h1)]
       s.face(leaf, color)
@@ -199,7 +200,7 @@ const palm = (royal: boolean): Draw => (s, look) => {
     }
   }
 }
-export const palmeira = palm(false), palmeiraImperial = palm(true)
+export const palmeira = palm(false), palmeiraImperial = palm(true), palmeiraLonge = palm(false, true), palmeiraImperialLonge = palm(true, true)
 
 /** Pedra em volta dos canteiros; o módulo tem 4 m. */
 export const mureta: Draw = (s) => s.box(0, 0, EAST, 4.06, 0.28, -0.05, 0.3, 0xa99c86)
@@ -272,8 +273,7 @@ export const posteFiacaoLonge: Draw = (s) => {
   s.box(1.95, 0, EAST, 0.62, 0.24, 7.4, 7.54, 0xc9c6ba)
 }
 /** Fios de um poste ao outro, com um metro de comprimento para esticar; a barriga desce no meio. */
-export const fios: Draw = (s) => {
-  const N = 6
+const span = (N: number): Draw => (s) => {
   // A direção do vão é x; a rua fica do lado -y (é onde sai o braço do poste).
   for (const [side, z, r] of WIRES) {
     const drop = z > 8 ? 0.35 : z > 7 ? 0.42 : 0.62
@@ -288,6 +288,8 @@ export const fios: Draw = (s) => {
     }
   }
 }
+
+export const fios = span(6), fiosLonge = span(3)
 
 /** Orelhão: concha de fibra em cima de um poste, aberta para o lado x. */
 export const orelhao: Draw = (s, look) => {

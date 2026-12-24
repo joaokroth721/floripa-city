@@ -21,6 +21,8 @@ export interface Objeto {
   model: Model
   /** Quantos desenhos diferentes há; o lugar sorteia. */
   looks?: number
+  /** Qual deles, quando nem todos têm a mesma chance. */
+  pick?: (luck: number) => number
   vary?: (luck: number) => Twist
   /** Versão simples e a distância, em metros, em que ela entra. */
   simple?: Model

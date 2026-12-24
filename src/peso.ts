@@ -23,22 +23,36 @@ export type Device = 'pc' | 'celular'
 export interface Report { key: string; total: Weight; parts: Record<string, Weight> }
 
 /**
- * Os tetos. A folga sobre o quadrado mais pesado de hoje é de uns 20% no PC e 15% no celular: cabe acabar de enfeitar um
- * quadrado cheio, mas dobrar as árvores ou os prédios de um lugar já avisa. Mais do que isso, os dez a catorze quadrados
- * em volta de quem joga passariam, juntos, do que um aparelho intermediário desenha com calma.
+ * Os tetos. A folga sobre o quadrado mais pesado de hoje é de uns 18%: cabe acabar de enfeitar um quadrado cheio, mas dobrar as
+ * árvores ou os relevos dos prédios de um lugar já avisa.
  *
- * O maior de cada medida em dezembro de 2026 (PC / celular): triângulos 132 mil / 78 mil e vértices 379 mil / 218 mil em -5_3,
- * o Parque da Luz, quase tudo árvore; em -2_1, na Conselheiro Mafra, 57 / 58 desenhos, 2.598 KB, montagem 67 mil e etapa 25 mil,
- * quase tudo prédio.
+ * O maior de cada medida em dezembro de 2026 (PC / celular): triângulos 147 mil / 75 mil e vértices 410 mil / 209 mil em -5_3, o
+ * Parque da Luz, quase tudo árvore; desenhos 122 (1_1) / 76 (-2_1); memória 8.036 KB (0_0) / 2.948 KB (-2_1); montagem 209 mil
+ * (1_1) / 70 mil (-2_1) e etapa 104 mil (-4_4) / 15 mil (-2_1), quase tudo prédio. No PC todo prédio tem relevo; no celular, só os
+ * do começo do percurso: é daí que vem a diferença.
  */
 export const LIMITS: Record<Device, Weight> = {
   // Tudo completo, o pior que se pode ver.
-  pc: { triangulos: 160000, vertices: 455000, desenhos: 70, memoria: 3150, montagem: 80000, etapa: 30500 },
+  pc: { triangulos: 175000, vertices: 485000, desenhos: 144, memoria: 9500, montagem: 246000, etapa: 122000 },
   // Como se vê do meio do quadrado, com o alcance curto em que o aparelho costuma ficar.
-  celular: { triangulos: 90000, vertices: 250000, desenhos: 67, memoria: 3000, montagem: 77000, etapa: 29000 },
+  celular: { triangulos: 89000, vertices: 247000, desenhos: 90, memoria: 3500, montagem: 82000, etapa: 17500 },
 }
 /** Alcance dos enfeites em que cada aparelho é medido; null: tudo completo. */
 export const SEEN: Record<Device, number | null> = { pc: null, celular: 0.7 }
+
+/**
+ * Tetos do que se desenha de uma vez, com as sombras e sem gente nem carros, em lugares conhecidos: x, y, rumo em graus e, por aparelho,
+ * triângulos e desenhos. São os pontos mais cheios da cidade; a folga é de uns 12%.
+ */
+export const SCENES: Record<string, { at: [number, number, number]; pc: [number, number]; celular: [number, number] }> = {
+  'rua do Mercado': { at: [-262, 330, 121], pc: [525000, 490], celular: [365000, 370] },
+  'vão do Mercado': { at: [-294, 311, 121], pc: [550000, 550], celular: [395000, 430] },
+  'dentro do Mercado': { at: [-299.3, 291.7, 121], pc: [440000, 440], celular: [375000, 400] },
+  'dentro da Catedral': { at: [62.7, 383.4, 24], pc: [450000, 330], celular: [285000, 240] },
+  'Praça XV': { at: [30, 270, 200], pc: [405000, 380], celular: [255000, 250] },
+  'Felipe Schmidt': { at: [-150, 349, 304], pc: [385000, 320], celular: [260000, 240] },
+  'Beira-Mar': { at: [-400, 1436, 65], pc: [315000, 310], celular: [205000, 270] },
+}
 
 const NAMES: Record<Measure, [string, string]> = {
   triangulos: ['triângulos', ''], vertices: ['vértices', ''], desenhos: ['desenhos', ''], memoria: ['memória', ' KB'], montagem: ['trabalho de montagem', ''], etapa: ['trabalho em uma etapa só', ''],

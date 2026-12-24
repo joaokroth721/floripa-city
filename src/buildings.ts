@@ -168,20 +168,20 @@ function band(ring: Point[], open: boolean[], z0: number, z1: number, out: numbe
   })
 }
 
-function parapet(ring: Point[], open: boolean[], z: number, h: number, color: number, walls: Walls, solid: Solid, balusters: boolean[]) {
+function parapet(ring: Point[], open: boolean[], z: number, h: number, color: number, walls: Walls, solid: Solid, bands: Solid, trim: Solid, balusters: boolean[]) {
   const back = offset(ring, ring.map(() => -0.22))
   ring.forEach((a, i) => {
     const j = (i + 1) % ring.length
-    if (balusters[i]) return balustrade(a, ring[j], z, h, solid)
+    if (balusters[i]) return balustrade(a, ring[j], z, h, solid, trim)
     walls.wall(a, ring[j], z, z + h, 0.1, 0.1, color, ['liso', 'liso', 0, 2])
     solid.face([up(back[j], z), up(back[i], z), up(back[i], z + h), up(back[j], z + h)], color)
     solid.face([up(a, z + h), up(ring[j], z + h), up(back[j], z + h), up(back[i], z + h)], TRIM)
   })
-  band(ring, open, z + h - 0.16, z + h, 0.1, TRIM, solid)
+  band(ring, open, z + h - 0.16, z + h, 0.1, TRIM, bands)
 }
 
 /** Platibanda vazada: base, balaústres, corrimão e pedestais com vaso. */
-function balustrade(a: Point, b: Point, z: number, h: number, solid: Solid) {
+function balustrade(a: Point, b: Point, z: number, h: number, solid: Solid, trim: Solid) {
   const length = span(a, b), n = outward(a, b), dir: Point = [(b[0] - a[0]) / length, (b[1] - a[1]) / length]
   const at = (s: number): Point => [a[0] + dir[0] * s - n[0] * 0.12, a[1] + dir[1] * s - n[1] * 0.12], mid = at(length / 2)
   solid.box(...mid, dir, length, 0.26, z, z + 0.2, TRIM)
@@ -192,7 +192,7 @@ function balustrade(a: Point, b: Point, z: number, h: number, solid: Solid) {
     solid.box(...p, dir, 0.4, 0.34, z + 0.2, z + h + 0.1, TRIM)
     solid.cone(...p, z + h + 0.1, z + h + 0.55, 0.1, 0.22, 6, TRIM)
   }
-  for (let s = 0.55; s < length - 0.4; s += 0.36) solid.box(...at(s), dir, 0.13, 0.13, z + 0.2, z + h - 0.14, TRIM)
+  for (let s = 0.55; s < length - 0.4; s += 0.36) trim.box(...at(s), dir, 0.13, 0.13, z + 0.2, z + h - 0.14, TRIM)
 }
 
 /** Frente, lados, topo e fundo de uma peça presa à parede: a face de trás não se vê. */
@@ -414,8 +414,8 @@ export function lookOf(id: number, h: number, at: Point, fix: Fix = {}) {
  */
 export function* createBuildings(own: Building[], rim: Building[], route: Point[], scene: THREE.Object3D, light: boolean, contact: Contact, faces: Frontage): Generator<void, THREE.Group[]> {
   const list = [...own, ...rim]
-  // extras: o que é grande demais para sumir perto; fine: grades finas, que nem projetam sombra.
-  const walls = new Walls(), solid = new Solid(), extras = new Solid(), fine = new Solid(), tiles = new Solid(), signs = new Solid()
+  // extras: o que é grande demais para sumir perto; bands: cornijas e frisos; trim: relevos de um palmo, que somem antes; fine: grades finas. Só extras projeta sombra.
+  const walls = new Walls(), solid = new Solid(), extras = new Solid(), bands = new Solid(), trim = new Solid(), fine = new Solid(), tiles = new Solid(), signs = new Solid()
   const flats: THREE.BufferGeometry[] = []
   const feet = list.map((b) => footing(b.p[0]))
   const boxes = list.map((b) => new THREE.Box2().setFromPoints(b.p[0].map((p) => new THREE.Vector2(...p))))
@@ -453,7 +453,7 @@ export function* createBuildings(own: Building[], rim: Building[], route: Point[
     const onStreet = ring.map((p, i) => { const q = ring[(i + 1) % ring.length]; return arc[i] >= 0 || faces(p, q) || Math.min(toRoute(p), toRoute(lerp(p, q, 0.5)), toRoute(q)) <= STREET })
     const away = Math.min(...ring.map((p, i) => Math.min(toRoute(p), toRoute(lerp(p, ring[(i + 1) % ring.length], 0.5)))))
     const near = away < NEAR, detail = near || !light, { base } = feet[self]
-    for (const s of [walls, solid, extras, fine, tiles, signs]) s.base = base
+    for (const s of [walls, solid, extras, bands, trim, fine, tiles, signs]) s.base = base
     const tileRoof = style.roof === 'telha' && quad && b.p.length === 1
 
     if (away < 110) contact.outline(ring)
@@ -524,7 +524,7 @@ export function* createBuildings(own: Building[], rim: Building[], route: Point[
           for (let f = 1; f < Math.min(floors, 9); f++) {
             if (mix(id + k * 31 + f * 7, i) % (bay === 'janelinha' ? 2 : 3)) continue
             const z = tall * (f + (bay === 'janelinha' ? 0.21 : 0.09))
-            stuck(p, dir, n, 0.78, 0.34, z, z + 0.46, 0xdedcd4, extras)
+            stuck(p, dir, n, 0.78, 0.34, z, z + 0.46, 0xdedcd4, trim)
           }
         }
         if (!detail || !street) return
@@ -540,11 +540,11 @@ export function* createBuildings(own: Building[], rim: Building[], route: Point[
         if (floors <= 4) {
           for (let k = 0; k < bays; k++) if (style.upper[(k + shift) % style.period === 0 ? 1 : 0] === 'moldura') for (let f = 1; f < floors; f++) {
             const p = lerp(a, c, (k + 0.5) / bays), w = length / bays // cornija e peitoril das janelas de moldura
-            stuck(p, dir, n, w * 0.56, 0.26, tall * (f + 0.83), tall * (f + 0.87), TRIM, extras)
-            stuck(p, dir, n, w * 0.54, 0.2, tall * (f + 0.16), tall * (f + 0.2), TRIM, extras)
+            stuck(p, dir, n, w * 0.56, 0.26, tall * (f + 0.83), tall * (f + 0.87), TRIM, trim)
+            stuck(p, dir, n, w * 0.54, 0.2, tall * (f + 0.16), tall * (f + 0.2), TRIM, trim)
           }
           if (parts.includes('cunhais') && length > 4) for (const [p, d] of [[a, dir], [c, [-dir[0], -dir[1]]]] as [Point, Point][])
-            quoinSide(p, d, dir, n, tall + 0.15, b.h - 0.35, extras)
+            quoinSide(p, d, dir, n, tall + 0.15, b.h - 0.35, trim)
         }
         if (style.marquise && !recess && length > 3) { // laje sobre a calçada, em lances quando a rua desce
           for (let k = 0; k < bays;) {
@@ -597,11 +597,11 @@ export function* createBuildings(own: Building[], rim: Building[], route: Point[
       flats.push(new THREE.ShapeGeometry(shape).rotateX(-Math.PI / 2).translate(0, base + b.h, 0).toNonIndexed())
     }
     if (detail && !tileRoof) {
-      parapet(ring, open, b.h, 0.85, color, walls, solid, ring.map((p, i) => open[i] && onStreet[i] && parts.includes('balaustrada') && span(p, ring[(i + 1) % ring.length]) > 2))
-      if (style.roof === 'platibanda') band(ring, open, b.h - 0.3, b.h, 0.28, TRIM, solid)
-      else band(ring, open, b.h - 0.15, b.h, 0.12, TRIM, solid)
+      parapet(ring, open, b.h, 0.85, color, walls, solid, bands, trim, ring.map((p, i) => open[i] && onStreet[i] && parts.includes('balaustrada') && span(p, ring[(i + 1) % ring.length]) > 2))
+      if (style.roof === 'platibanda') band(ring, open, b.h - 0.3, b.h, 0.28, TRIM, bands)
+      else band(ring, open, b.h - 0.15, b.h, 0.12, TRIM, bands)
     }
-    if (detail && floors > 1 && floors <= 4 && !style.marquise) band(ring, open, tall - 0.1, tall + 0.1, 0.1, TRIM, solid)
+    if (detail && floors > 1 && floors <= 4 && !style.marquise) band(ring, open, tall - 0.1, tall + 0.1, 0.1, TRIM, bands)
     if (detail && style.roof === 'laje' && b.p.length === 1 && mix(id, 6) % 5 < 3) {
       const c = ring.reduce((s, p) => [s[0] + p[0] / ring.length, s[1] + p[1] / ring.length] as Point, [0, 0] as Point), e = span(ring[0], ring[1])
       if (inside(c, ring)) rooftop(c, [(ring[1][0] - ring[0][0]) / e, (ring[1][1] - ring[0][1]) / e], b.h, mix(id, 7), floors > 5, extras)
@@ -628,17 +628,22 @@ export function* createBuildings(own: Building[], rim: Building[], route: Point[
   const meshes = [walls.mesh(once('fachada', () => facadeMaterial(light))), solid.mesh(paint),
     tiles.mesh(once('telha', () => new THREE.MeshLambertMaterial({ map: roofTile(), vertexColors: true }))), extras.mesh(paint)]
   yield
-  scene.add(casters(meshes, 120))
+  // Os enfeites grandes projetam a própria sombra; o resto, uma cópia simples só com as posições.
+  scene.add(casters(meshes.slice(0, 3), 80))
   yield
-  // A sombra vem só dos blocos simples acima.
-  for (const m of meshes) m.castShadow = false
+  for (const m of meshes) m.castShadow = m === meshes[3]
   const small: THREE.Group[] = []
   for (const m of meshes.slice(0, 3)) {
-    scene.add(chunks(m, Infinity))
+    // Só o que tem mais peças vale repartir: o resto é um desenho por quadrado.
+    scene.add(chunks(m, m === meshes[1] ? 120 : Infinity))
     yield
   }
-  small.push(chunks(meshes[3], 60, 230), chunks(fine.mesh(paint, false), 60, 90),
-    chunks(signs.mesh(once('letreiros', () => new THREE.MeshLambertMaterial({ map: signTexture(), vertexColors: true })), false), Infinity, 150))
-  scene.add(...small)
+  for (const [m, size, far] of [[meshes[3], 80, 230], [bands.mesh(paint, false), 120, 170], [trim.mesh(paint, false), 80, 75], [fine.mesh(paint, false), 80, 90],
+    [signs.mesh(once('letreiros', () => new THREE.MeshLambertMaterial({ map: signTexture(), vertexColors: true })), false), Infinity, 150]] as [THREE.Mesh, number, number][]) {
+    const group = chunks(m, size, far)
+    small.push(group)
+    scene.add(group)
+    yield
+  }
   return small
 }

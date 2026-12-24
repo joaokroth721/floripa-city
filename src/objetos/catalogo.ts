@@ -23,10 +23,10 @@ export const OBJETOS = {
     speed: 9, slow: 0.5, sound: 'metal', shade: 0.5, light: { at: [[1.3, 0, 7.8], [-1.3, 0, 7.8]], color: 0xfff0d6 },
   },
   posteFiacao: {
-    name: 'poste de fiação', model: m.posteFiacao, looks: 5, simple: m.posteFiacaoLonge, swap: 70, far: 380, size: [0.34, 0.34, 9], tall: Infinity,
+    name: 'poste de fiação', model: m.posteFiacao, looks: 2, pick: (luck) => luck % 5 ? 1 : 0, simple: m.posteFiacaoLonge, swap: 70, far: 380, size: [0.34, 0.34, 9], tall: Infinity,
     sound: 'pedra', shade: 0.45, light: { at: [[1.98, 0, 7.4]], color: 0xffd9a0 },
   },
-  fios: { name: 'fiação', model: m.fios, far: 170, size: [1, 1.6, 9], tall: Infinity, bodies: [], step: 0 },
+  fios: { name: 'fiação', model: m.fios, simple: m.fiosLonge, swap: 45, far: 170, size: [1, 1.6, 9], tall: Infinity, bodies: [], step: 0 },
   placa: {
     name: 'placa de rua', model: { pintura: m.painted(m.placa), letreiro: m.placaTexto }, far: 200, size: [0.12, 0.12, 3], tall: 3,
     speed: 5, slow: 0.8, sound: 'metal', shade: 0.25,
@@ -72,11 +72,11 @@ export const OBJETOS = {
   /** Copas altas e escuras que se tocam, com passagem livre por baixo. */
   arvoreAlta: { name: 'árvore alta', ...tree, vary: greens([0x4f7d3e, 0x456f38, 0x5a8843, 0x3f6635], 2.3), swap: 160, size: [1.2, 1.2, 14.7], tall: Infinity, shade: 1.1 },
   palmeira: {
-    name: 'palmeira', model: m.palmeira, looks: 2, vary: (luck) => ({ tall: 0.86 + (luck % 5) * 0.072, turn: luck * 1.7 }),
+    name: 'palmeira', model: m.palmeira, simple: m.palmeiraLonge, swap: 110, looks: 2, vary: (luck) => ({ tall: 0.86 + (luck % 5) * 0.072, turn: luck * 1.7 }),
     far: 480, size: [0.44, 0.44, 8.3], tall: Infinity, sound: 'madeira', shade: 0.9,
   },
   palmeiraImperial: {
-    name: 'palmeira-imperial', model: m.palmeiraImperial, vary: (luck) => ({ tall: 0.91 + (luck % 4) * 0.067, turn: luck * 1.7 }),
+    name: 'palmeira-imperial', model: m.palmeiraImperial, simple: m.palmeiraImperialLonge, swap: 110, vary: (luck) => ({ tall: 0.91 + (luck % 4) * 0.067, turn: luck * 1.7 }),
     far: 480, size: [0.6, 0.6, 11.1], tall: Infinity, sound: 'madeira', shade: 0.9,
   },
   // De um ponto a outro

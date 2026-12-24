@@ -14,7 +14,7 @@ for (const [device, options] of Object.entries({ pc: { viewport: { width: 640, h
   await holdable(page)
   page.on('pageerror', (e) => errors.push(e.message))
   page.on('console', (m) => m.type() === 'error' && errors.push(m.text()))
-  await page.addInitScript(() => localStorage.setItem('floripa-city:opcoes', JSON.stringify({ quality: 'baixa', weather: 'sol', fps: true })))
+  await page.addInitScript(() => localStorage.setItem('floripa-city:opcoes', JSON.stringify({ quality: matchMedia('(pointer: coarse)').matches ? 'media' : 'alta', weather: 'sol', fps: true })))
   await page.goto(new URL('../dist/index.html', import.meta.url).href)
   await page.waitForFunction(() => window.__game?.renderer.info.render.frame > 1)
   await page.evaluate(() => window.__game.renderer.setAnimationLoop(null))
@@ -38,8 +38,28 @@ for (const [device, options] of Object.entries({ pc: { viewport: { width: 640, h
   }
   problems.push(...tiles.flatMap((t) => t.said))
 
-  // O resumo que aparece com a opção de quadros por segundo.
+  // O que se desenha de uma vez nos pontos mais cheios.
   await page.click('#direct')
+  for (const name of await page.evaluate(() => Object.keys(window.__game.peso.SCENES))) {
+    const { seen, most } = await page.evaluate(([name, device]) => {
+      const g = window.__game, { at: [x, y, degrees], ...most } = g.peso.SCENES[name], yaw = (degrees * Math.PI) / 180
+      g.player.stand(x, y)
+      for (let now = (window.later = (window.later ?? 1e7) + 1e5), i = 0; i < 5 || g.city.busy; i++) { g.stream(now += 1000); g.city.work(200) }
+      for (let i = 0; i < 6; i++) { g.tick(0.05); Object.assign(g.input, { yaw, pitch: 0.05 }) }
+      // Gente e carros andam ao acaso: ficam fora da conta.
+      g.life.group.visible = false
+      g.show(0.05); g.show(0.05)
+      for (const sun of g.suns) sun.shadow.needsUpdate = true
+      g.draw()
+      g.life.group.visible = true
+      const { triangles, calls } = g.renderer.info.render
+      return { seen: [triangles, calls], most: most[device] }
+    }, [name, device])
+    console.log(`${device} ${name}: ${seen[0]} triângulos (teto ${most[0]}), ${seen[1]} desenhos (teto ${most[1]})`)
+    for (const i of [0, 1]) if (seen[i] > most[i]) problems.push(`${name}, ${device === 'pc' ? 'no PC' : 'no celular'}: ${i ? 'desenhos' : 'triângulos'} de uma vez acima do teto, ${seen[i]} para ${most[i]}.`)
+  }
+
+  // O resumo que aparece com a opção de quadros por segundo.
   const text = await page.evaluate(() => {
     const g = window.__game
     for (let now = 1e7, i = 0; i < 3 || g.city.busy; i++) { g.stream(now += 1000); g.city.work(200) }
@@ -48,7 +68,7 @@ for (const [device, options] of Object.entries({ pc: { viewport: { width: 640, h
     return { shown: document.getElementById('medidor').innerText, copied: g.medidor.text() }
   })
   assert.match(text.shown, /quadrado -?\d+_-?\d+: [\d.,]+( mil)? triângulos, [\d,]+ MB/)
-  assert.match(text.copied, /\d+ fps[\s\S]*na tela: [\s\S]*memória: [\s\S]*qualidade: baixa[\s\S]*navegador: /)
+  assert.match(text.copied, /\d+ fps[\s\S]*na tela: [\s\S]*memória: [\s\S]*qualidade: (alta|media)[\s\S]*navegador: /)
   await photo(page, `test-output/peso/${device}-medidor.png`)
   if (device === 'celular') {
     await page.click('#copy-stats')

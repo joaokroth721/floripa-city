@@ -182,7 +182,7 @@ export class Patch {
   private lot(id: string, luck: number): { kind: Objeto; lot: Lot } {
     const kind = ficha(id)
     if (!kind) throw new Error(`Não há objeto "${id}" em src/objetos/catalogo.ts`)
-    const look = luck % (kind.looks ?? 1), key = `${id} ${look}`
+    const look = kind.pick?.(luck) ?? luck % (kind.looks ?? 1), key = `${id} ${look}`
     let lot = this.lots.get(key)
     if (!lot) this.lots.set(key, lot = new Lot(id, kind, look))
     return { kind, lot }

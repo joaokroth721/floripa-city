@@ -22,7 +22,7 @@ import { Medidor } from './medidor.ts'
 import { Menu } from './menu.ts'
 import { DURATION, openingKeys, sample, TITLE, type Vec3 } from './path.ts'
 import { earshot, FICHAS, furnish, locate, roofs, spot, trunks } from './places/index.ts'
-import { complaints, heaviest, LIMITS, SEEN } from './peso.ts'
+import { complaints, heaviest, LIMITS, SCENES, SEEN } from './peso.ts'
 import { Player } from './player.ts'
 import { Governor, ladder, type Level } from './quality.ts'
 import { LEVELS, load, type Settings } from './settings.ts'
@@ -485,4 +485,4 @@ document.addEventListener('visibilitychange', () => {
 })
 
 // Usado pelos testes automáticos.
-Object.assign(window, { __game: { actions, height, ground: floorAt, city, landmarks: world.landmarks, places, stream, deck, street: world.street, weather, effects, surfaces, crates, mission, governor, tick, show, draw, life, ambience, player, input, walls, map, renderer, camera, scene: world.scene, hud, bigmap, menu, medidor, peso: { LIMITS, SEEN, complaints, heaviest }, tileKeys, suns, isDone: () => arrived, stage: () => stage, flight: () => flight } })
+Object.assign(window, { __game: { actions, height, ground: floorAt, city, landmarks: world.landmarks, places, stream, deck, street: world.street, weather, effects, surfaces, crates, mission, governor, tick, show, draw, life, ambience, player, input, walls, map, renderer, camera, scene: world.scene, hud, bigmap, menu, medidor, peso: { LIMITS, SCENES, SEEN, complaints, heaviest }, tileKeys, suns, isDone: () => arrived, stage: () => stage, flight: () => flight } })

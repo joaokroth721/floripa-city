@@ -150,9 +150,15 @@ Fora do escopo por enquanto: multiplayer, polícia, Lagoa, praias, monetização
   - Os semáforos ficam no amarelo piscante, sem piscar: o trânsito ainda não os vê.
 - **Limites de peso: pronto para avaliação** (`src/peso.ts`). Cada quadrado tem um teto de triângulos, vértices, desenhos, memória e trabalho de montagem, um para PC e outro para celular.
   - `tests/peso.e2e.mjs` monta todos os quadrados e acusa os que passam. Conta trabalho, não tempo: o resultado é igual em qualquer máquina. Roda no GitHub a cada mudança; com `tabela` no fim do comando, lista todos.
-  - **Aviso de peso:** a frase diz o quadrado, a medida, o quanto passou e o que mais pesa nele. Por exemplo: "Quadrado -5_3, no PC: triângulos acima do teto, 200 mil para 160 mil (25% a mais). O que mais pesa: árvore 81%, piso 4%".
+  - **Aviso de peso:** a frase diz o quadrado, a medida, o quanto passou e o que mais pesa nele. Por exemplo: "Quadrado -5_3, no PC: triângulos acima do teto, 220 mil para 175 mil (26% a mais). O que mais pesa: árvore 81%, piso 4%".
   - O que fazer, nesta ordem: dar uma versão simples ao objeto que mais pesa, ou trazer mais para perto a troca (`swap`) e o sumiço (`far`); tirar peças; dividir em mais etapas, se o aviso for de "uma etapa só". Subir o teto é a última saída, e só com medida em aparelho real.
-  - Sobra uns 20% no PC e 15% no celular. Os mais pesados são o Parque da Luz (-5_3, árvores) e a Conselheiro Mafra (-2_1, prédios).
+  - Sobram uns 18%. Os mais pesados são o Parque da Luz (-5_3, árvores) e os quadrados cheios de prédios a leste e a norte da Praça XV.
+  - O mesmo teste desenha sete lugares conhecidos (`SCENES`) e confere triângulos e desenhos da cena inteira, sombras incluídas, sem gente nem carros.
+  - **Detalhe por distância nos marcos e interiores** (`src/miudezas.ts`): peças de até 35 cm somem a 75 m, as de até 90 cm a 170 m; além de 240 m o marco troca pela versão do meio.
+    É automático para o que é feito com `Kit`. As sombras dos marcos vêm da versão do meio.
+  - Nas bancas do Mercado, a mercadoria é desenhada peça por peça a até 24 m; adiante, em manchas das mesmas cores. Quem está fora só vê o miolo miúdo bem perto das portas.
+    Interior novo precisa dizer em `userData.inside` as caixas em que se está dentro; lá, a vista de fora vai até 200 m.
+  - Nos prédios, cornijas somem a 170 m e cunhais, balaústres, molduras e aparelhos de ar, a 75 m, sem projetar sombra. A mata distante, fora do voo, tem copa de oito faces.
   - Para medir em aparelho real: Opções, "Mostrar quadros por segundo". Aparecem o ritmo, os quadros lentos, o quadrado, os triângulos e a memória, e "Copiar medidas" leva tudo, com o nome do aparelho e da placa.
 - **Interações, estados e veículos: prontos para avaliação** (`src/acoes`, `src/frota.ts`).
   - **Criar uma interação:** um arquivo em `src/acoes` e uma linha em `ACTIONS`, no `index.ts` da pasta. `main.ts` não muda.

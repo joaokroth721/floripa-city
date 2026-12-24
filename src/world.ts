@@ -207,7 +207,8 @@ export function createWorld(map: MapData, places: Place[], light: boolean, walls
         used = false
       }
       scenery.distant.visible = distant
-      this.far = mood > 0 ? 9000 : fog.far * (light ? 1.02 : 1.4)
+      // De dentro de um lugar só se vê a rua pelas portas.
+      this.far = mood > 0 ? 9000 : landmarks.indoors(camera) ? 200 : fog.far * (light ? 1.02 : 1.4)
       scenery.update(camera, time, fog.near, fog.far, mood > 0, rain)
       // A cor vem do céu (matchFogToSky); aqui vai só a força da chuva.
       fog.color.setRGB(rain, rain, rain)
@@ -215,14 +216,15 @@ export function createWorld(map: MapData, places: Place[], light: boolean, walls
     prepare(camera) {
       // De longe, no voo, basta refazer a sombra quando o sol anda.
       const close = camera.distanceTo(sun.target.position) < 250
-      if ((close && ++frame % this.every === 0) || !drawn.equals(sun.position)) {
+      // Dentro de um lugar o sol não entra: a sombra da rua, vista pelas portas, pode esperar.
+      if ((close && ++frame % (landmarks.indoors(camera) ? 8 : this.every) === 0) || !drawn.equals(sun.position)) {
         sun.shadow.needsUpdate = true
         drawn.copy(sun.position)
       }
       fade(small, camera, this.reach)
       street.view(camera, this.reach)
       city.view(camera, this.reach)
-      landmarks.view(camera)
+      landmarks.view(camera, this.reach)
     },
   }
   return world
