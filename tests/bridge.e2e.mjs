@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict'
 import { mkdirSync } from 'node:fs'
 import { createRequire } from 'node:module'
+import { holdable, photo } from './foto.mjs'
 const { chromium, devices } = createRequire(import.meta.url)('playwright')
 
 mkdirSync('test-output', { recursive: true })
@@ -11,6 +12,7 @@ const { defaultBrowserType: _, ...phone } = devices['Pixel 7']
 for (const [name, options] of [['pc', { viewport: { width: 480, height: 270 } }], ['celular', phone]]) {
   const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] })
   const page = await browser.newPage(options), errors = []
+  await holdable(page)
   page.on('pageerror', (e) => errors.push(e.message))
   page.on('console', (m) => m.type() === 'error' && errors.push(m.text()))
   await page.goto(new URL('../dist/index.html', import.meta.url).href)
@@ -44,7 +46,7 @@ for (const [name, options] of [['pc', { viewport: { width: 480, height: 270 } }]
   })
   assert.ok(Math.abs(up.body - up.floor) < 0.8 && up.camera > up.floor, JSON.stringify(up))
   await page.waitForFunction(() => document.getElementById('street').textContent === 'Ponte Hercílio Luz')
-  await page.screenshot({ path: `test-output/ponte-${name}.png` })
+  await photo(page, `test-output/ponte-${name}.png`)
   // Na outra ponta, depois da curva, o mapa acaba sem queda.
   await page.evaluate(() => { const { deck, player } = window.__game; player.floor = 30; [player.x, player.y] = deck.hold(...deck.at(5000, 0)).at })
   await page.waitForFunction(() => document.getElementById('toast').textContent.startsWith('Por enquanto'))

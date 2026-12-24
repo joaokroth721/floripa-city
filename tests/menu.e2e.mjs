@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict'
 import { mkdirSync } from 'node:fs'
 import { createRequire } from 'node:module'
+import { holdable, photo } from './foto.mjs'
 const { chromium, devices } = createRequire(import.meta.url)('playwright')
 
 const url = new URL('../dist/index.html', import.meta.url).href
@@ -12,6 +13,7 @@ async function session(name, options, run, setup) {
   const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] })
   try {
     const context = await browser.newContext(options)
+    await holdable(context)
     if (setup) await context.addInitScript(setup)
     const page = await context.newPage()
     const errors = []
@@ -20,7 +22,7 @@ async function session(name, options, run, setup) {
     const ready = () => page.waitForFunction(() => window.__game?.renderer.info.render.frame > 2)
     const kit = {
       page, context, ready,
-      shot: (step) => page.screenshot({ path: `test-output/menu/${name}-${step}.png` }),
+      shot: (step) => photo(page, `test-output/menu/${name}-${step}.png`),
       panel: () => page.evaluate(() => (document.querySelector('#menu').open ? document.querySelector('#menu').dataset.panel : null)),
       where: () => page.evaluate(() => [window.__game.player.x, window.__game.player.y]),
       marker: () => page.evaluate(() => window.__game.hud.marker),
@@ -59,7 +61,12 @@ const sound = (page) => page.evaluate(() => window.__game.ambience.context?.stat
 
 /** Em pausa, nem o personagem, nem os quadros, nem o som andam. */
 async function frozen({ page, where }) {
-  await page.waitForTimeout(300)
+  // Um quadro pedido antes da pausa ainda pode sair dela: deixa o navegador entregar os que estão na fila.
+  await page.evaluate(() => new Promise((done) => {
+    let left = 4
+    const wait = () => { if (left--) requestAnimationFrame(wait); else done() }
+    wait()
+  }))
   const a = await where(), n = await frames(page)
   await page.waitForTimeout(700)
   assert.deepEqual(await where(), a)

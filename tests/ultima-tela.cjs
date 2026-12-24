@@ -9,8 +9,11 @@ let count = 0
 async function photograph(browser) {
   open.delete(browser)
   mkdirSync('test-output/falha', { recursive: true })
-  for (const page of browser.contexts().flatMap((context) => context.pages()))
+  for (const page of browser.contexts().flatMap((context) => context.pages())) {
+    // Roteiros que usam tests/foto.mjs deixam segurar os quadros; sem isso, a foto pode nunca ter vez.
+    await page.evaluate(() => window.__hold?.()).catch(() => {})
     await page.screenshot({ path: `test-output/falha/${++count}.png`, timeout: 10000 }).catch((e) => console.error('sem foto:', e.message.split('\n')[0]))
+  }
 }
 
 chromium.launch = async (options) => {
