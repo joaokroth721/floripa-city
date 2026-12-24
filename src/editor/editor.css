@@ -1,0 +1,71 @@
+/* Entra na página só quando o editor abre. As cores e os botões são os do menu. */
+#editor { position: fixed; inset: 0 auto 0 0; z-index: 3; width: 348px; display: flex; flex-direction: column; background: #0b5d7af7; color: #fff; touch-action: pan-y; }
+#editor > * { padding: 0 20px; }
+#editor header { display: flex; align-items: center; gap: 8px; padding-top: 16px; }
+#editor h2 { margin: 0 auto 0 0; font-size: 26px; line-height: 1.1; }
+#editor h3 { margin: 0; font-size: 20px; }
+#editor p { margin: 0; }
+#editor button { min-height: 44px; padding: 0 16px; background: transparent; border: 2px solid #ffffff8c; }
+#editor button:hover { background: #ffffff1f; }
+#editor button.main { background: #ffd23f; border-color: #ffd23f; color: #17323d; }
+#editor button:disabled { opacity: .45; cursor: default; }
+#editor :is(button, input, select, textarea, summary):focus-visible, #editor .choice input:focus-visible + span { outline: 3px solid #fff; outline-offset: 2px; }
+#editor .dica { padding-top: 8px; padding-bottom: 10px; font-size: 15px; }
+#editor .alvo { display: flex; align-items: center; gap: 10px; min-height: 60px; padding-top: 6px; padding-bottom: 6px; background: #084a61; font-size: 15px; }
+#editor .alvo span { flex: 1; }
+#editor .alvo button { flex: none; }
+#editor .corpo { flex: 1; min-height: 0; overflow: hidden auto; overscroll-behavior: contain; padding-top: 14px; padding-bottom: 14px; display: grid; gap: 12px; align-content: start; }
+#editor .fatos { font-size: 15px; }
+#editor .linha { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; }
+#editor .passo { display: flex; gap: 6px; }
+#editor .passo button { width: 44px; padding: 0; font-size: 22px; line-height: 1; }
+#editor .passo input { width: 66px; text-align: center; }
+#editor :is(input[type=text], select, textarea) { font: inherit; min-height: 44px; border: 2px solid #ffffff8c; border-radius: 10px; background: #084a61; color: #fff; user-select: text; -webkit-user-select: text; }
+#editor select { width: 100%; padding: 0 8px; }
+#editor textarea { width: 100%; height: 130px; padding: 8px; font: 13px/1.4 ui-monospace, Consolas, monospace; resize: vertical; }
+#editor input[type=range] { width: 100%; height: 44px; margin: 0; accent-color: #ffd23f; }
+#editor input[type=checkbox] { width: 26px; height: 26px; margin: 0; flex: none; accent-color: #ffd23f; }
+#editor fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
+#editor legend { padding: 0; margin-bottom: 6px; }
+#editor .dois { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+#editor .choice span { min-height: 44px; }
+#editor .cores { display: grid; grid-template-columns: repeat(auto-fill, minmax(44px, 1fr)); gap: 6px; }
+#editor .cores button { min-height: 44px; padding: 0; border-radius: 10px; border-color: #fff; }
+#editor .cores button[aria-pressed=true] { border: 4px solid #17323d; outline: 3px solid #ffd23f; outline-offset: 0; }
+#editor .cores .outra { grid-column: span 2; display: flex; align-items: center; gap: 6px; min-height: 44px; font-size: 15px; cursor: pointer; }
+#editor .outra input { width: 44px; height: 44px; padding: 2px; border: 2px solid #fff; border-radius: 10px; background: none; cursor: pointer; }
+#editor .botoes { display: flex; flex-wrap: wrap; gap: 8px; }
+#editor .botoes button { flex: 1 1 auto; }
+#editor summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; text-decoration: underline; text-underline-offset: 4px; }
+#editor ul { list-style: none; margin: 0; padding: 0; }
+#editor li { display: flex; align-items: center; gap: 8px; padding: 4px 0; border-bottom: 1px solid #ffffff40; font-size: 15px; }
+#editor li span { flex: 1; }
+#editor footer { display: grid; gap: 8px; padding-top: 10px; padding-bottom: max(14px, env(safe-area-inset-bottom)); border-top: 1px solid #ffffff40; }
+#editor .aviso:empty { display: none; }
+#editor .aviso:not(:empty) { padding: 8px 12px; border-radius: 10px; background: #fff; color: #17323d; font-size: 15px; white-space: pre-line; max-height: 170px; overflow: auto; }
+#editor .aviso.erro { border-left: 6px solid #b3202a; }
+.editando #where { left: 366px; }
+.editando #credits, .editando #drive, .editando #buttons { visibility: hidden; }
+.editando #view { cursor: crosshair; }
+#ed-mira { position: fixed; width: 26px; height: 26px; margin: -13px; border: 2px solid #fff; border-radius: 50%; box-shadow: 0 0 0 1px #17323d, inset 0 0 0 1px #17323d; background: radial-gradient(#ffd23f 2.5px, transparent 3.5px); pointer-events: none; z-index: 1; }
+#ed-mira[hidden] { display: none; }
+@media (max-width: 700px) and (orientation: portrait) {
+  #editor { inset: auto 0 0 0; width: 100%; height: 46vh; height: 46dvh; border-radius: 14px 14px 0 0; }
+  #editor > * { padding-left: 14px; padding-right: 14px; }
+  #editor header { padding-top: 8px; }
+  #editor h2 { font-size: 21px; }
+  #editor .dica { padding-top: 4px; padding-bottom: 6px; font-size: 14px; }
+  #editor .alvo { min-height: 52px; padding-top: 4px; padding-bottom: 4px; }
+  #editor .corpo { padding-top: 10px; padding-bottom: 10px; }
+  /* Com algo escolhido, a altura vai para os campos. */
+  #editor.ocupado .dica { display: none; }
+  #editor header { padding-bottom: 6px; }
+  #editor footer { padding-top: 8px; padding-bottom: max(8px, env(safe-area-inset-bottom)); }
+  #editor .botoes button { padding: 0 10px; }
+  .editando #where { left: 16px; }
+  .is-touch.editando #stick { bottom: calc(46vh + 14px); }
+}
+@media (max-height: 480px) { #editor .dica { display: none; } #editor header { padding-top: 6px; } #editor footer { padding-top: 6px; padding-bottom: 6px; } }
+#editor.recolhido :is(.dica, .corpo, footer) { display: none; }
+#editor.recolhido { bottom: auto; }
+@media (max-width: 700px) and (orientation: portrait) { #editor.recolhido { bottom: 0; height: auto; } .is-touch.editando:has(#editor.recolhido) #stick { bottom: 130px; } }

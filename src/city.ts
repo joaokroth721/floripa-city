@@ -86,13 +86,31 @@ export class City {
     if (steps.next().done) {
       this.job = null
       this.queue = this.queue.filter((k) => k !== key)
-      this.tiles.set(key, tile)
-      this.group.add(tile.group)
-      this.kit.street.open(tile.patch)
-      this.far.toggle(key, false)
-      this.kit.entered(tile.group)
+      this.mount(key, tile)
     }
     this.slowest = Math.max(this.slowest, performance.now() - from)
+  }
+
+  private mount(key: string, tile: Tile) {
+    this.tiles.set(key, tile)
+    this.group.add(tile.group)
+    this.kit.street.open(tile.patch)
+    this.far.toggle(key, false)
+    this.kit.entered(tile.group)
+  }
+
+  /** Remonta na hora um quadrado que o editor mudou; o antigo só sai quando o novo está pronto. */
+  refresh(key: string) {
+    if (this.job?.key === key) {
+      this.discard(this.job.tile)
+      this.job = null
+      this.queue.unshift(key)
+    }
+    if (!this.tiles.has(key)) return
+    const { tile, steps } = this.begin(key)
+    while (!steps.next().done);
+    this.release(key)
+    this.mount(key, tile)
   }
 
   private begin(key: string): Job {

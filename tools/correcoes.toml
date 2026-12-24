@@ -1,4 +1,5 @@
-# Correções feitas à mão, por cima do que as ferramentas geram. Nenhum comando grava neste arquivo.
+# Correções feitas à mão, por cima do que as ferramentas geram. O editor do jogo (README.md) acrescenta blocos no fim;
+# nenhum comando muda nem apaga o que já está escrito.
 #
 # Depois de editar:           python tools/mapa.py --correcoes      (1 segundo, não precisa baixar nada)
 # Para achar um prédio:       python tools/mapa.py --procurar -300,250
@@ -20,6 +21,7 @@
 #   terreo = ["portaArco", "vitrine"]     os dois vãos do térreo
 #   sem_loja = true            térreo de casa, escola ou escritório, sem vitrine nem toldo
 #   remover = true             sozinho: tira o prédio
+# Duas correções do mesmo prédio somam; onde as duas dizem o mesmo campo, vale a de baixo.
 # Vãos: liso, portaArco, portaReta, enrolar, vitrine, lojaModerna, guilhotina, veneziana, arco, sacada, deco,
 #       aluminio, persiana, faixa.
 #

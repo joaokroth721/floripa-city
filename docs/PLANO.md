@@ -106,6 +106,7 @@ Fora do escopo por enquanto: multiplayer, polícia, Lagoa, praias, monetização
   - Refazer um quadrado (`--quadras`) também pode regravar o vizinho, quando muda um prédio encostado na divisa: ele decide onde há janela.
   - `tools/correcoes.toml` guarda o que foi conferido por foto ou visita: prédio (cor, altura, andares, telhado, vãos, sem loja, remover, acrescentar), árvore, poste e banco. Vale por cima do dado aberto, perto e ao longe, e sobrevive a cada nova geração. Se o alvo sumir, o comando para e diz qual foi.
   - As alturas provisórias dos cinco marcos já estão lá. Ainda não há cor corrigida: nas fotos de referência não dá para ligar com certeza cada fachada ao prédio do mapa.
+  - Editor dentro do jogo (`src/editor/`, passo a passo no `README.md`): aponta, corrige com visualização imediata e exporta no formato de `tools/correcoes.toml`. Duas correções do mesmo prédio somam, e vale a de baixo.
   - Limites: altura corrigida só muda a estimativa dos vizinhos sem dado se for de um marco, e quando o bairro é gerado de novo; telha exige prédio de quatro cantos; de longe, o número de andares aparece pela altura.
   - Bairro à beira-mar pede estender `[terreno].orla`; fora da área baixada, aumentar `BBOX` em `tools/fetch_overture.py`.
 - Falta medir os quadros por segundo em aparelhos reais: os testes automáticos rodam sem placa de vídeo.

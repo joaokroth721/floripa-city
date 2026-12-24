@@ -10,6 +10,7 @@ import { readTile, tileKeys } from './quadras.ts'
 import { distance as tileDistance, type Focus } from './tiles.ts'
 import { Deck } from './deck.ts'
 import { stairs } from './stairs.ts'
+import { door } from './editor/porta.ts'
 import { Hud } from './hud.ts'
 import { Input } from './input.ts'
 import { figTree } from './landmarks.ts'
@@ -495,6 +496,12 @@ function draw() {
   effects.render(world.scene, camera)
 }
 
+const editor = door({
+  city, player, input, hud, street: world.street, map, camera, scene: world.scene, view, ground,
+  changed: (group, entered) => world.changed(group as THREE.Group, entered),
+  ready: () => stage === 'playing' && !menu.isOpen && !!byId('talk').hidden && !life.driving,
+})
+
 let last = performance.now()
 renderer.setAnimationLoop((now) => {
   // Em aparelho lento, vários passos curtos mantêm a física estável.
@@ -524,6 +531,7 @@ renderer.setAnimationLoop((now) => {
     rest -= dt
   } while (rest > 1e-4)
   show(spent)
+  editor()
   stream(now)
   draw()
 })
@@ -535,4 +543,4 @@ document.addEventListener('visibilitychange', () => {
 })
 
 // Usado pelos testes automáticos.
-Object.assign(window, { __game: { city, stream, deck, street: world.street, weather, effects, surfaces, crates, mission, governor, tick, show, draw, life, ambience, player, input, walls, map, renderer, camera, scene: world.scene, hud, bigmap, menu, suns, isDone: () => arrived, stage: () => stage, flight: () => flight } })
+Object.assign(window, { __game: { editor, city, stream, deck, street: world.street, weather, effects, surfaces, crates, mission, governor, tick, show, draw, life, ambience, player, input, walls, map, renderer, camera, scene: world.scene, hud, bigmap, menu, suns, isDone: () => arrived, stage: () => stage, flight: () => flight } })

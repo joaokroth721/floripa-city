@@ -6,3 +6,5 @@ const texts = new Map(Object.entries(files).map(([path, text]) => [path.split('/
 
 export const tileKeys = [...texts.keys()]
 export const readTile = (key: string) => JSON.parse(texts.get(key)!) as TileData
+/** Troca um quadrado só nesta visita: é o editor mostrando uma correção. */
+export const writeTile = (key: string, data: TileData) => { texts.set(key, JSON.stringify(data)) }

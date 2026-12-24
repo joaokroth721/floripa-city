@@ -119,7 +119,9 @@ export function createWorld(map: MapData, light: boolean, walls: Walls): World {
   // O que nunca sai de cena: marcos, a costa, o trapiche e o mobiliário do começo do percurso.
   const contact = new Contact(), street = new Street(), none = { tents: [], royal: [], globes: [], beds: [], cycle: [], orla: { lamps: [], benches: [], palms: [] } }
   for (const b of map.buildings) {
-    scene.add(landmark(b, street)!)
+    const model = landmark(b, street)!
+    model.name = b.n! // o editor acha o marco pelo nome
+    scene.add(model)
     for (const [ring] of b.c ?? [b.p]) contact.outline(ring)
   }
   labels(map.buildings, scene)
