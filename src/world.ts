@@ -70,8 +70,8 @@ export interface World {
   /** Mobiliário: falta entregar as formas às paredes, com settle. */
   street: Street
   beacon: THREE.Object3D
-  /** Mantém sombras, céu e mar em volta de quem joga. mood: 1 = abertura, 0 = jogo; light: a hora, de daylight(). */
-  update(x: number, y: number, camera: THREE.Vector3, time: number, mood: number, light: Lights): void
+  /** Mantém sombras, céu e mar em volta de quem joga. mood: 1 = abertura, 0 = jogo; now: a luz da hora, de daylight(). */
+  update(x: number, y: number, camera: THREE.Vector3, time: number, mood: number, now: Lights): void
   /** Postes e o que eles acendem. */
   lights: CityLights
   /** Além daqui a neblina já cobriu tudo: a câmera não precisa ver. */
@@ -174,7 +174,7 @@ export function createWorld(map: MapData, places: Place[], light: boolean, walls
   let frame = 0, used = false, wide = 0
   const world: World = {
     scene, beacon, lights, street, city, landmarks, far: 9000, every: 1, reach: 1, changed() {},
-    update(x, y, camera, time, mood, light) {
+    update(x, y, camera, time, mood, now) {
       // Passos fixos evitam que as sombras tremam enquanto se anda.
       const sx = Math.round(x / 4) * 4, sz = -Math.round(y / 4) * 4
       sun.target.position.set(sx, height(sx, -sz), sz)
@@ -192,12 +192,12 @@ export function createWorld(map: MapData, places: Place[], light: boolean, walls
       }
       scenery.cast(!light && mood > 0)
       city.far.cast(!light && mood > 0)
-      sun.position.set(...light.key).lerp(low, mood).normalize().multiplyScalar(155 + (reach - 70) * 1.5).add(sun.target.position)
-      sun.color.setRGB(...light.keyColor).lerp(golden, mood)
-      sun.intensity = light.keyPower
-      ambient.color.setRGB(...light.sky)
-      ambient.groundColor.setRGB(...light.ground)
-      ambient.intensity = light.skyPower * mix(1, 1.15 / 1.9, mood)
+      sun.position.set(...now.key).lerp(low, mood).normalize().multiplyScalar(155 + (reach - 70) * 1.5).add(sun.target.position)
+      sun.color.setRGB(...now.keyColor).lerp(golden, mood)
+      sun.intensity = now.keyPower
+      ambient.color.setRGB(...now.sky)
+      ambient.groundColor.setRGB(...now.ground)
+      ambient.intensity = now.skyPower * mix(1, 1.15 / 1.9, mood)
       lights.update(x, y, scenery.lamps, () => street.lamps(), street.present, street.fallen)
       // Na orla o ar abre: dá para ver o mar, a ponte e o continente.
       const shore = Math.max(THREE.MathUtils.smoothstep(y, 1150, 1400), THREE.MathUtils.smoothstep(-x, 820, 1080))

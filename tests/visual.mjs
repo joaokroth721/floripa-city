@@ -1,11 +1,11 @@
 // Fotografa pontos fixos da rua para comparar o visual antes e depois de uma mudança.
-// Uso: npm run build && node tests/visual.mjs depois [arquivo.html] [celular] [ponto,ponto]
+// Uso: npm run build && node tests/visual.mjs depois [arquivo.html] [celular] [ponto,ponto] [hora]
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { pathToFileURL } from 'node:url'
 const { chromium } = createRequire(import.meta.url)('playwright')
 
-const [name = 'depois', file = 'dist/index.html', device = 'pc', only] = process.argv.slice(2)
+const [name = 'depois', file = 'dist/index.html', device = 'pc', only, hour = ''] = process.argv.slice(2)
 // x, y, direção do olhar em graus (0 = norte, 90 = leste), inclinação da câmera
 const views = {
   inicio: [-313, 361.7, 121, 0.12],
@@ -50,20 +50,22 @@ const page = await browser.newPage({ viewport: { width: 960, height: 540 }, hasT
 page.on('pageerror', (e) => console.error('ERRO', e.message))
 page.on('console', (m) => m.type() === 'error' && console.error(m.text().slice(0, 900)))
 // Qualidade fixa: na automática, a máquina lenta dos testes perderia as sombras.
-await page.addInitScript((quality) => localStorage.setItem('floripa-city:opcoes', JSON.stringify({ quality, weather: 'sol' })), device === 'celular' ? 'media' : 'alta')
+await page.addInitScript((quality) => localStorage.setItem('floripa-city:opcoes', JSON.stringify({ quality, weather: 'sol', time: 'tarde' })), device === 'celular' ? 'media' : 'alta')
 await page.goto(pathToFileURL(file).href)
 await page.waitForFunction(() => window.__game?.renderer.info.render.frame > 1)
 await page.click('#direct')
 for (const [view, pose] of Object.entries(views)) {
   if (only && !only.split(',').includes(view)) continue
-  const frame = await page.evaluate(([x, y, deg, pitch]) => {
-    const { player, input, renderer } = window.__game
+  const frame = await page.evaluate(([x, y, deg, pitch, hour]) => {
+    const { player, input, renderer, time } = window.__game
+    // Hora de 0 a 24; sem ela, o fim de tarde da abertura.
+    if (hour) Object.assign(time, { hour: Number(hour), update() {} })
     Object.assign(player, { x, y, heading: (deg * Math.PI) / 180 })
     // A vista do vão é de cima da ponte.
     player.aloft = x === -1330
     Object.assign(input, { yaw: (deg * Math.PI) / 180, pitch })
     return renderer.info.render.frame
-  }, pose)
+  }, [...pose, hour])
   await page.waitForFunction((n) => window.__game.renderer.info.render.frame > n + 8, frame)
   const shot = await page.evaluate(() => {
     const { draw, renderer } = window.__game

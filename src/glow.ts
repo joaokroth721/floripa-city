@@ -87,7 +87,6 @@ export function paintMaterial(): THREE.Material {
   return material
 }
 
-/** Lâmpada vista de longe: a cor de sempre de dia, mais forte à noite. */
 /** Silhueta escura sem luz própria, como as gaivotas do voo. */
 export function shadowy(color: number): THREE.Material {
   const material = new THREE.MeshBasicMaterial({ color, side: THREE.DoubleSide })
@@ -97,6 +96,7 @@ export function shadowy(color: number): THREE.Material {
   return material
 }
 
+/** Lâmpada vista de longe: a cor de sempre de dia, mais forte à noite. */
 export function bulbs(color: number): THREE.Material {
   const material = new THREE.MeshBasicMaterial({ color, name: 'lâmpada' })
   material.onBeforeCompile = (shader) => {
