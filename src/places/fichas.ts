@@ -1,0 +1,44 @@
+import type { Ficha } from './ficha.ts'
+
+/**
+ * Uma ficha por lugar; a chave é o id, que não muda mais: missões e gravações apontam para ele.
+ * Na falta de espaço no mapa grande, os primeiros têm preferência.
+ */
+export const FICHAS = {
+  mercado: {
+    name: 'Mercado Público Aldírio Simões', short: 'Mercado Público',
+    model: 'mercado', sign: 20, map: true, cover: true, sound: 'feira',
+    spots: {
+      vao: { at: [-271.4, 298.8], facing: 2.6, text: 'no vão do Mercado' },
+      caixotes: { at: [-268.6, 296.85], facing: 0.55, text: 'junto aos caixotes do Mercado' },
+    },
+  },
+  alfandega: {
+    name: 'Casa da Alfândega', short: 'Casa da Alfândega',
+    model: 'alfandega', map: true,
+    spots: { largo: { at: [-186, 246], facing: 0.55, text: 'no Largo da Alfândega' } },
+  },
+  palacio: {
+    name: 'Palácio Cruz e Sousa', short: 'Palácio Cruz e Sousa',
+    model: 'palacio', front: { a: [-7.1, 321.7], b: [8, 344.9], depth: 24 }, map: true,
+  },
+  catedral: {
+    name: 'Catedral Metropolitana', short: 'Catedral',
+    model: 'catedral', front: { a: [47.1, 377.3], b: [68.5, 367.7], depth: 40.7 }, sign: 37, map: true,
+    // O embasamento e a escadaria em leque que leva até a porta.
+    floor: 2.4, stairs: { at: [57.8, 372.5], out: [-0.41, -0.912], step: 0.2, top: 4.6, bottom: 10.6, reach: 1 },
+    spots: { frente: { at: [50, 359.5], facing: 3.55, text: 'em frente à Catedral' } },
+  },
+  teatro: { name: 'Teatro Álvaro de Carvalho', short: 'Teatro (TAC)', model: 'teatro', map: true },
+  // A ponte tem desenho próprio em src/bridge.ts; aqui, o ponto do vão em que o nome aparece no mapa.
+  ponte: { name: 'Ponte Hercílio Luz', short: 'Ponte Hercílio Luz', at: [-1326.28, 730.58], map: true },
+  figueira: {
+    name: 'Velha Figueira', short: 'Velha Figueira', at: [18.3, 269.2], model: 'figueira', trunk: 1.7,
+    spots: { banco: { at: [22, 263.5], facing: -0.6, text: 'na Velha Figueira' } },
+  },
+  trapiche: {
+    name: 'Trapiche da Beira-Mar Norte', short: 'Trapiche', at: [-710.5, 1476.3],
+    // Meio do catamarã atracado e o rumo da proa.
+    spots: { atracadouro: { at: [-690.5, 1484], facing: -0.36825, text: 'no Trapiche' } },
+  },
+} satisfies Record<string, Ficha>

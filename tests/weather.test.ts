@@ -2,7 +2,8 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import { Walls } from '../src/collision.ts'
-import { CRATES, Crates } from '../src/oranges.ts'
+import { Crates } from '../src/oranges.ts'
+import { spot } from '../src/places/index.ts'
 import type { MapData } from '../src/types.ts'
 import { SPELL, Weather } from '../src/weather.ts'
 
@@ -34,7 +35,7 @@ test('tempo escolhido: chega aos poucos e fica', () => {
 
 test('laranjas: caem só com um esbarrão, ficam no Mercado e param', () => {
   const map: MapData = JSON.parse(readFileSync(new URL('../src/map/centro.json', import.meta.url), 'utf8'))
-  const walls = new Walls(map.buildings.flatMap((b) => b.c ?? [b.p])), at = CRATES
+  const walls = new Walls(map.buildings.flatMap((b) => b.c ?? [b.p])), { at } = spot('mercado', 'caixotes')
   assert.ok(walls.clearance(...at, 2) >= 1, 'o caixote fica longe das paredes')
   const crates = new Crates(at, 0.55, walls, () => 0.09), { oranges } = crates
   assert.equal(crates.step(1 / 60, at[0] - 3, at[1], 0.3), false)

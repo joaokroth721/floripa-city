@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import { once } from './shared.ts'
 import { chunks } from './chunks.ts'
 import { lamp } from './props.ts'
+import { spot } from './places/index.ts'
 import { palm } from './seafront.ts'
 import { type Contact, type P3, Solid } from './solid.ts'
 import type { Patch } from './street.ts'
@@ -70,7 +71,10 @@ export function createStreetLife(map: MapData, scene: THREE.Object3D, contact: C
     const n: Point = [(-(b[1] - a[1]) / length) * 0.16, ((b[0] - a[0]) / length) * 0.16]
     s.face([[a[0], a[1], 0.118], [b[0], b[1], 0.118], [b[0] + n[0], b[1] + n[1], 0.118], [a[0] + n[0], a[1] + n[1], 0.118]], 0xf1eee6)
   })
-  if (map.pier.length) catamaran(s, -690.5, 1484, [-0.36, 0.933])
+  if (map.pier.length) {
+    const { at, facing } = spot('trapiche', 'atracadouro')
+    catamaran(s, ...at, [Math.sin(facing), Math.cos(facing)])
+  }
   const mesh = new THREE.Mesh(s.geometry(), once('pintura', () => new THREE.MeshLambertMaterial({ vertexColors: true })))
   mesh.castShadow = mesh.receiveShadow = true
   const group = chunks(mesh, 90, 420)

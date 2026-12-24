@@ -3,6 +3,7 @@ import data from './map/longe.json'
 import { lookOf } from './buildings.ts'
 import { layer } from './facades.ts'
 import { crownShape, hip, matrix, roofMaterial, type Spot, unitBox, wallMaterial } from './outskirts.ts'
+import { taken } from './places/index.ts'
 import { once } from './shared.ts'
 import { corner, SIZE } from './tiles.ts'
 import type { Fix } from './types.ts'
@@ -18,6 +19,7 @@ interface Sheet { mesh: THREE.InstancedMesh; tiles: Map<string, Spot[]>; stale: 
 function spots({ boxes, trees, looks }: Far[string]): Spot[][] {
   const blocks: Spot[] = [], roofs: Spot[] = [], crowns: Spot[] = []
   for (let i = 0; i < boxes.length; i += 8) {
+    if (taken([boxes[i], boxes[i + 1]])) continue
     const [x, y, w, d, degrees, h, luck, plain] = boxes.slice(i, i + 8)
     const { floors, style, color } = lookOf(luck, h, looks?.[i / 8]), angle = (degrees * Math.PI) / 180
     blocks.push({ at: matrix(x, y, -3, angle, w, h + 3, d), tint: color, look: [layer(style.upper[0]), layer(style.upper[1]), (luck % 97) / 97, style.period] })

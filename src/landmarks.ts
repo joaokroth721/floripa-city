@@ -2,7 +2,8 @@ import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { BOTTOM, REACH, RISE, STEP, TOP } from './stairs.ts'
 import type { Patch } from './street.ts'
-import type { Building, Point } from './types.ts'
+import type { Place } from './places/index.ts'
+import type { Point } from './types.ts'
 
 // Cores, vãos e ornamentos conferidos com as fotos de docs/referencias-street-view; medidas aproximadas.
 const PAINT = { market: 0xf0c765, customs: 0xf1c98a, trim: 0xf7f3e8, tile: 0xb5613f, wood: 0x24504a, teal: 0x2f6f69, dark: 0x2b2a2c, stone: 0xa08f7a, floor: 0xb9a892, church: 0xf0bf7c, palace: 0xd9878a, slate: 0x8d8780, marketTile: 0x94553f, cloth: 0xefe9dc, theatre: 0xe6b98a, brown: 0x9c6c3e, roof: 0x2a2c33, niche: 0x9a5a45 }
@@ -40,7 +41,10 @@ class Kit {
   }
 
   mesh(name = 'reboco'): THREE.Mesh {
-    const mesh = new THREE.Mesh(mergeGeometries(this.parts), new THREE.MeshLambertMaterial({ vertexColors: true, name }))
+    const geometry = mergeGeometries(this.parts)
+    // Tamanho de cada peça: a versão vista de longe dispensa as miúdas (src/places/scene.ts).
+    geometry.userData.parts = this.parts.map((g) => g.getAttribute('position').count)
+    const mesh = new THREE.Mesh(geometry, new THREE.MeshLambertMaterial({ vertexColors: true, name }))
     mesh.castShadow = mesh.receiveShadow = true
     return mesh
   }
@@ -461,17 +465,25 @@ function palace(W: number, D: number, H: number): THREE.Mesh {
   return kit.mesh()
 }
 
-/** Marcos de contorno irregular: a frente (a para b no mapa) e a profundidade do corpo principal. */
-const FRONTED: Record<string, { a: Point; b: Point; depth: number; build: (W: number, D: number, H: number) => THREE.Mesh }> = {
-  'Catedral Metropolitana': { a: [47.1, 377.3], b: [68.5, 367.7], depth: 40.7, build: cathedral },
-  'Palácio Cruz e Sousa': { a: [-7.1, 321.7], b: [8, 344.9], depth: 24, build: palace },
+type Shape = (L: number, W: number, H: number) => THREE.Mesh
+
+/** Contorno irregular: o modelo segue a frente que está na ficha. */
+function fronted({ front, building, floor = 0 }: Place, build: Shape): THREE.Mesh {
+  const { a, b: end, depth } = front!
+  const mesh = build(Math.hypot(end[0] - a[0], end[1] - a[1]), depth, building!.h)
+  mesh.position.set((a[0] + end[0]) / 2, 0.09 + floor, -(a[1] + end[1]) / 2)
+  mesh.rotation.y = Math.atan2(end[1] - a[1], end[0] - a[0])
+  return mesh
 }
 
-function fronted(b: Building): THREE.Mesh {
-  const { a, b: end, depth, build } = FRONTED[b.n!]
-  const mesh = build(Math.hypot(end[0] - a[0], end[1] - a[1]), depth, b.h)
-  mesh.position.set((a[0] + end[0]) / 2, 0.09 + (b.n!.startsWith('Catedral') ? RISE : 0), -(a[1] + end[1]) / 2)
-  mesh.rotation.y = Math.atan2(end[1] - a[1], end[0] - a[0])
+/** Contorno de quatro cantos: o modelo ocupa o prédio, com o comprimento no lado maior. */
+function fitted({ building, floor = 0 }: Place, build: Shape): THREE.Mesh {
+  const ring = building!.p[0], side = (p: Point, q: Point) => Math.hypot(q[0] - p[0], q[1] - p[1])
+  const first = side(ring[0], ring[1]) > side(ring[1], ring[2]) ? 0 : 1
+  const [p, q, r] = [ring[first], ring[first + 1], ring[(first + 2) % 4]]
+  const mesh = build(side(p, q), side(q, r), building!.h)
+  mesh.position.set((p[0] + r[0]) / 2, 0.09 + floor, -(p[1] + r[1]) / 2)
+  mesh.rotation.y = Math.atan2(q[1] - p[1], q[0] - p[0])
   return mesh
 }
 
@@ -535,27 +547,29 @@ function theatre(L: number, W: number, H: number): THREE.Mesh {
   return kit.mesh()
 }
 
-const MODELS: Record<string, (L: number, W: number, H: number) => THREE.Mesh> = {
-  'Mercado Público Aldírio Simões': market,
-  'Casa da Alfândega': customs,
-  'Teatro Álvaro de Carvalho': theatre,
-}
-
-/** Modelo próprio do prédio, encaixado no contorno do mapa, ou null se não houver. */
-export function landmark(b: Building, street: Patch): THREE.Object3D | null {
-  if (b.n && FRONTED[b.n]) return fronted(b)
-  const build = b.n && MODELS[b.n]
-  if (!build) return null
-  const ring = b.p[0], side = (p: Point, q: Point) => Math.hypot(q[0] - p[0], q[1] - p[1])
-  const first = side(ring[0], ring[1]) > side(ring[1], ring[2]) ? 0 : 1
-  const [p, q, r] = [ring[first], ring[first + 1], ring[(first + 2) % 4]]
-  const mesh = build(side(p, q), side(q, r), b.h)
-  mesh.position.set((p[0] + r[0]) / 2, 0.09, -(p[1] + r[1]) / 2)
-  const a = mesh.rotation.y = Math.atan2(q[1] - p[1], q[0] - p[0])
-  if (build === market) for (const [x, z] of TABLES) for (const [side, deep, top] of [[0, 0.9, 0.89], [-0.86, 0.44, 0.55], [0.86, 0.44, 0.55]]) {
-    // A mesa e uma fileira de cadeiras de cada lado.
+/** Corpos das mesas do vão: a mesa e uma fileira de cadeiras de cada lado. */
+function tables(mesh: THREE.Mesh, street: Patch) {
+  const a = mesh.rotation.y
+  for (const [x, z] of TABLES) for (const [side, deep, top] of [[0, 0.9, 0.89], [-0.86, 0.44, 0.55], [0.86, 0.44, 0.55]]) {
     const n = z + side
     street.block(mesh.position.x + x * Math.cos(a) + n * Math.sin(a), -mesh.position.z + x * Math.sin(a) - n * Math.cos(a), [Math.cos(a), Math.sin(a)], side ? 2.4 : 3, deep, top)
   }
   return mesh
+}
+
+/** Modelos que uma ficha pode pedir em model. */
+const MODELS: Record<string, (place: Place, street: Patch) => THREE.Object3D> = {
+  mercado: (place, street) => tables(fitted(place, market), street),
+  alfandega: (place) => fitted(place, customs),
+  teatro: (place) => fitted(place, theatre),
+  catedral: (place) => fronted(place, cathedral),
+  palacio: (place) => fronted(place, palace),
+  figueira: (place, street) => figTree(place.at, street),
+}
+
+/** Desenho próprio do lugar, ou null se a ficha não pedir nenhum. */
+export function landmark(place: Place, street: Patch): THREE.Object3D | null {
+  if (!place.model) return null
+  if (!MODELS[place.model]) throw new Error(`Lugar ${place.id}: não existe o modelo "${place.model}"`)
+  return MODELS[place.model](place, street)
 }
