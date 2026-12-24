@@ -81,6 +81,8 @@ export class FarCity {
   private range: number[]
   private casting = false
   private files = carga()
+  /** Quadrados mudados pelo editor nesta visita. */
+  private edited = new Map<string, Light>()
 
   constructor(light: boolean) {
     this.range = light ? RANGE.touch : RANGE.desk
@@ -126,7 +128,7 @@ export class FarCity {
   }
 
   private raise(kind: number, key: string, data: Far) {
-    const block: Block = { tiles: new Map(Object.entries(data).map(([k, v]) => [k, parts(v)])), sheets: [], hidden: new Set() }
+    const block: Block = { tiles: new Map(Object.entries(data).map(([k, v]) => [k, parts(this.edited.get(k) ?? v)])), sheets: [], hidden: new Set() }
     this.blocks[kind].set(key, block)
     this.build(block)
     // O vulto entra direto: antes dele não havia nada ali.
@@ -227,6 +229,7 @@ export class FarCity {
 
   /** Troca o conteúdo de um quadrado que o editor mudou. */
   replace(key: string, value: Light) {
+    this.edited.set(key, value)
     const block = this.find(LIGHT, key)
     if (!block) return
     block.tiles.set(key, parts(value))

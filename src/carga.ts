@@ -125,6 +125,13 @@ export class Carga {
     })
   }
 
+  /** Traz a cidade inteira e a mantém à mão: para o editor, que lê qualquer quadrado na hora. */
+  async whole(): Promise<void> {
+    const names = ['quadra', 'leve'].flatMap((folder) => this.list(folder).map((key) => `${folder}/${key}`))
+    for (const name of names) this.pinned.add(name)
+    await Promise.all(names.map((name) => this.ready(name)))
+  }
+
   /** Bytes recebidos de uma lista de arquivos, já sem compressão, e o total. */
   progress(names: string[]): { got: number; total: number } {
     let got = 0, total = 0
