@@ -527,10 +527,12 @@ def build(region):
     green = unary_union(green).intersection(area).difference(unary_union([kerb, paved]))
     water = unary_union([g for _, p, g in load("water") if g.geom_type.endswith("Polygon")]).intersection(area)
     # Lago com pontezinha não fica coberto de grama; a ilha é o que o caminho do meio cerca.
+    ponds = Polygon()
     for pond in polygons(water):
         if decks.intersects(pond):
             paths = [g for _, p, g in load("segment") if p["subtype"] == "road" and g.is_ring and pond.contains(g)]
-            green = green.difference(pond.difference(unary_union([Polygon(g.coords) for g in paths])))
+            ponds = ponds.union(pond.difference(unary_union([Polygon(g.coords) for g in paths])))
+    green = green.difference(ponds)
     trees = [g for _, p, g in load("land") if p["class"] == "tree" and g.geom_type == "Point"
              and g.within(area) and g.distance(solid) > 1.2 and not roads.contains(g)]
     fig = next(g for n, _, g in load("land") if n == FIG)
@@ -674,7 +676,7 @@ def build(region):
     blocks = paved.intersection(SEASIDE.union(customs_square)).difference(cobble)
     petit = paved.difference(unary_union([cobble, blocks]))
     tents, taxis, royal, globes = furniture(area, solid, roads, paved, largo, parking, square, fig, mafra) if old else ([], [], [], [])
-    trees = [t for t in trees if all(math.dist((t.x, t.y), r) > 5 for r in royal) and t.distance(decks) > 2.5]
+    trees = [t for t in trees if all(math.dist((t.x, t.y), r) > 5 for r in royal) and t.distance(decks) > 2.5 and (ponds.is_empty or t.distance(ponds) > 0.6)]
     royal = [r for r in royal if decks.distance(Point(r)) > 2.5]
     beds = green.intersection(square)
 
