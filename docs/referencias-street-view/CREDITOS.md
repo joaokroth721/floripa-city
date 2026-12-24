@@ -1,0 +1,67 @@
+# Créditos das referências
+
+- Arquivos terminados em `-kartaview-livre.jpg`: fotos de rua do KartaView, © Grab and KartaView Contributors, licença [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0). Foram reduzidas para até 1600 px. Rua, data, coordenadas e link de cada uma estão em [kartaview.csv](kartaview.csv). O nome da rua vem do OpenStreetMap (© OpenStreetMap contributors, ODbL) pela posição do GPS, e pode errar em esquinas.
+- Outros arquivos terminados em `-livre.jpg`: Wikimedia Commons, com a licença da tabela abaixo. Foram baixados em versão reduzida (até 1280 px). O original está no link.
+- Todos os outros: capturas do Google Street View ou de fotos 360° de usuários do Google Maps. Servem só como referência visual, nunca como textura (ver `PLANO.md`).
+
+Para usar uma foto livre dentro do jogo:
+
+- CC BY: creditar autor e licença, e indicar alterações.
+- CC BY-SA: o mesmo, e a obra derivada precisa sair na mesma licença.
+- CC0 e domínio público: sem exigência de crédito.
+
+| Arquivo | Autor | Licença | Fonte |
+|---|---|---|---|
+| 31-coqueiros/06-pedras-de-itaguacu-livre.jpg | Otávio Nogueira from Fortaleza, BR | [CC BY 2.0](https://creativecommons.org/licenses/by/2.0) | [original](https://commons.wikimedia.org/wiki/File:Itagua%C3%A7u_8_(28838671546).jpg) |
+| 31-coqueiros/07-pedras-de-itaguacu-2-livre.jpg | Mercedes Lorenzo | [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0) | [original](https://commons.wikimedia.org/wiki/File:Forma%C3%A7%C3%B5es_rochosas_da_praia_do_Itagua%C3%A7u_01.jpg) |
+| 34-estadio-da-ressacada/04-dia-de-jogo-livre.jpg | Everson | Public domain | [original](https://commons.wikimedia.org/wiki/File:Ressacada_1.JPG) |
+| 35-aeroporto/05-terminal-antigo-livre.jpg | kikesan | [CC BY-SA 2.0](https://creativecommons.org/licenses/by-sa/2.0) | [original](https://commons.wikimedia.org/wiki/File:HercilioLuz_Airport_Florianopolis.jpg) |
+| 37-pontes-colombo-salles-e-pedro-ivo/01-vista-por-baixo-livre.jpg | Adrianoflorianopolis | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0) | [original](https://commons.wikimedia.org/wiki/File:Pontes_Florian%C3%B3polis_SC_001.JPG) |
+| 38-rita-maria/01-terminal-rodoviario-livre.jpg | Mx. Granger | [CC0](http://creativecommons.org/publicdomain/zero/1.0/deed.en) | [original](https://commons.wikimedia.org/wiki/File:Terminal_Rita_Maria,_Florian%C3%B3polis.jpg) |
+| 38-rita-maria/02-armazem-interior-livre.jpg | Maria Lucia P. Sampaio | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0) | [original](https://commons.wikimedia.org/wiki/File:Armazem_Rita_Maria_(3).jpg) |
+| 39-escadaria-do-rosario/01-escadaria-livre.jpg | Manuella Chaulet | [CC0](http://creativecommons.org/publicdomain/zero/1.0/deed.en) | [original](https://commons.wikimedia.org/wiki/File:Escadaria_do_Ros%C3%A1rio,_2025.jpg) |
+| 39-escadaria-do-rosario/02-base-da-escadaria-livre.jpg | LuciQueen | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0) | [original](https://commons.wikimedia.org/wiki/File:Escadaria_Nossa_Senhora_do_Ros%C3%A1rio_8.jpg) |
+| 39-escadaria-do-rosario/03-rua-de-acesso-livre.jpg | Camila Hasckel (Projeto Mais+) | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0) | [original](https://commons.wikimedia.org/wiki/File:Escadaria_Nossa_Senhora_do_Ros%C3%A1rio_no_centro_de_Florian%C3%B3polis_-_02.jpg) |
+| 40-teatro-alvaro-de-carvalho/01-janela-detalhe-livre.jpg | Luluhgomes | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0) | [original](https://commons.wikimedia.org/wiki/File:Teatro_%C3%81lvaro_de_Carvalho_com_seu_estilo_arquitet%C3%B4nico_inigual%C3%A1vel.jpg) |
+| 41-hospital-de-caridade/01-capela-menino-deus-livre.jpg | Eugenio Hansen, OFS | [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0) | [original](https://commons.wikimedia.org/wiki/File:Rial_Hospital_de_Caridade,_Florian%C3%B3polis,_Brasil.JPG) |
+| 42-praca-getulio-vargas/01-chafariz-livre.jpg | Eugenio Hansen, OFS | [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0) | [original](https://commons.wikimedia.org/wiki/File:Pra%C3%A7a_Get%C3%BAlio_Vargas,_Florian%C3%B3polis,_Brasil.JPG) |
+| 42-praca-getulio-vargas/02-monumento-livre.jpg | Eugenio Hansen, OFS | [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0) | [original](https://commons.wikimedia.org/wiki/File:Pra%C3%A7a_Get%C3%BAlio_Vargas,_Florian%C3%B3polis,_Brasil_004_Bulc%C3%A3o_Viana.JPG) |
+| 43-assembleia-legislativa/01-plenario-livre.jpg | Adrianoflorianopolis | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0) | [original](https://commons.wikimedia.org/wiki/File:Assembleia_Legislativa_do_Estado_de_Santa_Catarina_06.jpg) |
+| 44-costa-da-lagoa/01-ponto-de-barco-livre.jpg | Otávio Nogueira from Fortaleza, BR | [CC BY 2.0](https://creativecommons.org/licenses/by/2.0) | [original](https://commons.wikimedia.org/wiki/File:Costa_da_Lagoa_(6803886208).jpg) |
+| 44-costa-da-lagoa/02-canoa-de-garapuvu-livre.jpg | André Ganzarolli Martins | [CC0](http://creativecommons.org/publicdomain/zero/1.0/deed.en) | [original](https://commons.wikimedia.org/wiki/File:Canoa_de_Garapuv%C3%BA_(Schizolobium_parahyba)_na_Costa_da_Lagoa,_Florian%C3%B3polis_(2).jpg) |
+| 44-costa-da-lagoa/03-vista-da-trilha-livre.jpg | Catarina Saito | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0) | [original](https://commons.wikimedia.org/wiki/File:Vista_para_a_Lagoa_da_Concei%C3%A7ao_pela_trilha_da_Costa_da_Lagoa.jpg) |
+| 44-costa-da-lagoa/04-ponte-da-trilha-livre.jpg | Catarina Saito | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0) | [original](https://commons.wikimedia.org/wiki/File:Ponte_da_trilha_da_Costa_da_Lagoa.jpg) |
+| 45-ingleses/01-praia-livre.jpg | atramos | [CC BY 2.0](https://creativecommons.org/licenses/by/2.0) | [original](https://commons.wikimedia.org/wiki/File:Praia_dos_Ingleses_-_Florian%C3%B3polis,_Santa_Catarina,_Brazil_-_22_Jan._2010_-_(5).jpg) |
+| 46-praia-brava/01-praia-livre.jpg | Eduardo Mendes from Florianópolis, Brazil | [CC BY 2.0](https://creativecommons.org/licenses/by/2.0) | [original](https://commons.wikimedia.org/wiki/File:Praia_brava2.jpg) |
+| 46-praia-brava/02-costao-livre.jpg | oscar fava | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0) | [original](https://commons.wikimedia.org/wiki/File:Praia_Brava,_Florian%C3%B3polis_-_SC,_Brazil_-_panoramio_(3).jpg) |
+| 47-ponta-das-canas/01-barcos-livre.jpg | Rodrigo.Argenton | [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0) | [original](https://commons.wikimedia.org/wiki/File:Ponta_canas_(2).jpg) |
+| 47-ponta-das-canas/02-posto-salva-vidas-livre.jpg | Rodrigo.Argenton | [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0) | [original](https://commons.wikimedia.org/wiki/File:Ponta_canas_(1).jpg) |
+| 47-ponta-das-canas/03-por-do-sol-livre.jpg | Núbia de Rodrigues Araújo | [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0) | [original](https://commons.wikimedia.org/wiki/File:Ponta_das_Canoas,_Florian%C3%B3polis_-_SC_(4).JPG) |
+| 48-sambaqui/01-praia-livre.jpg | Lionel Baur | [CC BY-SA 3.0](http://creativecommons.org/licenses/by-sa/3.0/) | [original](https://commons.wikimedia.org/wiki/File:Florianopolis_Sambaqui_Praia.JPG) |
+| 48-sambaqui/02-pedras-e-baia-livre.jpg | Otávio Nogueira from Fortaleza, BR | [CC BY 2.0](https://creativecommons.org/licenses/by/2.0) | [original](https://commons.wikimedia.org/wiki/File:Sambaqui_11_(28484321214).jpg) |
+| 49-santinho/01-dunas-e-praia-livre.jpg | Mariordo Mario Roberto Duran Ortiz | [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0) | [original](https://commons.wikimedia.org/wiki/File:Ilha_Santa_Catarina_20_Praia_Santinho.JPG) |
+| 49-santinho/02-praia-livre.jpg | Herr stahlhoefer | Public domain | [original](https://commons.wikimedia.org/wiki/File:Cost%C3%A3o_do_Santinho,_Florian%C3%B3polis_3.JPG) |
+| 49-santinho/03-costao-livre.jpg | Piloto de monóculo | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0) | [original](https://commons.wikimedia.org/wiki/File:Monumento_na_Praia_do_Santinho.jpg) |
+| 50-mocambique/01-praia-livre.jpg | Andreia Reis from São Paulo, Brasil | [CC BY 2.0](https://creativecommons.org/licenses/by/2.0) | [original](https://commons.wikimedia.org/wiki/File:Praia_do_Mo%C3%A7ambique_(5378191021).jpg) |
+| 50-mocambique/02-faixa-de-areia-livre.jpg | Rodrigo Soldon from Rio de Janeiro, Brazil | [CC BY 2.0](https://creativecommons.org/licenses/by/2.0) | [original](https://commons.wikimedia.org/wiki/File:Praia_de_Mo%C3%A7ambique_(3930914579).jpg) |
+| 50-mocambique/03-acesso-livre.jpg | Rodrigo Soldon from Rio de Janeiro, Brazil | [CC BY 2.0](https://creativecommons.org/licenses/by/2.0) | [original](https://commons.wikimedia.org/wiki/File:Praia_de_Mo%C3%A7ambique_(3931697632).jpg) |
+| 51-armacao/01-trapiches-livre.jpg | Marco Rosa | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0) | [original](https://commons.wikimedia.org/wiki/File:Praia_da_Arma%C3%A7%C3%A3o_-_panoramio_(3).jpg) |
+| 51-armacao/02-vista-do-mirante-livre.jpg | AlexandreMachado | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0) | [original](https://commons.wikimedia.org/wiki/File:Praia_da_Arma%C3%A7%C3%A3o_-_Vista_do_Mirante_do_Morro_das_Pedras.jpg) |
+| 51-armacao/03-vila-e-rio-livre.jpg | Janko Hoener from Brühl, Germany | [CC BY-SA 2.0](https://creativecommons.org/licenses/by-sa/2.0) | [original](https://commons.wikimedia.org/wiki/File:Arma%C3%A7%C3%A3o_am_Anfang_der_Wanderung_nach_Lagoinha_do_Leste_(22103764382).jpg) |
+| 52-matadeiro/01-praia-livre.jpg | Mauro Soares | [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0) | [original](https://commons.wikimedia.org/wiki/File:Natureza_Pura_Praia_Matadeiro_By_Mauro_Soares_-_panoramio.jpg) |
+| 52-matadeiro/02-vista-da-trilha-livre.jpg | Papa Pic from Eldorado, Argentina | [CC0](http://creativecommons.org/publicdomain/zero/1.0/deed.en) | [original](https://commons.wikimedia.org/wiki/File:Matadeiro_desde_a_trilha_(24139034713).jpg) |
+| 53-pantano-do-sul/01-barcos-livre.jpg | Andreia Reis from São Paulo, Brasil | [CC BY 2.0](https://creativecommons.org/licenses/by/2.0) | [original](https://commons.wikimedia.org/wiki/File:Pantano_do_Sul_(5413890159).jpg) |
+| 53-pantano-do-sul/02-praia-livre.jpg | Andreia Reis from São Paulo, Brasil | [CC BY 2.0](https://creativecommons.org/licenses/by/2.0) | [original](https://commons.wikimedia.org/wiki/File:Pantano_do_Sul_(5414507120).jpg) |
+| 53-pantano-do-sul/03-panorama-livre.jpg | Viajante | [CC0](http://creativecommons.org/publicdomain/zero/1.0/deed.en) | [original](https://commons.wikimedia.org/wiki/File:Praia_Pantano-do-Sul_2012_A.JPG) |
+| 54-lagoinha-do-leste/01-vista-da-trilha-livre.jpg | Zzrafz | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0) | [original](https://commons.wikimedia.org/wiki/File:Lagoinha_do_Leste_-_Vista_da_trilha.jpg) |
+| 54-lagoinha-do-leste/02-restinga-livre.jpg | 9mad | [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0) | [original](https://commons.wikimedia.org/wiki/File:Lagoinha_do_leste.JPG) |
+| 55-lagoa-do-peri/01-margem-livre.jpg | João Paulo V Aguiar | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0) | [original](https://commons.wikimedia.org/wiki/File:Monumento_Natural_Municipal_da_Lagoa_do_Peri_-_Jo%C3%A3o_Aguiar_(23).jpg) |
+| 55-lagoa-do-peri/02-mata-livre.jpg | Samii.jpeg | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0) | [original](https://commons.wikimedia.org/wiki/File:Mata_na_Lagoa_do_Peri.jpg) |
+| 55-lagoa-do-peri/03-areia-livre.jpg | João Paulo V Aguiar | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0) | [original](https://commons.wikimedia.org/wiki/File:Monumento_Natural_Municipal_da_Lagoa_do_Peri_-_Jo%C3%A3o_Aguiar_(21).jpg) |
+| 56-ilha-do-campeche/01-praia-e-pedras-livre.jpg | Núbia de Rodrigues Araújo | [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0) | [original](https://commons.wikimedia.org/wiki/File:Ilha_do_Campeche,_Florian%C3%B3polis_-_SC_(6).JPG) |
+| 56-ilha-do-campeche/02-areia-livre.jpg | Rodrigo Soldon from Rio de Janeiro, Brazil | [CC BY 2.0](https://creativecommons.org/licenses/by/2.0) | [original](https://commons.wikimedia.org/wiki/File:Ilha_do_Campeche_(3443142995).jpg) |
+| 56-ilha-do-campeche/03-barco-livre.jpg | Rodrigo Soldon from Rio de Janeiro, Brazil | [CC BY 2.0](https://creativecommons.org/licenses/by/2.0) | [original](https://commons.wikimedia.org/wiki/File:Ilha_do_Campeche_(3443858728).jpg) |
+| 57-morro-das-pedras/01-pedras-livre.jpg | Jeferson Felix | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0) | [original](https://commons.wikimedia.org/wiki/File:Morro_das_Pedras,_Florian%C3%B3polis_-_Brasil_-_panoramio.jpg) |
+| 57-morro-das-pedras/02-praia-livre.jpg | Erico Rechenmacher | [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0) | [original](https://commons.wikimedia.org/wiki/File:Caldeira_do_Morro_das_Pedras_-_panoramio.jpg) |
+| 58-naufragados/01-barcos-livre.jpg | Andreia Reis from São Paulo, Brasil | [CC BY 2.0](https://creativecommons.org/licenses/by/2.0) | [original](https://commons.wikimedia.org/wiki/File:Praia_dos_Naufragados_(5375680749).jpg) |
+| 58-naufragados/02-praia-livre.jpg | Andreia Reis from São Paulo, Brasil | [CC BY 2.0](https://creativecommons.org/licenses/by/2.0) | [original](https://commons.wikimedia.org/wiki/File:Praia_dos_Naufragados_(5375683489).jpg) |
