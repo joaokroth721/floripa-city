@@ -316,7 +316,7 @@ def barriers(passage, others, land, over):
                     row = []
                     for m, low, high in ends:
                         m = m + inset
-                        row += [round(float(m[0]), 2), round(float(m[1]), 2), round(float(low), 2), round(float(high), 2)]
+                        row += [round(float(m[0]), 2), round(float(m[1]), 2), round(float(low), 2) + 0.0, round(float(high), 2) + 0.0]  # sem -0.0
                     out.append(row + [run_[k][2][2]])
                 k = j + 1
     return out
