@@ -9,13 +9,15 @@ from shapely.geometry import LineString, Point, Polygon
 from regioes import ROOT, MapError, tile_of
 
 FILE = ROOT / "tools" / "correcoes.toml"
+SURVEY = ROOT / "tools" / "fachadas.toml"  # levantamento por foto; vem antes, e correcoes.toml vale por cima
 FLOOR = 3.2
 REACH = 2  # metros: até onde se procura a árvore, o poste ou o banco indicado
 ROOFS = ("telha", "platibanda", "laje")
 # Os mesmos de BAYS em src/facades.ts.
 BAYS = ("liso", "portaArco", "portaReta", "enrolar", "vitrine", "lojaModerna", "guilhotina", "veneziana", "arco", "sacada",
-        "deco", "aluminio", "persiana", "faixa")
-LOOK = {"altura", "andares", "cor", "telhado", "janelas", "terreo", "sem_loja"}
+        "deco", "aluminio", "persiana", "faixa", "aco", "portaria", "garagem", "moldura", "esquadria", "janelinha", "varanda",
+        "varandaVidro", "cortina", "brise")
+LOOK = {"altura", "andares", "cor", "telhado", "janelas", "terreo", "sem_loja", "marquise"}
 # Onde cada tipo fica no mapa. O primeiro é o padrão; os da orla têm rumo.
 KINDS = {"arvore": {"comum": "trees", "alta": "shade", "imperial": "royal", "palmeira": "palms"},
          "poste": {"globo": "globes", "orla": "lamps"}, "banco": {"orla": "benches"}}
@@ -44,7 +46,7 @@ CHECKS = {
     "cor": (lambda v: isinstance(v, str) and re.fullmatch("#[0-9a-fA-F]{6}", v), 'no formato "#a8c6e0"'),
     "telhado": (lambda v: v in ROOFS, "um de: " + ", ".join(ROOFS)),
     "janelas": (bays, "um ou dois vãos de: " + ", ".join(BAYS)), "terreo": (bays, "um ou dois vãos de: " + ", ".join(BAYS)),
-    "sem_loja": (lambda v: isinstance(v, bool), "true ou false"), "remover": (lambda v: v is True, "true"),
+    "sem_loja": (lambda v: isinstance(v, bool), "true ou false"), "marquise": (lambda v: isinstance(v, bool), "true ou false"), "remover": (lambda v: v is True, "true"),
     "rumo": (number, "graus"), "largura": (lambda v: number(v) and v > 0, "metros"), "fundo": (lambda v: number(v) and v > 0, "metros"),
     "contorno": (lambda v: isinstance(v, list) and len(v) > 2 and all(map(spot, v)), "lista de três ou mais pontos [x, y]"),
     **{k: (spot, "[x, y] em metros") for k in ("ponto", "em", "para", "acrescentar")},
@@ -141,6 +143,8 @@ def dressed(building, entry):
     for key in ("janelas", "terreo"):
         if key in entry:
             look[key] = [entry[key][0], entry[key][-1]]
+    if "marquise" in entry:
+        look["marquise"] = entry["marquise"]
     if entry.get("sem_loja"):
         b["s"] = 1
     elif "sem_loja" in entry:

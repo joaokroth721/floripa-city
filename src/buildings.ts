@@ -10,31 +10,62 @@ import type { Building, Fix, Point } from './types.ts'
 const BAY = 3.2
 /** Relevo de fachada só perto da rua jogável; o resto da cidade fica na textura. */
 const NEAR = 55, STREET = 16
-const LOW = [0xf0d79c, 0xe6b78e, 0xf4f1e8, 0xf2e8d3, 0xa8c6bb, 0xa9bfe0, 0xe3b3aa, 0xf6edd8, 0xe9cf8a, 0xd8d6cf, 0xc98573, 0xf1ede2]
-const TALL = [0xf0ede6, 0xe4ddd0, 0xd3c6b0, 0xe6e4e1, 0xc6cdd1, 0xeadcc6, 0xf3f1ec]
+/** Alcance e altura das sacadas com volume: as mais altas ficam só no desenho da parede. */
+const BALCONIES = 14
+// Tons levantados nas fotos de rua do Centro (tools/fachadas.toml): no casario antigo há cor forte; no resto mandam branco, creme e cinza.
+const OLD = [0xefece4, 0xe6cf8e, 0xe2ded3, 0xe9b07c, 0xe4e3dd, 0xd9b45c, 0xece6da, 0xc6dbe2, 0xe6d3a0, 0xaeb0b2, 0xeceae4, 0xe6b3a3, 0xddd2bd, 0xa9cdb4, 0xe2cc9c, 0xf0cf7e]
+const LOW = [0xefece4, 0xe9dfbf, 0xb9b3a6, 0xf0eee8, 0xe8d5ac, 0xdcdde0, 0xece9e0, 0xe3bb96, 0xa9a59c, 0xece6d8, 0xe6c78c, 0xdccba4, 0xefece4, 0xd99a80, 0xe2ded3, 0x8b96a0]
+const TALL = [0xefece4, 0xd3cdc2, 0xeadfc6, 0xdfe4ea, 0xc9b89a, 0xe8e4d8, 0xd9d8d3, 0xeceae4, 0xd8c6a0, 0xdfd4c3, 0xb9a78e, 0xeeece6, 0xd9c6ae, 0xa8957e, 0xeceae4, 0xd3a684]
 const TRIM = 0xf5ecdb
 const AWNING = [[0xb8402f, 0xf3ead8], [0x2f6d5b, 0xf3ead8], [0x2b5d86, 0xf3ead8], [0xd99a2b, 0xf3ead8]]
 /** Palavras genéricas: nenhuma loja real. */
 const SIGNS = ['PADARIA', 'CAFÉ', 'TECIDOS', 'ARMARINHO', 'LIVROS', 'SAPATOS', 'FLORES', 'ÓTICA']
 const SIGN_COLORS = ['#7a2f25', '#2f5d50', '#234f73', '#5a3b26', '#33414a', '#8a5a1c', '#5b3a5e', '#1f5f6b']
 
-interface Style { ground: [Bay, Bay][]; upper: [Bay, Bay]; roof: NonNullable<Fix['telhado']>; period: number }
-const SHOPS: [Bay, Bay][] = [['enrolar', 'vitrine'], ['portaReta', 'vitrine'], ['enrolar', 'portaReta']]
+interface Style { ground: [Bay, Bay][]; upper: [Bay, Bay]; roof: NonNullable<Fix['telhado']>; period: number; marquise?: boolean }
+const SHOPS: [Bay, Bay][] = [['aco', 'vitrine'], ['portaReta', 'aco'], ['enrolar', 'aco'], ['lojaModerna', 'aco']]
+/** Casario do núcleo antigo, até quatro andares. */
 const COLONIAL: Style[] = [
-  { ground: [['portaArco', 'portaArco'], ['enrolar', 'portaArco']], upper: ['guilhotina', 'guilhotina'], roof: 'telha', period: 2 },
-  { ground: [['portaReta', 'enrolar'], ['vitrine', 'portaReta']], upper: ['veneziana', 'veneziana'], roof: 'telha', period: 2 },
+  { ground: [['portaArco', 'portaArco'], ['aco', 'portaArco']], upper: ['guilhotina', 'guilhotina'], roof: 'telha', period: 2 },
+  { ground: [['portaReta', 'aco'], ['vitrine', 'portaReta']], upper: ['veneziana', 'veneziana'], roof: 'telha', period: 2 },
 ]
 const ECLECTIC: Style[] = [
+  { ground: SHOPS, upper: ['moldura', 'moldura'], roof: 'platibanda', period: 2 },
   { ground: SHOPS, upper: ['arco', 'sacada'], roof: 'platibanda', period: 3 },
-  { ground: [['portaArco', 'vitrine'], ['enrolar', 'vitrine']], upper: ['sacada', 'arco'], roof: 'platibanda', period: 2 },
+  { ground: [['portaArco', 'vitrine'], ['aco', 'portaArco']], upper: ['moldura', 'sacada'], roof: 'platibanda', period: 3 },
 ]
-const DECO: Style = { ground: SHOPS, upper: ['deco', 'deco'], roof: 'platibanda', period: 2 }
-const MODERN: Style[] = [
-  { ground: [['lojaModerna', 'lojaModerna']], upper: ['aluminio', 'persiana'], roof: 'laje', period: 3 },
-  { ground: [['lojaModerna', 'vitrine']], upper: ['faixa', 'faixa'], roof: 'laje', period: 2 },
-  { ground: [['lojaModerna', 'enrolar']], upper: ['persiana', 'aluminio'], roof: 'laje', period: 2 },
+const DECO: Style = { ground: SHOPS, upper: ['deco', 'deco'], roof: 'platibanda', period: 2, marquise: true }
+/** Comércio baixo de laje, em todo o Centro: marquise sobre a calçada e janela larga em cima. */
+const PLAIN: Style[] = [
+  { ground: SHOPS, upper: ['esquadria', 'esquadria'], roof: 'laje', period: 2, marquise: true },
+  { ground: [['lojaModerna', 'aco'], ['lojaModerna', 'lojaModerna']], upper: ['aluminio', 'persiana'], roof: 'laje', period: 2, marquise: true },
+  { ground: [['garagem', 'portaria'], ['lojaModerna', 'garagem']], upper: ['persiana', 'aluminio'], roof: 'laje', period: 3 },
+  { ground: [['portaria', 'lojaModerna']], upper: ['faixa', 'faixa'], roof: 'laje', period: 2 },
 ]
+/** Escritórios altos do núcleo. */
+const OFFICE: Style[] = [
+  { ground: [['lojaModerna', 'aco'], ['aco', 'vitrine']], upper: ['esquadria', 'esquadria'], roof: 'laje', period: 2, marquise: true },
+  { ground: [['lojaModerna', 'aco']], upper: ['aluminio', 'persiana'], roof: 'laje', period: 3, marquise: true },
+  { ground: [['lojaModerna', 'portaria']], upper: ['brise', 'brise'], roof: 'laje', period: 2, marquise: true },
+  { ground: [['lojaModerna', 'vitrine']], upper: ['faixa', 'faixa'], roof: 'laje', period: 2, marquise: true },
+  { ground: [['portaria', 'lojaModerna']], upper: ['varanda', 'aluminio'], roof: 'laje', period: 2, marquise: true },
+]
+/** Edifícios de apartamentos das quadras em volta. */
+const HOMES: Style[] = [
+  { ground: [['portaria', 'garagem']], upper: ['varanda', 'janelinha'], roof: 'laje', period: 2 },
+  { ground: [['garagem', 'portaria']], upper: ['varandaVidro', 'aluminio'], roof: 'laje', period: 3 },
+  { ground: [['portaria', 'lojaModerna']], upper: ['varanda', 'aluminio'], roof: 'laje', period: 3 },
+  { ground: [['portaria', 'garagem']], upper: ['aluminio', 'janelinha'], roof: 'laje', period: 3 },
+  { ground: [['portaria', 'portaria']], upper: ['cortina', 'cortina'], roof: 'laje', period: 2 },
+  { ground: [['lojaModerna', 'portaria']], upper: ['persiana', 'varanda'], roof: 'laje', period: 3 },
+]
+/** Núcleo antigo: do Mercado e da Felipe Schmidt à Catedral e à Praça XV. */
+const historic = ([x, y]: Point) => Math.hypot(x + 70, y - 330) < 300
+/** Térreo de quem não dá para a rua. */
+const PLAIN_SIDE: [Bay, Bay] = ['liso', 'liso']
 export const hash = (p: Point) => Math.abs(Math.round(p[0] * 73.13 + p[1] * 191.7))
+/** Embaralha o número do prédio, para cor, estilo e térreo não andarem juntos. */
+const mix = (id: number, salt: number) => (Math.imul(id + salt * 7919, 2654435761) >>> 8)
 const lerp = (a: Point, b: Point, t: number): Point => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]
 const up = (p: Point, z: number): P3 => [p[0], p[1], z]
 
@@ -198,6 +229,47 @@ function signTexture(): THREE.CanvasTexture {
   return texture
 }
 
+/** Peitoril saliente de sacada de apartamento: o fundo já está desenhado na parede. */
+function terrace(c: Point, dir: Point, n: Point, z: number, w: number, color: number, solid: Solid, glass: boolean) {
+  const at = (s: number, t: number, y: number): P3 => [c[0] + dir[0] * s + n[0] * t, c[1] + dir[1] * s + n[1] * t, y]
+  const d = 1.05, a = -w / 2, b = w / 2, top = z + (glass ? 0.16 : 1.05), low = z - 0.12
+  solid.face([at(a, d, low), at(b, d, low), at(b, d, top), at(a, d, top)], color)
+  solid.face([at(b, d, low), at(b, 0, low), at(b, 0, top), at(b, d, top)], color)
+  solid.face([at(a, 0, low), at(a, d, low), at(a, d, top), at(a, 0, top)], color)
+  solid.face([at(a, 0, low), at(b, 0, low), at(b, d, low), at(a, d, low)], 0xb5aea2)
+  solid.face([at(a, d, top), at(b, d, top), at(b, 0, top), at(a, 0, top)], glass ? 0xcfc8bc : TRIM)
+  if (!glass) return
+  // Vidro esverdeado e corrimão de metal.
+  for (const [y0, y1, tint] of [[top, z + 0.98, 0x9fb9b4], [z + 0.98, z + 1.06, 0xd8dbda]]) {
+    solid.face([at(a, d, y0), at(b, d, y0), at(b, d, y1), at(a, d, y1)], tint)
+    solid.face([at(b, d, y0), at(b, 0, y0), at(b, 0, y1), at(b, d, y1)], tint)
+    solid.face([at(a, 0, y0), at(a, d, y0), at(a, d, y1), at(a, 0, y1)], tint)
+  }
+}
+
+/** Diz se uma parede dá para a rua: há uma via com nome logo à frente dela. */
+export function frontage(streets: { l: Point[][] }[]) {
+  const CELL = 40, grid = new Map<string, [Point, Point][]>()
+  for (const { l } of streets) for (const line of l) for (let i = 1; i < line.length; i++) {
+    const [a, b] = [line[i - 1], line[i]], cells = new Set<string>(), n = Math.ceil(span(a, b) / 10) + 1
+    for (let k = 0; k <= n; k++) { const p = lerp(a, b, k / n); cells.add(`${Math.floor(p[0] / CELL)}_${Math.floor(p[1] / CELL)}`) }
+    for (const cell of cells) grid.set(cell, [...grid.get(cell) ?? [], [a, b]])
+  }
+  const hit = (p: Point, q: Point) => {
+    for (let i = -1; i < 2; i++) for (let j = -1; j < 2; j++)
+      for (const [a, b] of grid.get(`${Math.floor(p[0] / CELL) + i}_${Math.floor(p[1] / CELL) + j}`) ?? []) {
+        const side = (u: Point, v: Point, w: Point) => (v[0] - u[0]) * (w[1] - u[1]) - (v[1] - u[1]) * (w[0] - u[0])
+        if (side(p, q, a) > 0 !== side(p, q, b) > 0 && side(a, b, p) > 0 !== side(a, b, q) > 0) return true
+      }
+    return false
+  }
+  return (a: Point, b: Point, reach = 20) => {
+    const n = outward(a, b)
+    return [0.2, 0.5, 0.8].some((t) => { const p = lerp(a, b, t); return hit(p, [p[0] + n[0] * reach, p[1] + n[1] * reach]) })
+  }
+}
+export type Frontage = ReturnType<typeof frontage>
+
 /** Altura do chão embaixo da reta de a até b, com o pé um pouco enterrado para a parede não abrir fresta nas dobras do terreno. */
 function foot(a: Point, b: Point): [number, number] {
   const p = height(...a), q = height(...b), dip = Math.max(...[0.25, 0.5, 0.75].map((t) => p + (q - p) * t - height(...lerp(a, b, t))))
@@ -205,23 +277,24 @@ function foot(a: Point, b: Point): [number, number] {
   return [p - sink, q - sink]
 }
 
-/** Aparência de um prédio, sorteada pelo primeiro canto ou corrigida à mão. Quem o desenha de longe usa a mesma. */
-export function lookOf(id: number, h: number, fix: Fix = {}) {
-  const floors = fix.andares ?? Math.max(1, Math.round((h - 0.5) / 3.2))
-  const pick = <T>(from: T[]) => from[(id >> 2) % from.length]
-  const drawn = floors > 4 ? pick(MODERN) : floors === 4 ? (id % 2 ? DECO : pick(ECLECTIC))
-    : id % 5 < 2 ? pick(COLONIAL) : id % 5 < 4 ? pick(ECLECTIC) : DECO
-  // Sem correção, volta o mesmo objeto: há comparações com DECO.
-  const style = !fix.telhado && !fix.janelas && !fix.terreo ? drawn
-    : { ...drawn, roof: fix.telhado ?? drawn.roof, upper: fix.janelas ?? drawn.upper, ground: fix.terreo ? [fix.terreo] : drawn.ground }
-  return { floors, style, color: fix.cor ?? pick(floors <= 4 ? LOW : TALL), pick }
+/** Aparência de um prédio, sorteada pelo primeiro canto e pelo bairro, ou corrigida à mão. Quem o desenha de longe usa a mesma. */
+export function lookOf(id: number, h: number, at: Point, fix: Fix = {}) {
+  const floors = fix.andares ?? Math.max(1, Math.round((h - 0.5) / 3.2)), old = historic(at)
+  const pick = <T>(from: T[], salt = 0) => from[mix(id, salt) % from.length], luck = mix(id, 1) % 20
+  const drawn = floors > 4 ? pick(old ? OFFICE : luck < 15 ? HOMES : OFFICE, 2)
+    : old ? luck < 5 ? pick(COLONIAL, 2) : luck < 11 ? pick(ECLECTIC, 2) : luck < 14 ? DECO : pick(PLAIN, 2)
+      : luck < 2 ? pick(COLONIAL, 2) : luck < 4 ? pick(ECLECTIC, 2) : luck < 6 ? DECO : pick(PLAIN, 2)
+  const style = !fix.telhado && !fix.janelas && !fix.terreo && fix.marquise === undefined ? drawn
+    : { ...drawn, roof: fix.telhado ?? drawn.roof, upper: fix.janelas ?? drawn.upper, ground: fix.terreo ? [fix.terreo] : drawn.ground,
+      period: fix.janelas ? 2 : drawn.period, marquise: fix.marquise ?? drawn.marquise }
+  return { floors, style, color: fix.cor ?? pick(floors > 4 ? TALL : old ? OLD : LOW, 3), pick }
 }
 
 /**
  * Monta os prédios em etapas curtas, para caber entre um quadro e outro; devolve os enfeites, que somem de longe.
  * rim: vizinhos de parede que são desenhados por outro quadrado.
  */
-export function* createBuildings(own: Building[], rim: Building[], route: Point[], scene: THREE.Object3D, light: boolean, contact: Contact): Generator<void, THREE.Group[]> {
+export function* createBuildings(own: Building[], rim: Building[], route: Point[], scene: THREE.Object3D, light: boolean, contact: Contact, faces: Frontage): Generator<void, THREE.Group[]> {
   const list = [...own, ...rim]
   // extras: o que é grande demais para sumir perto; fine: grades finas, que nem projetam sombra.
   const walls = new Walls(), solid = new Solid(), extras = new Solid(), fine = new Solid(), tiles = new Solid(), signs = new Solid()
@@ -253,13 +326,13 @@ export function* createBuildings(own: Building[], rim: Building[], route: Point[
 
   yield
   const raise = (b: Building, self: number) => {
-    const id = hash(b.p[0][0]), { floors, style, color, pick } = lookOf(id, b.h, b.x), tall = b.h / floors
+    const id = hash(b.p[0][0]), { floors, style, color, pick } = lookOf(id, b.h, b.p[0][0], b.x), tall = b.h / floors
     // Escolas e hospitais: portas e janelas no lugar das lojas.
     const window = style.upper.find((w) => w !== 'sacada') ?? 'arco'
-    const ground: [Bay, Bay] = b.s && !b.x?.terreo ? ['portaReta', window] : pick(style.ground), shift = id % style.period
+    const ground: [Bay, Bay] = b.s && !b.x?.terreo ? ['portaReta', window] : pick(style.ground, 4), shift = id % style.period
     const ring = corners(b.p[0]), quad = ring.length === 4
     const away = Math.min(...ring.map((p, i) => Math.min(toRoute(p), toRoute(lerp(p, ring[(i + 1) % ring.length], 0.5)))))
-    const near = away < NEAR, { base } = feet[self]
+    const near = away < NEAR, detail = near || !light, { base } = feet[self]
     for (const s of [walls, solid, extras, fine, tiles, signs]) s.base = base
     const tileRoof = style.roof === 'telha' && quad && b.p.length === 1
 
@@ -273,6 +346,8 @@ export function* createBuildings(own: Building[], rim: Building[], route: Point[
         const hidden = bays ? Math.max(0, Math.min(floors, Math.ceil(covered(a, c, self) / tall - 0.1))) : floors
         const eave = tileRoof ? base + b.h : 0
         const plain: [Bay, Bay, number, number] = ['liso', 'liso', 0, 2]
+        const street = !hidden && bays > 0 && !r && (faces(a, c) || Math.min(toRoute(a), toRoute(lerp(a, c, 0.5)), toRoute(c)) <= STREET)
+        const base0 = street ? ground : b.s ? ground : PLAIN_SIDE
         const n = outward(a, c), out = (p: Point, d: number): Point => [p[0] + n[0] * d, p[1] + n[1] * d]
         /** Loja de cada vão: teto, andares entre ela e o primeiro piso e a altura deles. */
         const shops: { low: number; extra: number; step: number }[] = []
@@ -289,7 +364,7 @@ export function* createBuildings(own: Building[], rim: Building[], route: Point[
             const drop = base - (s + t) / 2, extra = Math.max(0, Math.round(drop / tall)), step = (tall + drop) / (extra + 1)
             // Teto da loja: os andares entre a calçada e o primeiro piso do prédio têm a mesma altura.
             const low = extra ? step - drop : tall
-            walls.wall(from, to, s - base, low, m - k, 1, color, [...ground, shift + k, 2], floors > 1 || extra ? 0 : eave, t - base)
+            walls.wall(from, to, s - base, low, m - k, 1, color, [...base0, shift + k, 2], floors > 1 || extra ? 0 : eave, t - base)
             if (extra) walls.wall(from, to, low, tall, m - k, extra, color, [...style.upper, shift + k, style.period], floors > 1 ? 0 : eave)
             for (let j = k; j < m; j++) shops[j] = { low, extra, step }
           }
@@ -298,9 +373,23 @@ export function* createBuildings(own: Building[], rim: Building[], route: Point[
         if (floors > from) walls.wall(a, c, tall * from, b.h, bays, floors - from, color, [...style.upper, shift, style.period], eave)
         if (hidden) return
 
-        const mid = lerp(a, c, 0.5)
-        if (!near || r || Math.min(toRoute(a), toRoute(mid), toRoute(c)) > STREET) return
         const dir: Point = [(c[0] - a[0]) / length, (c[1] - a[1]) / length]
+        if (detail && !r) for (let k = 0; k < bays; k++) {
+          const bay = style.upper[(k + shift) % style.period === 0 ? 1 : 0]
+          if (bay !== 'varanda' && bay !== 'varandaVidro') continue
+          for (let f = 1; f < Math.min(floors, BALCONIES); f++)
+            terrace(lerp(a, c, (k + 0.5) / bays), dir, n, tall * f + 0.12, (length / bays) * 0.94, color, extras, bay === 'varandaVidro')
+        }
+        if (!detail || !street) return
+        if (style.marquise && length > 3) { // laje sobre a calçada, em lances quando a rua desce
+          for (let k = 0; k < bays;) {
+            let m = k + 1
+            while (m < bays && Math.abs(shops[m].low - shops[k].low) < 0.05) m++
+            const p = out(lerp(a, c, (k + m) / 2 / bays), 0.65)
+            solid.box(p[0], p[1], dir, (length * (m - k)) / bays, 1.3, shops[k].low - 0.34, shops[k].low - 0.1, 0xd6d0c4)
+            k = m
+          }
+        }
         for (let k = 0; k < bays; k++) {
           const at = lerp(a, c, (k + 0.5) / bays), other = (k + shift) % 2 === 0
           const shop = ground[other ? 1 : 0], roll = hash(at), { low, extra, step } = shops[k], sill = height(...at) - base
@@ -309,7 +398,7 @@ export function* createBuildings(own: Building[], rim: Building[], route: Point[
             for (let f = 1 - extra; f < Math.min(floors, 4); f++) balcony(at, dir, n, f < 1 ? low + step * (f + extra - 1) : tall * f, extras, fine)
           if (!['enrolar', 'vitrine', 'lojaModerna'].includes(shop)) continue
           const w = (length / bays) * 0.86
-          if (roll % 5 < 2) awning(at, dir, n, sill + (low - sill) * 0.74, w, AWNING[(id + (roll % 2)) % 4], extras)
+          if (!style.marquise && roll % 5 < 2) awning(at, dir, n, sill + (low - sill) * 0.74, w, AWNING[(id + (roll % 2)) % 4], extras)
           if (roll % 5 < 3) {
             const s = sign++ % SIGNS.length, v = 1 - (s + 1) / SIGNS.length, z = sill + (low - sill) * 0.775, hh = w * 0.125
             const p = lerp(front, [front[0] - dir[0], front[1] - dir[1]], w / 2), q = lerp(front, [front[0] + dir[0], front[1] + dir[1]], w / 2)
@@ -317,11 +406,6 @@ export function* createBuildings(own: Building[], rim: Building[], route: Point[
           }
         }
         if (style.roof === 'platibanda' && length > 6) pediment(a, c, b.h + 0.85, color, extras)
-        if (style === DECO || style.roof === 'laje') { // marquise
-          const p = out(mid, 0.55)
-          const { low } = shops[bays >> 1]
-          solid.box(p[0], p[1], dir, length, 1.1, low - 0.12, low + 0.08, 0xe4ddd0)
-        }
       })
     })
 
@@ -333,12 +417,12 @@ export function* createBuildings(own: Building[], rim: Building[], route: Point[
       shape.holes.push(...b.p.slice(1).map((h) => new THREE.Path(h.map((p) => new THREE.Vector2(...p)))))
       flats.push(new THREE.ShapeGeometry(shape).rotateX(-Math.PI / 2).translate(0, base + b.h, 0).toNonIndexed())
     }
-    if (near && !tileRoof) {
+    if (detail && !tileRoof) {
       parapet(ring, open, b.h, 0.85, color, walls, solid)
       if (style.roof === 'platibanda') band(ring, open, b.h - 0.3, b.h, 0.28, TRIM, solid)
       else band(ring, open, b.h - 0.15, b.h, 0.12, TRIM, solid)
     }
-    if (near && floors > 1 && floors <= 4 && style !== DECO) band(ring, open, tall - 0.1, tall + 0.1, 0.1, TRIM, solid)
+    if (detail && floors > 1 && floors <= 4 && !style.marquise) band(ring, open, tall - 0.1, tall + 0.1, 0.1, TRIM, solid)
     if (floors > 5) { // casa de máquinas e caixa d'água
       const c = ring.reduce((s, p) => [s[0] + p[0] / ring.length, s[1] + p[1] / ring.length] as Point, [0, 0] as Point)
       const e = span(ring[0], ring[1])
@@ -347,7 +431,7 @@ export function* createBuildings(own: Building[], rim: Building[], route: Point[
   }
   for (let i = 0; i < own.length; i++) {
     raise(own[i], i)
-    if (i % 6 === 5) yield
+    if (i % 3 === 2) yield
   }
   solid.base = 0
   for (const g of flats) {

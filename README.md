@@ -24,6 +24,7 @@ python -m unittest discover tools              # testes das ferramentas
 
 - Bairros: `tools/regioes.toml`. Cada um gera o próprio arquivo e não mexe no dos outros.
 - Cor, altura, fachada, prédios, árvores, postes e bancos corrigidos à mão: `tools/correcoes.toml`. O próprio arquivo explica cada campo, e nenhum comando grava nele.
+- Fachadas levantadas pelas fotos de rua: `tools/fachadas.toml`, um prédio por linha. `correcoes.toml` vale por cima.
 - Só são gravados os arquivos que mudaram; a lista sai no fim.
 
 As etapas também rodam separadas, nesta ordem: `fetch_overture.py`, `build_map.py`, `cut_map.py`, `build_network.py`, `build_opening.py`, `build_relief.py`.

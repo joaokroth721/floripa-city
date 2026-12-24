@@ -71,7 +71,7 @@ Fora do escopo por enquanto: multiplayer, polícia, Lagoa, praias, monetização
   - A ponte pode ser atravessada a pé até a cabeceira do continente. O viaduto da ilha desce só 10 m, em rampa suave de 240 m, até a cabeceira no alto do morro. O vão central e as torres não mudaram.
   - A Rua Almirante Lamego fica interrompida para carros junto à cabeceira, onde corta o barranco. O Elevado Carl Hoepcke é desenhado no chão.
   - Parte dos prédios (2.264 de 4.745), as palmeiras da orla oeste e muitas árvores são preenchimento.
-  - Teatro: cor, vãos e qual ponta é a frente precisam de conferência por foto; por enquanto as duas pontas são iguais.
+  - Teatro: refeito pelas fotos. A frente é a ponta sul, na Rua dos Ilhéus, com pórtico, escada, sacada, portas verdes e platibanda de balaústres; as laterais são brancas. Medidas aproximadas.
 - **Para completar o Centro, nesta ordem:**
   1. Bocaiúva e Beiramar Shopping
   2. Trompowsky e Presidente Coutinho
@@ -83,6 +83,13 @@ Fora do escopo por enquanto: multiplayer, polícia, Lagoa, praias, monetização
   - Rua: tendas e ônibus azuis, táxis brancos e vermelhos, palmeiras-imperiais, postes de globo, muretas da Praça XV, Trapiche de postes azuis com o catamarã.
   - Aproximado: medidas dos marcos, posição exata de tendas, táxis, palmeiras e postes, e a escadaria da Catedral (2,4 m). O braço oeste do transepto não está no mapa aberto.
   - Falta usar: interior da Catedral, fiação e postes de luz das ruas residenciais, muros e jardins dos prédios da Bocaiúva, Almirante Lamego e Esteves Júnior.
+- **Fachadas pelas fotos de rua: pronto para avaliação.** O mapa não cresceu; mudou a arquitetura do que já existia.
+  - As fotos do KartaView têm posição e direção: o contorno dos prédios foi projetado em 351 delas, e 498 prédios foram identificados. Cor, andares, telhado, janelas, térreo e marquise de cada um estão em `tools/fachadas.toml`, com o número da foto.
+  - Mais 368 prédios inventados, encostados em torres, viraram embasamento de 1 ou 2 andares: antes tapavam as torres de verdade.
+  - Dez vãos novos em `src/facades.ts`: porta de aço, portaria, garagem, janela com moldura, esquadria, janelinha com ar-condicionado, sacada de alvenaria e de vidro, pele de vidro e brise. Sacadas de apartamento e marquises têm volume.
+  - Quem não aparece nas fotos continua sorteado, com cores e estilos na proporção vista nelas: casario no núcleo antigo, apartamentos e comércio de laje em volta. Parede sem rua na frente não tem mais loja.
+  - Aproximado: cores a olho (clareadas, porque a luz do jogo satura), andares de torre com erro de uns 2 e 303 das 498 identificações são prováveis, e não certas.
+  - Falta usar: fiação, muros e jardins na frente dos edifícios, cantos arredondados, pilotis e paredes cegas com mural.
 - **Visual em GLSL: pronto para avaliação.** Reboco, vidro, petit-pavé, asfalto, grama e folhas têm shader próprio (`src/surfaces.ts`).
   - Na qualidade alta do PC entram também sombras de canto, brilho e correção de cor (`src/effects.ts`). A automática desliga isso primeiro e, em aparelho fraco, volta aos materiais simples.
   - Tempo variável, sol ou chuva, nas opções. Com chuva, o chão reflete a rua; embaixo dos terminais não chove.
@@ -112,7 +119,7 @@ Fora do escopo por enquanto: multiplayer, polícia, Lagoa, praias, monetização
   - No Centro, árvores e prédios inventados foram mantidos como estavam. Nos bairros novos, cada um depende só do lugar, e não do tamanho do mapa.
   - Refazer um quadrado (`--quadras`) também pode regravar o vizinho, quando muda um prédio encostado na divisa: ele decide onde há janela.
   - `tools/correcoes.toml` guarda o que foi conferido por foto ou visita: prédio (cor, altura, andares, telhado, vãos, sem loja, remover, acrescentar), árvore, poste e banco. Vale por cima do dado aberto, perto e ao longe, e sobrevive a cada nova geração. Se o alvo sumir, o comando para e diz qual foi.
-  - As alturas provisórias dos cinco marcos já estão lá. Ainda não há cor corrigida: nas fotos de referência não dá para ligar com certeza cada fachada ao prédio do mapa.
+  - As alturas provisórias dos cinco marcos já estão lá. As fachadas levantadas por foto ficam em `tools/fachadas.toml`, aplicado antes.
   - Limites: altura corrigida só muda a estimativa dos vizinhos sem dado se for de um marco, e quando o bairro é gerado de novo; telha exige prédio de quatro cantos; de longe, o número de andares aparece pela altura.
   - Bairro à beira-mar pede estender `[terreno].orla`; fora da área baixada, aumentar `BBOX` em `tools/fetch_overture.py`.
 - **Ficha dos lugares** (`src/places`). Cada lugar tem uma ficha em `src/places/fichas.ts`; letreiro, mapa grande, som, chuva, escadaria, paredes e missão leem dela.
@@ -123,7 +130,7 @@ Fora do escopo por enquanto: multiplayer, polícia, Lagoa, praias, monetização
   - Prédio marcado com nome em `tools/build_map.py` precisa de ficha com modelo; `tests/places.test.ts` confere.
   - Limite conhecido: os modelos ainda são todos construídos na carga (de 10 a 60 ms cada nesta máquina). Com dezenas de marcos, passar a construir só os que estiverem perto.
 - Falta medir os quadros por segundo em aparelhos reais: os testes automáticos rodam sem placa de vídeo.
-- Cores, janelas e boa parte das alturas são provisórias até a fase 3.
+- Cores, janelas e alturas dos prédios que não aparecem nas fotos continuam provisórias.
 
 ## Técnica
 
@@ -139,7 +146,7 @@ Fora do escopo por enquanto: multiplayer, polícia, Lagoa, praias, monetização
 | Ruas, prédios, comércios | Overture Maps, versão 2026-12-16 (inclui OpenStreetMap) | testado: 5.254 prédios e 1.727 segmentos de via no Centro |
 | Relevo | Copernicus DEM GLO-30 (30 m), na AWS | em uso, filtrado; inclui parte dos prédios. Os Terrain Tiles (SRTM), menos precisos, ficaram só no horizonte |
 | Relevo detalhado | Geoportal da prefeitura | não respondeu; seria a melhor fonte |
-| Fachadas | capturas do Street View, só como referência visual | 43 em `docs/referencias-street-view` |
+| Fachadas | KartaView, Wikimedia e capturas do Street View, só como referência visual | cerca de 1.900 em `docs/referencias-street-view`; 389 do KartaView dentro do mapa |
 
 ## Cuidados
 

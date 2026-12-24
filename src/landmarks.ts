@@ -8,7 +8,7 @@ import type { Place } from './places/index.ts'
 import type { Point } from './types.ts'
 
 // Cores, vãos e ornamentos conferidos com as fotos de docs/referencias-street-view; medidas aproximadas.
-const PAINT = { market: 0xf0c765, customs: 0xf1c98a, trim: 0xf7f3e8, tile: 0xb5613f, wood: 0x24504a, teal: 0x2f6f69, dark: 0x2b2a2c, stone: 0xa08f7a, floor: 0xb9a892, church: 0xf0bf7c, palace: 0xd9878a, slate: 0x8d8780, marketTile: 0x94553f, cloth: 0xefe9dc, theatre: 0xe6b98a, brown: 0x9c6c3e, roof: 0x2a2c33, niche: 0x9a5a45 }
+const PAINT = { market: 0xf0c765, customs: 0xf1c98a, trim: 0xf7f3e8, tile: 0xb5613f, wood: 0x24504a, teal: 0x2f6f69, dark: 0x2b2a2c, stone: 0xa08f7a, floor: 0xb9a892, church: 0xf0bf7c, palace: 0xd9878a, slate: 0x8d8780, marketTile: 0x94553f, cloth: 0xefe9dc, theatre: 0xf0dca4, brown: 0x9c6c3e, roof: 0x2a2c33, niche: 0x9a5a45 }
 
 /** Junta peças coloridas em uma malha só. */
 class Kit {
@@ -544,26 +544,88 @@ export function figTree(at: Point, street: Patch): THREE.Group {
   return group
 }
 
-/** Teatro Álvaro de Carvalho: dois pavimentos e frontão. Falta conferir qual é a frente: as duas pontas são iguais. */
+/**
+ * Teatro Álvaro de Carvalho, pela foto da Rua dos Ilhéus: a frente é a ponta sul (+x), creme, com pórtico, escada e
+ * três portas em arco na sacada; as laterais são brancas, com sacadinhas de ferro. Medidas aproximadas.
+ */
+const PORCH = { half: 4.6, out: 2.6, floor: 1.2, steps: 4 }
 function theatre(L: number, W: number, H: number): THREE.Mesh {
-  const kit = new Kit(), c = PAINT.theatre, x = L / 2, z = W / 2, half = H * 0.5
-  block(kit, -x, x, -z, z, H, c, 3)
-  kit.box(-x - 0.12, x + 0.12, half - 0.15, half + 0.15, -z - 0.12, z + 0.12, PAINT.trim)
-  const walls: [number, number, number, number][] = [[x, z - 1, x, -z + 1], [-x, -z + 1, -x, z - 1]]
-  walls.forEach((wall, i) => {
-    const e = i ? -1 : 1
-    row(kit, wall, 3, 1.7, 3.8, 0.2, PAINT.wood)
-    row(kit, wall, 3, 1.5, 3, half + 0.6, PAINT.dark)
-    const turn = new THREE.Matrix4().makeRotationY((e * Math.PI) / 2).setPosition(e * (x - 0.8), H + 0.1, 0)
-    kit.add(slab(gable(z + 0.2, 3.2), 1), PAINT.trim, turn)
-    kit.add(slab(gable(z - 1, 2.4), 1.1).translate(0, 0.3, 0), c, turn)
-    for (const pz of [-z + 0.4, z - 0.4]) kit.box(e > 0 ? x : -x - 0.2, e > 0 ? x + 0.2 : -x, 0.6, H - 1.2, pz - 0.35, pz + 0.35, PAINT.trim)
-  })
-  for (const wall of [[-x + 1, z, x - 1, z], [x - 1, -z, -x + 1, -z]] as [number, number, number, number][]) {
-    row(kit, wall, 4, 1.4, 3, 1, PAINT.dark)
-    row(kit, wall, 4, 1.4, 2.8, half + 0.6, PAINT.dark)
+  const kit = new Kit(), cream = PAINT.theatre, x = L / 2, z = W / 2, half = H * 0.5, white = 0xf3f1ea, green = 0x2c8179, iron = 0x2f3436
+  const { half: p, out, floor, steps } = PORCH
+  kit.box(-x, x - 0.3, 0, H, -z, z, white)
+  kit.box(x - 0.3, x, 0, H, -z, z, cream)
+  // Embasamento, cornija dupla e cunhais creme.
+  kit.box(-x - 0.08, x + 0.08, 0, 0.7, -z - 0.08, z + 0.08, 0xd9c48f)
+  kit.box(-x - 0.18, x + 0.18, H - 1.75, H - 1.55, -z - 0.18, z + 0.18, cream)
+  kit.box(-x - 0.3, x + 0.3, H - 0.3, H, -z - 0.3, z + 0.3, cream)
+  for (const cx of [-x, x]) for (const cz of [-z, z]) kit.box(cx - 0.45, cx + 0.06 + (cx > 0 ? 0.04 : 0.4), 0.7, H - 0.3, cz - (cz > 0 ? 0.45 : 0.1), cz + (cz > 0 ? 0.1 : 0.45), cream)
+  kit.hip(-x + 1.2, x - 1.2, -z + 1.2, z - 1.2, H, 2.2)
+  const corners: [number, number][] = [[-x, z], [x, z], [x, -z], [-x, -z]]
+  corners.forEach((a, i) => rail(kit, a, corners[(i + 1) % 4], H, cream))
+  // Brasão no meio da platibanda.
+  const crest = new THREE.Matrix4().makeRotationY(Math.PI / 2).setPosition(x - 0.2, H, 0)
+  kit.box(x - 0.3, x + 0.25, H, H + 1.1, -3.1, 3.1, cream)
+  const scroll = new THREE.Shape()
+  scroll.moveTo(-2.4, 0); scroll.lineTo(2.4, 0); scroll.quadraticCurveTo(1.7, 0.3, 1.5, 0.9); scroll.quadraticCurveTo(0, 1.9, -1.5, 0.9); scroll.quadraticCurveTo(-1.7, 0.3, -2.4, 0)
+  kit.add(slab(scroll, 0.4).translate(0, 1.1, 0), white, crest)
+  kit.add(new THREE.CylinderGeometry(0.42, 0.42, 0.5, 14).rotateX(Math.PI / 2).translate(0, 1.75, 0.25), 0x4c7a52, crest)
+
+  const wall: [number, number, number, number] = [x, z, x, -z], at = (s: number) => facing(...wall, z - s)
+  for (const s of [-3, 0, 3]) {
+    opening(kit, at(s), 1.5, 3.3, half + 0.75, green, cream)
+    door(kit, at(s).multiply(new THREE.Matrix4().makeTranslation(0, floor, 0)), 1.5, 3)
+    for (const e of [-1.45, 1.45]) if (Math.abs(s + e) < 4.4) kit.add(new THREE.BoxGeometry(0.22, 0.5, 0.3).translate(e, half + 2.6, 0.2), iron, at(s))
   }
+  for (const s of [-z + 1.9, z - 1.9]) for (const [y, h] of [[1.9, 1.7], [half + 1.2, 1.9]]) {
+    kit.add(new THREE.BoxGeometry(1.5, h + 0.3, 0.12).translate(0, y + h / 2, 0.05), cream, at(s))
+    kit.add(new THREE.BoxGeometry(1.15, h, 0.16).translate(0, y + h / 2, 0.06), PAINT.dark, at(s))
+  }
+  // Pórtico: piso alto, pilares, laje com sacada de ferro, escada no meio e muretas.
+  kit.box(x, x + out, 0, floor, -p, p, cream)
+  for (const s of [-p + 0.35, -1.5, 1.5, p - 0.35]) kit.box(x + out - 0.7, x + out - 0.1, floor, half + 0.1, s - 0.3, s + 0.3, white)
+  kit.box(x, x + out + 0.15, half + 0.05, half + 0.55, -p - 0.15, p + 0.15, cream)
+  for (const y of [0.62, 1.45]) {
+    kit.box(x + out - 0.06, x + out, half + y, half + y + 0.06, -p, p, iron)
+    for (const s of [-p, p - 0.06]) kit.box(x, x + out, half + y, half + y + 0.06, s, s + 0.06, iron)
+  }
+  for (let s = -p; s <= p + 0.01; s += 0.3) kit.box(x + out - 0.045, x + out - 0.015, half + 0.55, half + 1.45, s - 0.015, s + 0.015, iron)
+  for (let i = 0; i < steps; i++) kit.box(x + out + i * 0.34, x + out + (i + 1) * 0.34, 0, floor - ((i + 1) * floor) / (steps + 1), -p + 0.9, p - 0.9, PAINT.stone)
+  for (const s of [-p, p - 0.6]) kit.box(x + out - 0.1, x + out + steps * 0.34 + 0.2, 0, floor + 0.15, s, s + 0.6, cream)
+
+  // Laterais: vãos em arco com sacadinha de ferro e óculos embaixo da cornija.
+  for (const side of [[-x + 3, z, x - 3, z], [x - 3, -z, -x + 3, -z]] as [number, number, number, number][]) {
+    const length = L - 6, n = Math.floor(length / 3.7)
+    for (let i = 0; i < n; i++) {
+      const m = facing(...side, (length * (i + 0.5)) / n)
+      opening(kit, m, 1.25, 3, half - 1.7, green, cream)
+      kit.add(new THREE.BoxGeometry(1.9, 0.2, 0.62).translate(0, half - 1.75, 0.3), cream, m)
+      for (const y of [0.45, 0.95]) kit.add(new THREE.BoxGeometry(1.8, 0.06, 0.06).translate(0, half - 1.7 + y, 0.56), iron, m)
+      for (let k = 0; k < 9; k++) kit.add(new THREE.BoxGeometry(0.03, 0.95, 0.03).translate(-0.88 + k * 0.22, half - 1.2, 0.56), iron, m)
+      oculus(kit, m, 0.24, H - 2.5, cream)
+    }
+  }
+  // Fundos: só janelas.
+  row(kit, [-x, -z + 1.5, -x, z - 1.5], 3.6, 1.2, 2.4, half + 0.6, green)
   return kit.mesh()
+}
+
+/** Platibanda de balaústres simples, sem vasos. */
+function rail(kit: Kit, a: [number, number], b: [number, number], y: number, color: number) {
+  const box = (x0: number, z0: number, x1: number, z1: number, w: number, y0: number, y1: number) =>
+    kit.box(Math.min(x0, x1) - w, Math.max(x0, x1) + w, y + y0, y + y1, Math.min(z0, z1) - w, Math.max(z0, z1) + w, color)
+  const length = Math.hypot(b[0] - a[0], b[1] - a[1]), on = (t: number): [number, number] => [a[0] + ((b[0] - a[0]) * t) / length, a[1] + ((b[1] - a[1]) * t) / length]
+  for (const [y0, y1] of [[0, 0.2], [0.9, 1.08]]) box(...a, ...b, 0.17, y0, y1)
+  const n = Math.max(2, Math.round(length / 3.6))
+  for (let i = 0; i <= n; i++) box(...on((length * i) / n), ...on((length * i) / n), 0.32, 0.2, 0.9)
+  for (let t = 0.4; t < length; t += 0.4) box(...on(t), ...on(t), 0.09, 0.2, 0.9)
+}
+
+/** Corpo do pórtico do teatro, que fica fora do contorno do mapa. */
+function porch(mesh: THREE.Mesh, place: Place, street: Patch) {
+  const ring = place.building!.p[0], length = Math.max(Math.hypot(ring[1][0] - ring[0][0], ring[1][1] - ring[0][1]), Math.hypot(ring[2][0] - ring[1][0], ring[2][1] - ring[1][1]))
+  const a = mesh.rotation.y, deep = PORCH.out + PORCH.steps * 0.34 + 0.2, x = length / 2 + deep / 2
+  street.block(mesh.position.x + x * Math.cos(a), -mesh.position.z + x * Math.sin(a), [Math.cos(a), Math.sin(a)], deep, PORCH.half * 2)
+  return mesh
 }
 
 /** Corpos das mesas do vão: a mesa e uma fileira de cadeiras de cada lado. */
@@ -580,7 +642,7 @@ function tables(mesh: THREE.Mesh, street: Patch) {
 const MODELS: Record<string, (place: Place, street: Patch) => THREE.Object3D> = {
   mercado: (place, street) => tables(fitted(place, market), street),
   alfandega: (place) => fitted(place, customs),
-  teatro: (place) => fitted(place, theatre),
+  teatro: (place, street) => porch(fitted(place, theatre), place, street),
   catedral: (place) => fronted(place, cathedral),
   palacio: (place) => fronted(place, palace),
   figueira: (place, street) => figTree(place.at, street),

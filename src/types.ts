@@ -4,7 +4,7 @@ export type Point = [number, number]
 /** Contorno externo seguido dos furos. x = leste, y = norte, em metros. */
 export type Rings = Point[][]
 /** Aparência pedida em tools/correcoes.toml, no lugar da sorteada. janelas e terreo: os dois vãos que se alternam. */
-export interface Fix { cor?: number; andares?: number; telhado?: 'telha' | 'platibanda' | 'laje'; janelas?: [Bay, Bay]; terreo?: [Bay, Bay] }
+export interface Fix { cor?: number; andares?: number; telhado?: 'telha' | 'platibanda' | 'laje'; janelas?: [Bay, Bay]; terreo?: [Bay, Bay]; marquise?: boolean }
 /** p = contorno, h = altura, k = altura conhecida, n = nome, c = paredes reais quando há passagem, s = 1 sem loja no térreo, x = correção à mão. */
 export interface Building { p: Rings; h: number; k: number; n?: string; c?: Rings[]; s?: number; x?: Fix }
 export interface MapData {

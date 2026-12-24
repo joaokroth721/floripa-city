@@ -1,5 +1,7 @@
 # Correções feitas à mão, por cima do que as ferramentas geram. Nenhum comando grava neste arquivo.
 #
+# As fachadas já levantadas pelas fotos estão em fachadas.toml; o que estiver aqui vale por cima, campo a campo.
+#
 # Depois de editar:           python tools/mapa.py --correcoes      (1 segundo, não precisa baixar nada)
 # Para achar um prédio:       python tools/mapa.py --procurar -300,250
 #              ou por GPS:    python tools/mapa.py --procurar -27.5975,-48.5527 --gps
@@ -18,10 +20,12 @@
 #   telhado = "telha"          telha, platibanda ou laje
 #   janelas = ["arco", "sacada"]          os dois vãos que se alternam nos andares de cima (um só: ["arco"])
 #   terreo = ["portaArco", "vitrine"]     os dois vãos do térreo
+#   marquise = true            laje de concreto sobre a calçada (false tira)
 #   sem_loja = true            térreo de casa, escola ou escritório, sem vitrine nem toldo
 #   remover = true             sozinho: tira o prédio
 # Vãos: liso, portaArco, portaReta, enrolar, vitrine, lojaModerna, guilhotina, veneziana, arco, sacada, deco,
-#       aluminio, persiana, faixa.
+#       aluminio, persiana, faixa, moldura, esquadria, janelinha, varanda, varandaVidro, cortina, brise;
+#       de térreo: aco, portaria, garagem.
 #
 # Exemplo (fictício):
 #   [[predio]]
