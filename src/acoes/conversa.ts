@@ -3,12 +3,10 @@ import type { Contact } from '../mission.ts'
 import type { Maker } from './index.ts'
 
 const byId = (id: string) => document.getElementById(id)!
-const RECORD = 'floripa-entregas'
 
 /** Conversa com quem faz parte da missão: enquanto há fala na tela, o resto dos controles espera. */
 export const talks: Maker = ({ player, input, mission, view }, { machine }) => {
   let lines: string[] = [], who: Contact | null = null
-  try { mission.best = Number(localStorage.getItem(RECORD)) || null } catch { /* sem gravação */ }
 
   /** Mostra a próxima fala; no fim devolve os controles. */
   const next = () => {
@@ -35,7 +33,6 @@ export const talks: Maker = ({ player, input, mission, view }, { machine }) => {
       camera: () => ({ eye: 1.55, full: 5.2 }),
       enter() {
         const said = mission.talk(who!)
-        if (mission.best) try { localStorage.setItem(RECORD, String(mission.best)) } catch { /* sem gravação */ }
         byId('talk-who').textContent = said.who
         lines = said.lines
         input.reset()

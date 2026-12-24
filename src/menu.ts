@@ -2,7 +2,7 @@ import type { BigMap } from './bigmap.ts'
 import type { Sky } from './weather.ts'
 import { type Quality, save, type Settings } from './settings.ts'
 
-export type Panel = 'pausa' | 'mapa' | 'opcoes' | 'controles'
+export type Panel = 'pausa' | 'mapa' | 'opcoes' | 'controles' | 'salvo' | 'mochila'
 
 export interface Game {
   playing(): boolean
@@ -10,6 +10,8 @@ export interface Game {
   pause(): void
   /** Devolve os controles; chamado dentro do clique, para o navegador aceitar prender o mouse. */
   resume(): void
+  /** Um painel vai aparecer. */
+  opened(panel: Panel): void
   restart(): void
   replay(): void
   apply(settings: Settings): void
@@ -32,6 +34,7 @@ export class Menu {
     const click = (id: string, act: () => void) => byId(id).addEventListener('click', act)
     click('pause', () => this.open('pausa'))
     click('radar', () => this.open('mapa'))
+    click('bag', () => this.open('mochila'))
     click('start-options', () => this.open('opcoes'))
     click('resume', () => this.close())
     click('restart', () => { this.game.restart(); this.close() })
@@ -84,7 +87,10 @@ export class Menu {
     if (!this.box.open) this.box.showModal()
     this.box.scrollTop = 0
     if (panel === 'mapa') this.map.open()
-    ;(focus ?? section.querySelector<HTMLElement>('[data-first]'))?.focus()
+    this.game.opened(panel)
+    ;// Sem rolar: em tela baixa, o primeiro botão pode estar no fim, e o painel abre pelo título.
+    if (focus) focus.focus()
+    else section.querySelector<HTMLElement>('[data-first]')?.focus({ preventScroll: true })
   }
 
   back() {
@@ -107,10 +113,13 @@ export class Menu {
 
   private key(e: KeyboardEvent) {
     if (e.defaultPrevented || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return
+    // Escrevendo em um campo, as letras são do texto.
+    if (e.target instanceof HTMLTextAreaElement && e.code !== 'Escape') return
     if (!this.panel) {
       if (!this.game.playing()) return
       if (e.code === 'Escape' || e.code === 'KeyP') this.open('pausa')
       else if (e.code === 'KeyM') this.open('mapa')
+      else if (e.code === 'KeyI') this.open('mochila')
       else return
     } else if (e.code === 'Escape') {
       // Alguns navegadores soltam o mouse e ainda entregam o mesmo Esc.
@@ -118,6 +127,8 @@ export class Menu {
     } else if (e.code === 'KeyP' && this.game.playing()) this.close()
     else if (e.code === 'KeyM' && this.panel === 'mapa') this.back()
     else if (e.code === 'KeyM' && this.panel === 'pausa') this.open('mapa')
+    else if (e.code === 'KeyI' && this.panel === 'mochila') this.back()
+    else if (e.code === 'KeyI' && this.panel === 'pausa') this.open('mochila')
     else if (this.panel === 'pausa' && /^Arrow(Up|Down)$/.test(e.code)) {
       const list = [...this.box.querySelectorAll<HTMLElement>('[data-name=pausa] button')]
       const at = list.indexOf(document.activeElement as HTMLElement)

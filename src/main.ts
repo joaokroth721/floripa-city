@@ -1,5 +1,8 @@
 import * as THREE from 'three'
 import './style.css'
+import { Bag, bagPart, Wallet } from './bag/bag.ts'
+import { reward, square } from './bag/entregas.ts'
+import { BagUi } from './bag/ui.ts'
 import { BigMap } from './bigmap.ts'
 import data from './map/base.json'
 import opening from './map/abertura.json'
@@ -9,7 +12,7 @@ import { Walls } from './collision.ts'
 import { readTile, tileKeys } from './quadras.ts'
 import { benches } from './street.ts'
 import { distance as tileDistance, type Focus, tileAt } from './tiles.ts'
-import { Deck } from './deck.ts'
+import { Deck, rise } from './deck.ts'
 import { door } from './editor/porta.ts'
 import { outline, passages } from './passages.ts'
 import { ground as floorAt, height } from './relief.ts'
@@ -26,6 +29,11 @@ import { DURATION, openingKeys, sample, TITLE, type Vec3 } from './path.ts'
 import { earshot, FICHAS, furnish, locate, roofs, spot, trunks } from './places/index.ts'
 import { Player } from './player.ts'
 import { Governor, ladder, type Level } from './quality.ts'
+import { missionPart, playerPart, type Stand, timePart, worldPart } from './save/parts.ts'
+import { settle } from './save/place.ts'
+import { Session } from './save/session.ts'
+import { Store } from './save/store.ts'
+import { SaveUi, TEXT as SAVED } from './save/ui.ts'
 import { LEVELS, load, type Settings } from './settings.ts'
 import { parkedFleet } from './yards.ts'
 import { createWorld } from './world.ts'
@@ -151,8 +159,8 @@ function skip() {
 
 // Quem pediu menos movimento ao sistema começa direto na rua.
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches
-byId('play').addEventListener('click', () => enter(!calm))
-byId('direct').addEventListener('click', () => enter(false))
+byId('play').addEventListener('click', () => saves.begin(() => enter(!calm)))
+byId('direct').addEventListener('click', () => saves.begin(() => enter(false)))
 byId('skip').addEventListener('click', skip)
 addEventListener('keydown', (e) => {
   if (stage === 'opening' && ['Space', 'Enter', 'Escape'].includes(e.code)) {
@@ -181,19 +189,29 @@ addEventListener('keydown', (e) => {
   if (n >= 0 && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) act(n)
 })
 
-/** Volta ao Mercado, com o percurso zerado. */
-function restart() {
+/** Põe quem joga em pé em um lugar, no piso dado ou na rua: a pé, parado, fora de carro, bicicleta, banco e conversa. */
+function stand(x: number, y: number, heading: number, floor = floorAt(x, y)) {
   actions.reset()
-  player.stand(...start)
-  input.yaw = player.heading = Math.atan2(next[0] - start[0], next[1] - start[1])
+  player.ride(x, y, heading, floor)
+  player.stand(x, y)
+  input.yaw = player.heading = heading
   input.pitch = 0.2
-  arrived = false
-  elapsed = 0
+  distance = span = 5.2
+}
+
+/** O começo do percurso, com a rua arrumada. */
+function home() {
+  stand(...start, Math.atan2(next[0] - start[0], next[1] - start[1]))
   crates.reset()
   world.street.reset()
-  mission.state = 'livre'
-  mission.reset()
-  distance = span = 5.2
+}
+
+/** Volta ao Mercado, com o percurso zerado. */
+function restart() {
+  home()
+  arrived = false
+  elapsed = 0
+  mission.cancel()
   setGoal(goal)
   veil()
 }
@@ -277,6 +295,11 @@ const menu = new Menu({
     input.reset()
     ambience.pause()
     document.exitPointerLock?.()
+    session.now()
+  },
+  opened(panel) {
+    if (panel === 'salvo') saves.opened()
+    if (panel === 'mochila') bags.opened()
   },
   resume() {
     input.enabled = steering()
@@ -300,6 +323,56 @@ document.addEventListener('pointerlockchange', () => {
     skip()
   }
 })
+
+/** O lugar salvo não servia mais, e quem joga ficou perto dele? */
+let displaced = false
+
+/** Volta a um lugar salvo, ou ao ponto livre mais próximo; sem nenhum, ao começo. */
+function put({ x, y, rumo, ponte, piso }: Stand) {
+  displaced = false
+  city.ensure(x, y) // as paredes e as passagens de lá precisam existir para a conferência
+  // Em cima de um viaduto, passarela ou ponte volta ao mesmo piso, se ele ainda estiver lá.
+  const floor = piso ?? (ponte ? rise(deck.local(x, y)[0]) : null), way = floor === null ? null : passages.on(x, y, floor)
+  if (floor !== null && way && !passages.closed(way, x, y) && walls.clearance(x, y, 0.35, 0, floor) > 0.3) return stand(x, y, rumo, floor)
+  const solids = [...map.buildings.flatMap((b) => b.c ?? [b.p]),
+    ...tileKeys.filter((key) => tileDistance(key, x, y) < 60).flatMap((key) => readTile(key).buildings.map((b) => b.p))]
+  const at = settle(x, y, walls, solids, map.limit)
+  // Sair do carro ou levantar do banco dá um passo ou dois; mais que isso, foi o mapa.
+  displaced = !at || Math.hypot(at[0] - x, at[1] - y) > 3
+  if (at) stand(...at, rumo)
+  else home()
+}
+
+const bag = new Bag(), wallet = new Wallet(), bags = new BagUi(bag, wallet)
+reward(mission, bag, wallet)
+const store = new Store()
+const session = new Session([
+  playerPart(() => ({ x: player.x, y: player.y, rumo: player.heading, ponte: player.on?.id === 'ponte', ...(player.on ? { piso: player.floor } : {}) }), put, home),
+  missionPart(mission),
+  bagPart(bag, wallet),
+  timePart(weather),
+  worldPart(() => ({ passeio: arrived, marcador: hud.marker }), ({ passeio, marcador }) => {
+    arrived = passeio
+    hud.marker = marcador && within(map.limit, ...marcador) ? marcador : null
+  }),
+], store, () => stage === 'playing')
+session.lost = () => hud.toast(SAVED.lost, 5)
+mission.listen(() => session.ask())
+const saves = new SaveUi(session, store, {
+  loaded(bad) {
+    square(mission, bag)
+    veil()
+    hud.toast(bad.length ? SAVED.partly : displaced ? SAVED.moved : SAVED.resumed, 4)
+  },
+  erased() {
+    veil()
+    hud.toast(SAVED.erased, 4)
+  },
+  close: () => menu.close(),
+})
+saves.offer(() => enter(false))
+resize() // a tela inicial pode ter mudado de altura
+addEventListener('pagehide', () => session.now())
 
 const slant = new THREE.Vector3()
 const WET_LOW = new THREE.Color(0x74808c), WET_HIGH = new THREE.Color(0x46525f)
@@ -423,6 +496,7 @@ function show(dt: number) {
   hud.pin(player.x, player.y)
   hud.minimap(player.x, player.y, input.yaw, player.heading, true, life.parked)
   placeCamera(dt)
+  session.step(dt)
 }
 
 /** Alcance da cidade completa em volta de quem joga; além dele fica a versão leve. */
@@ -503,9 +577,12 @@ renderer.setAnimationLoop((now) => {
 
 document.addEventListener('visibilitychange', () => {
   stale = true
-  if (document.hidden) ambience.pause()
+  if (document.hidden) {
+    ambience.pause()
+    session.now()
+  }
   else if (stage !== 'menu' && !menu.isOpen) ambience.start()
 })
 
 // Usado pelos testes automáticos.
-Object.assign(window, { __game: { actions, editor, passages, height, ground: floorAt, city, landmarks: world.landmarks, places, stream, deck, street: world.street, weather, effects, surfaces, crates, mission, governor, tick, show, draw, life, ambience, player, input, walls, map, renderer, camera, scene: world.scene, hud, bigmap, menu, suns, isDone: () => arrived, stage: () => stage, flight: () => flight } })
+Object.assign(window, { __game: { actions, editor, bag, wallet, session, store, passages, height, ground: floorAt, city, landmarks: world.landmarks, places, stream, deck, street: world.street, weather, effects, surfaces, crates, mission, governor, tick, show, draw, life, ambience, player, input, walls, map, renderer, camera, scene: world.scene, hud, bigmap, menu, suns, isDone: () => arrived, stage: () => stage, flight: () => flight } })

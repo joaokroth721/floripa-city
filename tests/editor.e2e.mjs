@@ -143,7 +143,9 @@ async function session(name, options, run) {
 }
 const street = async (scope, press = 'click') => {
   await scope.waitForFunction(() => window.__game?.renderer.info.render.frame > 2)
-  await scope.locator('#direct')[press]()
+  // Depois de recarregar há um jogo guardado: Direto perguntaria antes de substituí-lo.
+  const saved = scope.locator('#continue')
+  await (await saved.isVisible() ? saved : scope.locator('#direct'))[press]()
   await scope.waitForFunction(() => window.__game.stage() === 'playing')
 }
 const START = [-313, 361], OPEN = [-390, 190]
