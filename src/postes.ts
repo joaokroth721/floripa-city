@@ -94,8 +94,9 @@ export function postsOf(key: string, data: TileData, roads: Edge[], walks: Edge[
   const far = (p: Point, list: Point[], r: number) => list.every((q) => Math.hypot(p[0] - q[0], p[1] - q[1]) >= r)
   const fits = ([x, y]: Point, p: Point = [x, y]) => [-0.4, 0, 0.4].every((i) => [-0.4, 0, 0.4].every((j) => !sheet.at(x + i, y + j))) && far(p, lit, APART + 3) && far(p, used, APART)
 
-  const along = (list: Edge[], every: number, place: (at: Point, side: Point) => boolean, lost?: Point[]) => {
-    for (const { p } of list) {
+  const along = (list: Edge[], every: number, place: (at: Point, side: Point, e: Edge) => boolean, lost?: Point[]) => {
+    for (const e of list) {
+      const { p } = e
       let left = every * 0.4, turn = 1
       for (let i = 1; i < p.length; i++) {
         const [a, b] = [p[i - 1], p[i]], length = Math.hypot(b[0] - a[0], b[1] - a[1])
@@ -108,7 +109,7 @@ export function postsOf(key: string, data: TileData, roads: Edge[], walks: Edge[
           // Onde não cabe, um pouco antes ou depois, de um lado ou do outro.
           const placed = NUDGE.some((d) => {
             const at: Point = [a[0] + way[0] * (s + d), a[1] + way[1] * (s + d)]
-            return place(at, side) || place(at, [-side[0], -side[1]])
+            return place(at, side, e) || place(at, [-side[0], -side[1]], e)
           })
           if (!placed) lost?.push([a[0] + way[0] * s, a[1] + way[1] * s])
           turn = -turn
@@ -130,8 +131,10 @@ export function postsOf(key: string, data: TileData, roads: Edge[], walks: Edge[
   }, tight)
   // Calçadões e as alamedas embaixo das árvores da praça.
   const shaded = ({ p }: Edge) => { const [x, y] = p[p.length >> 1]; return data.shade.some((q) => Math.hypot(q[0] - x, q[1] - y) < 12) }
-  along(walks.filter((e) => (e.w ?? 0) >= PROMENADE || shaded(e)), EVERY.walk, (at, side) => {
-    const p: Point = [at[0] + side[0] * 2.9, at[1] + side[1] * 2.9]
+  along(walks.filter((e) => (e.w ?? 0) >= PROMENADE || shaded(e)), EVERY.walk, (at, side, { w = 1 }) => {
+    // Logo depois da faixa em que as pessoas andam.
+    const d = w * 0.75 + 1.3
+    const p: Point = [at[0] + side[0] * d, at[1] + side[1] * d]
     if (!fits(p)) return false
     used.push(p)
     walk.push({ at: p, to: [-side[0], -side[1]] })

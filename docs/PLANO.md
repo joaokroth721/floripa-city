@@ -146,7 +146,9 @@ Fora do escopo por enquanto: multiplayer, polícia, Lagoa, praias, monetização
   - Padrão: passar o tempo. Quem joga pela primeira vez vê o pôr do sol durante toda a primeira entrega e só depois a cidade se acende; com a hora parada, quase ninguém descobriria a noite.
   - O arco do sol é o de Florianópolis no verão, com um desvio de 9 graus em volta da hora da abertura, para passar pelo pôr do sol que o jogo já tinha.
   - À noite: janelas e lojas acesas, postes, faróis, marcos e Ponte Hercílio Luz iluminados, reflexo na baía e no chão molhado, estrelas, lua cheia, grilos e cigarras.
-  - Os postes de rua (cerca de 1.100, `src/postes.ts`) são preenchimento: saem da malha de ruas, a cada 30 m, fora de asfalto, porta, faixa e árvore. São corpos como os outros: tombam, e apagam.
+  - Os postes de rua (cerca de 900, `src/postes.ts`) são preenchimento: saem da malha de ruas, a cada 30 m, fora de asfalto, porta, faixa e árvore. São corpos como os outros: tombam, e apagam.
+  - Dentro do Mercado e da Catedral as lâmpadas ficam acesas; o que muda com a hora é a claridade que entra, os vitrais e as janelas.
+  - Quem precisa da hora lê `time.hour` em `src/main.ts` ou `life.hour`, de 0 a 24.
 - **Interações, estados e veículos: prontos para avaliação** (`src/acoes`, `src/frota.ts`).
   - **Criar uma interação:** um arquivo em `src/acoes` e uma linha em `ACTIONS`, no `index.ts` da pasta. `main.ts` não muda.
     `offers` devolve o que a coisa oferece: texto do botão, lugar, alcance, prioridade, altura do piso e o que acontece.
