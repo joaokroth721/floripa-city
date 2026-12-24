@@ -2,7 +2,7 @@ import type { BigMap } from './bigmap.ts'
 import type { Sky } from './weather.ts'
 import { type Quality, save, type Settings } from './settings.ts'
 
-export type Panel = 'pausa' | 'mapa' | 'opcoes' | 'controles'
+export type Panel = 'pausa' | 'mapa' | 'opcoes' | 'controles' | 'salvo'
 
 export interface Game {
   playing(): boolean
@@ -10,6 +10,8 @@ export interface Game {
   pause(): void
   /** Devolve os controles; chamado dentro do clique, para o navegador aceitar prender o mouse. */
   resume(): void
+  /** Um painel vai aparecer. */
+  opened(panel: Panel): void
   restart(): void
   replay(): void
   apply(settings: Settings): void
@@ -84,6 +86,7 @@ export class Menu {
     if (!this.box.open) this.box.showModal()
     this.box.scrollTop = 0
     if (panel === 'mapa') this.map.open()
+    this.game.opened(panel)
     ;(focus ?? section.querySelector<HTMLElement>('[data-first]'))?.focus()
   }
 
@@ -107,6 +110,8 @@ export class Menu {
 
   private key(e: KeyboardEvent) {
     if (e.defaultPrevented || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return
+    // Escrevendo em um campo, as letras são do texto.
+    if (e.target instanceof HTMLTextAreaElement && e.code !== 'Escape') return
     if (!this.panel) {
       if (!this.game.playing()) return
       if (e.code === 'Escape' || e.code === 'KeyP') this.open('pausa')
