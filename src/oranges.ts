@@ -139,8 +139,6 @@ export class Oranges {
   clear() { this.count = this.mesh.count = 0 }
 }
 
-/** Lugar dos caixotes: no vão do Mercado, a alguns passos do Seu Nilo. */
-export const CRATES: [number, number] = [-268.6, 296.85]
 const WOOD = 0xa9794a, DARK = 0x7a5432
 
 /** Caixotes de laranja empilhados: quem esbarra derruba, e elas rolam pelo chão. */

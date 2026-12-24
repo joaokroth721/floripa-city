@@ -1,5 +1,5 @@
 import data from './map/relevo.json' with { type: 'json' }
-import { stairs, TOE } from './stairs.ts'
+import { climb, toe } from './stairs.ts'
 import type { Point } from './types.ts'
 
 /**
@@ -53,14 +53,12 @@ export function slope(x: number, y: number): Point {
 export const storeys: ((x: number, y: number) => number | null)[] = []
 /** O que se sobe andando, sem pular. */
 const STEP = 0.5
-/** Pé da escadaria da Catedral. */
-const foot = height(...TOE)
 
 /** Altura de onde se pisa: terreno, escadaria e, entre os andares, o mais alto que se alcança a partir da altura from. */
 export function ground(x: number, y: number, from = 0): number {
-  const step = stairs(x, y)
+  const step = climb(x, y)
   let floor = height(x, y)
-  if (step > 0) floor = Math.max(floor, foot + step)
+  if (step) floor = Math.max(floor, height(...toe(step.flight)) + step.up)
   for (const storey of storeys) {
     const z = storey(x, y)
     if (z !== null && z > floor && z <= from + STEP) floor = z

@@ -1,0 +1,75 @@
+# Correções feitas à mão, por cima do que as ferramentas geram. Nenhum comando grava neste arquivo.
+#
+# Depois de editar:           python tools/mapa.py --correcoes      (1 segundo, não precisa baixar nada)
+# Para achar um prédio:       python tools/mapa.py --procurar -300,250
+#              ou por GPS:    python tools/mapa.py --procurar -27.5975,-48.5527 --gps
+#
+# Coordenadas em metros, [leste, norte], a partir de (-48.55, -27.6). No jogo aberto no navegador, o console
+# mostra onde você está com  [__game.player.x, __game.player.y].
+#
+# PRÉDIO QUE JÁ EXISTE. Diga qual é com um destes:
+#   id = "..."        do dado aberto; o mais firme (o --procurar mostra)
+#   ponto = [x, y]    qualquer ponto dentro dele; o único jeito para prédio inventado, que não tem id
+#   marco = "..."     nome de um dos cinco marcos; neles só a altura pode mudar
+# e o que mudar (só o que precisar):
+#   altura = 12.5              em metros
+#   andares = 4                sozinho, também define a altura (3,2 m por andar)
+#   cor = "#a8c6e0"            cor do reboco
+#   telhado = "telha"          telha, platibanda ou laje
+#   janelas = ["arco", "sacada"]          os dois vãos que se alternam nos andares de cima (um só: ["arco"])
+#   terreo = ["portaArco", "vitrine"]     os dois vãos do térreo
+#   sem_loja = true            térreo de casa, escola ou escritório, sem vitrine nem toldo
+#   remover = true             sozinho: tira o prédio
+# Vãos: liso, portaArco, portaReta, enrolar, vitrine, lojaModerna, guilhotina, veneziana, arco, sacada, deco,
+#       aluminio, persiana, faixa.
+#
+# Exemplo (fictício):
+#   [[predio]]
+#   ponto = [-310.5, 402]
+#   andares = 2
+#   cor = "#a9bfe0"
+#   telhado = "platibanda"
+#   nota = "sobrado azul, foto 07-rua-felipe-schmidt/01"
+#
+# PRÉDIO NOVO. Contorno, ou um retângulo; altura ou andares; e cor, telhado, janelas, terreo, sem_loja se quiser.
+#   [[novo_predio]]
+#   contorno = [[0, 0], [12, 0], [12, 9], [0, 9]]
+#   andares = 3
+#
+#   [[novo_predio]]
+#   ponto = [-310, 402]        meio do retângulo
+#   largura = 12
+#   fundo = 9
+#   rumo = 30                  para onde aponta a frente (a largura): graus a partir do norte, sentido horário
+#   altura = 7
+#
+# ÁRVORES, POSTES E BANCOS: [[arvore]], [[poste]] ou [[banco]], com um destes:
+#   em = [x, y] e para = [x, y]     muda de lugar o que está a até 2 m do ponto
+#   em = [x, y] e remover = true    tira
+#   acrescentar = [x, y]            põe um novo; tipo: arvore comum (padrão), alta, imperial ou palmeira;
+#                                   poste globo (padrão) ou orla; o banco é sempre o da orla
+#   rumo = 90                       para onde olha o banco ou o braço do poste da orla, em graus a partir do norte
+#
+# nota = "..." é livre em qualquer correção: diga de onde veio a informação.
+
+# Alturas dos marcos, provisórias, a conferir por foto. Também servem de base para estimar a altura dos vizinhos
+# sem dado, mas só quando o bairro é gerado de novo.
+[[predio]]
+marco = "Mercado Público Aldírio Simões"
+altura = 8.0
+
+[[predio]]
+marco = "Casa da Alfândega"
+altura = 9.5
+
+[[predio]]
+marco = "Catedral Metropolitana"
+altura = 12.0
+
+[[predio]]
+marco = "Palácio Cruz e Sousa"
+altura = 10.5
+
+[[predio]]
+marco = "Teatro Álvaro de Carvalho"
+altura = 11.0

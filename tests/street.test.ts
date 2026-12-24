@@ -1,38 +1,36 @@
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import * as THREE from 'three'
 import { Body } from '../src/bodies.ts'
 import { Walls } from '../src/collision.ts'
 import { drive } from '../src/drive.ts'
-import { figTree, landmark } from '../src/landmarks.ts'
+import { landmark } from '../src/landmarks.ts'
 import { Crowd } from '../src/crowd.ts'
 import { CLIENTS, NILO } from '../src/mission.ts'
 import type { Edge } from '../src/network.ts'
-import { CRATES } from '../src/oranges.ts'
+import { locate, spot } from '../src/places/index.ts'
 import { createProps } from '../src/props.ts'
 import { createSeafront } from '../src/seafront.ts'
 import { Contact } from '../src/solid.ts'
 import { Street } from '../src/street.ts'
 import { createGrove, createTrees } from '../src/trees.ts'
 import type { MapData, Point } from '../src/types.ts'
+import { read, wholeCity } from './cidade.ts'
 import { createStreetLife } from '../src/streetlife.ts'
 import { createYards, parkedWalls } from '../src/yards.ts'
 
-const read = (name: string) => JSON.parse(readFileSync(new URL(`../src/map/${name}.json`, import.meta.url), 'utf8'))
-const map: MapData = read('centro'), net: { paths: Edge[] } = read('malha')
+const map: MapData = wholeCity(), net: { paths: Edge[] } = read('malha.json')
 
 /** A cidade inteira, sem tela. */
 function city() {
   const street = new Street(), scene = new THREE.Scene(), contact = new Contact()
-  for (const b of map.buildings) if (b.n) landmark(b, street)
+  for (const place of locate(map)) landmark(place, street)
   createTrees(map.trees, map.route, scene, contact, street)
   createGrove(map.shade, scene, contact, street)
   createStreetLife(map, scene, contact, street)
   createProps(map, scene, contact, street)
   createSeafront(map, scene, contact, street)
   createYards(map, scene, street)
-  figTree(map.fig, street)
   const walls = new Walls([...parkedWalls(map), ...map.buildings.flatMap((b) => b.c ?? [b.p])])
   street.settle(walls, () => 0.09)
   return { street, walls }
@@ -61,7 +59,7 @@ test('rua: ninguém a pé atravessa banco, poste ou lixeira', () => {
 test('rua: percurso, missão e caixotes ficam livres', () => {
   for (const [x, y] of map.route) assert.ok(walls.clearance(x, y, 1) > 0.6, `rota em ${x}, ${y}`)
   for (const { name, at } of [NILO, ...CLIENTS]) assert.ok(walls.clearance(...at, 1) > 0.2, name)
-  const [, hole] = map.buildings.find((b) => b.n?.startsWith('Mercado'))!.p
+  const [, hole] = locate(map).find((p) => p.id === 'mercado')!.building!.p, { at: CRATES } = spot('mercado', 'caixotes')
   const box = new THREE.Box2().setFromPoints(hole.map((p) => new THREE.Vector2(...p)))
   assert.ok(box.containsPoint(new THREE.Vector2(...CRATES)) && walls.clearance(...CRATES, 2) >= 1 && walls.sight(...NILO.at, ...CRATES) === 1)
 })

@@ -1,6 +1,6 @@
 """Relevo do jogo: src/map/relevo.json, lido só por src/relief.ts.
 
-Uso: python tools/build_relief.py (por último, depois de build_map.py, build_network.py e build_opening.py)
+Uso: python tools/build_relief.py (por último, depois de cut_map.py, build_network.py e build_opening.py; tools/mapa.py já o chama)
 
 Fonte: Copernicus DEM GLO-30 (30 m, AWS). Na comparação com os Terrain Tiles (SRTM), a orla sai em 1 a 2 m,
 como é de verdade, em vez de 5 m. É um modelo de superfície: inclui parte dos prédios e das copas.
@@ -23,9 +23,10 @@ from PIL import Image
 from shapely.geometry import LineString, MultiLineString, Point, Polygon
 from shapely.ops import unary_union
 
-from build_map import CUSTOMS, KX, KY, MARKET, ORIGIN, PALACE, ROOT, SEASIDE, SHORE, THEATRE, cathedral_steps
+from build_map import CUSTOMS, KX, KY, MARKET, ORIGIN, PALACE, SEASIDE, SHORE, THEATRE, cathedral_steps
+from cut_map import finished
+from regioes import MAP, run, save
 
-MAP = ROOT / "src" / "map"
 SOURCE = "https://copernicus-dem-30m.s3.amazonaws.com/Copernicus_DSM_COG_10_S28_00_W049_00_DEM/Copernicus_DSM_COG_10_S28_00_W049_00_DEM.tif"
 CELL, COARSE = 20, 40  # metros; CELL divide os quadrados de 240 m de src/tiles.ts e COARSE é múltiplo de CELL
 LEVEL = 2  # altitude real do nível 0 do jogo
@@ -106,8 +107,8 @@ def touched(shape, xs, ys):
     return out
 
 
-def settle(height, limits, fixed, plateaus, passes=6000):
-    """Reparte o excesso entre vizinhos até nenhuma subida passar do limite. fixed: nós que não se mexem."""
+def settle(height, limits, fixed, plateaus, passes=6000, street=STREET * CELL):
+    """Reparte o excesso entre vizinhos até nenhuma rua passar do limite street. fixed: nós que não se mexem."""
     free = ~fixed
     across, up = limits
     for _ in range(passes):
@@ -126,7 +127,7 @@ def settle(height, limits, fixed, plateaus, passes=6000):
                 total = np.maximum(fa + fb, 1)
                 height[a] = low + excess * fa / total
                 height[b] = high - excess * fb / total
-                worst = max(worst, float(np.abs(excess[((fa + fb) > 0) & (c <= STREET * CELL + 1e-9)]).max()))
+                worst = max(worst, float(np.abs(excess[((fa + fb) > 0) & (c <= street + 1e-9)]).max(initial=0)))
         for nodes in plateaus:
             height[nodes] = height[nodes].mean()
         if worst < 0.004:
@@ -136,7 +137,9 @@ def settle(height, limits, fixed, plateaus, passes=6000):
 
 def main():
     read = lambda name: json.loads((MAP / f"{name}.json").read_text())
-    city, far, net = read("centro"), read("abertura"), read("malha")
+    cities, far, net = finished()[0], read("abertura"), read("malha")
+    # Os bairros juntos: o relevo é um só, então não abre degrau na divisa entre eles.
+    city = {name: [v for c in cities for v in c[name]] for name in ("coast", "pier", "sand", "canopies", "roads", "streets", "buildings")}
     x0, y0, x1, y1 = far["region"]
     xs, ys = np.meshgrid(np.arange(x0, x1 + 1, CELL), np.arange(y0, y1 + 1, CELL))
 
@@ -158,10 +161,10 @@ def main():
     ocean = alpha[row, column] < 128
 
     whole = lambda ring: shapely.make_valid(Polygon(ring))
-    area = whole(city["area"][0])
+    area = unary_union([whole(c["area"][0]) for c in cities])
     buildings = {b["n"]: Polygon(b["p"][0]) for b in city["buildings"] if b.get("n")}
     coast = MultiLineString(city["coast"])
-    low = unary_union([coast.buffer(1), LineString(city["route"]).buffer(FLAT), buildings[MARKET].buffer(FLAT), buildings[CUSTOMS].buffer(FLAT),
+    low = unary_union([coast.buffer(1), LineString(cities[0]["route"]).buffer(FLAT), buildings[MARKET].buffer(FLAT), buildings[CUSTOMS].buffer(FLAT),
                        *[whole(p[0]) for p in city["pier"] + city["sand"]], *[whole(c["p"][0]) for c in city["canopies"]],
                        # A pista da Beira-Mar que passa por baixo da ponte.
                        *[LineString(r["p"]).buffer(8) for r in net["roads"] if r["v"] > 12 and Point(island).distance(LineString(r["p"])) < 250],
@@ -193,7 +196,7 @@ def main():
     worst = settle(height, limits, fixed, plateaus)
 
     # Grade fina só em volta da área jogável; o resto, um nó a cada dois. Na divisa a fina repete a reta da outra.
-    west, south, east, north = city["bounds"]
+    west, south, east, north = (pick(c["bounds"][i] for c in cities) for i, pick in enumerate((min, min, max, max)))
     down = lambda v, o: o + math.floor((v - MARGIN - o) / COARSE) * COARSE
     above = lambda v, o: o + math.ceil((v + MARGIN - o) / COARSE) * COARSE
     a, b, c, d = down(west, x0), down(south, y0), above(east, x0), above(north, y0)
@@ -204,9 +207,9 @@ def main():
     result = {"fino": {"cell": CELL, "x": a, "y": b, "h": rows(fine)},
               "longe": {"cell": COARSE, "x": x0, "y": y0, "h": rows(height[::2, ::2])}}
     target = MAP / "relevo.json"
-    target.write_text(json.dumps(result, separators=(",", ":")))
+    save(target, result)
     print(f"grade de {fine.shape[1]} x {fine.shape[0]} nós, até {fine.max():.1f} m, rua até {worst:.3f} m além do limite por passo, {target.stat().st_size // 1024} KB")
 
 
 if __name__ == "__main__":
-    main()
+    run(main)

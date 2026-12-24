@@ -5,7 +5,7 @@ import { type Contact, inside, offset, outward, type P3, Solid, span } from './s
 import { footing, height } from './relief.ts'
 import { once } from './shared.ts'
 import { roofTile } from './textures.ts'
-import type { Building, Point } from './types.ts'
+import type { Building, Fix, Point } from './types.ts'
 
 const BAY = 3.2
 /** Relevo de fachada só perto da rua jogável; o resto da cidade fica na textura. */
@@ -18,8 +18,7 @@ const AWNING = [[0xb8402f, 0xf3ead8], [0x2f6d5b, 0xf3ead8], [0x2b5d86, 0xf3ead8]
 const SIGNS = ['PADARIA', 'CAFÉ', 'TECIDOS', 'ARMARINHO', 'LIVROS', 'SAPATOS', 'FLORES', 'ÓTICA']
 const SIGN_COLORS = ['#7a2f25', '#2f5d50', '#234f73', '#5a3b26', '#33414a', '#8a5a1c', '#5b3a5e', '#1f5f6b']
 
-type Roof = 'telha' | 'platibanda' | 'laje'
-interface Style { ground: [Bay, Bay][]; upper: [Bay, Bay]; roof: Roof; period: number }
+interface Style { ground: [Bay, Bay][]; upper: [Bay, Bay]; roof: NonNullable<Fix['telhado']>; period: number }
 const SHOPS: [Bay, Bay][] = [['enrolar', 'vitrine'], ['portaReta', 'vitrine'], ['enrolar', 'portaReta']]
 const COLONIAL: Style[] = [
   { ground: [['portaArco', 'portaArco'], ['enrolar', 'portaArco']], upper: ['guilhotina', 'guilhotina'], roof: 'telha', period: 2 },
@@ -206,13 +205,16 @@ function foot(a: Point, b: Point): [number, number] {
   return [p - sink, q - sink]
 }
 
-/** Aparência de um prédio, sorteada pelo primeiro canto. Quem o desenha de longe usa a mesma. */
-export function lookOf(id: number, h: number) {
-  const floors = Math.max(1, Math.round((h - 0.5) / 3.2))
+/** Aparência de um prédio, sorteada pelo primeiro canto ou corrigida à mão. Quem o desenha de longe usa a mesma. */
+export function lookOf(id: number, h: number, fix: Fix = {}) {
+  const floors = fix.andares ?? Math.max(1, Math.round((h - 0.5) / 3.2))
   const pick = <T>(from: T[]) => from[(id >> 2) % from.length]
-  const style = floors > 4 ? pick(MODERN) : floors === 4 ? (id % 2 ? DECO : pick(ECLECTIC))
+  const drawn = floors > 4 ? pick(MODERN) : floors === 4 ? (id % 2 ? DECO : pick(ECLECTIC))
     : id % 5 < 2 ? pick(COLONIAL) : id % 5 < 4 ? pick(ECLECTIC) : DECO
-  return { floors, style, color: pick(floors <= 4 ? LOW : TALL), pick }
+  // Sem correção, volta o mesmo objeto: há comparações com DECO.
+  const style = !fix.telhado && !fix.janelas && !fix.terreo ? drawn
+    : { ...drawn, roof: fix.telhado ?? drawn.roof, upper: fix.janelas ?? drawn.upper, ground: fix.terreo ? [fix.terreo] : drawn.ground }
+  return { floors, style, color: fix.cor ?? pick(floors <= 4 ? LOW : TALL), pick }
 }
 
 /**
@@ -251,10 +253,10 @@ export function* createBuildings(own: Building[], rim: Building[], route: Point[
 
   yield
   const raise = (b: Building, self: number) => {
-    const id = hash(b.p[0][0]), { floors, style, color, pick } = lookOf(id, b.h), tall = b.h / floors
+    const id = hash(b.p[0][0]), { floors, style, color, pick } = lookOf(id, b.h, b.x), tall = b.h / floors
     // Escolas e hospitais: portas e janelas no lugar das lojas.
-    const window = style.upper.find((w) => w !== 'sacada')!
-    const ground: [Bay, Bay] = b.s ? ['portaReta', window] : pick(style.ground), shift = id % style.period
+    const window = style.upper.find((w) => w !== 'sacada') ?? 'arco'
+    const ground: [Bay, Bay] = b.s && !b.x?.terreo ? ['portaReta', window] : pick(style.ground), shift = id % style.period
     const ring = corners(b.p[0]), quad = ring.length === 4
     const away = Math.min(...ring.map((p, i) => Math.min(toRoute(p), toRoute(lerp(p, ring[(i + 1) % ring.length], 0.5)))))
     const near = away < NEAR, { base } = feet[self]

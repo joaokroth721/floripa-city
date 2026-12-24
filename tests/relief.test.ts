@@ -4,12 +4,14 @@ import test from 'node:test'
 import * as THREE from 'three'
 import { drape, outside } from '../src/drape.ts'
 import { far, FOLD, footing, ground, height, near, slope, storeys } from '../src/relief.ts'
-import { RISE, stairs, TOE } from '../src/stairs.ts'
+import { FICHAS } from '../src/places/index.ts'
+import { RISE, stairs, toe } from '../src/stairs.ts'
+import { wholeCity } from './cidade.ts'
 import { SIZE } from '../src/tiles.ts'
 import { type MapData, type Point, within } from '../src/types.ts'
 
 const read = (name: string) => JSON.parse(readFileSync(new URL(`../src/map/${name}.json`, import.meta.url), 'utf8'))
-const map: MapData = read('centro'), net = read('malha'), opening = read('abertura')
+const TOE = toe(FICHAS.catedral.stairs), map: MapData = wholeCity(), net = read('malha'), opening = read('abertura')
 /** Passa por toda a linha, em passos de até um metro. */
 function* walk(line: Point[]): Generator<[Point, Point]> {
   for (let i = 1; i < line.length; i++) {

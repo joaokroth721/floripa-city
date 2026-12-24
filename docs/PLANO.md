@@ -92,7 +92,7 @@ Fora do escopo por enquanto: multiplayer, polícia, Lagoa, praias, monetização
 - **Relevo: pronto para avaliação.** O chão tem altura de verdade em toda a área jogável e emenda com os morros em volta.
   - `src/relief.ts` é a única fonte de altura (`height`, `slope`, `ground`), sem Three.js. `src/drape.ts` corta os pisos nas mesmas dobras da grade: o que se vê é onde se pisa.
   - `tools/build_relief.py` grava `src/map/relevo.json`: um nó a cada 20 m perto da cidade e a cada 40 m no entorno. Fonte: Copernicus DEM de 30 m. O geoportal da prefeitura não respondeu.
-  - O nível 0 é a orla, os aterros, o Mercado e a Alfândega (cerca de 2 m reais). A Praça XV sobe de 2 a 8 m, a Catedral fica a 10 m, o Parque da Luz a 27 m e o alto entre o Centro e a Beira-Mar a cerca de 25 m.
+  - O nível 0 é a orla, os aterros, o Mercado e a Alfândega (cerca de 2 m reais). A Praça XV sobe de 2 a 8 m, a Catedral fica a 10 m, o Parque da Luz a 27 m e o alto entre o Centro e a Beira-Mar também chega a uns 27 m.
   - Aproximado: o dado inclui prédios e copas, então é filtrado e suavizado; a Praça XV e a cabeceira da ponte têm alturas estimadas; ladeiras de mais de 12% foram suavizadas.
   - Em ladeira, as lojas descem em lances com a rua, e o lado baixo do prédio ganha andares embaixo: alguns ficam mais altos do que são.
   - Viadutos, túneis e passarelas ainda não existem; `storeys`, em `src/relief.ts`, é onde eles entram.
@@ -100,16 +100,35 @@ Fora do escopo por enquanto: multiplayer, polícia, Lagoa, praias, monetização
   - Só os quadrados até 320 m de quem joga (200 m no celular) ficam completos. São montados aos poucos entre os quadros e soltos, com a memória, quando ficam longe.
   - O resto aparece em versão leve, com a mesma cor, altura e fachada (`src/longe.ts`). Na abertura, o caminho do voo é montado com antecedência.
   - Paredes e mobiliário entram e saem junto com o quadrado. O que foi derrubado volta ao lugar quando o quadrado é montado de novo.
-  - Marcos, costa, trapiche e o mobiliário do começo do percurso ficam sempre em cena.
-  - Depois de `tools/build_map.py`, rodar `tools/cut_map.py`: o jogo lê `base.json`, `longe.json` e `quadras/`; `centro.json` é a origem deles e serve aos testes.
+  - Costa, trapiche e o mobiliário do começo do percurso ficam sempre em cena. Os marcos também, mas a mais de 800 m trocam para uma versão simples.
+  - O jogo lê `base.json`, `longe.json` e `quadras/`. A origem deles é um arquivo por bairro (`centro.json` e, para os próximos, `bairros/`), que não vai para o jogo.
+  - O minimapa e o mapa grande usam ladrilhos de 360 x 360 pixels, um por quadrado (`src/chart.ts`): são desenhados quando aparecem e só ficam
+    os mais recentes (28 no celular, 48 no PC). De longe entra uma versão reduzida, com tamanho máximo fixo mesmo que a cidade cresça.
   - Ainda vão todos dentro do HTML. Para baixar cada quadrado à parte, basta tirar `eager` em `src/quadras.ts` e tratar a espera.
+- **Testes a cada mudança:** o GitHub roda build, testes de unidade, conferência dos arquivos do mapa e todos os `tests/*.e2e.mjs`
+  (`.github/workflows/testes.yml`). Quando um roteiro falha, as telas ficam guardadas por 7 dias na página da execução.
+- **Mapa por partes e correções à mão: ferramentas prontas.** Um comando só, `python tools/mapa.py` (uso no `README.md`).
+  - Os bairros são contornos em `tools/regioes.toml`. Bairro novo entra no fim da lista: o que já é de um bairro de cima não muda, e só são regravados os quadrados que ele toca.
+  - No Centro, árvores e prédios inventados foram mantidos como estavam. Nos bairros novos, cada um depende só do lugar, e não do tamanho do mapa.
+  - Refazer um quadrado (`--quadras`) também pode regravar o vizinho, quando muda um prédio encostado na divisa: ele decide onde há janela.
+  - `tools/correcoes.toml` guarda o que foi conferido por foto ou visita: prédio (cor, altura, andares, telhado, vãos, sem loja, remover, acrescentar), árvore, poste e banco. Vale por cima do dado aberto, perto e ao longe, e sobrevive a cada nova geração. Se o alvo sumir, o comando para e diz qual foi.
+  - As alturas provisórias dos cinco marcos já estão lá. Ainda não há cor corrigida: nas fotos de referência não dá para ligar com certeza cada fachada ao prédio do mapa.
+  - Limites: altura corrigida só muda a estimativa dos vizinhos sem dado se for de um marco, e quando o bairro é gerado de novo; telha exige prédio de quatro cantos; de longe, o número de andares aparece pela altura.
+  - Bairro à beira-mar pede estender `[terreno].orla`; fora da área baixada, aumentar `BBOX` em `tools/fetch_overture.py`.
+- **Ficha dos lugares** (`src/places`). Cada lugar tem uma ficha em `src/places/fichas.ts`; letreiro, mapa grande, som, chuva, escadaria, paredes e missão leem dela.
+  - Para criar um lugar, acrescentar uma ficha: a chave é o id, e `name` e `short` são obrigatórios. Os outros campos estão explicados em `src/places/ficha.ts`.
+  - Só um nome no mapa: `at` e `map: true`. Prédio com desenho próprio: `plot` (contorno e altura) e `model`; o prédio comum que estiver ali sai sozinho, de perto e de longe.
+  - Modelo novo: uma função em `MODELS`, no fim de `src/landmarks.ts`. A versão vista de longe é feita sozinha a partir dele.
+  - Missões apontam para o id e um ponto de encontro (`spots`), por exemplo `spot('mercado', 'vao')`.
+  - Prédio marcado com nome em `tools/build_map.py` precisa de ficha com modelo; `tests/places.test.ts` confere.
+  - Limite conhecido: os modelos ainda são todos construídos na carga (de 10 a 60 ms cada nesta máquina). Com dezenas de marcos, passar a construir só os que estiverem perto.
 - Falta medir os quadros por segundo em aparelhos reais: os testes automáticos rodam sem placa de vídeo.
 - Cores, janelas e boa parte das alturas são provisórias até a fase 3.
 
 ## Técnica
 
 - Three.js, TypeScript e Vite. Site estático, sem servidor.
-- Um script gera arquivos do mapa a partir dos dados abertos; o jogo só lê esses arquivos.
+- `tools/mapa.py` gera os arquivos do mapa a partir dos dados abertos e das correções à mão; o jogo só lê esses arquivos.
 - Coordenadas em metros, com origem no Centro.
 - Meta: 60 fps no PC e 30 fps em celular intermediário, medida a cada fase.
 

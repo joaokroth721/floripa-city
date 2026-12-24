@@ -3,7 +3,6 @@
 Uso: python tools/build_opening.py (depois de fetch_overture.py; o relevo é de build_relief.py)
 """
 import io
-import json
 import math
 import statistics
 import urllib.request
@@ -16,7 +15,8 @@ from shapely.geometry import LineString, Point, box
 from shapely.ops import linemerge, unary_union
 from shapely.strtree import STRtree
 
-from build_map import AREA, FLOOR, KX, KY, ORIGIN, ROOT, WIDTHS, load, polygons
+from build_map import AREA, FLOOR, KX, KY, ORIGIN, WIDTHS, load, polygons
+from regioes import MAP, run, save
 
 REGION = (-3200, -1300, 2200, 2100)  # x0, y0, x1, y1 em metros
 PIXEL = 2
@@ -117,9 +117,10 @@ def build_ground(water):
     alpha = Image.new("L", image.size, 255)
     fill(ImageDraw.Draw(alpha), water, 0, 255)
     image.putalpha(alpha)
-    target = ROOT / "src" / "map" / "solo.webp"
-    image.resize(size, Image.LANCZOS).save(target, quality=72, method=6, exact=False)
-    return target.stat().st_size
+    content = io.BytesIO()
+    image.resize(size, Image.LANCZOS).save(content, "WEBP", quality=72, method=6, exact=False)
+    save(MAP / "solo.webp", content.getvalue())
+    return content.tell()
 
 
 def build_horizon():
@@ -165,11 +166,11 @@ def main():
         "decks": [west_first(d.simplify(1).coords) for d in decks],
         "region": REGION, "boxes": boxes, "horizon": build_horizon(),
     }
-    target = ROOT / "src" / "map" / "abertura.json"
-    target.write_text(json.dumps(result, separators=(",", ":")))
+    target = MAP / "abertura.json"
+    save(target, result)
     print(f"{len(boxes) // 6} prédios distantes, "
           f"{target.stat().st_size // 1024} KB + textura {size // 1024} KB, ponte {result['bridge']}")
 
 
 if __name__ == "__main__":
-    main()
+    run(main)
