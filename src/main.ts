@@ -65,7 +65,7 @@ const chart = new Chart(map, tileKeys, readTile, start, touch ? KEEP.touch : KEE
 const hud = new Hud(map, goal, chart)
 for (const key of tileKeys) if (tileDistance(key, ...start) < 420) chart.feed(key, readTile(key))
 const market = map.buildings.find((b) => b.n === FICHAS.mercado.name)!
-const life = new Life(walls, start, touch, parkedFleet(map), (x, y) => city.ready(x, y, 30), { paths: [...marketPaths(market), ...cathedralPaths(FICHAS.catedral.front)], still: vendors(market) })
+const life = new Life(walls, start, touch, parkedFleet(map), (x, y) => city.ready(x, y, 30), { paths: [...marketPaths(market), ...cathedralPaths(FICHAS.catedral.front)], still: vendors(market) }, map.route)
 const ambience = new Ambience()
 input.yaw = player.heading = Math.atan2(next[0] - start[0], next[1] - start[1])
 world.scene.add(player.body, life.group)

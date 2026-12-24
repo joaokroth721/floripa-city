@@ -31,7 +31,7 @@ const join = (parts: Piece[]) => mergeGeometries(parts.map((p) => tint(...p)))
  * Lista compacta de instâncias: a cada quadro entram só as que serão vistas,
  * então a placa de vídeo nem recebe quem está fora da tela.
  */
-class Slots {
+export class Slots {
   readonly mesh: THREE.InstancedMesh
   readonly extra: THREE.InstancedBufferAttribute[]
   private used = 0

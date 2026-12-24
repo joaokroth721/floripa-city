@@ -26,7 +26,7 @@ button { font: inherit; font-weight: 700; min-height: 48px; padding: 0 20px; bor
 button:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
 #buttons button { width: 76px; height: 76px; padding: 0; border-radius: 50%; border: 3px solid #fffb; background: #2a1a3066; }
 #buttons button.on { background: #0b5d7a; }
-#start { position: fixed; left: 0; bottom: 0; right: 0; padding: 28px max(24px, 6vw) 44px; background: #0b5d7af7; /* opaco faz o Chromium cortar a cena */ }
+#start { position: fixed; left: 0; bottom: 0; right: 0; padding: 28px max(24px, 6vw) 52px; background: #0b5d7af7; /* opaco faz o Chromium cortar a cena */ }
 #start h1 { margin: 0; font-size: clamp(32px, 5vw, 44px); line-height: 1.05; }
 #start p { margin: 8px 0 14px; }
 #start[hidden] { display: none; }
@@ -56,7 +56,7 @@ body:not(.playing) #where, body:not(.playing) #corner { opacity: 0; visibility: 
   #minimap { width: 94px; height: 94px; }
   #where { right: 128px; }
   #credits { left: 10px; }
-  #start { padding-bottom: 58px; }
+  #start { padding-bottom: 78px; }
   #start #start-options { position: absolute; top: 22px; right: 12px; }
 }
 @media (prefers-reduced-motion: reduce) { #title, #veil, #where, #corner { transition: none; } }

@@ -2,6 +2,8 @@ import type { Walls } from './collision.ts'
 import { along, dice, wrap, type Edge, type Leg, Network } from './network.ts'
 
 const NEAR = 25, FAR = 125
+/** Quanto a fase do passo avança por metro andado. */
+export const STRIDE = 3.6
 
 export interface Person {
   x: number; y: number; heading: number; speed: number; phase: number; look: number; size: number
@@ -15,6 +17,8 @@ export interface Mover { x: number; y: number; heading: number; speed: number; l
 /** Pedestres em volta de quem joga; quem fica longe reaparece em outro caminho próximo. */
 export class Crowd {
   readonly people: Person[] = []
+  /** Velocidade própria de algumas pessoas, pelo número; as outras sorteiam. */
+  readonly paces: number[] = []
   private net: Network
   private random = dice(2026)
   private walls: Walls
@@ -44,7 +48,8 @@ export class Crowd {
     }
     const [ax, ay] = along(p.leg, p.s + 1, 0), [bx, by] = along(p.leg, p.s - 1, 0)
     p.heading = Math.atan2(ax - bx, ay - by)
-    p.pace = 0.9 + this.random() * 0.7
+    const pace = 0.9 + this.random() * 0.7
+    p.pace = this.paces[this.people.indexOf(p)] ?? pace
     p.side = (this.random() * 0.9 + 0.1) * (p.leg.edge.w ?? 1)
     p.speed = p.pace
     p.rest = p.retry = p.stuck = p.dodge = 0
@@ -109,7 +114,7 @@ export class Crowd {
         if (p.stuck > 0.4 && p.dodge <= -1) p.dodge = 0.9
       } else p.stuck = Math.max(0, p.stuck - dt * 0.7)
       p.speed += (moved / Math.max(dt, 1e-3) - p.speed) * Math.min(1, dt * 6)
-      p.phase += moved * 3.6
+      p.phase += moved * STRIDE
       if (moved > 0.25 * dt) p.heading += wrap(Math.atan2(p.x - before[0], p.y - before[1]) - p.heading) * Math.min(1, dt * 7)
       // Ficou para trás (cercado por carros, por exemplo): espera em vez de correr.
       if (gap > 3) p.s = Math.max(0, p.s - p.pace * dt)

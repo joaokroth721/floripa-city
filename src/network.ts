@@ -58,6 +58,15 @@ export class Network {
   }
 }
 
+/** Trechos que correm inteiros a até r metros de uma linha. */
+export function beside(edges: Edge[], line: Point[], r: number): Edge[] {
+  const away = ([x, y]: Point) => Math.min(...line.slice(1).map(([bx, by], i) => {
+    const [ax, ay] = line[i], dx = bx - ax, dy = by - ay, t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy)))
+    return Math.hypot(x - ax - dx * t, y - ay - dy * t)
+  }))
+  return edges.filter(({ p }) => p.every((at) => away(at) < r))
+}
+
 /** Sorteio repetível, para os testes. */
 export function dice(seed: number): () => number {
   let s = seed

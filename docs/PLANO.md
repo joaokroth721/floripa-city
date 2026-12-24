@@ -155,6 +155,13 @@ Fora do escopo por enquanto: multiplayer, polícia, Lagoa, praias, monetização
   - Carros parados aparecem na cidade toda, até 26 no PC e 14 no celular. Surgem a 90 m ou mais; o último dirigido fica onde foi largado.
   - Bicicletas em quatro paraciclos (`STANDS`, em `src/bikes.ts`): dois na Beira-Mar, um na Praça XV e um no Mercado.
   - Provisório: sentar e pedalar usam pernas e braços retos, até o personagem ter joelho e cotovelo.
+- **Pedestres detalhados: em teste, para avaliação** (`src/pessoas`). Dez pessoas, uma de cada modelo, só na Conselheiro Mafra; o resto da cidade e quem joga continuam com os bonecos simples.
+  - Modelos e movimentos da [Microsoft Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox) (licença MIT, em `src/pessoas/LICENSE.txt`). Sete jeitos de andar, cada um com a sua velocidade, e um descanso olhando em volta.
+  - Cada pessoa tem três versões (3.400, 1.100 e 320 triângulos) e uma textura só. Os ossos são calculados na placa de vídeo, com uma malha por modelo: dá para repetir o mesmo modelo sem gasto de processador.
+  - **Pessoa nova:** uma linha em `PEOPLE` (`tools/pessoas.mjs`), `npm run pessoas` e o nome em `GENTE` (`src/pessoas/index.ts`).
+  - Custo: cerca de 150 KB por pessoa; o jogo passou de 3,0 para 5,1 MB (de 1,1 para 2,3 MB comprimido).
+  - Dedos e rosto não se mexem. As crianças da biblioteca têm outro esqueleto e ainda não funcionam.
+  - Se aprovado: trocar todos os pedestres e quem joga, e usar os movimentos de sentar, conversar e telefonar.
 - Falta medir os quadros por segundo em aparelhos reais: os testes automáticos rodam sem placa de vídeo.
 - Cores, janelas e alturas dos prédios que não aparecem nas fotos continuam provisórias.
 
