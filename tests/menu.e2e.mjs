@@ -8,10 +8,20 @@ const { chromium, devices } = createRequire(import.meta.url)('playwright')
 const url = new URL('../dist/index.html', import.meta.url).href
 mkdirSync('test-output/menu', { recursive: true })
 
+/** Deixa o roteiro segurar os quadros do jogo: em máquina lenta, desenhando sem parar, a foto nunca teria vez. */
+function holdable() {
+  const next = window.requestAnimationFrame.bind(window)
+  let held = null
+  window.requestAnimationFrame = (f) => held ? held.push(f) : next((t) => { if (held) held.push(f); else f(t) })
+  window.__hold = () => { held ??= [] }
+  window.__release = () => { const waiting = held ?? []; held = null; for (const f of waiting) next(f) }
+}
+
 async function session(name, options, run, setup) {
   const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] })
   try {
     const context = await browser.newContext(options)
+    await context.addInitScript(holdable)
     if (setup) await context.addInitScript(setup)
     const page = await context.newPage()
     const errors = []
@@ -20,7 +30,10 @@ async function session(name, options, run, setup) {
     const ready = () => page.waitForFunction(() => window.__game?.renderer.info.render.frame > 2)
     const kit = {
       page, context, ready,
-      shot: (step) => page.screenshot({ path: `test-output/menu/${name}-${step}.png` }),
+      async shot(step) {
+        await page.evaluate(() => window.__hold())
+        try { await page.screenshot({ path: `test-output/menu/${name}-${step}.png` }) } finally { await page.evaluate(() => window.__release()) }
+      },
       panel: () => page.evaluate(() => (document.querySelector('#menu').open ? document.querySelector('#menu').dataset.panel : null)),
       where: () => page.evaluate(() => [window.__game.player.x, window.__game.player.y]),
       marker: () => page.evaluate(() => window.__game.hud.marker),
@@ -59,7 +72,9 @@ const sound = (page) => page.evaluate(() => window.__game.ambience.context?.stat
 
 /** Em pausa, nem o personagem, nem os quadros, nem o som andam. */
 async function frozen({ page, where }) {
-  await page.waitForTimeout(300)
+  // O quadro que já estava em andamento pode terminar depois da pausa; ele tem até 5 segundos.
+  let before = -1
+  for (let i = 0; i < 10 && before !== (before = await frames(page)); i++) await page.waitForTimeout(500)
   const a = await where(), n = await frames(page)
   await page.waitForTimeout(700)
   assert.deepEqual(await where(), a)
