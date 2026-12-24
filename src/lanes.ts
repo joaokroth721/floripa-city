@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import net from './map/malha.json'
 import { chunks } from './chunks.ts'
+import { drape } from './drape.ts'
 import { along, type Edge, type Leg, legs } from './network.ts'
 import { once } from './shared.ts'
 import { Solid } from './solid.ts'
@@ -32,7 +33,7 @@ export function createLanes(tile: string, scene: THREE.Object3D): THREE.Group {
     const [a, b] = [along(leg, s, -0.07), along(leg, s, 0.07)], [d, c] = [along(leg, s + 3, -0.07), along(leg, s + 3, 0.07)]
     paint.face([[b[0], b[1], 0.1], [c[0], c[1], 0.1], [d[0], d[1], 0.1], [a[0], a[1], 0.1]], color)
   }
-  const mesh = new THREE.Mesh(paint.geometry(), once('pintura', () => new THREE.MeshLambertMaterial({ vertexColors: true })))
+  const mesh = new THREE.Mesh(drape(paint.geometry()), once('pintura', () => new THREE.MeshLambertMaterial({ vertexColors: true })))
   mesh.receiveShadow = true
   mesh.renderOrder = 0.9
   const group = chunks(mesh, Infinity, 260)

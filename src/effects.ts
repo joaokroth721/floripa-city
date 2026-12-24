@@ -10,6 +10,8 @@ export class Effects {
   screen = false
   /** Pisos e chuva, que não entram no reflexo; vazio = sem reflexo. */
   mirrored: THREE.Object3D[] = []
+  /** Chão que serve de espelho: o plano do terreno onde está quem joga. */
+  readonly floor = new THREE.Plane(new THREE.Vector3(0, 1, 0), -0.09)
   /** Sem texturas de ponto flutuante não há brilho nem reflexo: o jogo segue sem eles. */
   readonly able: boolean
   private hdr = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: 4, depthTexture: new THREE.DepthTexture(4, 4) })
@@ -18,6 +20,7 @@ export class Effects {
   private glowB = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType })
   private mirror = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType })
   private eye = new THREE.PerspectiveCamera()
+  private cut = new THREE.Plane()
   private quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2))
   private size = new THREE.Vector2()
   private aoPass = pass(/* glsl */`
@@ -88,17 +91,26 @@ export class Effects {
 
   /** Desenha a cena vista de baixo do chão, para os pisos molhados refletirem. */
   private reflect(scene: THREE.Scene, camera: THREE.PerspectiveCamera, hidden: THREE.Object3D[]) {
-    const { eye, renderer } = this, y = 0.09
+    const { eye, renderer, floor } = this, turn = (v: THREE.Vector3) => v.addScaledVector(floor.normal, -2 * floor.normal.dot(v))
     camera.updateMatrixWorld()
-    const look = new THREE.Vector3(0, 0, -1).transformDirection(camera.matrixWorld)
-    const up = new THREE.Vector3(0, 1, 0).transformDirection(camera.matrixWorld)
-    eye.position.set(camera.position.x, 2 * y - camera.position.y, camera.position.z)
-    eye.up.set(up.x, -up.y, up.z)
-    eye.lookAt(eye.position.x + look.x, eye.position.y - look.y, eye.position.z + look.z)
+    const look = turn(new THREE.Vector3(0, 0, -1).transformDirection(camera.matrixWorld))
+    eye.up.copy(turn(new THREE.Vector3(0, 1, 0).transformDirection(camera.matrixWorld)))
+    eye.position.copy(camera.position).addScaledVector(floor.normal, -2 * floor.distanceToPoint(camera.position))
+    eye.lookAt(look.add(eye.position))
     // Longe, a poça só mostra céu: a cidade distante não precisa ser desenhada duas vezes.
     Object.assign(eye, { fov: camera.fov, aspect: camera.aspect, view: camera.view, near: camera.near, far: Math.min(camera.far, 110) })
     eye.updateProjectionMatrix()
     eye.updateMatrixWorld()
+    // O plano próximo passa a ser o próprio espelho: em ladeira há paredes abaixo dele, que não podem tapar o reflexo.
+    const cut = this.cut.copy(floor)
+    cut.constant += 0.03
+    cut.applyMatrix4(eye.matrixWorldInverse)
+    const m = eye.projectionMatrix.elements, { normal: n } = cut
+    const corner = [(Math.sign(n.x) + m[8]) / m[0], (Math.sign(n.y) + m[9]) / m[5], -1, (1 + m[10]) / m[14]]
+    const k = 2 / (n.x * corner[0] + n.y * corner[1] + n.z * corner[2] + cut.constant * corner[3])
+    m[2] = n.x * k; m[6] = n.y * k; m[10] = n.z * k + 1; m[14] = cut.constant * k
+    eye.projectionMatrixInverse.copy(eye.projectionMatrix).invert()
+    shared.uMirrorPlane.value.set(floor.normal.x, floor.normal.y, floor.normal.z, -floor.constant)
     shared.uMirrorAt.value.set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1).multiply(eye.projectionMatrix).multiply(eye.matrixWorldInverse)
     for (const o of hidden) o.visible = false
     renderer.setRenderTarget(this.mirror)

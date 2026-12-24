@@ -1,11 +1,9 @@
-import * as THREE from 'three'
 import { hash, lookOf } from '../buildings.ts'
 import { BAYS, type Bay } from '../facades.ts'
-import { landmark } from '../landmarks.ts'
+import { FICHAS, type Ficha } from '../places/index.ts'
 import longe from '../map/longe.json'
 import origem from '../map/origem.json'
 import { readTile, tileKeys, writeTile } from '../quadras.ts'
-import { Patch } from '../street.ts'
 import type { Building, Fix, Point } from '../types.ts'
 import css from './editor.css?inline'
 import { type Aim, aim, Mark, middleOf, rayAt } from './mira.ts'
@@ -23,6 +21,8 @@ const ROOFS: [NonNullable<Fix['telhado']>, string][] = [['telha', 'Telha'], ['pl
 const meters = (v: number) => `${v.toFixed(1).replace('.', ',')} m`
 /** Vizinhos podem ter o primeiro canto igual: o que não se repete é o contorno inteiro. */
 const shape = (b: Building) => b.p[0].join()
+/** Prédio que vem da ficha do lugar, e não do mapa. */
+const own = (b: Building) => Object.values(FICHAS as Record<string, Ficha>).some(({ name, plot }) => !!plot && name === b.n)
 const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`
 /** Quem fecha e abre de novo na mesma visita encontra tudo como deixou: a cena já tem as mudanças. */
 let kept: Model | null = null
@@ -223,6 +223,7 @@ export class Editor {
       else this.choose(null)
       return
     }
+    this.say('')
     this.choose(a.thing)
     if (focus) this.body.querySelector<HTMLElement>('button, input, select')?.focus()
   }
@@ -280,19 +281,10 @@ export class Editor {
 
   /** Marcos ficam fora dos quadrados: troca o modelo de quem mudou de altura. */
   private landmarks() {
-    const { scene, changed } = this.game
     for (const { b } of this.model.landmarks()) {
       if ((heights.get(b.n!) ?? this.game.map.buildings.find((o) => o.n === b.n)!.h) === b.h) continue
       heights.set(b.n!, b.h)
-      const old = scene.getObjectByName(b.n!), model = landmark(b, new Patch())
-      if (!old || !model) continue
-      model.name = b.n!
-      model.position.y = old.position.y
-      changed(old, false)
-      old.removeFromParent()
-      old.traverse((o) => { if (o instanceof THREE.Mesh) o.geometry.dispose() })
-      scene.add(model)
-      changed(model, true)
+      this.game.landmarks.resize(b.n!, b.h, this.game.changed)
     }
   }
 
@@ -388,6 +380,7 @@ export class Editor {
   /** Põe no chão o que se está acrescentando ou mudando de lugar. */
   private put(a: Aim | null) {
     const task = this.task!, { player, input } = this.game
+    if (player.aloft) return this.say('Desça da ponte para pôr coisas no chão.', true)
     if (!a || a.thing || a.fixed) return this.say(a ? 'Aponte para o chão, em um lugar livre.' : 'Longe demais. Chegue mais perto.', true)
     const at: Point = [round(a.at[0], 1), round(a.at[1], 1)], facing = (Math.round((input.yaw * 180) / Math.PI / 15) * 15 + 180) % 360
     const rumo = (facing + 360) % 360
@@ -473,6 +466,7 @@ export class Editor {
     const now = b.n ? 'O desenho dos marcos é do jogo: só a altura pode mudar.' : this.source(b)
     const height = stepper('Altura', b.h, 'metros', 0.5, b.n ? 5 : 2.5, b.n ? 30 : 150, (altura) => this.dress(b.n ? { altura } : { altura, andares: this.style_(b).floors }))
     const back = fix?.kind === 'predio' && button('Voltar ao original', () => { if (this.change((this.chosen as Block).fix, null)) this.again() })
+    if (b.n && own(b)) return [el('h3', {}, b.n), el('p', { className: 'fatos' }, 'Este prédio vem da ficha do lugar, em src/places/fichas.ts: não dá para corrigir aqui.'), this.done()]
     if (b.n) return [el('h3', {}, b.n), el('p', { className: 'fatos' }, now), height, el('div', { className: 'botoes' }, this.done(), back)]
     const { floors, style, color, pick } = this.style_(b)
     const window = style.upper.find((w) => w !== 'sacada') ?? 'arco'

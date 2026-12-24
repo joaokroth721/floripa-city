@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { once } from './shared.ts'
 import { chunks } from './chunks.ts'
+import { drape } from './drape.ts'
 import { type Contact, Solid } from './solid.ts'
 import type { Patch } from './street.ts'
 import type { MapData, Point } from './types.ts'
@@ -87,7 +88,7 @@ export function createSeafront(map: MapData, scene: THREE.Object3D, contact: Con
   const solidEdge = new THREE.Mesh(edge.geometry(), material)
   solidEdge.receiveShadow = true
   scene.add(chunks(solidEdge, 200))
-  const things = new THREE.Mesh(small.geometry(), material)
+  const things = new THREE.Mesh(drape(small.geometry()), material)
   things.castShadow = true
   const group = chunks(things, 90, 420)
   scene.add(group)

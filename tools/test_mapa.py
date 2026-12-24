@@ -54,6 +54,21 @@ def area(city, name):
     return unary_union([Polygon(r[0], r[1:]) for r in city[name]]).area
 
 
+class Relief(unittest.TestCase):
+    def test_a_ladeira_respeita_o_limite_sem_mexer_no_que_e_fixo(self):
+        import numpy as np
+        from build_relief import settle
+        height = np.zeros((9, 12))
+        height[:, 6:] = 9
+        fixed = np.zeros(height.shape, bool)
+        fixed[:, 0] = True
+        limits = np.full((9, 11), 1.0), np.full((8, 12), 1.0)
+        settle(height, limits, fixed, [], street=1.0)
+        self.assertLess(np.abs(np.diff(height, axis=1)).max(), 1.02)
+        self.assertEqual(height[:, 0].tolist(), [0] * 9)
+        self.assertGreater(height[4, 11], 5)
+
+
 class Corrections(unittest.TestCase):
     def found(self, city, i):
         return next(b for b in city["buildings"] if b.get("id") == i)

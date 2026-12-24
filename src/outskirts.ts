@@ -4,6 +4,8 @@ import opening from './map/abertura.json'
 import groundUrl from './map/solo.webp'
 import { chunks } from './chunks.ts'
 import { type Bay, bayTexture, layer } from './facades.ts'
+import { outside } from './drape.ts'
+import { height } from './relief.ts'
 import { once } from './shared.ts'
 import { roofTile } from './textures.ts'
 import { type Point, within } from './types.ts'
@@ -11,32 +13,19 @@ import { type Point, within } from './types.ts'
 /** Lado dos blocos de prédios e de árvores distantes, em metros. */
 const BLOCK = 700
 const [X0, Y0, X1, Y1] = opening.region
-const COLS = Math.round((X1 - X0) / opening.cell) + 1, ROWS = Math.round((Y1 - Y0) / opening.cell) + 1
-
 /** Sorteio de sequência fixa: a cidade é sempre igual. */
 const dice = (seed: number) => () => (seed = (seed * 16807) % 2147483647) / 2147483647
 
-function height(x: number, y: number): number {
-  const u = Math.min(COLS - 1.001, Math.max(0, (x - X0) / opening.cell)), v = Math.min(ROWS - 1.001, Math.max(0, (y - Y0) / opening.cell))
-  const i = Math.floor(u), j = Math.floor(v), a = u - i, b = v - j, t = opening.terrain, n = j * COLS + i
-  return (t[n] * (1 - a) + t[n + 1] * a) * (1 - b) + (t[n + COLS] * (1 - a) + t[n + COLS + 1] * a) * b
-}
-
-function land(map: THREE.Texture): THREE.Object3D {
-  const position: number[] = [], uv: number[] = [], index: number[] = []
-  for (let j = 0; j < ROWS; j++) for (let i = 0; i < COLS; i++) {
-    position.push(X0 + i * opening.cell, opening.terrain[j * COLS + i], -(Y0 + j * opening.cell))
-    uv.push(i / (COLS - 1), j / (ROWS - 1))
-    if (i < COLS - 1 && j < ROWS - 1) {
-      const n = j * COLS + i
-      index.push(n, n + 1, n + COLS, n + COLS, n + 1, n + COLS + 1)
-    }
-  }
+/** Só o que se vê: embaixo da área jogável, longe da borda, não há terreno do entorno. */
+function land(map: THREE.Texture, area: Point[]): THREE.Object3D {
+  const hidden = (x: number, y: number) => [-1, 0, 1].every((i) => [-1, 0, 1].every((j) => within(area, x + i * 24, y + j * 24)))
+  const { position, normal, index } = outside(hidden), uv: number[] = []
+  for (let i = 0; i < position.length; i += 3) uv.push((position[i] - X0) / (X1 - X0), (-position[i + 2] - Y0) / (Y1 - Y0))
   const g = new THREE.BufferGeometry()
   g.setAttribute('position', new THREE.Float32BufferAttribute(position, 3))
+  g.setAttribute('normal', new THREE.Float32BufferAttribute(normal, 3))
   g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2))
   g.setIndex(index)
-  g.computeVertexNormals()
   const material = new THREE.MeshLambertMaterial({ map, alphaTest: 0.5 })
   // A imagem do solo tem 2 m por ponto. Aqui ela só diz o que há em cada lugar; borda e textura são refeitas de perto.
   material.onBeforeCompile = (shader) => {
@@ -79,8 +68,14 @@ function land(map: THREE.Texture): THREE.Object3D {
   return chunks(mesh, 1100)
 }
 
-/** Prédio: x, y, largura, fundo, rumo, altura e altitude do terreno. */
-type Box = [number, number, number, number, number, number, number]
+/** Prédio: x, y, largura, fundo, rumo e altura. */
+type Box = [number, number, number, number, number, number]
+
+/** Cantos de um prédio em forma de caixa. */
+export const plan = (x: number, y: number, angle: number, w: number, d: number): Point[] => {
+  const c = Math.cos(angle) / 2, s = Math.sin(angle) / 2
+  return [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([i, j]) => [x + c * w * i - s * d * j, y + s * w * i + c * d * j])
+}
 
 const HOMES: [Bay, Bay][] = [['guilhotina', 'liso'], ['veneziana', 'liso'], ['aluminio', 'liso']]
 const TOWERS: [Bay, Bay, number][] = [['aluminio', 'persiana', 2], ['faixa', 'faixa', 1], ['persiana', 'aluminio', 3], ['aluminio', 'liso', 3], ['faixa', 'persiana', 3]]
@@ -204,10 +199,11 @@ class Skyline {
   build(boxes: Box[], seed: number): THREE.Group[] {
     const next = dice(seed), blocks: Spot[] = [], roofs: Spot[] = []
     const pick = <T>(list: T[]) => list[Math.floor(next() * list.length)]
-    for (const [x, y, w, d, degrees, h, z] of boxes) {
+    for (const [x, y, w, d, degrees, h] of boxes) {
       const angle = (degrees * Math.PI) / 180, low = h < 11, tint = low ? pick(HOME) : pick(TOWER), chance = next()
       const [main, alt, period] = low ? [...pick(HOMES), 2] : pick(TOWERS)
-      blocks.push({ at: matrix(x, y, z - 3, angle, w, h + 3, d), tint, look: [layer(main), layer(alt), chance, period] })
+      const z = height(x, y), foot = Math.min(z - 3, ...plan(x, y, angle, w, d).map((p) => height(...p) - 1))
+      blocks.push({ at: matrix(x, y, foot, angle, w, z + h - foot, d), tint, look: [layer(main), layer(alt), chance, period] })
       if (low && w * d < 900 && next() < 0.72) {
         const long = w >= d, [a, b] = long ? [w, d] : [d, w]
         roofs.push({ at: matrix(x, y, z + h - 0.05, long ? angle : angle + Math.PI / 2, a + 0.9, Math.min(4, b * 0.27), b + 0.9), tint: pick([0xe6dcd6, 0xcdbfb8, 0xb9aaa4, 0xe0cfc0]) })
@@ -278,7 +274,7 @@ function settle(image: CanvasImageSource, area: Point[], known: Box[], light: bo
     const up = height(px, py), leaf = g - r > 10, wood = leaf && r < 125
     if (!leaf && up > 14 && px > 250 && luck < 0.3) {
       const angle = next() * 180, wide = 6 + size * 5
-      homes.push([px, py, wide, 5 + next() * 4, angle, 3.2 * (1 + Math.floor(next() * 2.4)), up])
+      homes.push([px, py, wide, 5 + next() * 4, angle, 3.2 * (1 + Math.floor(next() * 2.4))])
     } else if (luck < (wood ? 0.85 : leaf ? 0.2 : 0.09 + Math.min(0.4, up / 180))) {
       const s = wood ? 5 + size * 4 : 2.6 + size * 2.2
       trees.push({ at: matrix(px, py, up - 0.5, luck * 40, s, s * (0.85 + size * 0.3), s), tint: [0x5f8a3f, 0x4f7a3a, 0x769646, 0x47703a][Math.floor(next() * 4)] })
@@ -290,7 +286,7 @@ function settle(image: CanvasImageSource, area: Point[], known: Box[], light: bo
 /** Terra, prédios e mata em volta da área jogável. ready avisa quando as partes lidas da imagem entram em cena. */
 export function createOutskirts(area: Point[], light: boolean, ready: () => void): THREE.Group {
   const group = new THREE.Group(), skyline = new Skyline(light)
-  const boxes = Array.from({ length: opening.boxes.length / 7 }, (_, i) => opening.boxes.slice(i * 7, i * 7 + 7) as Box)
+  const boxes = Array.from({ length: opening.boxes.length / 6 }, (_, i) => opening.boxes.slice(i * 6, i * 6 + 6) as Box)
   const map = new THREE.TextureLoader().load(groundUrl, (texture) => {
     const { trees, homes } = settle(texture.image as HTMLImageElement, area, boxes, light)
     const leaves = new THREE.MeshLambertMaterial({ vertexColors: true })
@@ -303,6 +299,6 @@ export function createOutskirts(area: Point[], light: boolean, ready: () => void
   })
   map.colorSpace = THREE.SRGBColorSpace
   map.anisotropy = 8
-  group.add(land(map), ...skyline.build(boxes.filter((b) => !within(area, b[0], b[1])), 17))
+  group.add(land(map, area), ...skyline.build(boxes.filter((b) => !within(area, b[0], b[1])), 17))
   return group
 }

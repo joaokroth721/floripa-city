@@ -90,8 +90,9 @@ for (const [name, options] of Object.entries({
     return { out, most, megabytes, limit: chart.info().limite, far: chart.info().reduzido }
   })
   // A suavização dos contornos varia um pouco conforme o ladrilho; uma emenda de verdade passa de 40.
+  // No resto só pesa como cada versão do navegador arredonda a ampliação da referência: 3 aqui, 6 no GitHub.
   for (const { density, mx, seam, rest } of result.out)
-    assert.ok(seam <= 12 && rest <= 3, `emenda à vista com ${density} pixels por metro em ${mx}: diferença de ${seam} na divisa e ${rest} no resto`)
+    assert.ok(seam <= 12 && rest <= 8, `emenda à vista com ${density} pixels por metro em ${mx}: diferença de ${seam} na divisa e ${rest} no resto`)
   assert.ok(result.most <= result.limit, `${result.most} ladrilhos guardados`)
   assert.ok(result.megabytes < 38, `${result.megabytes} MB`)
   assert.ok(result.far, 'de longe usa a versão reduzida')

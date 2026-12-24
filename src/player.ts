@@ -2,7 +2,7 @@ import type * as THREE from 'three'
 import { createCharacter } from './character.ts'
 import type { Walls } from './collision.ts'
 import type { Deck } from './deck.ts'
-import { stairs } from './stairs.ts'
+import { ground, height } from './relief.ts'
 import { type Point, within } from './types.ts'
 
 const RADIUS = 0.35
@@ -18,8 +18,10 @@ export class Player {
   /** Pés em alguma coisa: chão, banco ou mesa. */
   grounded = true
   speed = 0
-  /** Altura do piso: só é diferente de zero em cima da ponte. */
+  /** Altura do piso: terreno, degrau da escadaria ou tabuleiro da ponte. */
   floor = 0
+  /** Quanto o piso está acima do terreno. */
+  private lift = 0
   aloft = false
   private climb = 0
   private phase = 0
@@ -27,6 +29,7 @@ export class Player {
 
   constructor(public x: number, public y: number, private walls: Walls, private limit: Point[], private deck?: Deck) {
     ;({ body: this.body, limbs: this.limbs } = createCharacter())
+    this.floor = ground(x, y)
     this.pose(0)
   }
 
@@ -56,15 +59,16 @@ export class Player {
     }
     const floor = this.aloft ? this.deck!.floor(this.x, this.y) : null
     this.aloft = floor !== null
-    // Nos degraus o corpo sobe aos poucos, sem tranco.
-    this.floor = floor ?? this.floor + (stairs(this.x, this.y) - this.floor) * Math.min(1, dt * 16)
-    if (this.floor < 0.005) this.floor = 0
+    // O terreno se segue à risca; nos degraus o corpo sobe aos poucos, sem tranco.
+    const land = height(this.x, this.y)
+    this.lift = this.aloft ? 0 : this.lift + (ground(this.x, this.y, this.floor) - land - this.lift) * Math.min(1, dt * 16)
+    this.floor = floor ?? land + this.lift
 
     if (intent.jump && this.grounded) this.climb = JUMP
-    const ground = this.aloft ? 0 : this.walls.support(this.x, this.y, this.height)
+    const rest = this.aloft ? 0 : this.walls.support(this.x, this.y, this.height)
     this.climb -= GRAVITY * dt
-    this.height = Math.max(ground, this.height + this.climb * dt)
-    this.grounded = this.height === ground && this.climb <= 0
+    this.height = Math.max(rest, this.height + this.climb * dt)
+    this.grounded = this.height === rest && this.climb <= 0
     if (this.grounded) this.climb = 0
 
     this.phase += Math.hypot(this.x - before[0], this.y - before[1]) * (this.speed > 4 ? 2.1 : 3.4)

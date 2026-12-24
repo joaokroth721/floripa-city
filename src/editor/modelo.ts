@@ -361,7 +361,12 @@ export class Model {
     const boxOf = new Map<number, number[]>()
     let j = 0
     this.original(key).buildings.forEach((b, i) => {
-      if (was.boxes[j + 6] === luck(b) && was.boxes[j + 5] === b.h) { boxOf.set(i, was.boxes.slice(j, j + 8)); j += 8 }
+      // Pode haver caixa a mais: a do prédio que deu lugar ao de uma ficha.
+      for (let k = j; k < was.boxes.length; k += 8) if (was.boxes[k + 6] === luck(b) && was.boxes[k + 5] === b.h) {
+        boxOf.set(i, was.boxes.slice(k, k + 8))
+        j = k + 8
+        break
+      }
     })
     for (const b of tile.buildings) {
       const f = this.state.fixOf.get(b), i = f ? this.state.from.get(b) : this.original(key).buildings.indexOf(b)

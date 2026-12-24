@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import { shared } from './surfaces.ts'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { SHADOW } from './chunks.ts'
+import { ground, height } from './relief.ts'
 import type { Mover, Person as Walker } from './crowd.ts'
 import { modelOf, MODELS, paintOf } from './vehicles.ts'
 
@@ -51,10 +52,10 @@ class Slots {
     }
   }
   begin() { this.used = 0 }
-  /** Gira em torno do eixo vertical e devolve a posição ocupada na lista. */
-  add(x: number, y: number, z: number, heading: number, size: number): number {
+  /** Gira em torno do eixo vertical e devolve a posição ocupada na lista. climb, bank: quanto sobe por metro para a frente e para a direita. */
+  add(x: number, y: number, z: number, heading: number, size: number, climb = 0, bank = 0): number {
     const m = this.mesh.instanceMatrix.array, i = this.used++, k = i * 16, c = Math.cos(heading) * size, s = Math.sin(heading) * size
-    m[k] = c; m[k + 2] = s; m[k + 5] = size; m[k + 8] = -s; m[k + 10] = c
+    m[k] = c; m[k + 1] = bank * size; m[k + 2] = s; m[k + 5] = size; m[k + 8] = -s; m[k + 9] = -climb * size; m[k + 10] = c
     m[k + 12] = x; m[k + 13] = y; m[k + 14] = z; m[k + 15] = 1
     return i
   }
@@ -161,17 +162,17 @@ export class PeopleView {
   update(people: Person[], sight: Sight) {
     this.near.begin(); this.far.begin(); this.shadow?.begin()
     for (const p of people) {
-      const away = sight.to(p.x, 0.9, -p.y, 2.6)
+      const floor = ground(p.x, p.y), away = sight.to(p.x, floor + 0.9, -p.y, 2.6)
       if (away > 400) continue
-      this.put(away < PERSON.fine ? this.near : this.far, p)
-      if (this.shadow && away < PERSON.shadow) this.put(this.shadow, p)
+      this.put(away < PERSON.fine ? this.near : this.far, p, floor)
+      if (this.shadow && away < PERSON.shadow) this.put(this.shadow, p, floor)
     }
     this.near.end(); this.far.end(); this.shadow?.end()
   }
 
-  private put(slots: Slots, p: Person) {
+  private put(slots: Slots, p: Person, floor: number) {
     const effort = Math.min(1, p.speed / 1.3), k = p.look, skin = (k * 7) % 5, top = TOP_AT + (k * 3) % 10
-    const i = slots.add(p.x, 0.1 + Math.abs(Math.cos(p.phase)) * 0.03 * effort, -p.y, p.heading, p.size)
+    const i = slots.add(p.x, floor + 0.1 + Math.abs(Math.cos(p.phase)) * 0.03 * effort, -p.y, p.heading, p.size)
     slots.extra[0].setXYZ(i, Math.sin(p.phase) * 0.5 * effort, k % 2, k % 3 ? skin : top)
     slots.extra[1].setXYZW(i, skin, HAIR_AT + (k * 11 + (k >> 2)) % 5, top, k % 4 === 1 ? skin : BOTTOM_AT + (k * 5) % 6)
   }
@@ -241,7 +242,7 @@ const WHEELBASE = 2.55, RADIUS = 0.33
 /** Carros e ônibus: uma malha por modelo e por distância. */
 export class CarsView {
   readonly group = new THREE.Group()
-  private fleets: { cars: Drawn[]; levels: Slots[]; ground: Slots; shadow: Slots | null }[]
+  private fleets: { cars: Drawn[]; levels: Slots[]; blot: Slots; shadow: Slots | null }[]
   private motion = new Map<Drawn, Motion>()
   private paints: Map<Drawn, THREE.Color>
   private light: boolean
@@ -249,7 +250,7 @@ export class CarsView {
   /** still: veículos dos pátios, que nunca saem do lugar. */
   constructor(moving: Drawn[], still: Drawn[], shadow: boolean) {
     const material = bodywork(), all = [...moving, ...still]
-    const blot = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false })
+    const smudge = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false })
     this.light = !shadow
     this.paints = new Map(all.map((v) => [v, paintOf(v)]))
     for (const v of moving) this.motion.set(v, { x: v.x, y: v.y, heading: v.heading, speed: v.speed, roll: 0, steer: 0, brake: 0 })
@@ -261,7 +262,7 @@ export class CarsView {
       }
       return {
         cars, levels: ([0, 1, 2] as const).map((d) => slots(model.build(d), material, { aPaint: 4, aRoll: 2 })),
-        ground: slots(underneath(model.size), blot, {}),
+        blot: slots(underneath(model.size), smudge, {}),
         shadow: shadow ? slots(model.build(2), material, {}, new THREE.MeshDepthMaterial()) : null,
       }
     })
@@ -287,21 +288,26 @@ export class CarsView {
 
   update(sight: Sight) {
     const { fine, middle, still } = this.light ? CAR_LIGHT : CAR_VIEW
-    for (const { cars, levels, ground, shadow } of this.fleets) {
+    for (const { cars, levels, blot, shadow } of this.fleets) {
       for (const s of levels) s.begin()
-      ground.begin(); shadow?.begin()
+      blot.begin(); shadow?.begin()
       for (const v of cars) {
-        const m = this.follow(v), away = sight.to(v.x, 1, -v.y, v.length / 2 + 2)
+        const m = this.follow(v), away = sight.to(v.x, height(v.x, v.y) + 1, -v.y, v.length / 2 + 2)
         if (away > (m ? 900 : still)) continue
+        // Apoiado nas quatro rodas: a altura de cada ponta e de cada lado dá a inclinação.
+        const sin = Math.sin(v.heading), cos = Math.cos(v.heading), axle = v.length * 0.31
+        const front = height(v.x + sin * axle, v.y + cos * axle), back = height(v.x - sin * axle, v.y - cos * axle)
+        const bank = (height(v.x + cos * 0.8, v.y - sin * 0.8) - height(v.x - cos * 0.8, v.y + sin * 0.8)) / 1.6
+        const at = [v.x, (front + back) / 2 + 0.08, -v.y, v.heading, 1, (front - back) / axle / 2, bank] as const
         const slots = levels[away < fine ? 0 : away < middle ? 1 : 2]
-        const i = slots.add(v.x, 0.08, -v.y, v.heading, 1), c = this.paints.get(v)!
+        const i = slots.add(...at), c = this.paints.get(v)!
         slots.extra[0].setXYZW(i, c.r, c.g, c.b, m?.brake ?? 0)
         slots.extra[1].setXY(i, m?.roll ?? 0, m?.steer ?? 0)
-        if (away < 140) ground.add(v.x, 0.08, -v.y, v.heading, 1)
-        if (shadow && away < CAR_VIEW.shadow) shadow.add(v.x, 0.08, -v.y, v.heading, 1)
+        if (away < 140) blot.add(...at)
+        if (shadow && away < CAR_VIEW.shadow) shadow.add(...at)
       }
       for (const s of levels) s.end()
-      ground.end(); shadow?.end()
+      blot.end(); shadow?.end()
     }
   }
 }

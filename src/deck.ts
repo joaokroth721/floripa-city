@@ -1,14 +1,17 @@
+import { height } from './relief.ts'
 import type { Point } from './types.ts'
 
 /** Tabuleiro da Ponte Hercílio Luz. Sem Three.js, para poder ser testado sozinho. */
 export const DECK = 30, HALF = 4.8
-/** Rampa da cabeceira da ilha: no jogo o chão é plano, na realidade a ponte chega a um morro. */
+/** Cabeceira da ilha, no alto do morro, e a altura da rua ali. */
+export const HEAD: Point = [-1167.2, 767.9], LANDING = height(...HEAD)
+/** O viaduto da ilha desce em rampa suave do tabuleiro até a rua. */
 const RAMP = 240
-/** Trecho final da rampa, baixo demais para passar por baixo. */
+/** Trecho final, em que o barranco ainda encosta no tabuleiro. */
 export const ABUTMENT = 20
 
 /** Altura do tabuleiro a uma distância da cabeceira da ilha. */
-export const rise = (left: number) => DECK * Math.min(1, Math.max(0, left) / RAMP)
+export const rise = (left: number) => LANDING + (DECK - LANDING) * Math.min(1, Math.max(0, left) / RAMP)
 
 /** Curva do viaduto do continente: onde começa, onde acaba e o desvio do eixo reto, a partir da ponta oeste do eixo. */
 export function curve([from, to]: Point[], bend: Point[]) {

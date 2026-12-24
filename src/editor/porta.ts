@@ -2,13 +2,14 @@ import type * as THREE from 'three'
 import type { City } from '../city.ts'
 import type { Hud } from '../hud.ts'
 import type { Input } from '../input.ts'
+import type { Landmarks } from '../places/scene.ts'
 import type { Player } from '../player.ts'
 import type { Street } from '../street.ts'
 import type { MapData } from '../types.ts'
 
 /** O que o editor usa do jogo. */
 export interface Game {
-  city: City; player: Player; input: Input; hud: Hud; street: Street; map: MapData
+  city: City; player: Player; input: Input; hud: Hud; street: Street; landmarks: Landmarks; map: MapData
   camera: THREE.PerspectiveCamera; scene: THREE.Scene; view: HTMLCanvasElement
   /** Altura do chão desenhado. */
   ground(x: number, y: number): number
@@ -55,7 +56,7 @@ export function door(game: Game): () => void {
       loading = true
       if (back) {
         const { x, y, yaw, pitch } = back
-        Object.assign(game.player, { x, y })
+        Object.assign(game.player, { x, y, floor: game.ground(x, y) - 0.09 })
         Object.assign(game.input, { yaw, pitch })
         back = null
       }

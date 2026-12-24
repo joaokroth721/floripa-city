@@ -1,19 +1,23 @@
-import type { Point } from './types.ts'
+import { type PlaceId, type Spot, spot, type SpotName } from './places/index.ts'
 
-export interface Contact { id: string; name: string; at: Point; facing: number; look: number }
+/** place e meet: id do lugar e ponto de encontro; a posição e o rumo vêm da ficha. */
+export interface Contact extends Spot { id: string; name: string; look: number; place: PlaceId; meet: string }
 export interface Talk { who: string; lines: string[] }
 type State = 'livre' | 'entregando' | 'voltando' | 'feita'
 
 export const TIME = 240 // segundos até o gelo derreter
 
+/** Alguém que espera em um ponto de encontro de um lugar. */
+const waits = <K extends PlaceId>(id: string, name: string, look: number, place: K, meet: SpotName<K>): Contact =>
+  ({ id, name, look, place, meet, ...spot(place, meet) })
+
 /** Personagens fictícios da missão. */
-export const NILO: Contact = { id: 'nilo', name: 'Seu Nilo', at: [-271.4, 298.8], facing: 2.6, look: 23 }
+export const NILO = waits('nilo', 'Seu Nilo', 23, 'mercado', 'vao')
 export const CLIENTS: Contact[] = [
-  { id: 'zenaide', name: 'Dona Zenaide', at: [-186, 246], facing: 0.55, look: 14 },
-  { id: 'didi', name: 'Seu Didi', at: [22, 263.5], facing: -0.6, look: 35 },
-  { id: 'marlene', name: 'Dona Marlene', at: [50, 359.5], facing: 3.55, look: 6 },
+  waits('zenaide', 'Dona Zenaide', 14, 'alfandega', 'largo'),
+  waits('didi', 'Seu Didi', 35, 'figueira', 'banco'),
+  waits('marlene', 'Dona Marlene', 6, 'catedral', 'frente'),
 ]
-const PLACES = ['no Largo da Alfândega', 'na Velha Figueira', 'em frente à Catedral']
 const THANKS: string[][] = [
   ['Ô, meu filho, chegou na hora! Estou aqui na renda desde cedo.', 'Agora vai até a figueira da Praça XV, que o Didi já está reclamando de fome.'],
   ['Até que enfim! Já perdi duas partidas de dominó esperando esse peixe.', 'Falta a Marlene, na frente da Catedral. Corre, que esse gelo não espera ninguém!'],
@@ -35,9 +39,9 @@ export class Mission {
   get target(): Contact { return this.state === 'entregando' ? CLIENTS[this.step] : NILO }
 
   get objective(): string {
-    if (this.state === 'entregando') return `Entregue o peixe ${PLACES[this.step]}`
+    if (this.state === 'entregando') return `Entregue o peixe ${CLIENTS[this.step].text}`
     if (this.state === 'voltando') return 'Volte ao Seu Nilo, no Mercado'
-    return this.state === 'feita' ? 'Passeio livre. Seu Nilo tem mais entregas' : 'Fale com Seu Nilo, no vão do Mercado'
+    return this.state === 'feita' ? 'Passeio livre. Seu Nilo tem mais entregas' : `Fale com Seu Nilo, ${NILO.text}`
   }
 
   get running() { return this.state === 'entregando' }
@@ -67,7 +71,7 @@ export class Mission {
   talk(contact: Contact): Talk {
     const say = (...lines: string[]): Talk => ({ who: contact.name, lines })
     if (contact.id === 'nilo') {
-      if (this.state === 'entregando') return say(`O peixe não vai sozinho! Leva ${PLACES[this.step]}, rápido.`)
+      if (this.state === 'entregando') return say(`O peixe não vai sozinho! Leva ${CLIENTS[this.step].text}, rápido.`)
       if (this.state === 'voltando') {
         const used = TIME - this.left, record = this.best === null || used < this.best
         this.best = record ? used : this.best

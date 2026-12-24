@@ -1,0 +1,215 @@
+"""Relevo do jogo: src/map/relevo.json, lido só por src/relief.ts.
+
+Uso: python tools/build_relief.py (por último, depois de cut_map.py, build_network.py e build_opening.py; tools/mapa.py já o chama)
+
+Fonte: Copernicus DEM GLO-30 (30 m, AWS). Na comparação com os Terrain Tiles (SRTM), a orla sai em 1 a 2 m,
+como é de verdade, em vez de 5 m. É um modelo de superfície: inclui parte dos prédios e das copas.
+Aproximado, à mão ou por filtro:
+- percentil baixo e suavização, para tirar prédios e copas: some detalhe com menos de uns 60 m;
+- nível 0 do jogo = 2 m reais; orla, aterros, Mercado e Alfândega ficam em 0;
+- ANCHORS corrige onde as copas enganam o modelo (Praça XV) e as cabeceiras da ponte;
+- a inclinação é limitada, para as ruas serem dirigíveis: ladeiras reais de mais de 12% ficam mais suaves.
+O geoportal da prefeitura, que tem curvas de nível detalhadas, não respondeu.
+"""
+import json
+import math
+import struct
+import urllib.request
+import zlib
+
+import numpy as np
+import shapely
+from PIL import Image
+from shapely.geometry import LineString, MultiLineString, Point, Polygon
+from shapely.ops import unary_union
+
+from build_map import CUSTOMS, KX, KY, MARKET, ORIGIN, PALACE, SEASIDE, SHORE, THEATRE, cathedral_steps
+from cut_map import finished
+from regioes import MAP, run, save
+
+SOURCE = "https://copernicus-dem-30m.s3.amazonaws.com/Copernicus_DSM_COG_10_S28_00_W049_00_DEM/Copernicus_DSM_COG_10_S28_00_W049_00_DEM.tif"
+CELL, COARSE = 20, 40  # metros; CELL divide os quadrados de 240 m de src/tiles.ts e COARSE é múltiplo de CELL
+LEVEL = 2  # altitude real do nível 0 do jogo
+# Subida máxima por eixo: até 12% na diagonal nas ruas e calçadões, 20% nos acessos e caminhos; fora deles, barranco.
+STREET, LANE, HILL = 0.085, 0.14, 0.5
+MARGIN = 160
+# x, y, raio e altura no jogo: a copa fechada da Praça XV e do jardim do Palácio esconde o chão do modelo.
+ANCHORS = [(40, 195, 60, 1.6), (18, 269, 45, 3.6), (45, 345, 45, 7.6), (-15, 325, 40, 6.4), (60, 420, 45, 10.5)]
+HEAD_ISLAND, HEAD_MAINLAND = 19.5, 28.0  # cabeceiras: o tabuleiro fica a 30 m
+FLAT = 14  # folga plana em volta da orla, dos aterros e do começo do percurso
+
+
+def surface():
+    """Pedaço do Copernicus em volta da cidade: função altitude(x, y). O arquivo é um GeoTIFF em blocos, lido aos pedaços."""
+    def fetch(start, size):
+        request = urllib.request.Request(SOURCE, headers={"Range": f"bytes={start}-{start + size - 1}"})
+        return urllib.request.urlopen(request, timeout=60).read()
+
+    head = fetch(0, 65536)
+    sizes, tags = {3: (2, "H"), 4: (4, "I"), 12: (8, "d")}, {}
+    at = struct.unpack("<I", head[4:8])[0]
+    for i in range(struct.unpack("<H", head[at:at + 2])[0]):
+        entry = at + 2 + i * 12
+        tag, kind, count = struct.unpack("<HHI", head[entry:entry + 8])
+        if kind in sizes:
+            size, code = sizes[kind]
+            start = entry + 8 if size * count <= 4 else struct.unpack("<I", head[entry + 8:entry + 12])[0]
+            tags[tag] = struct.unpack(f"<{count}{code}", head[start:start + size * count])
+    width, side, step = tags[256][0], tags[322][0], tags[33550][0]
+    west, north = tags[33922][3], tags[33922][4]
+    across, blocks = -(-width // side), {}
+
+    def block(i, j):
+        if (i, j) not in blocks:
+            k = j * across + i
+            raw = np.frombuffer(zlib.decompress(fetch(tags[324][k], tags[325][k])), np.uint8).reshape(side, side * 4)
+            # Predictor 3: diferenças entre bytes, com os quatro bytes de cada número em faixas separadas.
+            planes = np.cumsum(raw, axis=1, dtype=np.uint8).reshape(side, 4, side)
+            blocks[i, j] = np.frombuffer(planes.transpose(0, 2, 1).tobytes(), ">f4").reshape(side, side).astype(float)
+        return blocks[i, j]
+
+    def pixel(i, j):
+        out = np.empty(i.shape)
+        for a, b in {(int(a), int(b)) for a, b in zip((i // side).ravel(), (j // side).ravel())}:
+            here = (i // side == a) & (j // side == b)
+            out[here] = block(a, b)[j[here] % side, i[here] % side]
+        return out
+
+    def altitude(x, y):
+        u, v = (np.asarray(x) / KX + ORIGIN[0] - west) / step, (north - np.asarray(y) / KY - ORIGIN[1]) / step
+        i, j = np.floor(u).astype(int), np.floor(v).astype(int)
+        a, b = u - i, v - j
+        return (pixel(i, j) * (1 - a) + pixel(i + 1, j) * a) * (1 - b) + (pixel(i, j + 1) * (1 - a) + pixel(i + 1, j + 1) * a) * b
+
+    return altitude
+
+
+def blur(grid, sigma):
+    reach = int(3 * sigma) + 1
+    weight = np.exp(-0.5 * (np.arange(-reach, reach + 1) / sigma) ** 2)
+    weight /= weight.sum()
+    padded = np.pad(grid, reach, mode="edge")
+    for axis in (0, 1):
+        padded = np.apply_along_axis(lambda line: np.convolve(line, weight, "valid"), axis, padded)
+    return padded
+
+
+def touched(shape, xs, ys):
+    """Nós das células tocadas pela forma: com todos eles na mesma altura, a forma inteira fica plana."""
+    x0, y0 = xs[0, 0], ys[0, 0]
+    out = np.zeros(xs.shape, bool)
+    shapely.prepare(shape)
+    a, b, c, d = shape.bounds
+    for i in range(max(0, int((a - x0) // CELL)), min(xs.shape[1] - 2, int((c - x0) // CELL)) + 1):
+        for j in range(max(0, int((b - y0) // CELL)), min(xs.shape[0] - 2, int((d - y0) // CELL)) + 1):
+            if shape.intersects(shapely.box(x0 + i * CELL, y0 + j * CELL, x0 + (i + 1) * CELL, y0 + (j + 1) * CELL)):
+                out[j:j + 2, i:i + 2] = True
+    return out
+
+
+def settle(height, limits, fixed, plateaus, passes=6000, street=STREET * CELL):
+    """Reparte o excesso entre vizinhos até nenhuma rua passar do limite street. fixed: nós que não se mexem."""
+    free = ~fixed
+    across, up = limits
+    for _ in range(passes):
+        worst = 0
+        for axis, limit in ((1, across), (0, up)):
+            for start in (0, 1):  # pares alternados: cada nó entra em um só por vez
+                a = [slice(None), slice(None)]
+                b = [slice(None), slice(None)]
+                a[axis], b[axis] = slice(start, height.shape[axis] - 1, 2), slice(start + 1, None, 2)
+                a, b = tuple(a), tuple(b)
+                low, high = height[a], height[b]
+                c = limit[tuple(slice(start, None, 2) if k == axis else slice(None) for k in (0, 1))]
+                gap = high - low
+                excess = np.sign(gap) * np.clip(np.abs(gap) - c, 0, None)
+                fa, fb = free[a].astype(float), free[b].astype(float)
+                total = np.maximum(fa + fb, 1)
+                height[a] = low + excess * fa / total
+                height[b] = high - excess * fb / total
+                worst = max(worst, float(np.abs(excess[((fa + fb) > 0) & (c <= street + 1e-9)]).max(initial=0)))
+        for nodes in plateaus:
+            height[nodes] = height[nodes].mean()
+        if worst < 0.004:
+            break
+    return worst
+
+
+def main():
+    read = lambda name: json.loads((MAP / f"{name}.json").read_text())
+    cities, far, net = finished()[0], read("abertura"), read("malha")
+    # Os bairros juntos: o relevo é um só, então não abre degrau na divisa entre eles.
+    city = {name: [v for c in cities for v in c[name]] for name in ("coast", "pier", "sand", "canopies", "roads", "streets", "buildings")}
+    x0, y0, x1, y1 = far["region"]
+    xs, ys = np.meshgrid(np.arange(x0, x1 + 1, CELL), np.arange(y0, y1 + 1, CELL))
+
+    altitude = surface()
+    around = [(a, b) for a in range(-40, 41, 10) for b in range(-40, 41, 10) if math.hypot(a, b) <= 42]
+    height = np.percentile([altitude(xs + a, ys + b) for a, b in around], 30, axis=0) - LEVEL
+    height = np.clip(blur(height, 1.3), 0, None)
+    for x, y, reach, level in ANCHORS:
+        pull = np.exp(-0.5 * (np.hypot(xs - x, ys - y) / reach) ** 2 * 2)
+        height += (level - height) * np.clip(pull * 1.15, 0, 1)
+    mainland, island = far["bridge"]
+    reach = np.hypot(xs - mainland[0], ys - mainland[1])
+    height = np.maximum(height, HEAD_MAINLAND - 0.17 * reach)
+
+    # Água: a imagem do solo é transparente no mar.
+    alpha = np.asarray(Image.open(MAP / "solo.webp").convert("RGBA"))[..., 3]
+    row = np.clip(((y1 - ys) / (y1 - y0) * alpha.shape[0]).astype(int), 0, alpha.shape[0] - 1)
+    column = np.clip(((xs - x0) / (x1 - x0) * alpha.shape[1]).astype(int), 0, alpha.shape[1] - 1)
+    ocean = alpha[row, column] < 128
+
+    whole = lambda ring: shapely.make_valid(Polygon(ring))
+    area = unary_union([whole(c["area"][0]) for c in cities])
+    buildings = {b["n"]: Polygon(b["p"][0]) for b in city["buildings"] if b.get("n")}
+    coast = MultiLineString(city["coast"])
+    low = unary_union([coast.buffer(1), LineString(cities[0]["route"]).buffer(FLAT), buildings[MARKET].buffer(FLAT), buildings[CUSTOMS].buffer(FLAT),
+                       *[whole(p[0]) for p in city["pier"] + city["sand"]], *[whole(c["p"][0]) for c in city["canopies"]],
+                       # A pista da Beira-Mar que passa por baixo da ponte.
+                       *[LineString(r["p"]).buffer(8) for r in net["roads"] if r["v"] > 12 and Point(island).distance(LineString(r["p"])) < 250],
+                       SHORE.intersection(area), SEASIDE.intersection(area)])
+    flat = np.zeros(xs.shape, bool)
+    for part in getattr(low, "geoms", [low]):
+        flat |= touched(part, xs, ys)
+    head = touched(Point(island).buffer(7), xs, ys)
+    fixed = ocean | (flat & ~head)
+    height[fixed] = 0
+    height[head] = HEAD_ISLAND
+    fixed |= head
+
+    cells = shapely.box(xs[:-1, :-1], ys[:-1, :-1], xs[1:, 1:], ys[1:, 1:])
+    lines = lambda lists, wide: unary_union([LineString(l).buffer(wide) for l in lists if len(l) > 1])
+    # Ruas com trânsito e todas as que têm nome, calçadões inclusive. A Almirante Lamego corta o barranco da ponte: ali não.
+    away = np.hypot(xs[:-1, :-1] + CELL / 2 - island[0], ys[:-1, :-1] + CELL / 2 - island[1])
+    street = shapely.intersects(lines([r["p"] for r in net["roads"]], 4), cells)
+    street |= shapely.intersects(lines([l for s in city["streets"] for l in s["l"]], 4), cells) & (away > 130)
+    asphalt = unary_union([whole(p[0]) - unary_union([whole(h) for h in p[1:]]) for p in city["roads"]])
+    asphalt = shapely.intersects(asphalt, cells) | shapely.intersects(lines([p["p"] for p in net["paths"]], 1), cells)
+    steep = np.where(street, STREET, np.where(asphalt, LANE, HILL)) * CELL
+    # O barranco entre a cabeceira e a avenida que passa embaixo dela.
+    steep[(away < 90) & ~street] = CELL * 1.1
+    padded = np.pad(steep, 1, constant_values=HILL * CELL)
+    limits = np.minimum(padded[:-1, 1:-1], padded[1:, 1:-1]), np.minimum(padded[1:-1, :-1], padded[1:-1, 1:])
+    # Os marcos ficam nivelados: o pé da escadaria da Catedral, o Palácio e o Teatro.
+    plateaus = [touched(shape, xs, ys) for shape in (cathedral_steps(), buildings[PALACE], buildings[THEATRE])]
+    worst = settle(height, limits, fixed, plateaus)
+
+    # Grade fina só em volta da área jogável; o resto, um nó a cada dois. Na divisa a fina repete a reta da outra.
+    west, south, east, north = (pick(c["bounds"][i] for c in cities) for i, pick in enumerate((min, min, max, max)))
+    down = lambda v, o: o + math.floor((v - MARGIN - o) / COARSE) * COARSE
+    above = lambda v, o: o + math.ceil((v + MARGIN - o) / COARSE) * COARSE
+    a, b, c, d = down(west, x0), down(south, y0), above(east, x0), above(north, y0)
+    fine = height[(b - y0) // CELL:(d - y0) // CELL + 1, (a - x0) // CELL:(c - x0) // CELL + 1].copy()
+    for edge in (fine[0], fine[-1], fine[:, 0], fine[:, -1]):
+        edge[1::2] = (edge[:-1:2] + edge[2::2]) / 2
+    rows = lambda grid: [[round(float(v) * 10) for v in line] for line in grid]
+    result = {"fino": {"cell": CELL, "x": a, "y": b, "h": rows(fine)},
+              "longe": {"cell": COARSE, "x": x0, "y": y0, "h": rows(height[::2, ::2])}}
+    target = MAP / "relevo.json"
+    save(target, result)
+    print(f"grade de {fine.shape[1]} x {fine.shape[0]} nós, até {fine.max():.1f} m, rua até {worst:.3f} m além do limite por passo, {target.stat().st_size // 1024} KB")
+
+
+if __name__ == "__main__":
+    run(main)

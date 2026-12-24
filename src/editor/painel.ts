@@ -3,8 +3,8 @@ type Child = Node | string | null | false | undefined
 export function el<K extends keyof HTMLElementTagNameMap>(tag: K, props: Record<string, unknown> = {}, ...children: Child[]): HTMLElementTagNameMap[K] {
   const e = document.createElement(tag)
   for (const [k, v] of Object.entries(props)) {
-    if (k.startsWith('on')) e.addEventListener(k.slice(2), v as EventListener)
-    else if (k in e && !k.startsWith('aria')) (e as unknown as Record<string, unknown>)[k] = v
+    if (/^on/.test(k)) e.addEventListener(k.slice(2), v as EventListener)
+    else if (k in e && !/^aria/.test(k)) (e as unknown as Record<string, unknown>)[k] = v
     else if (v !== undefined && v !== false) e.setAttribute(k, String(v))
   }
   e.append(...children.filter((c): c is Node | string => !!c))

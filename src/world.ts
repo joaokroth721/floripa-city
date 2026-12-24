@@ -2,7 +2,11 @@ import * as THREE from 'three'
 import { City } from './city.ts'
 import type { Walls } from './collision.ts'
 import { chunks, fade, SHADOW } from './chunks.ts'
-import { landmark } from './landmarks.ts'
+import { drape } from './drape.ts'
+import { type Place, signOf } from './places/index.ts'
+import { Landmarks } from './places/scene.ts'
+import { height } from './relief.ts'
+import { level, skirt } from './landmarks.ts'
 import { createStreetLife } from './streetlife.ts'
 import { createProps } from './props.ts'
 import { createSeafront } from './seafront.ts'
@@ -14,15 +18,7 @@ import { once } from './shared.ts'
 import { distance, type TileData } from './tiles.ts'
 import { asphaltTile, blockTile, cobbleTile, grassTile, label, pavingTile, slabTile } from './textures.ts'
 import { Street } from './street.ts'
-import type { Building, MapData, Rings } from './types.ts'
-
-const LABELS: Record<string, string> = {
-  'Mercado Público Aldírio Simões': 'Mercado Público',
-  'Casa da Alfândega': 'Casa da Alfândega',
-  'Catedral Metropolitana': 'Catedral',
-  'Palácio Cruz e Sousa': 'Palácio Cruz e Sousa',
-  'Teatro Álvaro de Carvalho': 'Teatro (TAC)',
-}
+import type { MapData, Rings } from './types.ts'
 
 /** Quanto mais alto o piso, mais cedo é desenhado: o que ele cobre não custa nada. */
 function flat(areas: Rings[], y: number, material: THREE.Material): THREE.Mesh {
@@ -32,18 +28,20 @@ function flat(areas: Rings[], y: number, material: THREE.Material): THREE.Mesh {
     shape.holes.push(...holes.map((h) => new THREE.Path(h)))
     return shape
   })
-  const mesh = new THREE.Mesh(new THREE.ShapeGeometry(shapes).rotateX(-Math.PI / 2), material)
+  const mesh = new THREE.Mesh(drape(new THREE.ShapeGeometry(shapes).rotateX(-Math.PI / 2), true), material)
   mesh.position.y = y
   mesh.renderOrder = 2 - y * 10
   mesh.receiveShadow = true
   return mesh
 }
 
-function labels(list: Building[], scene: THREE.Scene) {
-  for (const b of list) if (b.n) {
-    const sprite = label(LABELS[b.n])
-    const mid = new THREE.Box2().setFromPoints(b.p[0].map((p) => new THREE.Vector2(...p))).getCenter(new THREE.Vector2())
-    sprite.position.set(mid.x, b.n.startsWith('Catedral') ? 37 : b.n.startsWith('Mercado') ? 20 : b.h + 9, -mid.y)
+/** Letreiros dos lugares. */
+function signs(places: Place[], scene: THREE.Scene) {
+  for (const place of places) {
+    const up = signOf(place)
+    if (up === null) continue
+    const sprite = label(place.short)
+    sprite.position.set(place.at[0], level(place) - (place.floor ?? 0) + up, -place.at[1])
     scene.add(sprite)
   }
 }
@@ -64,6 +62,7 @@ function pavement(map: THREE.Texture, name: string): THREE.Material {
 export interface World {
   scene: THREE.Scene
   city: City
+  landmarks: Landmarks
   /** Chamado quando um quadrado entra (true) ou sai de cena. */
   changed(group: THREE.Group, entered: boolean): void
   /** Mobiliário: falta entregar as formas às paredes, com settle. */
@@ -81,7 +80,7 @@ export interface World {
 }
 
 /** Pisos de um quadrado, na ordem em que cobrem uns aos outros. As texturas e os materiais são um só para a cidade toda. */
-function flooring(base: MapData, light: boolean): (data: TileData) => THREE.Mesh[] {
+function flooring(base: MapData, light: boolean): (data: TileData) => Iterable<THREE.Mesh> {
   const plain = (color: number) => new THREE.MeshLambertMaterial({ color })
   const detail = light ? 512 : 1024
   const grass = grassTile()
@@ -105,11 +104,14 @@ function flooring(base: MapData, light: boolean): (data: TileData) => THREE.Mesh
     ['area', 0, slab], ['water', 0.03, plain(0x4d8fa3)], ['green', 0.05, lawn], ['parking', 0.065, tar], ['sand', 0.06, plain(0xe6d0a0)],
     ['roads', 0.07, tar], ['paved', 0.09, pavement(paving, 'calcada')], ['cobble', 0.09, pavement(cobble, 'pedra')], ['blocks', 0.09, pavement(blocks, 'pedra')],
     ['largo', 0.1, pavement(stones, 'calcada')], ['mosaic', 0.115, plain(0x6b625a)], ['cycle', 0.11, plain(0xb8443a)]]
-  return (data) => layers.flatMap(([name, y, material]) => (data[name] as Rings[]).length ? [flat(data[name] as Rings[], y, material)] : [])
+  // Uma camada por vez: quem monta o quadrado para entre elas.
+  return function* (data) {
+    for (const [name, y, material] of layers) if ((data[name] as Rings[]).length) yield flat(data[name] as Rings[], y, material)
+  }
 }
 
 /** map: só a base, o que vale para a cidade inteira; os quadrados entram sozinhos conforme focus. */
-export function createWorld(map: MapData, light: boolean, walls: Walls): World {
+export function createWorld(map: MapData, places: Place[], light: boolean, walls: Walls): World {
   matchFogToSky()
   const scene = new THREE.Scene()
   const fog = new THREE.Fog(0x000000)
@@ -118,18 +120,15 @@ export function createWorld(map: MapData, light: boolean, walls: Walls): World {
 
   // O que nunca sai de cena: marcos, a costa, o trapiche e o mobiliário do começo do percurso.
   const contact = new Contact(), street = new Street(), none = { tents: [], royal: [], globes: [], beds: [], cycle: [], orla: { lamps: [], benches: [], palms: [] } }
-  for (const b of map.buildings) {
-    const model = landmark(b, street)!
-    model.name = b.n! // o editor acha o marco pelo nome
-    scene.add(model)
-    for (const [ring] of b.c ?? [b.p]) contact.outline(ring)
-  }
-  labels(map.buildings, scene)
+  const landmarks = new Landmarks(places, street)
+  scene.add(landmarks.group, ...places.flatMap((place) => skirt(place) ?? []))
+  for (const b of map.buildings) for (const [ring] of b.c ?? [b.p]) contact.outline(ring)
+  signs(places, scene)
   scene.add(flat(map.pier, 0.13, new THREE.MeshLambertMaterial({ color: 0xc4a08c })))
   const around = tileKeys.filter((key) => map.route.some(([x, y]) => distance(key, x, y) < 12)).map(readTile)
   const start = { ...map, trees: around.flatMap((t) => t.trees), roads: around.flatMap((t) => t.roads), buildings: [...map.buildings, ...around.flatMap((t) => t.buildings)] }
   const small = [createProps(start, scene, contact, street), createStreetLife({ ...map, ...none }, scene, contact, street), createSeafront({ ...map, ...none }, scene, contact, street)]
-  const shade = contact.mesh(once('contato', contactMaterial), false)
+  const shade = new THREE.Mesh(drape(contact.geometry()), once('contato', contactMaterial))
   shade.renderOrder = 1
   scene.add(chunks(shade, 200), street.group)
 
@@ -169,11 +168,11 @@ export function createWorld(map: MapData, light: boolean, walls: Walls): World {
   const mix = THREE.MathUtils.lerp
   let frame = 0, used = false, wide = 0
   const world: World = {
-    scene, beacon, street, city, far: 9000, every: 1, reach: 1, changed() {},
+    scene, beacon, street, city, landmarks, far: 9000, every: 1, reach: 1, changed() {},
     update(x, y, camera, time, mood, rain) {
       // Passos fixos evitam que as sombras tremam enquanto se anda.
       const sx = Math.round(x / 4) * 4, sz = -Math.round(y / 4) * 4
-      sun.target.position.set(sx, 0, sz)
+      sun.target.position.set(sx, height(sx, -sz), sz)
       // De longe a sombra cobre o Centro inteiro; na descida ela se fecha em volta de quem joga.
       if (!light) sun.target.position.lerp(flown.eye, mood)
       const reach = mix(70, flown.reach, mood)

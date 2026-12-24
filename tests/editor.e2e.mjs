@@ -1,5 +1,6 @@
 // O editor de correções no navegador: apontar, corrigir, desfazer, guardar e copiar, no PC e no celular; e gravar com npm run dev.
-// Uso: npm run build && node tests/editor.e2e.mjs [pc|celular|moldura|gravar]
+// Uso: npm run build && node tests/editor.e2e.mjs [pc|moldura|gravar]
+// O celular roda à parte, em editor-celular.e2e.mjs, para caber no tempo de cada trabalho do GitHub.
 import assert from 'node:assert/strict'
 import { spawn, spawnSync } from 'node:child_process'
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
@@ -7,6 +8,7 @@ import { createServer } from 'node:http'
 import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { holdable, photo } from './foto.mjs'
 const { chromium, devices } = createRequire(import.meta.url)('playwright')
 
 const root = new URL('..', import.meta.url).pathname
@@ -32,7 +34,7 @@ function kit(page, scope, name, touch) {
   const panel = scope.locator('#editor')
   const on = {
     page, panel,
-    shot: (step) => page.screenshot({ path: join(root, `test-output/editor/${name}-${step}.png`) }),
+    shot: (step) => photo({ evaluate: (f) => scope.evaluate(f), screenshot: (o) => page.screenshot(o) }, join(root, `test-output/editor/${name}-${step}.png`)),
     toml: () => scope.evaluate(() => window.__editor.model.toml()),
     fixes: () => scope.evaluate(() => window.__editor.model.fixes),
     chosen: () => scope.evaluate(() => { const t = window.__editor.chosen; return t && JSON.parse(JSON.stringify(t)) }),
@@ -51,9 +53,9 @@ function kit(page, scope, name, touch) {
     },
     /** Pixel em que aparece um ponto do mapa. */
     pixel: ([x, y], z = 0.09) => scope.evaluate(([x, y, z]) => {
-      const { camera } = window.__game
+      const { camera, height } = window.__game
       camera.updateMatrixWorld()
-      const p = camera.position.clone().set(x, z, -y).project(camera)
+      const p = camera.position.clone().set(x, height(x, y) + z, -y).project(camera)
       return [(p.x + 1) / 2 * innerWidth, (1 - p.y) / 2 * innerHeight]
     }, [x, y, z]),
     point: ([x, y]) => (touch ? page.touchscreen.tap(x, y) : page.mouse.click(x, y)),
@@ -64,10 +66,49 @@ function kit(page, scope, name, touch) {
       const [x0, x1, y0, y1] = tall ? [0.15, 0.85, 0.12, box.top / innerHeight - 0.05] : [(box.right + 40) / innerWidth, 0.8, 0.15, 0.8]
       for (let j = 0; j <= 12; j++) for (let i = 0; i <= 12; i++) {
         const p = [(x0 + ((x1 - x0) * i) / 12) * innerWidth, (y0 + ((y1 - y0) * j) / 12) * innerHeight], a = e.look(p), t = a?.thing
+        if (document.elementFromPoint(...p)?.id !== 'view') continue
         if (want === 'chao' ? a && !t && !a.fixed && a.far < 22 && a.far > 7 : t?.kind === 'predio' && !t.b.n && a.far < 60 && (want !== 'quatro' || (t.b.p[0].length === 4 && t.b.h < 9))) return p
       }
       return null
     }, want),
+    /** O que a mira diz é o prédio cuja malha está de verdade naquele pixel. */
+    async checked(where) {
+      const matched = await scope.evaluate(async () => {
+        const e = window.__editor, g = window.__game, V = g.camera.position.constructor
+        let seen = 0, right = 0
+        const wrong = []
+        // Triângulo a triângulo das paredes e dos telhados montados.
+        const walls = []
+        g.city.group.traverse((o) => { if (o.isMesh && !o.isInstancedMesh && (o.material.name === 'reboco' || o.geometry.getAttribute('aBay') || (o.material.map && o.material.vertexColors))) walls.push(o) })
+        const [a, b, c, u, v, n, q] = Array.from({ length: 7 }, () => new V())
+        for (let i = 0; i < 40; i++) {
+          const x = innerWidth * (0.1 + 0.8 * ((i * 0.618) % 1)), y = innerHeight * (0.05 + 0.5 * ((i * 0.377) % 1)), found = e.look([x, y])
+          if (found?.thing?.kind !== 'predio' || found.thing.b.n) continue
+          const o = g.camera.position, d = new V((x / innerWidth) * 2 - 1, 1 - (y / innerHeight) * 2, 0.5).unproject(g.camera).sub(o).normalize()
+          let best = Infinity
+          for (const m of walls) {
+            const s = m.geometry.boundingSphere, off = s.center.clone().sub(o), along = off.dot(d)
+            if (off.lengthSq() - along * along > s.radius ** 2) continue
+            const p = m.geometry.getAttribute('position'), ix = m.geometry.index
+            for (let t = 0; t < ix.count; t += 3) {
+              a.fromBufferAttribute(p, ix.getX(t)); b.fromBufferAttribute(p, ix.getX(t + 1)); c.fromBufferAttribute(p, ix.getX(t + 2))
+              u.subVectors(b, a); v.subVectors(c, a); n.crossVectors(d, v)
+              const det = u.dot(n); if (det < 1e-9) continue
+              q.subVectors(o, a); const s1 = q.dot(n) / det; if (s1 < 0 || s1 > 1) continue
+              q.cross(u); const s2 = d.dot(q) / det; if (s2 < 0 || s1 + s2 > 1) continue
+              const far = v.dot(q) / det; if (far > 0.1 && far < best) best = far
+            }
+          }
+          if (!Number.isFinite(best)) continue
+          seen++
+          if (Math.abs(best - found.far) < 1.6) right++
+          else wrong.push([Math.round(x), Math.round(y), Math.round(best * 10) / 10, Math.round(found.far * 10) / 10])
+        }
+        return { seen, right, wrong }
+      })
+      console.log(`  ${name}, ${where}: mira conferida com as malhas em ${matched.right} de ${matched.seen} pontos`, JSON.stringify(matched.wrong))
+      assert.ok(matched.seen >= 8 && matched.right / matched.seen >= 0.9, JSON.stringify(matched))
+    },
     /** Nada pode passar da tela nem ficar pequeno demais para o dedo. */
     async fits() {
       assert.deepEqual(await scope.evaluate(() => {
@@ -90,6 +131,7 @@ async function session(name, options, run) {
     const context = await browser.newContext(options), page = await context.newPage(), errors = []
     page.setDefaultTimeout(60000)
     await context.addInitScript(setup)
+    await holdable(context)
     page.on('pageerror', (e) => errors.push(e.stack ?? e.message))
     page.on('console', (m) => m.type() === 'error' && errors.push(m.text()))
     await run(page, context).catch((e) => { if (errors.length) console.error('erros na página:', errors); throw e })
@@ -111,42 +153,7 @@ async function operations(page, name, touch) {
   await on.fits()
   await on.shot('01-aberto')
 
-  // Apontar: o que a mira diz é o prédio cuja malha está de verdade naquele pixel.
-  const matched = await page.evaluate(async () => {
-    const e = window.__editor, g = window.__game, V = g.camera.position.constructor
-    let seen = 0, right = 0
-    const wrong = []
-    // Triângulo a triângulo das paredes e dos telhados montados.
-    const walls = []
-    g.city.group.traverse((o) => { if (o.isMesh && !o.isInstancedMesh && (o.material.name === 'reboco' || o.geometry.getAttribute('aBay') || (o.material.map && o.material.vertexColors))) walls.push(o) })
-    const [a, b, c, u, v, n, q] = Array.from({ length: 7 }, () => new V())
-    for (let i = 0; i < 40; i++) {
-      const x = innerWidth * (0.1 + 0.8 * ((i * 0.618) % 1)), y = innerHeight * (0.05 + 0.5 * ((i * 0.377) % 1)), found = e.look([x, y])
-      if (found?.thing?.kind !== 'predio' || found.thing.b.n) continue
-      const o = g.camera.position, d = new V((x / innerWidth) * 2 - 1, 1 - (y / innerHeight) * 2, 0.5).unproject(g.camera).sub(o).normalize()
-      let best = Infinity
-      for (const m of walls) {
-        const s = m.geometry.boundingSphere, off = s.center.clone().sub(o), along = off.dot(d)
-        if (off.lengthSq() - along * along > s.radius ** 2) continue
-        const p = m.geometry.getAttribute('position'), ix = m.geometry.index
-        for (let t = 0; t < ix.count; t += 3) {
-          a.fromBufferAttribute(p, ix.getX(t)); b.fromBufferAttribute(p, ix.getX(t + 1)); c.fromBufferAttribute(p, ix.getX(t + 2))
-          u.subVectors(b, a); v.subVectors(c, a); n.crossVectors(d, v)
-          const det = u.dot(n); if (det < 1e-9) continue
-          q.subVectors(o, a); const s1 = q.dot(n) / det; if (s1 < 0 || s1 > 1) continue
-          q.cross(u); const s2 = d.dot(q) / det; if (s2 < 0 || s1 + s2 > 1) continue
-          const far = v.dot(q) / det; if (far > 0.1 && far < best) best = far
-        }
-      }
-      if (!Number.isFinite(best)) continue
-      seen++
-      if (Math.abs(best - found.far) < 1.6) right++
-      else wrong.push([Math.round(x), Math.round(y), Math.round(best * 10) / 10, Math.round(found.far * 10) / 10])
-    }
-    return { seen, right, wrong }
-  })
-  console.log(`  ${name}: mira conferida com as malhas em ${matched.right} de ${matched.seen} pontos`, JSON.stringify(matched.wrong))
-  assert.ok(matched.seen >= 8 && matched.right / matched.seen >= 0.9, JSON.stringify(matched))
+  await on.checked('no plano')
 
   // Prédio: cor, andares, telhado, vãos, sem loja.
   const spot = await on.find('quatro') ?? await on.find('predio')
@@ -297,12 +304,45 @@ async function operations(page, name, touch) {
   await on.shot('15-lugar-ocupado')
   await on.press('Cancelar')
 
+  // Em ladeira: a mira, um prédio mais alto, uma árvore e um prédio novos assentados no terreno.
+  await on.stand([-250, 922], [-180, 910], 0.12)
+  await on.checked('na ladeira')
+  await on.press('Pronto')
+  await on.point(await on.find('predio'))
+  await on.frames()
+  await on.press('Andares: mais')
+  await on.press('Terracota')
+  await on.shot('16-ladeira-predio')
+  await on.press('Pronto')
+  await on.press('Árvore')
+  await on.point(await on.find('chao'))
+  await on.frames()
+  const uphill = await on.chosen()
+  assert.equal(uphill?.kind, 'arvore', await page.locator('#editor .aviso').textContent())
+  const trunk = await page.evaluate(([x, y]) => {
+    const g = window.__game, key = window.__editor.model.near(x, y, 0)[0]
+    let best = null
+    g.city.tiles.get(key).group.traverse((o) => {
+      if (!o.isInstancedMesh) return
+      for (let i = 0; i < o.count; i++) { const [a, z, b] = o.instanceMatrix.array.slice(i * 16 + 12, i * 16 + 15); if (Math.hypot(a - x, -b - y) < 0.05) best = z }
+    })
+    return { best, floor: g.height(x, y) }
+  }, uphill.at)
+  assert.ok(trunk.floor > 1 && Math.abs(trunk.best - trunk.floor) < 0.05, JSON.stringify(trunk))
+  await on.shot('16-ladeira-arvore')
+  await on.press('Pronto')
+
   // Marco: só a altura.
-  await on.stand(START, [-345, 345], 0.02)
+  await on.stand([-318, 330], [-285, 312], 0.02)
+  const market = () => page.evaluate(() => { const o = window.__game.landmarks.models[0].full; let top = 0; o.traverse((m) => { if (m.geometry) { m.geometry.computeBoundingBox(); top = Math.max(top, m.geometry.boundingBox.max.y) } }); return top })
+  const roof = await market()
   await page.evaluate(() => { const e = window.__editor; e.choose(e.model.landmarks().find(({ b }) => b.n.startsWith('Mercado'))) })
   assert.deepEqual(await page.locator('#editor .corpo').getByRole('button').evaluateAll((l) => l.map((b) => b.getAttribute('aria-label') ?? b.textContent)), ['Altura: menos', 'Altura: mais', 'Pronto'])
   await on.press('Altura: mais')
   assert.match(await on.toml(), /marco = "Mercado Público Aldírio Simões"\naltura = 8\.5/)
+  assert.ok(await market() > roof + 0.2, 'o marco não mudou em cena')
+  const slow = await page.evaluate(() => { const e = window.__editor, { x, y } = window.__game.player, from = performance.now(); e.repaint([e.model.near(x, y, 0)[0]]); return Math.round(performance.now() - from) })
+  console.log(`  ${name}: refazer um quadrado leva ${slow} ms nesta máquina`)
   await on.shot('16-marco')
   await on.press('Pronto')
   await on.shot('17-rascunho')
@@ -504,5 +544,5 @@ const runs = {
     }
   },
 }
-for (const name of process.argv[2] ? [process.argv[2]] : Object.keys(runs)) await runs[name]()
+for (const name of process.argv[2] ? [process.argv[2]] : Object.keys(runs).filter((k) => k !== 'celular')) await runs[name]()
 site.close()

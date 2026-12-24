@@ -1,6 +1,6 @@
 """Gera o cenário distante da abertura: src/map/abertura.json e src/map/solo.webp.
 
-Uso: python tools/build_opening.py (depois de fetch_overture.py)
+Uso: python tools/build_opening.py (depois de fetch_overture.py; o relevo é de build_relief.py)
 """
 import io
 import math
@@ -19,11 +19,9 @@ from build_map import AREA, FLOOR, KX, KY, ORIGIN, WIDTHS, load, polygons
 from regioes import MAP, run, save
 
 REGION = (-3200, -1300, 2200, 2100)  # x0, y0, x1, y1 em metros
-CELL = 40
 PIXEL = 2
 BRIDGE = "Ponte Hercílio Luz"
 DECKS = ("Ponte Governador Pedro Ivo Campos", "Ponte Governador Colombo Machado Salles")
-HEAD = 28  # altitude do terreno nas pontas da ponte
 EYE = (-1400, 900)
 TILES = "https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png"
 
@@ -58,37 +56,7 @@ class Elevation:
                          np.clip(px - self.tx * 256, 0, self.data.shape[1] - 1).astype(int)]
 
 
-def build_terrain(water, heads):
-    x0, y0, x1, y1 = REGION
-    xs, ys = np.meshgrid(np.arange(x0, x1 + 1, CELL), np.arange(y0, y1 + 1, CELL))
-    # O modelo inclui a altura dos prédios: a média local e o desconto tiram parte disso.
-    source = Elevation(14, *REGION)
-    samples = [source.at(xs + dx, ys + dy) for dx in range(-60, 61, 30) for dy in range(-60, 61, 30)]
-    height = np.clip(np.percentile(samples, 35, axis=0) - 5, 0, None)
-    # A área jogável ainda é plana; a transição é gradual.
-    far = shapely.distance(shapely.points(xs, ys), AREA)
-    height *= np.clip((far - 45) / 240, 0, 1)
-    # Na cabeceira do continente o relevo grosseiro fica abaixo do tabuleiro: aterra até ele (aproximação).
-    # Na ilha, a ponte desce em rampa até a rua, que é plana.
-    for hx, hy in heads[:1]:
-        height = np.maximum(height, HEAD - 0.17 * np.hypot(xs - hx, ys - hy))
-    shapely.prepare(water)
-    height[shapely.contains_xy(water, xs, ys)] = 0
-    height[height < 1] = 0
-    return np.round(height).astype(int)
-
-
-def terrain_at(grid, x, y):
-    i, j = (x - REGION[0]) / CELL, (y - REGION[1]) / CELL
-    a, b = int(i), int(j)
-    if not (0 <= a < grid.shape[1] - 1 and 0 <= b < grid.shape[0] - 1):
-        return 0
-    u, v = i - a, j - b
-    return float((grid[b, a] * (1 - u) + grid[b, a + 1] * u) * (1 - v)
-                 + (grid[b + 1, a] * (1 - u) + grid[b + 1, a + 1] * u) * v)
-
-
-def build_boxes(grid, axis):
+def build_boxes(axis):
     near = AREA
     # Só o que a câmera chega a ver: a cabeceira continental e a península do Centro.
     seen = unary_union([LineString([(-2150, 600), (-1700, 700)]).buffer(900), box(-1250, -300, 700, 1700)])
@@ -116,8 +84,7 @@ def build_boxes(grid, axis):
         w, d = np.linalg.norm(b - a), np.linalg.norm(c - b)
         shrink = math.sqrt(part.area / (w * d))
         angle = math.degrees(math.atan2(*(b - a)[::-1])) % 180
-        rows += [round(center.x), round(center.y), round(w * shrink), round(d * shrink), round(angle),
-                 round(height), int(terrain_at(grid, center.x, center.y))]
+        rows += [round(center.x), round(center.y), round(w * shrink), round(d * shrink), round(angle), round(height)]
     return rows
 
 
@@ -192,19 +159,16 @@ def main():
     region = box(*REGION)
     water = unary_union([shapely.make_valid(g).intersection(region) for _, p, g in load("water")
                          if g.geom_type.endswith("Polygon") and p["class"] == "ocean"])
-    grid = build_terrain(water, sorted((axis.coords[0], axis.coords[-1])))
-    boxes = build_boxes(grid, axis)
+    boxes = build_boxes(axis)
     size = build_ground(water)
     result = {
         **bridge_axis(west_first(axis.coords)),
         "decks": [west_first(d.simplify(1).coords) for d in decks],
-        "region": REGION, "cell": CELL, "terrain": grid.ravel().tolist(),
-        "boxes": boxes, "horizon": build_horizon(),
+        "region": REGION, "boxes": boxes, "horizon": build_horizon(),
     }
     target = MAP / "abertura.json"
     save(target, result)
-    ends = [round(terrain_at(grid, *p)) for p in (axis.coords[0], axis.coords[-1])]
-    print(f"{len(boxes) // 7} prédios distantes, relevo até {grid.max()} m, cabeceiras a {ends} m, "
+    print(f"{len(boxes) // 6} prédios distantes, "
           f"{target.stat().st_size // 1024} KB + textura {size // 1024} KB, ponte {result['bridge']}")
 
 

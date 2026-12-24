@@ -2,15 +2,17 @@
 import assert from 'node:assert/strict'
 import { mkdirSync } from 'node:fs'
 import { createRequire } from 'node:module'
+import { holdable, photo } from './foto.mjs'
 const { chromium } = createRequire(import.meta.url)('playwright')
 
 mkdirSync('test-output/life', { recursive: true })
 const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] })
 const page = await browser.newPage({ viewport: { width: 560, height: 315 } })
+await holdable(page)
 const errors = []
 page.on('pageerror', (e) => errors.push(e.message))
 page.on('console', (m) => m.type() === 'error' && errors.push(m.text()))
-const shot = (name) => page.screenshot({ path: `test-output/life/${name}.png` })
+const shot = (name) => photo(page, `test-output/life/${name}.png`)
 const car = () => page.evaluate(() => { const c = window.__game.life.driving; return c && { x: c.x, y: c.y, v: c.speed } })
 // Com o mouse preso, o navegador sem tela acumula quadros até travar; só menu.e2e.mjs testa isso.
 await page.addInitScript(() => { Element.prototype.requestPointerLock = undefined })

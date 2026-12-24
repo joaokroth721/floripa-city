@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict'
 import { mkdirSync } from 'node:fs'
 import { createRequire } from 'node:module'
+import { holdable, photo } from './foto.mjs'
 const { chromium, devices } = createRequire(import.meta.url)('playwright')
 
 const url = new URL('../dist/index.html', import.meta.url).href
@@ -12,6 +13,7 @@ async function session(name, options, run, setup) {
   const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] })
   try {
     const context = await browser.newContext(options)
+    await holdable(context)
     if (setup) await context.addInitScript(setup)
     const page = await context.newPage()
     const errors = []
@@ -20,7 +22,7 @@ async function session(name, options, run, setup) {
     const ready = () => page.waitForFunction(() => window.__game?.renderer.info.render.frame > 2)
     const kit = {
       page, context, ready,
-      shot: (step) => page.screenshot({ path: `test-output/menu/${name}-${step}.png` }),
+      shot: (step) => photo(page, `test-output/menu/${name}-${step}.png`),
       panel: () => page.evaluate(() => (document.querySelector('#menu').open ? document.querySelector('#menu').dataset.panel : null)),
       where: () => page.evaluate(() => [window.__game.player.x, window.__game.player.y]),
       marker: () => page.evaluate(() => window.__game.hud.marker),
@@ -57,9 +59,17 @@ const frames = (page) => page.evaluate(() => window.__game.renderer.info.render.
 
 const sound = (page) => page.evaluate(() => window.__game.ambience.context?.state)
 
+/** Deixa o navegador entregar os quadros e os avisos que já estão na fila. */
+const settled = (page) => page.evaluate(() => new Promise((done) => {
+  let left = 4
+  const wait = () => { if (left--) requestAnimationFrame(wait); else done() }
+  wait()
+}))
+
 /** Em pausa, nem o personagem, nem os quadros, nem o som andam. */
 async function frozen({ page, where }) {
-  await page.waitForTimeout(300)
+  // Um quadro pedido antes da pausa ainda pode sair dela.
+  await settled(page)
   const a = await where(), n = await frames(page)
   await page.waitForTimeout(700)
   assert.deepEqual(await where(), a)
@@ -220,9 +230,11 @@ const runs = {
     await page.click('#replay')
     assert.equal(await page.evaluate(() => window.__game.stage()), 'opening')
     // O Esc que solta o mouse durante a abertura também pula.
-    if (await page.waitForFunction(() => document.pointerLockElement, null, { timeout: 4000 }).then(() => true, () => false))
+    if (await page.waitForFunction(() => document.pointerLockElement, null, { timeout: 4000 }).then(() => true, () => false)) {
+      // O mouse já está preso, mas o jogo só fica sabendo pelo aviso, que sai junto com um quadro.
+      await settled(page)
       await page.evaluate(() => document.exitPointerLock())
-    else await page.keyboard.press('Space')
+    } else await page.keyboard.press('Space')
     await page.waitForFunction(() => window.__game.stage() === 'playing')
     assert.equal(await panel(), null)
     // Aba escondida.

@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { corners, hash, lookOf } from '../buildings.ts'
+import { footing } from '../relief.ts'
 import { outward } from '../solid.ts'
 import type { Building, Point } from '../types.ts'
 import { type Block, contains, type Model, type Spot, type Thing } from './modelo.ts'
@@ -34,7 +35,7 @@ export const middleOf = (b: Building): Point => {
   return [(Math.min(...xs) + Math.max(...xs)) / 2, (Math.min(...ys) + Math.max(...ys)) / 2]
 }
 /** O que se vê acima das paredes, como em src/buildings.ts: platibanda, frontões e a inclinação do telhado. */
-interface Outline { x: number; y: number; r: number; edge: number; pitch: number; long: [Point, Point][]; crest: Set<Point> }
+interface Outline { base: number; low: number; x: number; y: number; r: number; edge: number; pitch: number; long: [Point, Point][]; crest: Set<Point> }
 const outlines = new WeakMap<Building, Outline>()
 const span = (a: Point, b: Point) => Math.hypot(a[0] - b[0], a[1] - b[1])
 const half = (a: Point, b: Point): Point => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]
@@ -44,7 +45,7 @@ function outlineOf(b: Building, model: Model): Outline {
   let o = outlines.get(b)
   if (o) return o
   const [x, y] = middleOf(b), r = Math.max(...b.p[0].map((p) => span(p, [x, y]))), away = (p: Point) => Math.min(...route.map((q) => span(p, q)))
-  o = { x, y, r, edge: b.n ? 4 : 0, pitch: 0, long: [], crest: new Set() }
+  o = { ...footing(b.p[0]), x, y, r, edge: b.n ? 4 : 0, pitch: 0, long: [], crest: new Set() }
   if (!b.n) {
     const { floors, style: { roof } } = lookOf(hash(b.p[0][0]), b.h, b.x), ring = corners(b.p[0]), quad = ring.length === 4, tiled = roof === 'telha' && quad && b.p.length === 1
     const next = (p: Point[], i: number) => p[(i + 1) % p.length]
@@ -60,12 +61,12 @@ function outlineOf(b: Building, model: Model): Outline {
   return o
 }
 
-function throughBlock({ from: [x, y, z], to: [i, j, k] }: Ray, b: Building, ground: Ground, reach: number, model: Model): number {
-  const { x: cx, y: cy, r, edge, pitch, long, crest } = outlineOf(b, model), flat = Math.hypot(i, j)
+function throughBlock({ from: [x, y, z], to: [i, j, k] }: Ray, b: Building, reach: number, model: Model): number {
+  const { base, low, x: cx, y: cy, r, edge, pitch, long, crest } = outlineOf(b, model), flat = Math.hypot(i, j)
   // Longe da linha do olhar, nem se calcula.
   if (Math.abs((cx - x) * j - (cy - y) * i) > r * flat || (cx - x) * i + (cy - y) * j < -r * flat) return Infinity
   if (contains(b.p, x, y)) return Infinity
-  const base = ground(cx, cy), top = base + b.h, cuts: number[] = []
+  const top = base + b.h, cuts: number[] = []
   let best = reach
   for (const ring of b.p) for (let n = 0; n < ring.length; n++) {
     const p = ring[n], q = ring[(n + 1) % ring.length], ex = q[0] - p[0], ey = q[1] - p[1], det = i * ey - j * ex
@@ -74,7 +75,7 @@ function throughBlock({ from: [x, y, z], to: [i, j, k] }: Ray, b: Building, grou
     if (t <= 0 || u < 0 || u > 1) continue
     cuts.push(t)
     const high = top + edge + (crest.has(p) && Math.abs(u - 0.5) * Math.hypot(ex, ey) < 1.8 ? 1 : 0)
-    if (t < best && z + k * t < high && z + k * t > base - 4) best = t
+    if (t < best && z + k * t < high && z + k * t > low - 1) best = t
   }
   if (!cuts.length) return Infinity
   // Por cima das paredes: a laje, ou o telhado que sobe a partir dos lados compridos.
@@ -104,7 +105,7 @@ export function aim(ray: Ray, model: Model, ground: Ground, fixed: Loose[], reac
   const { from: [x, y, z], to: [i, j, k] } = ray
   let far = reach, thing: Thing | undefined, held = false, hit = false
   const nearest = (t: number, found?: Thing) => { if (t < far) { far = t; thing = found; held = !found; hit = true } }
-  const blocks = (list: Block[]) => { for (const b of list) nearest(throughBlock(ray, b.b, ground, reach, model), b) }
+  const blocks = (list: Block[]) => { for (const b of list) nearest(throughBlock(ray, b.b, reach, model), b) }
   blocks(model.landmarks())
   for (const key of model.near(x, y, reach)) {
     blocks(model.blocks(key))
@@ -175,11 +176,11 @@ export class Mark {
   show(thing: Thing, ground: Ground) {
     this.clear()
     if (thing.kind === 'predio') {
-      const { b, fix } = thing, [cx, cy] = middleOf(b), z = ground(cx, cy)
+      const { b, fix } = thing, [cx, cy] = middleOf(b), { base, low } = footing(b.p[0])
       // Um pouco para fora, para o véu não brigar com a parede.
       const grow = (p: Point): Point => { const d = Math.hypot(p[0] - cx, p[1] - cy) || 1; return [p[0] + ((p[0] - cx) / d) * 0.12, p[1] + ((p[1] - cy) / d) * 0.12] }
-      this.add(b.p[0].map(grow), z + 0.05, z + b.h + 0.1)
-      if (fix?.kind === 'novo_predio') this.arrow([cx, cy], fix.rumo, fix.fundo / 2, z)
+      this.add(b.p[0].map(grow), Math.min(base, low) + 0.12, base + b.h + 0.1)
+      if (fix?.kind === 'novo_predio') this.arrow([cx, cy], fix.rumo, fix.fundo / 2, ground(cx + Math.sin(fix.rumo * Math.PI / 180) * (fix.fundo / 2 + 1), cy + Math.cos(fix.rumo * Math.PI / 180) * (fix.fundo / 2 + 1)))
       return
     }
     const { r, tall, crown } = shapeOf(thing), z = ground(...thing.at), round = Math.max(0.6, r)

@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { closest, type Walls } from './collision.ts'
+import { slope } from './relief.ts'
 
 /** Física em JavaScript puro: esferas com gravidade, quique, atrito e choque entre si, contra as paredes e contra quem joga. */
 export class Oranges {
@@ -76,7 +77,8 @@ export class Oranges {
         p[a + 1] = floor
         v[a + 1] = v[a + 1] < -0.6 ? -v[a + 1] * 0.42 : 0
         const slow = Math.exp(-0.55 * h)
-        v[a] *= slow; v[a + 2] *= slow
+        const [east, north] = slope(p[a], p[a + 2])
+        v[a] = (v[a] - 7 * east * h) * slow; v[a + 2] = (v[a + 2] - 7 * north * h) * slow
       }
       for (const { s } of this.walls.near(p[a], p[a + 2], r[i])) {
         const [cx, cy] = closest(s, p[a], p[a + 2])
@@ -137,8 +139,6 @@ export class Oranges {
   clear() { this.count = this.mesh.count = 0 }
 }
 
-/** Lugar dos caixotes: no vão do Mercado, a alguns passos do Seu Nilo. */
-export const CRATES: [number, number] = [-268.6, 296.85]
 const WOOD = 0xa9794a, DARK = 0x7a5432
 
 /** Caixotes de laranja empilhados: quem esbarra derruba, e elas rolam pelo chão. */

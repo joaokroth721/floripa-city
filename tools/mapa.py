@@ -154,6 +154,13 @@ def main(argv=None):
     if not chosen.correcoes and not chosen.sem_abertura and None in work.values():
         import build_opening
         build_opening.main()
+    # Por último: as ruas, a orla e os marcos dizem onde o terreno precisa ser suave ou plano.
+    if has_data() and not chosen.correcoes:
+        import build_relief
+        try:
+            build_relief.main()
+        except OSError as e:
+            raise MapError(f"o mapa saiu, mas não consegui baixar as altitudes: {e}. Repita só python tools/build_relief.py") from None
     print(f"Pronto em {time.time() - start:.0f} s.")
 
 
