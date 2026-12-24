@@ -14,7 +14,7 @@ test('luz: a abertura é o fim de tarde de sempre, número por número', () => {
   near(read('SHINE'), SUNSET); near(read('SUN'), SUNSET)
   near(read('HAZE'), hex(0xf3c9a0)); near(read('WARM'), hex(0xff9a4d)); near(read('ZENITH'), hex(0x5b93bd)); near(read('HALO'), hex(0xff9a4d))
   near(read('DISC'), [3.4, 2.5, 1.5]); near(read('CLOUD_DARK'), [0.52, 0.42, 0.47]); near(read('CLOUD_LIT'), [1.15, 0.80, 0.60])
-  near(read('HILL'), [1, 1, 1]); near(read('HILL_WET'), [0, 0, 0]); near(read('SEA'), [1, 1, 1])
+  near(read('HILL'), [1, 1, 1]); near(read('HILL_WET'), [0, 0, 0]); near(read('SEA'), [1, 1, 1]); near(read('ROOM'), [1, 1, 1]); near([level('PANES')], [1])
   near(l.keyColor, hex(0xffdcab)); near(l.sky, hex(0xcfe3f2)); near(l.ground, hex(0xb58f70))
   near([l.keyPower, l.skyPower, level('WARMTH')], [2.6, 1.9, 0.75])
   const k = Math.hypot(95, 105, 60)
@@ -129,8 +129,8 @@ test('regra: nenhum shader tem cor de céu, sol, neblina ou janela escrita à m�
 })
 
 test('regra: luz da cena e material que ignora a luz só onde já se sabe por quê', () => {
-  // Material Basic brilha igual de dia e à noite. Quem entra aqui é sombra, marcador do jogo, farol ou lâmpada.
-  const basic: Record<string, number> = { 'actors.ts': 3, 'chunks.ts': 1, 'glow.ts': 2, 'solid.ts': 1, 'world.ts': 2 }
+  // Material Basic brilha igual de dia e à noite. Quem entra aqui é sombra, marcador do jogo ou lâmpada, ou passa por follows().
+  const basic: Record<string, number> = { 'actors.ts': 3, 'cathedral.ts': 2, 'chunks.ts': 1, 'glow.ts': 2, 'market.ts': 1, 'marks.ts': 1, 'solid.ts': 1, 'world.ts': 2 }
   const lamps: Record<string, number> = { 'world.ts': 2 }
   const count = (text: string, what: RegExp) => text.match(what)?.length ?? 0
   for (const [name, text] of files) {

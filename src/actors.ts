@@ -268,35 +268,50 @@ const WHEELBASE = 2.55, RADIUS = 0.33
 /** Carros e ônibus: uma malha por modelo e por distância. */
 export class CarsView {
   readonly group = new THREE.Group()
-  private fleets: { cars: Drawn[]; levels: Slots[]; blot: Slots; beam: Slots; shadow: Slots | null }[]
+  private fleets: { id: number; cars: Drawn[]; levels: Slots[]; blot: Slots; beam: Slots; shadow: Slots | null }[]
   private motion = new Map<Drawn, Motion>()
   private paints: Map<Drawn, THREE.Color>
   private light: boolean
 
-  /** still: veículos dos pátios, que nunca saem do lugar. */
-  constructor(moving: Drawn[], still: Drawn[], shadow: boolean) {
+  /** still: veículos dos pátios, que nunca saem do lugar; spare: quantos ainda podem entrar com add. */
+  constructor(moving: Drawn[], still: Drawn[], shadow: boolean, spare = 0) {
     const material = bodywork(), all = [...moving, ...still]
     const smudge = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false })
     const ray = beamMaterial()
     this.light = !shadow
     this.paints = new Map(all.map((v) => [v, paintOf(v)]))
-    for (const v of moving) this.motion.set(v, { x: v.x, y: v.y, heading: v.heading, speed: v.speed, roll: 0, steer: 0, brake: 0 })
-    this.fleets = MODELS.map((model, id) => ({ model, cars: all.filter((v) => modelOf(v) === id) })).filter((f) => f.cars.length).map(({ model, cars }) => {
+    for (const v of moving) this.follow(v, true)
+    this.fleets = MODELS.map((model, id) => ({ id, model, cars: all.filter((v) => modelOf(v) === id) })).filter((f) => f.cars.length + spare).map(({ id, model, cars }) => {
       const slots = (g: THREE.BufferGeometry, paint: THREE.Material, extra: Record<string, number>, depth?: THREE.Material) => {
-        const s = new Slots(g, paint, cars.length, extra, depth)
+        const s = new Slots(g, paint, cars.length + spare, extra, depth)
         this.group.add(s.mesh)
         return s
       }
       return {
-        cars, levels: ([0, 1, 2] as const).map((d) => slots(model.build(d), material, { aPaint: 4, aRoll: 2 })),
+        id, cars, levels: ([0, 1, 2] as const).map((d) => slots(model.build(d), material, { aPaint: 4, aRoll: 2 })),
         blot: slots(underneath(model.size), smudge, {}), beam: slots(beam(model.size), ray, {}),
         shadow: shadow ? slots(model.build(2), material, {}, new THREE.MeshDepthMaterial()) : null,
       }
     })
   }
 
-  /** Rodas, volante e luz de freio saem do quanto o veículo andou desde o quadro anterior. */
-  private follow(v: Drawn): Motion | undefined {
+  /** Um veículo a mais, dentro do que spare permite. */
+  add(v: Drawn) {
+    this.paints.set(v, paintOf(v))
+    this.follow(v, true)
+    this.fleets.find((f) => f.id === modelOf(v))!.cars.push(v)
+  }
+
+  remove(v: Drawn) {
+    const { cars } = this.fleets.find((f) => f.id === modelOf(v))!
+    cars.splice(cars.indexOf(v), 1)
+    this.paints.delete(v)
+    this.motion.delete(v)
+  }
+
+  /** Rodas, volante e luz de freio saem do quanto o veículo andou desde o quadro anterior. fresh: passa a acompanhar. */
+  private follow(v: Drawn, fresh = false): Motion | undefined {
+    if (fresh) this.motion.set(v, { x: v.x, y: v.y, heading: v.heading, speed: v.speed, roll: 0, steer: 0, brake: 0 })
     const m = this.motion.get(v)
     if (!m) return
     const ahead = (v.x - m.x) * Math.sin(v.heading) + (v.y - m.y) * Math.cos(v.heading)

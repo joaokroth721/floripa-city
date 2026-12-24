@@ -6,6 +6,7 @@ import { LAND, shared } from './surfaces.ts'
 export const BAYS = [
   'liso', 'portaArco', 'portaReta', 'enrolar', 'vitrine', 'lojaModerna',
   'guilhotina', 'veneziana', 'arco', 'sacada', 'deco', 'aluminio', 'persiana', 'faixa',
+  'aco', 'portaria', 'garagem', 'moldura', 'esquadria', 'janelinha', 'varanda', 'varandaVidro', 'cortina', 'brise',
 ] as const
 export type Bay = (typeof BAYS)[number]
 export const layer = (bay: Bay) => BAYS.indexOf(bay)
@@ -123,27 +124,25 @@ const DRAW: Record<Bay, (s: Sheet) => void> = {
       for (let i = 0; i < 12; i++) s.fill('solto', goods[(i * 5 + r * 3) % 6], rect(16 + i * 5.8, 53 + r * 12 + ((i * 7) % 4), 4.6, 9 - ((i * 7) % 4)))
       s.fill('solto', '#5c3d27', rect(14, 62 + r * 12, 72, 1.6))
     }
-    s.shade(rect(14, 46, 72, 54), '#1a0f0a66')
+    s.shade(rect(14, 46, 72, 54), '#1a0f0aa6')
     s.fill('solto', '#9a9a98', rect(12, 30, 76, 17))
     for (let y = 31; y < 46; y += 2.4) { s.shade(rect(12, y, 76, 1), '#0004'); s.shade(rect(12, y + 1, 76, 0.6), '#fff4') }
     s.recess(hole, 30)
   },
   vitrine(s) {
     const hole = s.opening({ x: 10, y: 30, w: 80, h: 56, trim: 3, color: '#5b4636' })
-    s.fill('solto', s.fade(30, 86, '#8d6a48', '#c9a578'), rect(11, 31, 78, 54))
-    // Prateleiras com potes, caixas e tecidos.
-    const goods = ['#c9513c', '#f0e2c6', '#3f7f7c', '#e0a63c', '#8a5674', '#6d934d', '#b9793f']
-    for (let r = 0; r < 3; r++) {
-      const floor = 53 + r * 15.5
-      for (let i = 0, x = 14; x < 80; i++) {
-        const w = 4 + ((i * 5 + r * 3) % 4) * 1.6, h = 5 + ((i * 7 + r * 5) % 5) * 1.3
-        s.fill('solto', goods[(i * 3 + r * 2) % 7], i % 3 === 1 ? arch(x, floor - h, w, h, w / 2.4) : rect(x, floor - h, w, h))
-        s.shade(rect(x + w - 1, floor - h + 1.5, 1, h - 1.5), '#0003')
-        x += w + 1.6
-      }
-      s.fill('solto', '#7a5233', rect(11, floor, 78, 1.8)); s.shade(rect(11, floor + 1.8, 78, 2), '#0004')
+    // Interior claro ao fundo, com lâmpadas, e poucas peças na frente.
+    s.fill('solto', s.fade(30, 86, '#b9a684', '#6d5b47'), rect(11, 31, 78, 54))
+    for (const x of [18, 42, 66]) s.fill('solto', '#fff3d0', rect(x, 45, 15, 1.6))
+    const goods = ['#8f4a3e', '#d9ccb2', '#4d6f6c', '#b98f4e', '#6f5564', '#e4ddcd']
+    for (let i = 0, x = 14; x < 80; i++) {
+      const w = 7 + ((i * 5) % 4) * 2, h = 11 + ((i * 7) % 5) * 3
+      s.fill('solto', goods[(i * 3) % 6], i % 3 === 1 ? arch(x, 82 - h, w, h, w / 2.4) : rect(x, 82 - h, w, h))
+      s.shade(rect(x + w - 1.4, 83.5 - h, 1.4, h - 1.5), '#0003')
+      x += w + 4
     }
-    s.shade(hole, '#14202a40')
+    s.fill('solto', '#6b5a48', rect(11, 82, 78, 4))
+    s.shade(hole, '#18242c80')
     // Uma faixa de vidro em cima reflete o céu.
     s.glass(rect(11, 31, 78, 10), 31, 41)
     s.bars('#5b4636', 10, 30, 80, 56, 2, 1, 2)
@@ -153,7 +152,9 @@ const DRAW: Record<Bay, (s: Sheet) => void> = {
   lojaModerna(s) {
     const hole = s.opening({ x: 5, y: 27, w: 90, h: 73, trim: 2, color: '#55585c' })
     s.fill('solto', s.fade(27, 100, '#e6c892', '#8a7356'), rect(6, 28, 88, 72))
-    for (let i = 0; i < 5; i++) s.fill('solto', ['#c8553d', '#f1e7d3', '#588b8b', '#e0b04c', '#8c6a9c'][i], rect(11 + i * 17, 66 - (i % 3) * 5, 11, 34))
+    for (const x of [12, 38, 64]) s.fill('solto', '#fff6dc', rect(x, 49, 20, 1.5))
+    s.fill('solto', '#7d6c58', rect(6, 80, 44, 16)); s.fill('solto', '#a8987f', rect(6, 78.5, 44, 2))
+    for (const [x, w, c] of [[60, 5, '#8f5a4c'], [68, 5, '#e0d9ca'], [78, 4, '#55706f']] as const) s.fill('solto', c, arch(x, 66, w, 30, 2.4))
     s.shade(hole, '#1a2a3466')
     s.glass(rect(6, 28, 88, 17), 28, 45)
     s.bars('#3c4044', 5, 27, 90, 73, 4, 1, 1.6); s.fill('solto', '#3c4044', rect(5, 44, 90, 1.8))
@@ -218,8 +219,104 @@ const DRAW: Record<Bay, (s: Sheet) => void> = {
     s.glass(rect(0, 26, 100, 46), 26, 72); s.bars('#a9adaf', 0, 26, 100, 46, 3, 1, 1.4); s.fill('solto', '#a9adaf', rect(0, 26, 1, 46))
     s.recess(hole, 26); s.sill(0, 72, 100)
   },
+  // Daqui para baixo, vãos tirados das fotos de rua do Centro (docs/referencias-street-view).
+  aco(s) {
+    // Loja fechada: porta de aço inteira, com a caixa do rolo em cima.
+    s.opening({ x: 8, y: 26, w: 84, h: 74, trim: 2, color: '#a59f95' })
+    s.fill('solto', '#9da1a2', rect(8, 34, 84, 66))
+    for (let y = 35; y < 99; y += 3) { s.shade(rect(8, y, 84, 1.1), '#0004'); s.shade(rect(8, y + 1.1, 84, 0.7), '#fff4') }
+    s.fill('solto', '#6f7375', rect(8, 26, 84, 8)); s.shade(rect(8, 33, 84, 2.6), '#0006')
+    s.fill('solto', '#54585a', rect(8, 96, 84, 4)); s.fill('solto', '#3c3f41', rect(47, 90, 6, 2.4))
+  },
+  portaria(s) {
+    // Entrada de edifício: vidro recuado entre colunas, porta no meio e floreira.
+    const hole = s.opening({ x: 9, y: 20, w: 82, h: 80, trim: 0.1, color: '#6b645c' })
+    s.within(hole, () => {
+      s.glass(rect(9, 20, 82, 80), 20, 100)
+      s.fill('solto', '#d8c49a55', rect(14, 26, 72, 5))
+      s.bars('#b9bcbc', 9, 30, 82, 70, 5, 1, 1.2); s.fill('solto', '#b9bcbc', rect(9, 44, 82, 1.6))
+      s.fill('solto', '#8d9294', rect(41.5, 45, 1.6, 55)); s.fill('solto', '#8d9294', rect(57.6, 45, 1.6, 55))
+      s.fill('solto', '#e4e2dc', rect(48, 68, 1, 12)); s.fill('solto', '#e4e2dc', rect(51.4, 68, 1, 12))
+    })
+    s.recess(hole, 20)
+    for (const x of [11, 71]) {
+      for (let i = 0; i < 6; i++) s.fill('solto', ['#4f7040', '#648a4a', '#3d5c36'][i % 3], arch(x + i * 3, 78 + (i % 3) * 2, 4.4, 13, 2.2))
+      s.fill('solto', '#9c9184', rect(x - 1, 89, 20, 11))
+    }
+  },
+  garagem(s) {
+    const hole = s.opening({ x: 7, y: 24, w: 86, h: 76, trim: 2, color: '#b7b1a6' })
+    s.fill('solto', s.fade(24, 100, '#17181a', '#3a3a39'), hole)
+    for (let x = 8.5; x < 92; x += 3.4) { s.fill('solto', '#c3c6c5', rect(x, 24, 1.5, 76)); s.shade(rect(x + 1, 24, 0.5, 76), '#0004') }
+    for (const y of [26, 60, 95]) s.fill('solto', '#d3d5d3', rect(7, y, 86, 2.6))
+    s.fill('solto', '#8d9190', rect(49, 24, 2, 76))
+    s.recess(hole, 24)
+  },
+  moldura(s) {
+    // Casarão eclético: janela alta com moldura, cornija e faixas brancas sobre o reboco pintado.
+    s.fill('solto', '#f4efe4', rect(0, 0, 100, 4)); s.shade(rect(0, 4, 100, 1.6))
+    s.fill('solto', '#f4efe4', rect(0, 94, 100, 6)); s.shade(rect(0, 94, 100, 0.8), '#0002')
+    const hole = s.opening({ x: 33, y: 24, w: 34, h: 56, trim: 6, color: '#f7f2e7' })
+    s.glass(rect(33, 24, 34, 56), 24, 80)
+    s.bars('#f3eee2', 33, 24, 34, 56, 4, 5, 1.1); s.fill('solto', '#f3eee2', rect(48.4, 24, 3.2, 56)); s.fill('solto', '#f3eee2', rect(33, 36, 34, 2.4))
+    s.recess(hole, 24)
+    const cap = new Path2D('M22 17 L50 8 L78 17 Z')
+    s.shade(new Path2D('M24 19 L50 10.5 L81 19.5 Z')); s.fill('solto', '#f7f2e7', cap); s.fill('muro', '#e9e4da', new Path2D('M33 15.4 L50 10 L67 15.4 Z'))
+    s.fill('solto', '#f7f2e7', rect(23, 80, 54, 4)); s.shade(rect(24, 84, 54, 1.8))
+    for (const x of [28, 66]) s.fill('solto', '#f7f2e7', rect(x, 84, 6, 6))
+  },
+  esquadria(s) {
+    // Comercial dos anos 50 a 70: painel largo de caixilhos entre pilares.
+    const hole = s.opening({ x: 5, y: 16, w: 90, h: 58, trim: 1.5, color: '#cfcabf' })
+    s.glass(rect(5, 16, 90, 58), 16, 74)
+    for (const [i, j] of [[0, 1], [3, 0], [4, 2], [1, 2]]) s.fill('solto', '#a5a79f', rect(5 + i * 18, 16 + j * 14.5, 18, 14.5))
+    s.bars('#ddd9cf', 5, 16, 90, 58, 5, 4, 1.7)
+    s.recess(hole, 16); s.sill(3, 74, 94)
+    s.shade(rect(0, 92, 100, 1.2), '#0002'); s.shade(rect(0, 0, 100, 2.4), '#0003')
+  },
+  janelinha(s) {
+    // Lateral de edifício: janela pequena e o aparelho de ar-condicionado.
+    const hole = s.opening({ x: 34, y: 30, w: 30, h: 28, trim: 1.4, color: '#c9ccca' })
+    s.glass(rect(34, 30, 30, 28), 30, 58); s.bars('#d6d9d8', 34, 30, 30, 28, 2, 1, 1.8)
+    s.recess(hole, 30); s.sill(32, 58, 34)
+    s.shade(rect(41, 79, 20, 2.6)); s.fill('solto', '#e2e2dd', rect(40, 67, 20, 12))
+    s.fill('solto', '#8c908f', arch(43, 68.5, 9, 9, 4.5)); for (let y = 69; y < 78; y += 1.8) s.shade(rect(54, y, 4.4, 0.8), '#0004')
+    s.shade(rect(0, 0, 100, 1.6), '#0002')
+  },
+  varanda(s) {
+    // Sacada de apartamento: fundo recuado na sombra e peitoril de alvenaria.
+    const hole = s.opening({ x: 6, y: 6, w: 88, h: 60, trim: 0.1, color: '#777' })
+    s.fill('solto', s.fade(6, 66, '#4a443e', '#8d8478'), hole)
+    s.glass(rect(18, 14, 60, 52), 14, 66); s.bars('#d2d4d2', 18, 14, 60, 52, 3, 1, 1.8)
+    s.fill('solto', '#cbbfa9', rect(19, 14, 12, 52)); s.shade(rect(6, 6, 88, 16), s.fade(6, 22, '#000a', '#0000'))
+    s.fill('muro', '#fff', rect(3, 62, 94, 32)); s.fill('solto', '#e3ddd0', rect(2, 60, 96, 3)); s.shade(rect(3, 63, 94, 1.4), '#0003')
+    s.shade(rect(3, 94, 94, 6), s.fade(94, 100, '#0008', '#0002'))
+  },
+  varandaVidro(s) {
+    const hole = s.opening({ x: 4, y: 5, w: 92, h: 87, trim: 0.1, color: '#777' })
+    s.fill('solto', s.fade(5, 92, '#4a443e', '#9a9184'), hole)
+    s.glass(rect(14, 12, 68, 80), 12, 92); s.bars('#dcdedc', 14, 12, 68, 80, 4, 1, 1.8)
+    s.shade(rect(4, 5, 92, 16), s.fade(5, 21, '#000a', '#0000'))
+    s.paint.globalAlpha = s.mask.globalAlpha = 0.72; s.fill('vidro', '#6f8f8c', rect(3, 60, 94, 32)); s.paint.globalAlpha = s.mask.globalAlpha = 1
+    s.fill('solto', '#d8dbda', rect(2, 58, 96, 2.4)); for (const x of [2.5, 34, 65, 96]) s.fill('solto', '#d8dbda', rect(x, 58, 1.3, 35))
+    s.fill('solto', '#e6e2d8', rect(1, 92, 98, 6)); s.shade(rect(1, 98, 98, 2), '#0006')
+  },
+  cortina(s) {
+    // Pele de vidro: só caixilhos finos e a faixa da laje, na cor do prédio.
+    s.fill('vidro', s.fade(0, 80, '#2b4652', '#3d5f6b'), rect(0, 0, 100, 80))
+    s.fill('muro', '#b9c2c6', rect(0, 80, 100, 20)); s.shade(rect(0, 80, 100, 20), '#1c303a59')
+    s.bars('#59666c', 0, 0, 100, 100, 4, 1, 1.4); s.fill('solto', '#59666c', rect(0, 0, 1, 100))
+    for (const y of [0, 40, 79, 98.6]) s.fill('solto', '#59666c', rect(0, y, 100, 1.4))
+  },
+  brise(s) {
+    // Aletas verticais de concreto na frente do vidro.
+    s.fill('solto', '#4d4a46', rect(0, 8, 100, 80)); s.glass(rect(0, 10, 100, 56), 10, 66); s.bars('#8b8d8c', 0, 10, 100, 56, 5, 2, 1)
+    s.shade(rect(0, 8, 100, 12), s.fade(8, 20, '#000a', '#0000'))
+    for (let x = 1; x < 100; x += 20) { s.shade(rect(x + 6, 8, 5, 80), '#0006'); s.fill('muro', '#fff', rect(x, 0, 6, 100)); s.shade(rect(x + 4.4, 0, 1.6, 100), '#0003') }
+    s.fill('muro', '#fff', rect(0, 88, 100, 12)); s.shade(rect(0, 88, 100, 1.2), '#fff5'); s.fill('muro', '#fff', rect(0, 0, 100, 8)); s.shade(rect(0, 7, 100, 1.2), '#0004')
+  },
 }
-const STREET: Bay[] = ['portaArco', 'portaReta', 'enrolar', 'vitrine', 'lojaModerna']
+const STREET: Bay[] = ['portaArco', 'portaReta', 'enrolar', 'vitrine', 'lojaModerna', 'aco', 'portaria', 'garagem']
 
 let drawn: THREE.DataArrayTexture | undefined
 
@@ -286,7 +383,9 @@ export function facadeMaterial(light: boolean): THREE.Material {
         // Cada janela tem a sua sorte: acende quando a parte acesa da cidade passa dela.
         vec2 pane = vec2(column, floor(vBay.y)) + floor(vOut.xz * 9.0) + vLook.z;
         float turn1 = fcHash(pane), turn2 = fcHash(pane + 17.0);
-        float lit = step(1.0 - L_NEAR, turn1);
+        // O saguão dos edifícios fica aceso a noite toda.
+        float hall = step(abs(mix(vLook.x, vLook.y, other) - ${layer('portaria')}.0), 0.5) * L_LAMPS;
+        float lit = max(step(1.0 - L_NEAR, turn1), hall);
         // Cortina, abajur e televisão: a claridade muda de uma para outra e é maior no alto do cômodo.
         totalEmissiveRadiance += glass * lit * L_WINDOW * mix(tom(1.0, 1.0, 1.0), tom(0.75, 1.1, 2.1), step(0.86, turn2) * L_LAMPS) * (0.35 + 0.8 * turn2) * mix(0.75, 1.2, fract(vBay.y));
         // Lojas: a vitrine desenhada ganha a própria luz enquanto estão abertas.

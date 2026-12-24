@@ -87,23 +87,21 @@ export function paintMaterial(): THREE.Material {
   return material
 }
 
-/** Silhueta escura sem luz própria, como as gaivotas do voo. */
-export function shadowy(color: number): THREE.Material {
-  const material = new THREE.MeshBasicMaterial({ color, side: THREE.DoubleSide })
+/** Faz um material Basic, que brilharia sempre igual, seguir a hora: light é a conta em GLSL que o multiplica. */
+export function follows<T extends THREE.Material>(material: T, light: string): T {
   material.onBeforeCompile = (shader) => {
-    shader.fragmentShader = `${LIGHT}${shader.fragmentShader}`.replace('#include <opaque_fragment>', 'outgoingLight *= L_GLOOM;\n#include <opaque_fragment>')
+    shader.fragmentShader = `${LIGHT}${shader.fragmentShader}`.replace('#include <opaque_fragment>', `outgoingLight *= ${light};\n#include <opaque_fragment>`)
   }
+  material.customProgramCacheKey = () => `segue ${light}`
   return material
 }
 
+/** Silhueta escura sem luz própria, como as gaivotas do voo. */
+export const shadowy = (color: number) => follows(new THREE.MeshBasicMaterial({ color, side: THREE.DoubleSide }), 'L_GLOOM')
+
 /** Lâmpada vista de longe: a cor de sempre de dia, mais forte à noite. */
-export function bulbs(color: number): THREE.Material {
-  const material = new THREE.MeshBasicMaterial({ color, name: 'lâmpada' })
-  material.onBeforeCompile = (shader) => {
-    shader.fragmentShader = `${LIGHT}${shader.fragmentShader}`.replace('#include <opaque_fragment>', 'outgoingLight *= 1.0 + L_LAMPS;\n#include <opaque_fragment>')
-  }
-  return material
-}
+export const bulbs = (color: THREE.ColorRepresentation = 0xffffff, vertexColors = false) =>
+  follows(new THREE.MeshBasicMaterial({ color, vertexColors, name: 'lâmpada' }), '(1.0 + L_LAMPS)')
 
 /** Monumento iluminado de baixo para cima. base: altura do pé, em metros; tall: até onde a luz sobe. */
 export function floodlit(material: THREE.Material, base: number, tall: number, power = 1): THREE.Material {

@@ -11,6 +11,7 @@ import { palm } from './seafront.ts'
 import { type Contact, type P3, Solid } from './solid.ts'
 import type { Patch } from './street.ts'
 import type { Edge } from './network.ts'
+import { STANDS } from './bikes.ts'
 import { byTile, postsOf } from './postes.ts'
 import { seam, type TileData } from './tiles.ts'
 import type { MapData, Point } from './types.ts'
@@ -66,7 +67,7 @@ const pole = (s: Solid) => {
 }
 
 /** Diante de uma escadaria a vista fica livre: ali quem ilumina é o próprio monumento. */
-const open = (Object.values(FICHAS) as Ficha[]).flatMap(({ stairs }): [Point, number][] => stairs ? [[stairs.at, 70]] : [])
+const open = (Object.values(FICHAS) as Ficha[]).flatMap(({ stairs }): [Point, number][] => stairs ? [[stairs.at, 70]] : []).concat(STANDS.map(({ at, bikes }): [Point, number] => [at, bikes * 0.5 + 1.5]))
 
 /** Iluminação pública de um quadrado; posição em src/postes.ts. */
 export function createPosts(key: string, data: TileData, route: Point[], street: Patch) {

@@ -87,7 +87,7 @@ const WALL = `
   // Reboco: ondulação da colher, grão fino, escorrido de chuva e umidade no rodapé.
   float streak = sfNoise(vec2(flatAt.x * 3.1, flatAt.y * 0.22)).x * sfNoise(vec2(flatAt.x * 9.0, flatAt.y * 0.4)).x;
   float damp = smoothstep(1.5, 0.0, vSpot.y - vLow + coarse.x * 0.9);
-  diffuseColor.rgb *= mix(vec3(1.0), (0.86 + 0.2 * coarse.x + 0.08 * (fine.x - 0.5) + 0.08 * (grit.x - 0.5) * near) * mix(vec3(1.0), vec3(0.74, 0.70, 0.66), clamp(streak * 0.95, 0.0, 1.0)) * mix(vec3(1.0), vec3(0.68, 0.68, 0.62), damp * 0.7), plaster);
+  diffuseColor.rgb *= mix(vec3(1.0), (0.92 + 0.12 * coarse.x + 0.08 * (fine.x - 0.5) + 0.08 * (grit.x - 0.5) * near) * mix(vec3(1.0), vec3(0.74, 0.70, 0.66), clamp(streak * 0.5, 0.0, 1.0)) * mix(vec3(1.0), vec3(0.68, 0.68, 0.62), damp * 0.7), plaster);
   vec2 rough = (coarse.yz * 0.05 + fine.yz * 0.07 + grit.yz * 0.06 * near) * plaster;
   RELIEF
   vec3 side = normalize(abs(wn.y) > 0.6 ? vec3(1, 0, 0) : vec3(wn.z, 0.0, -wn.x)), up = cross(wn, side);

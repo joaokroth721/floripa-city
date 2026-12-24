@@ -15,8 +15,13 @@ export function climb(x: number, y: number, flights = FLIGHTS): { up: number; fl
   for (const flight of flights) {
     const { at, out: [ox, oy], step, top, bottom, reach, floor } = flight
     const dx = x - at[0], dy = y - at[1], out = dx * ox + dy * oy
+    const side = Math.abs(dx * oy - dy * ox)
+    if (out <= 0) {
+      const room = flight.hall?.find(([half, from, to]) => side <= half && -out >= from && -out <= to)
+      if (room) return { up: floor + (room[3] ?? 0), flight }
+    }
     if (out < 0 || out > bottom) continue
-    const side = Math.abs(dx * oy - dy * ox), d = Math.hypot(Math.max(0, side - reach), out)
+    const d = Math.hypot(Math.max(0, side - reach), out)
     if (d >= bottom) continue
     const n = Math.round(floor / step)
     return { up: Math.min(n, Math.ceil(((bottom - d) / (bottom - top)) * n)) * step, flight }

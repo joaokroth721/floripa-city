@@ -66,6 +66,8 @@ interface Look {
   glassLow: V3; glassHigh: V3
   /** Quanta luz chega aos morros do horizonte e à cor da água. */
   hill: V3; sea: V3
+  /** Claridade dentro da Catedral e do Mercado: a do dia, que entra, e a das lâmpadas, que fica. */
+  room: V3
   /** Riscos de chuva. */
   veil: V3
   /** Luz com sombra, e a do céu e do chão: cor e força. */
@@ -83,7 +85,7 @@ const golden: Look = {
   halo: hex(0xff9a4d), disc: [3.4, 2.5, 1.5], glitter: [2.4, 1.392, 0.624],
   cloudDark: [0.52, 0.42, 0.47], cloudLit: [1.15, 0.80, 0.60], cloudRim: [0.7, 0.315, 0.112],
   glassLow: [0.85, 0.55, 0.36], glassHigh: [0.20, 0.40, 0.60], hill: [1, 1, 1], sea: [1, 1, 1], veil: [0.75, 0.82, 0.92],
-  key: hex(0xffdcab), keyPower: 2.6, sky: hex(0xcfe3f2), ground: hex(0xb58f70), skyPower: 1.9, dim: [1, 1, 1],
+  key: hex(0xffdcab), keyPower: 2.6, sky: hex(0xcfe3f2), ground: hex(0xb58f70), skyPower: 1.9, dim: [1, 1, 1], room: [1, 1, 1],
   stars: 0, near: 0, far: 0.07, shops: 0, lamps: 0, flood: 0,
 }
 const nightfall: Look = {
@@ -91,7 +93,7 @@ const nightfall: Look = {
   halo: [0.055, 0.068, 0.095], disc: [1.15, 1.2, 1.25], glitter: [0.42, 0.50, 0.62],
   cloudDark: [0.012, 0.015, 0.026], cloudLit: [0.050, 0.058, 0.082], cloudRim: [0.09, 0.105, 0.14],
   glassLow: [0.045, 0.050, 0.075], glassHigh: [0.010, 0.016, 0.035], hill: [0.055, 0.065, 0.11], sea: [0.10, 0.12, 0.20], veil: [0.20, 0.23, 0.30],
-  key: hex(0xa3bcea), keyPower: 1.0, sky: hex(0x8aa3d6), ground: hex(0x66667c), skyPower: 0.95, dim: [0.085, 0.095, 0.125],
+  key: hex(0xa3bcea), keyPower: 1.0, sky: hex(0x8aa3d6), ground: hex(0x66667c), skyPower: 0.95, dim: [0.085, 0.095, 0.125], room: [0.80, 0.69, 0.54],
   stars: 1, near: 0.42, far: 0.32, shops: 1, lamps: 1, flood: 1,
 }
 const noon: Look = {
@@ -100,7 +102,7 @@ const noon: Look = {
   halo: [0.55, 0.50, 0.40], disc: [4, 3.8, 3.3], glitter: [1.5, 1.45, 1.3],
   cloudDark: [0.54, 0.61, 0.71], cloudLit: [1.10, 1.13, 1.16], cloudRim: [0.14, 0.12, 0.09],
   glassLow: [0.46, 0.62, 0.78], glassHigh: [0.14, 0.32, 0.64], hill: [1.15, 1.45, 1.35], sea: [1.3, 1.6, 1.6], veil: [0.82, 0.88, 0.94],
-  key: hex(0xfff4e2), keyPower: 2.9, sky: hex(0xd6e8fa), ground: hex(0xb8a68a), skyPower: 1.85, dim: [1.4, 1.42, 1.45], far: 0,
+  key: hex(0xfff4e2), keyPower: 2.9, sky: hex(0xd6e8fa), ground: hex(0xb8a68a), skyPower: 1.85, dim: [1.4, 1.42, 1.45], room: [1.12, 1.16, 1.22], far: 0,
 }
 const sunset: Look = {
   ...golden,
@@ -108,7 +110,7 @@ const sunset: Look = {
   halo: [0.85, 0.22, 0.05], disc: [3.2, 1.5, 0.6], glitter: [1.5, 0.6, 0.22],
   cloudDark: [0.30, 0.22, 0.31], cloudLit: [0.95, 0.46, 0.34], cloudRim: [0.75, 0.22, 0.07],
   glassLow: [0.66, 0.34, 0.24], glassHigh: [0.10, 0.20, 0.36], hill: [0.55, 0.52, 0.66], sea: [0.55, 0.6, 0.7], veil: [0.5, 0.54, 0.64],
-  key: hex(0xffa878), keyPower: 1.3, sky: hex(0xb9c3e4), ground: hex(0x9a7a72), skyPower: 1.45, dim: [0.55, 0.57, 0.64],
+  key: hex(0xffa878), keyPower: 1.3, sky: hex(0xb9c3e4), ground: hex(0x9a7a72), skyPower: 1.45, dim: [0.55, 0.57, 0.64], room: [0.93, 0.85, 0.77],
   near: 0.18, far: 0.16, shops: 0.6, lamps: 0.5, flood: 0.2,
 }
 /** Hora azul: sem sol nem lua. */
@@ -117,14 +119,14 @@ const dusk: Look = {
   haze: [0.17, 0.14, 0.23], warm: [0.52, 0.19, 0.13], warmth: 0.8, zenith: [0.021, 0.043, 0.125],
   halo: [0, 0, 0], disc: [0, 0, 0], glitter: [0, 0, 0], cloudDark: [0.055, 0.052, 0.10], cloudLit: [0.20, 0.13, 0.19], cloudRim: [0.04, 0.02, 0.02],
   glassLow: [0.17, 0.13, 0.20], glassHigh: [0.035, 0.06, 0.14], hill: [0.15, 0.16, 0.26], sea: [0.24, 0.27, 0.40], veil: [0.30, 0.33, 0.44],
-  keyPower: 0, sky: hex(0x95a6dc), ground: hex(0x6b6478), skyPower: 1.6, dim: [0.20, 0.22, 0.28],
+  keyPower: 0, sky: hex(0x95a6dc), ground: hex(0x6b6478), skyPower: 1.6, dim: [0.20, 0.22, 0.28], room: [0.83, 0.74, 0.62],
   stars: 0.35, near: 0.36, far: 0.28, shops: 1, lamps: 1, flood: 0.8,
 }
 const sunrise: Look = {
   ...golden,
   haze: hex(0xf2c6b6), warm: hex(0xffa877), zenith: hex(0x6c97bf), halo: hex(0xffaa74), disc: [3.3, 2.4, 1.6], glitter: [2.0, 1.2, 0.7],
   cloudDark: [0.46, 0.40, 0.50], cloudLit: [1.08, 0.78, 0.70], cloudRim: [0.6, 0.28, 0.16], glassLow: [0.80, 0.54, 0.44], glassHigh: [0.20, 0.36, 0.56],
-  hill: [0.85, 0.85, 0.95], sea: [0.85, 0.9, 0.95], key: hex(0xffd4b2), keyPower: 1.9, sky: hex(0xc9d6f0), ground: hex(0xa58a7c), skyPower: 1.6, dim: [0.8, 0.82, 0.86],
+  hill: [0.85, 0.85, 0.95], sea: [0.85, 0.9, 0.95], key: hex(0xffd4b2), keyPower: 1.9, sky: hex(0xc9d6f0), ground: hex(0xa58a7c), skyPower: 1.6, dim: [0.8, 0.82, 0.86], room: [0.92, 0.91, 0.94],
   near: 0.05, far: 0.06, lamps: 0, flood: 0,
 }
 /** As horas marcadas; entre elas, mistura. */
@@ -157,8 +159,8 @@ const LAMP: V3 = [1, 0.70, 0.40], WINDOW: V3 = [1, 0.62, 0.27], BEAM: V3 = [1, 0
 /** Cada linha é um vec4 de uDay: o nome da cor ou direção e o do número que vai junto. Em GLSL, L_HAZE, L_STARS... */
 const SLOTS = [
   ['SUN', 'WARMTH'], ['SHINE', 'MOON'], ['HAZE', 'STARS'], ['WARM', 'RAIN'], ['ZENITH', 'NEAR'], ['HALO', 'FAR'],
-  ['DISC', 'LAMPS'], ['GLITTER', 'FLOOD'], ['CLOUD_DARK', 'SHOPS'], ['CLOUD_LIT', 'GLOOM'], ['CLOUD_RIM', ''], ['GLASS_LOW', ''], ['GLASS_HIGH', ''],
-  ['HILL', ''], ['HILL_WET', ''], ['SEA', ''], ['VEIL', ''], ['LAMP', ''], ['WINDOW', ''], ['BEAM', ''],
+  ['DISC', 'LAMPS'], ['GLITTER', 'FLOOD'], ['CLOUD_DARK', 'SHOPS'], ['CLOUD_LIT', 'GLOOM'], ['CLOUD_RIM', 'PANES'], ['GLASS_LOW', ''], ['GLASS_HIGH', ''],
+  ['HILL', ''], ['HILL_WET', ''], ['SEA', ''], ['VEIL', ''], ['LAMP', ''], ['WINDOW', ''], ['BEAM', ''], ['ROOM', ''],
   ['FIELD', ''], ['CAR', 'CAR_ON'], ['CAR_WAY', ''],
 ] as const
 type Slot = (typeof SLOTS)[number]
@@ -208,7 +210,9 @@ export function daylight(hour: number, rain: number): Lights {
   put('CLOUD_DARK', ...wet(now.cloudDark, WET.cloudDark), now.shops)
   // GLOOM: quanto o céu está escuro; o brilho próprio das coisas claras não pode passar disso.
   put('CLOUD_LIT', ...wet(now.cloudLit, WET.cloudLit), clamp(now.skyPower / golden.skyPower * mix(1, 0.8, rain)))
-  put('CLOUD_RIM', ...less(now.cloudRim))
+  // PANES: quanta luz vem de fora por um vitral, para quem está dentro.
+  put('CLOUD_RIM', ...less(now.cloudRim), clamp(read('HAZE')[1] / golden.haze[1], 0.05, 1.2))
+  put('ROOM', ...now.room.map((v) => v * (1 - 0.1 * rain * clamp(1 - now.lamps))) as V3)
   put('GLASS_LOW', ...wet(now.glassLow, WET.glassLow))
   put('GLASS_HIGH', ...wet(now.glassHigh, WET.glassHigh))
   put('HILL', ...less(now.hill))
