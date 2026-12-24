@@ -61,9 +61,12 @@ const sound = (page) => page.evaluate(() => window.__game.ambience.context?.stat
 
 /** Em pausa, nem o personagem, nem os quadros, nem o som andam. */
 async function frozen({ page, where }) {
-  // O quadro que já estava em andamento pode terminar depois da pausa; ele tem até 5 segundos.
-  let before = -1
-  for (let i = 0; i < 10 && before !== (before = await frames(page)); i++) await page.waitForTimeout(500)
+  // Um quadro pedido antes da pausa ainda pode sair dela: deixa o navegador entregar os que estão na fila.
+  await page.evaluate(() => new Promise((done) => {
+    let left = 4
+    const wait = () => { if (left--) requestAnimationFrame(wait); else done() }
+    wait()
+  }))
   const a = await where(), n = await frames(page)
   await page.waitForTimeout(700)
   assert.deepEqual(await where(), a)
