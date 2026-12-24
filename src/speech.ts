@@ -24,5 +24,6 @@ export const LINES: Record<Moment, string[]> = {
   compras: ['Essa tainha tá fresquinha?', 'Faz um precinho, querido?', 'Me vê meio quilo, bem servido.'],
   foto: ['Mais pra esquerda... aí! Não, volta.', 'Diz "berbigão"!', 'Fechou o olho de novo, ó.'],
   venda: ['Olha a renda, feita à mão!', 'Pode olhar, que olhar não paga!', 'Leva dois e ganha um sorriso!'],
+  visita: ['Psiu... fala baixinho.', 'Que coisa mais linda esse teto!', 'Vim só agradecer e já vou.'],
   abrigo: ['Isso é só uma nuvem, já passa.', 'Aqui cabe mais um, chega pra cá.', 'Quem mandou lavar o carro?'],
 }

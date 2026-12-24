@@ -2,8 +2,8 @@ import * as THREE from 'three'
 import net from './map/malha.json'
 import { CarsView, type Drawn, PeopleView, Sight } from './actors.ts'
 import type { Walls } from './collision.ts'
-import { Crowd, type Mover, type Scene } from './crowd.ts'
-import { drive, exitSpot, type Parked, parkedCars, pushFromCars } from './drive.ts'
+import { Crowd, type Mover, type Person, type Scene } from './crowd.ts'
+import { drive, exitSpot, type Parked, pushFromCars } from './drive.ts'
 import { Bubbles } from './bubbles.ts'
 import type { Edge } from './network.ts'
 import type { Place } from './places/index.ts'
@@ -13,52 +13,65 @@ import type { Source } from './spots.ts'
 import { corner, SIZE } from './tiles.ts'
 import { Traffic } from './traffic.ts'
 import type { Point } from './types.ts'
+import { Parking } from './vagas.ts'
 
 /** Pedestres, trânsito e o carro de quem joga. */
 export class Life {
   readonly group = new THREE.Group()
   readonly crowd: Crowd
   readonly traffic: Traffic
-  readonly parked: Parked[]
+  /** Carros parados que dá para dirigir, espalhados pela cidade. */
+  readonly parking: Parking
   driving: Parked | null = null
+  /** Quem joga sobre rodas: os pedestres saem da frente. Com a buzina, a velocidade daqui é maior e eles saem antes. */
+  rolling: Mover | null = null
   /** Hora do dia, de 0 a 24, e força da chuva: mudam o que as pessoas fazem e quantas há na rua. */
   hour = DUSK
   rain = 0
   private scene: Scene = {}
+  /** Tudo o que anda ou está parado sobre rodas, visto por quem está a pé. */
+  private wheels: Mover[] = []
   private bubbles = new Bubbles()
   private walls: Walls
   private people: PeopleView
+  /** Quem anda e quem só atende atrás de um balcão. */
+  private drawn: Person[]
   /** Listas fixas, para não montar outras a cada passo: todos os carros e quem o trânsito precisa respeitar. */
   readonly vehicles: Mover[]
-  private me = { x: 0, y: 0 }
+  private me = { x: 0, y: 0, length: undefined as number | undefined }
   private afoot: { x: number; y: number }[]
   private cars: CarsView
   /** O que a câmera vê neste quadro. */
   readonly sight = new Sight()
 
-  constructor(walls: Walls, start: Point, light: boolean, still: Drawn[] = [], parking = walls, places: Place[] = []) {
+  /** ready: a cidade em volta deste ponto já está montada; inside: os lugares, com os caminhos e a gente parada de dentro deles. */
+  constructor(walls: Walls, start: Point, light: boolean, still: Drawn[], ready: (x: number, y: number) => boolean,
+    inside: { places?: Place[]; paths: Edge[]; still: Pick<Person, 'x' | 'y' | 'heading' | 'look'>[] } = { paths: [], still: [] }) {
     this.walls = walls
-    this.crowd = new Crowd(net.paths as Edge[], walls, light ? 38 : 70, ...start, { roads: net.roads as Edge[], places })
+    this.crowd = new Crowd(net.paths as Edge[], walls, light ? 38 : 70, ...start, { roads: net.roads as Edge[], places: inside.places, indoor: inside.paths })
     this.traffic = new Traffic(net.roads as Edge[], light ? 16 : 26, ...start)
-    this.parked = parkedCars(net.roads as Edge[], parking, start, light ? 10 : 16)
-    this.vehicles = [...this.traffic.cars, ...this.parked]
+    this.vehicles = [...this.traffic.cars]
     this.afoot = [...this.crowd.people, this.me]
-    this.people = new PeopleView(this.crowd.people, !light)
-    this.cars = new CarsView([...this.traffic.cars, ...this.parked], still, !light)
+    this.people = new PeopleView(this.drawn = [...this.crowd.people, ...inside.still.map((p) => ({ ...p, speed: 0, phase: 0, size: 0.92 + (p.look % 5) * 0.03 }) as Person)], !light)
+    this.parking = new Parking(net.roads as Edge[], light, walls, ready, (car, entered) => {
+      if (entered) {
+        this.vehicles.push(car)
+        this.cars.add(car)
+      } else {
+        this.vehicles.splice(this.vehicles.indexOf(car), 1)
+        this.cars.remove(car)
+      }
+    })
+    this.cars = new CarsView(this.traffic.cars, still, !light, this.parking.max)
     this.group.add(this.people.group, this.cars.group)
   }
 
-  /** Carro estacionado ao alcance da mão. */
-  nearby(x: number, y: number): Parked | null {
-    let best = 3.2, found: Parked | null = null
-    for (const c of this.parked) {
-      const d = Math.hypot(c.x - x, c.y - y)
-      if (d < best) [best, found] = [d, c]
-    }
-    return found
-  }
+  get parked() { return this.parking.cars }
 
-  enter(x: number, y: number) { return (this.driving = this.nearby(x, y)) }
+  enter(car: Parked) {
+    this.driving = this.parking.last = car
+    car.moved = true
+  }
 
   /** Desce do carro; devolve onde a pessoa fica, ou null se não couber ou ainda estiver rápido. */
   leave(): Point | null {
@@ -72,10 +85,10 @@ export class Life {
     return spot
   }
 
-  drive(dt: number, gas: number, wheel: number) {
+  /** Um passo ao volante. hand: freio de mão; wet: chão molhado, de 0 a 1. Devolve a força da batida. */
+  drive(dt: number, gas: number, wheel: number, hand = false, wet = 0): number {
     const car = this.driving!, [east, north] = slope(car.x, car.y)
-    drive(car, gas, wheel, dt, this.walls, [...this.traffic.cars, ...this.parked.filter((c) => c !== car)], east * Math.sin(car.heading) + north * Math.cos(car.heading))
-    return car
+    return drive(car, gas, wheel, dt, this.walls, this.vehicles.filter((c) => c !== car), east * Math.sin(car.heading) + north * Math.cos(car.heading), hand, wet)
   }
 
   /** Empurrão que impede quem está a pé de atravessar carros. */
@@ -86,13 +99,20 @@ export class Life {
     // Dirigindo, quem joga ocupa o lugar do próprio carro.
     this.me.x = aloft ? Infinity : x
     this.me.y = y
-    this.traffic.update(dt, x, y, this.afoot)
-    const { scene } = this
+    this.me.length = this.driving?.length
+    this.traffic.update(dt, x, y, this.afoot, this.parked.filter((c) => c.moved && c !== this.driving))
+    this.parking.update(dt, x, y, this.traffic.cars)
+    const { scene, wheels, rolling, driving } = this
+    // O próprio carro entra uma vez só, com o aviso da buzina.
+    wheels.length = 0
+    for (const v of this.vehicles) if (v !== driving) wheels.push(v)
+    const mine = rolling ?? driving
+    if (mine) wheels.push(mine)
     scene.hour = this.hour
     scene.rain = this.rain
-    scene.mine = this.driving
-    scene.absent = aloft || !!this.driving
-    this.crowd.update(dt, x, y, this.vehicles, scene)
+    scene.mine = mine
+    scene.absent = aloft || !!mine
+    this.crowd.update(dt, x, y, wheels, scene)
   }
 
   /** Um quadrado da cidade entrou (com os bancos dele) ou, com null, saiu: dali vêm os lugares de sentar, esperar e comprar. */
@@ -105,7 +125,7 @@ export class Life {
   /** Só desenha; roda uma vez por quadro. */
   draw(camera: THREE.PerspectiveCamera) {
     this.sight.aim(camera)
-    this.people.update(this.crowd.people, this.sight)
+    this.people.update(this.drawn, this.sight)
     this.cars.update(this.sight)
     this.bubbles.update(this.crowd.voices, camera)
   }

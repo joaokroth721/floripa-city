@@ -13,14 +13,14 @@ import type { Point } from './types.ts'
 /**
  * Mobiliário que se solta: tamanho (na direção da peça, profundidade, altura até onde bate),
  * velocidade que o carro precisa para arrancar, quanto o carro perde e raio da sombra no chão.
- * run: correndo, também se derruba a pé. sit: é banco; 1 se quem senta olha para a esquerda da peça, -1 para a direita.
+ * run: correndo, também se derruba a pé. seat: dá para sentar; altura do assento e para que lado da peça ele olha.
  */
-interface Kind { size: [number, number, number]; tall: number; speed: number; slow: number; shade: number; run?: boolean; sit?: 1 | -1 }
+interface Kind { size: [number, number, number]; tall: number; speed: number; slow: number; shade: number; run?: boolean; seat?: { high: number; front: 1 | -1 } }
 const KINDS = {
   poste: { size: [0.34, 0.34, 3.7], tall: 3.7, speed: 7, slow: 0.62, shade: 0.5 },
   posteOrla: { size: [0.34, 0.34, 8], tall: 8, speed: 9, slow: 0.5, shade: 0.5 },
-  banco: { size: [1.75, 0.6, 0.86], tall: 0.47, speed: 3, slow: 0.75, shade: 1.1, sit: -1 },
-  bancoOrla: { size: [1.8, 0.6, 0.95], tall: 0.5, speed: 3, slow: 0.75, shade: 1, sit: 1 },
+  banco: { size: [1.75, 0.6, 0.86], tall: 0.47, speed: 3, slow: 0.75, shade: 1.1, seat: { high: 0.47, front: -1 } },
+  bancoOrla: { size: [1.8, 0.6, 0.95], tall: 0.5, speed: 3, slow: 0.75, shade: 1, seat: { high: 0.5, front: 1 } },
   vaso: { size: [1.1, 1.1, 0.85], tall: 1.2, speed: 4, slow: 0.55, shade: 0.95 },
   lixeira: { size: [0.5, 0.5, 0.92], tall: 0.92, speed: 1, slow: 0.95, shade: 0.5, run: true },
 } satisfies Record<string, Kind>
@@ -96,8 +96,8 @@ export class Patch {
 
 /** Bancos entre as peças, para quem quiser sentar; um banco derrubado deixa de servir. */
 export const benches = (items: Item[]): Bench[] => items.flatMap((item): Bench[] => {
-  const { kind: { sit, size, tall }, x, y, angle } = item
-  return sit ? [{ x, y, facing: sit > 0 ? -angle : Math.PI - angle, width: size[0], tall, on: () => !item.body }] : []
+  const { kind: { seat, size }, x, y, angle } = item
+  return seat ? [{ x, y, facing: seat.front > 0 ? -angle : Math.PI - angle, width: size[0], tall: seat.high, on: () => !item.body }] : []
 })
 
 /** Tudo o que há na rua além de prédios: o que só segura e o que tomba quando leva uma batida. O próprio Street guarda as peças que não saem de cena. */
@@ -105,6 +105,8 @@ export class Street extends Patch {
   private patches: Patch[] = [this]
   private loose: Item[] = []
   private room!: Room
+  /** Avisa onde alguma peça acaba de tombar. */
+  struck: (x: number, y: number) => void = () => {}
   private all: Item[] | null = null
 
   /** Peças de todos os pedaços presentes. */
@@ -146,6 +148,7 @@ export class Street extends Patch {
     const force = speed * (kind.size[2] > 2 ? 0.45 : 0.85)
     body.push([dx * force, dy * force, speed * 0.16], [-dx * kind.size[0] / 2, -dy * kind.size[1] / 2, Math.min(0.45 - kind.size[2] / 2, kind.size[2] * 0.12)])
     this.loose.push(item)
+    this.struck(x, y)
     item.patch.shadows!.setMatrixAt(item.shadow, new THREE.Matrix4().makeScale(0, 0, 0))
     item.patch.shadows!.instanceMatrix.needsUpdate = true
   }
@@ -157,13 +160,14 @@ export class Street extends Patch {
     for (const item of this.present) {
       if (item.body || speed < item.kind.speed) continue
       const dx = item.x - car.x, dy = item.y - car.y
-      if (Math.abs(dx) + Math.abs(dy) > 7) continue
+      if (Math.abs(dx) + Math.abs(dy) > car.length + 3) continue
       const ahead = (dx * sin + dy * cos) * way, side = dx * cos - dy * sin, half = Math.max(item.kind.size[0], item.kind.size[1]) / 2
-      if (ahead < 0 || ahead > car.length / 2 + 0.15 + half + speed * dt || Math.abs(side) > 0.95 + half) continue
+      if (ahead < 0 || ahead > car.length / 2 + 0.15 + half + speed * dt || Math.abs(side) > (car.width ?? 1.8) / 2 + 0.05 + half) continue
       // De raspão, sai também para o lado.
       const out = Math.max(-1, Math.min(1, side / 1.2)) * 0.6, l = Math.hypot(1, out)
       this.release(item, (sin * way + cos * out) / l, (cos * way - sin * out) / l, speed)
-      car.speed *= item.kind.slow
+      // O pesado quase não sente.
+      car.speed *= item.kind.slow ** (1 / (car.mass ?? 1))
       hit = Math.max(hit, speed)
     }
     return hit

@@ -2,8 +2,8 @@ import type { Walls } from './collision.ts'
 import { type Edge, type Leg, Network } from './network.ts'
 import type { Point } from './types.ts'
 
-/** Trecho acrescentado aqui para ligar duas calçadas; x: atravessa uma rua. */
-interface Joined extends Edge { x?: 1; j?: 1 }
+/** j: trecho acrescentado aqui para ligar duas calçadas; x: atravessa uma rua; i: dentro de um lugar. */
+interface Joined extends Edge { x?: 1; j?: 1; i?: 1 }
 /** Lugar na malha: trecho (no sentido de ida), distância desde o começo dele e distância até o ponto procurado. */
 export interface Foot { leg: Leg; s: number; d: number }
 /** Caminho calculado: trechos em ordem e onde parar no último. */
@@ -177,6 +177,7 @@ export class Ways {
   }
 
   crosses(leg: Leg) { return (leg.edge as Joined).x === 1 }
+  indoor(leg: Leg) { return (leg.edge as Joined).i === 1 }
   back(leg: Leg) { const [a, b] = [this.net.legs[leg.id * 2], this.net.legs[leg.id * 2 + 1]]; return a === leg ? b : a }
 
   /** O ponto da malha mais próximo; ok pode recusar. */

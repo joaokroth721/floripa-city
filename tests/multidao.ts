@@ -2,7 +2,9 @@ import * as THREE from 'three'
 import { Walls } from '../src/collision.ts'
 import { Crowd } from '../src/crowd.ts'
 import { landmark } from '../src/landmarks.ts'
-import { locate } from '../src/places/index.ts'
+import { cathedralPaths } from '../src/cathedral.ts'
+import { marketPaths } from '../src/market.ts'
+import { FICHAS, locate } from '../src/places/index.ts'
 import { createProps } from '../src/props.ts'
 import { createSeafront } from '../src/seafront.ts'
 import { Contact } from '../src/solid.ts'
@@ -10,11 +12,13 @@ import { benches, Street } from '../src/street.ts'
 import { createStreetLife } from '../src/streetlife.ts'
 import { distance, tileAt } from '../src/tiles.ts'
 import { createGrove, createTrees } from '../src/trees.ts'
-import type { MapData } from '../src/types.ts'
+import type { MapData, Point } from '../src/types.ts'
 import { createYards, parkedWalls } from '../src/yards.ts'
 import { read, tiles, wholeCity } from './cidade.ts'
 
+const market = (m: MapData) => m.buildings.find((b) => b.n === FICHAS.mercado.name)!
 export const map: MapData = wholeCity(), net = read('malha.json'), places = locate(map)
+const indoor = [...marketPaths(market(map)), ...cathedralPaths(FICHAS.catedral.front as { a: Point; b: Point; depth: number })]
 /** Cidade inteira com paredes e mobiliário, sem tela. */
 const street = new Street(), scene = new THREE.Scene(), contact = new Contact()
 for (const place of places) landmark(place, street)
@@ -42,7 +46,7 @@ export function settle(crowd: Crowd, x: number, y: number, held = new Set<string
 }
 
 export function crowdAt(x: number, y: number, count = 70) {
-  const crowd = new Crowd(net.paths, walls, count, x, y, { roads: net.roads, places })
+  const crowd = new Crowd(net.paths, walls, count, x, y, { roads: net.roads, places, indoor })
   settle(crowd, x, y)
   while (crowd.spots.busy) crowd.spots.step(walls, 200)
   return crowd

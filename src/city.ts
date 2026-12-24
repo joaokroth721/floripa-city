@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { createBuildings } from './buildings.ts'
+import { createBuildings, type Frontage, frontage } from './buildings.ts'
 import { chunks, fade } from './chunks.ts'
 import type { Batch, Walls } from './collision.ts'
 import { drape } from './drape.ts'
@@ -44,8 +44,10 @@ export class City {
   private job: Job | null = null
   private queue: string[] = []
   private slowest = 0
+  private faces: Frontage
 
   constructor(private keys: string[], private read: (key: string) => TileData, private kit: Kit) {
+    this.faces = frontage(kit.base.streets)
     this.far = new FarCity(kit.light)
     this.group.add(this.far.group)
   }
@@ -76,6 +78,9 @@ export class City {
       while (this.job) this.step()
     }
   }
+
+  /** Tudo o que há a até r metros deste ponto já está montado, com as paredes. */
+  ready(x: number, y: number, r: number) { return this.keys.every((key) => this.tiles.has(key) || distance(key, x, y) > r) }
 
   get busy() { return !!this.job || this.queue.length > 0 }
   info() { return { montados: this.tiles.size, total: this.keys.length, fila: this.queue.length, maiorEtapaMs: Math.round(this.slowest) } }
@@ -115,7 +120,7 @@ export class City {
       group.add(floor)
       yield
     }
-    small.push(...yield* createBuildings(data.buildings, data.rim, base.route, group, light, contact))
+    small.push(...yield* createBuildings(data.buildings, data.rim, base.route, group, light, contact, this.faces))
     yield
     small.push(createLanes(key, group))
     createTrees(data.trees, base.route, group, contact, patch)

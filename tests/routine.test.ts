@@ -16,6 +16,7 @@ const inBuilding = (x: number, y: number) => solids.some((p) => within(p[0], x, 
 const onRoad = (x: number, y: number) => map.roads.some((p) => within(p[0], x, y) && !p.slice(1).some((h) => within(h, x, y)))
 const PLACES: Record<string, Point> = {
   calçadão: map.route[0], 'Praça XV': [10, 285], 'Beira-Mar': [-359, 1420], 'Hercílio Luz': [414, -20], 'Parque da Luz': [-900, 800], terminal: [-430, 170],
+  'vão do Mercado': [-262, 290], Catedral: [50, 356],
 }
 const run = (crowd: Crowd, seconds: number, [x, y]: Point, scene = {}, each?: () => void) => { for (let i = 0; i < seconds * 30; i++) { crowd.update(1 / 30, x, y, [], scene); each?.() } }
 const here = (crowd: Crowd) => crowd.people.filter((p) => p.state !== 'fora')
@@ -128,6 +129,35 @@ test('rotina: ninguém divide a vaga com outro', () => {
   }
 })
 
+test('interiores: tem gente comprando no Mercado e visitando a Catedral, e a rua continua cheia', () => {
+  for (const [at, activity] of [[PLACES['vão do Mercado'], 'compras'], [PLACES.Catedral, 'visita']] as [Point, string][]) {
+    const crowd = crowdAt(...at)
+    let inside = 0, doing = 0, steps = 0
+    run(crowd, 300, at, {}, () => {
+      steps++
+      for (const p of here(crowd)) {
+        if (crowd.ways.indoor(p.party[0].leg)) inside++
+        if (p.activity === activity && p.state === 'ficando') doing++
+      }
+    })
+    assert.ok(doing / steps > 0.8, `${activity}: ${doing / steps} em média`)
+    assert.ok(inside / steps > 1 && inside / steps < 22, `${inside / steps} dentro, em média`)
+  }
+})
+
+test('banco: ninguém senta em cima de quem joga, nem ele em cima dos outros', () => {
+  const crowd = crowdAt(...PLACES['Praça XV'])
+  run(crowd, 60, PLACES['Praça XV'])
+  const p = crowd.people.find((q) => q.seat && q.spot!.kind === 'mureta')!, slot = p.spot!.slots.find((_, k) => p.spot!.taken[k] < 0) ?? p.spot!.slots[p.slot]
+  assert.ok(crowd.sitting(slot.x, slot.y, 2).length > 0)
+  // Quem joga fica ali cinco minutos: ninguém novo ocupa aquele lugar.
+  const before = new Set(crowd.people.filter((q) => q.seat).map((q) => q.id))
+  run(crowd, 300, [slot.x, slot.y], {}, () => {
+    for (const q of crowd.people) if (!q.seat) before.delete(q.id)
+    else if (!before.has(q.id)) assert.ok(Math.hypot(q.x - slot.x, q.y - slot.y) > 0.5, `${q.id} sentou em cima`)
+  })
+})
+
 test('chuva: apressa o passo, enche os abrigos e esvazia a rua', () => {
   const at = PLACES.calçadão, crowd = crowdAt(...at), pace = () => { const w = here(crowd).filter((p) => p.state === 'caminho' && p.speed > 0.3); return w.reduce((s, p) => s + p.speed, 0) / w.length }
   run(crowd, 60, at)
@@ -173,8 +203,8 @@ test('carro em cima: pula para o lado e reclama; buzina também', () => {
   }
   assert.ok(scared && closest > 0.95, `passou a ${closest} m`)
   const other = victim(), q = other.p
-  other.crowd.honk({ x: q.x - Math.sin(q.heading) * 10, y: q.y - Math.cos(q.heading) * 10, heading: q.heading, speed: 0, length: 4 })
-  other.crowd.update(1 / 30, q.x + 4, q.y, [])
+  const horn = { x: q.x - Math.sin(q.heading) * 10, y: q.y - Math.cos(q.heading) * 10, heading: q.heading, speed: 14, length: 4, horn: true }
+  other.crowd.update(1 / 30, q.x + 4, q.y, [horn], { mine: horn, absent: true })
   assert.equal(q.move, 'susto')
 })
 

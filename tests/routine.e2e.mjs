@@ -23,7 +23,8 @@ await page.waitForFunction(() => window.__game.stage() === 'playing')
 const go = (x, y, yaw, seconds, weather = 'sol') => page.evaluate(([x, y, yaw, seconds, weather]) => {
   const g = window.__game, { player, input, city, life } = g
   g.weather.mode = weather
-  Object.assign(player, { x, y, heading: yaw, height: 0 })
+  player.stand(x, y)
+  player.heading = yaw
   input.yaw = yaw
   input.pitch = 0.16
   g.stream(performance.now() + 1e6)
@@ -39,17 +40,31 @@ const watch = (test, away = 5) => page.evaluate(([test, away]) => {
   let best = -Infinity, spot = null
   for (const p of all) if (ok(p)) for (let a = 0; a < 6.28; a += 0.5) {
     const x = p.x + Math.sin(a) * away, y = p.y + Math.cos(a) * away, far = away + 6.5
-    if (walls.sight(p.x, p.y, p.x + Math.sin(a) * far, p.y + Math.cos(a) * far) < 1 || walls.clearance(x, y, 1) < 0.6 || walls.clearance(p.x + Math.sin(a) * far * 0.8, p.y + Math.cos(a) * far * 0.8, 1) < 0.8) continue
+    if (walls.sight(p.x, p.y, p.x + Math.sin(a) * far, p.y + Math.cos(a) * far) < 1 || walls.clearance(x, y, 1) < 0.4) continue
+    // Nenhum tronco ou poste entre a câmera e a pessoa; bancos e muretas não tampam.
+    let free = true
+    for (let k = 1.5; k < far && free; k += 0.5) free = walls.clearance(p.x + Math.sin(a) * k, p.y + Math.cos(a) * k, 1, 1.1) > 0.45
+    if (!free) continue
     // De frente para quem está ali, com mais gente na cena.
     const score = Math.cos(p.heading - a) * 2 + all.filter((q) => ok(q) && Math.hypot(q.x - p.x, q.y - p.y) < 6).length * 1.5
     if (score > best) [best, spot] = [score, { x, y, yaw: a + Math.PI - 0.35, who: p.id }]
   }
   if (!spot) return null
-  Object.assign(player, { x: spot.x, y: spot.y, heading: spot.yaw })
+  player.stand(spot.x, spot.y)
+  player.heading = spot.yaw
   input.yaw = spot.yaw
   for (let i = 0; i < 6; i++) g.tick(0.05)
   return spot
 }, [test, away])
+/** Como watch, mas espera a vida trazer alguém: a rua muda a cada vez que o roteiro roda. */
+const seek = async (test, away) => {
+  for (let i = 0; i < 12; i++) {
+    const found = await watch(test, away)
+    if (found) return found
+    await page.evaluate(() => { for (let i = 0; i < 300; i++) window.__game.tick(0.05) })
+  }
+  return null
+}
 const shot = async (name) => {
   const at = await page.evaluate(() => window.__game.renderer.info.render.frame)
   await page.waitForFunction((n) => window.__game.renderer.info.render.frame > n + 2, at)
@@ -59,16 +74,16 @@ const shot = async (name) => {
 const square = await go(10, 285, 0, 90)
 console.log('praça', square)
 assert.ok(square.sentados >= 5, 'ninguém sentado na praça')
-assert.ok(await watch(`p.move === 'sentado'`), 'sem quem fotografar sentado')
+assert.ok(await seek(`p.move === 'sentado'`, 3.5), 'sem quem fotografar sentado')
 await shot('1-praca-sentados')
-assert.ok(await watch(`p.activity === 'conversa' && p.state === 'ficando' && !p.seat`), 'ninguém conversando')
+assert.ok(await seek(`p.activity === 'conversa' && p.state === 'ficando' && !p.seat`), 'ninguém conversando')
 await shot('2-praca-conversa')
 
 const stop = await go(-176.4 + 6, 198.8 + 8, 3.6, 100)
 console.log('ponto', stop)
 if (!await watch(`p.activity === 'onibus' && p.state === 'ficando'`)) {
   await go(-380, 170, 0, 90)
-  assert.ok(await watch(`p.activity === 'onibus' && p.state === 'ficando'`), 'ninguém no ponto')
+  assert.ok(await seek(`p.activity === 'onibus' && p.state === 'ficando'`), 'ninguém no ponto')
 }
 await shot('3-ponto')
 
@@ -80,31 +95,44 @@ console.log('calçadão com chuva', rain)
 assert.ok(rain.fora > 8, 'a chuva não esvaziou a rua')
 await shot('5-calcadao-chuva')
 
-// Um carro vem para cima de alguém no calçadão.
+// Por dentro: compras no Mercado e visita à Catedral.
+console.log('mercado', await go(-285, 306, 2.6, 100))
+assert.ok(await seek(`p.activity === 'compras' && p.state === 'ficando'`, 3.5), 'ninguém comprando no Mercado')
+await shot('6-mercado')
+console.log('catedral', await go(50, 356, 0.42, 100))
+assert.ok(await seek(`p.activity === 'visita' && p.state === 'ficando'`, 3.5), 'ninguém visitando a Catedral')
+await shot('7-catedral')
+
+// Um carro vem para cima de alguém no calçadão, com a buzina apertada.
 await go(...start, 30)
 const scare = await page.evaluate(() => {
-  const g = window.__game, { life, walls, input, player } = g, car = life.parked[0]
-  const free = life.crowd.people.filter((p) => p.state === 'caminho' && walls.clearance(p.x, p.y, 4) > 3.2)
+  const g = window.__game, { life, walls, input, player } = g
+  const free = life.crowd.people.filter((p) => p.state === 'caminho' && walls.clearance(p.x, p.y, 4) > 2.8)
     .flatMap((p) => Array.from({ length: 12 }, (_, i) => ({ p, a: i * 0.52 }))).filter(({ p, a }) => walls.sight(p.x + Math.sin(a) * 6, p.y + Math.cos(a) * 6, p.x - Math.sin(a) * 18, p.y - Math.cos(a) * 18) === 1)
     .sort((m, n) => Math.hypot(m.p.x - player.x, m.p.y - player.y) - Math.hypot(n.p.x - player.x, n.p.y - player.y))[0]
-  if (!free) return null
+  const car = life.parked[0]
+  if (!free || !car) return null
   const { p, a } = free
-  Object.assign(car, { x: p.x - Math.sin(a) * 11, y: p.y - Math.cos(a) * 11, heading: a, speed: 10 })
+  Object.assign(car, { x: p.x - Math.sin(a) * 11, y: p.y - Math.cos(a) * 11, heading: a, speed: 9 })
   life.driving = car
-  player.body.visible = false
+  g.tick(1 / 60)
   input.yaw = a
-  Object.assign(player, { x: car.x, y: car.y })
+  dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyH' }))
+  // As falas são raras: aqui o silêncio acabou, para o balão aparecer na foto.
+  life.crowd.quiet = 0
+  for (const v of life.crowd.voices) v.left = 0
   let steps = 0
-  while (p.move !== 'susto' && steps++ < 60) { car.speed = 10; g.tick(1 / 60) }
+  while (p.move !== 'susto' && steps++ < 60) { car.speed = 9; g.tick(1 / 60) }
   for (let i = 0; i < 12; i++) g.tick(1 / 60)
-  car.speed = 0
+  dispatchEvent(new KeyboardEvent('keyup', { code: 'KeyH' }))
   return { move: p.move, steps, falas: life.crowd.voices.map((v) => v.text) }
 })
 console.log('susto', scare)
 assert.ok(scare && scare.move === 'susto', 'ninguém se assustou')
 await page.evaluate(() => window.__hold())
 await page.evaluate(() => { const g = window.__game; g.show(0); g.draw() })
-await page.screenshot({ path: 'test-output/routine/6-susto.png', timeout: 90000 })
+assert.ok(await page.evaluate(() => [...document.querySelectorAll('.bubble')].some((b) => !b.hidden && b.textContent)), 'sem balão de fala')
+await page.screenshot({ path: 'test-output/routine/8-susto.png', timeout: 90000 })
 await page.evaluate(() => window.__release())
 assert.deepEqual(errors, [])
 await browser.close()

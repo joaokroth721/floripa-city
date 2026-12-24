@@ -7,7 +7,7 @@ import type { SpotKind } from './spots.ts'
 export type Profile = 'trabalhador' | 'morador' | 'turista' | 'estudante' | 'idoso' | 'vendedor'
 /** Movimento pedido ao desenho. Quem desenha pode ainda não saber fazer todos. */
 export type Move = 'andar' | 'correr' | 'parado' | 'sentado' | 'conversando' | 'acenando' | 'susto' | 'olhando'
-export type Activity = 'trabalho' | 'passeio' | 'vitrine' | 'banco' | 'onibus' | 'conversa' | 'descanso' | 'compras' | 'foto' | 'venda' | 'abrigo'
+export type Activity = 'trabalho' | 'passeio' | 'vitrine' | 'banco' | 'onibus' | 'conversa' | 'descanso' | 'compras' | 'foto' | 'venda' | 'abrigo' | 'visita'
 
 export interface Routine {
   /** Onde se faz. Vazio: em nenhum lugar, só andando até um destino. */
@@ -37,7 +37,8 @@ export const ACTIVITIES: Record<Activity, Routine> = {
   compras: { at: ['compras'], stay: [25, 60], moves: ['olhando', 'conversando'], haste: 1, far: 150, hours: [[11, 4], [16.5, 3]] },
   foto: { at: ['foto'], stay: [14, 30], moves: ['olhando'], haste: 0.95, far: 140, hours: [[13, 6]] },
   venda: { at: ['balcao'], stay: [150, 360], moves: ['parado', 'acenando', 'conversando'], haste: 1, far: 200, hours: [[13, 6]] },
-  abrigo: { at: ['abrigo', 'onibus', 'vitrine'], stay: [15, 40], moves: ['olhando', 'parado'], haste: 1.6, far: 130 },
+  visita: { at: ['visita'], stay: [40, 110], moves: ['olhando', 'olhando', 'parado'], haste: 0.8, far: 170, hours: [[10, 3], [17, 3]] },
+  abrigo: { at: ['abrigo', 'onibus', 'vitrine', 'visita'], stay: [15, 40], moves: ['olhando', 'parado'], haste: 1.6, far: 130 },
 }
 
 export interface Habit {
@@ -52,10 +53,10 @@ export interface Habit {
 
 export const PROFILES: Record<Profile, Habit> = {
   trabalhador: { share: 26, pace: [1.35, 1.65], company: 0.2, likes: { trabalho: 5, onibus: 3, vitrine: 1, compras: 1, banco: 0.6 } },
-  morador: { share: 24, pace: [1.05, 1.35], company: 0.4, likes: { passeio: 2, compras: 3, vitrine: 2, conversa: 3, banco: 1.5, onibus: 1 } },
-  turista: { share: 14, pace: [0.9, 1.2], company: 0.8, likes: { foto: 5, passeio: 2, vitrine: 2, compras: 2, descanso: 1.5 } },
+  morador: { share: 24, pace: [1.05, 1.35], company: 0.4, likes: { passeio: 2, compras: 3, vitrine: 2, conversa: 3, banco: 1.5, onibus: 1, visita: 2 } },
+  turista: { share: 14, pace: [0.9, 1.2], company: 0.8, likes: { foto: 5, passeio: 2, vitrine: 2, compras: 2, descanso: 1.5, visita: 4 } },
   estudante: { share: 16, pace: [1.2, 1.5], company: 0.65, likes: { conversa: 4, onibus: 3, passeio: 1.5, descanso: 2.5, vitrine: 1 } },
-  idoso: { share: 14, pace: [0.7, 0.95], company: 0.45, likes: { descanso: 5, banco: 4, conversa: 3, compras: 2, passeio: 1 } },
+  idoso: { share: 14, pace: [0.7, 0.95], company: 0.45, likes: { descanso: 5, banco: 4, conversa: 3, compras: 2, passeio: 1, visita: 3 } },
   vendedor: { share: 6, pace: [1, 1.3], company: 0, likes: { venda: 9, compras: 2, passeio: 1, banco: 1 } },
 }
 

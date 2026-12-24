@@ -52,14 +52,15 @@ export interface Person {
   /** Segundos até reagir à chuva; negativo quando já reagiu. */
   nerve: number
 }
-export interface Mover { x: number; y: number; heading: number; speed: number; length: number }
+/** width em metros e mass em toneladas; sem eles, vale um carro comum. horn: buzinando. */
+export interface Mover { x: number; y: number; heading: number; speed: number; length: number; width?: number; mass?: number; horn?: boolean }
 /** O que o mundo diz às pessoas a cada passo. */
 export interface Scene {
   /** Hora do dia, de 0 a 24, e força da chuva, de 0 a 1. */
   hour?: number; rain?: number
-  /** Carro de quem joga: assusta mais que o trânsito, que freia. */
+  /** Carro ou bicicleta de quem joga, que também está em cars: assusta mais que o trânsito, que freia. */
   mine?: Mover | null
-  /** Quem joga não está na calçada (dirigindo ou em cima da ponte). */
+  /** Quem joga não está na calçada (sobre rodas ou em cima da ponte). */
   absent?: boolean
 }
 /** Uma frase no ar. */
@@ -89,6 +90,9 @@ export class Crowd {
   private random = dice(2026)
   private walls: Walls
   private leaders: Person[]
+  /** Quantos estão dentro dos lugares, ou a caminho: o resto fica para a rua. */
+  private indoors = 0
+  private horn = false
   private close: Person[] = []
   private legs: Leg[] = []
   private legsAt: Point = [Infinity, Infinity]
@@ -103,8 +107,8 @@ export class Crowd {
   private chatter = 12
   private said: Partial<Record<Moment, number>> = {}
 
-  constructor(paths: Edge[], walls: Walls, count: number, x: number, y: number, { roads = [], places = [] }: { roads?: Edge[]; places?: Place[] } = {}) {
-    this.ways = new Ways(paths, roads)
+  constructor(paths: Edge[], walls: Walls, count: number, x: number, y: number, { roads = [], places = [], indoor = [] }: { roads?: Edge[]; places?: Place[]; indoor?: Edge[] } = {}) {
+    this.ways = new Ways([...paths, ...indoor.map((e) => ({ ...e, i: 1 }))], roads)
     this.spots = new Spots(this.ways, places)
     this.spots.lost = (spot) => { for (const id of [...spot.taken]) if (id >= 0) this.drop(this.people[id].party[0]) }
     this.walls = walls
@@ -136,6 +140,14 @@ export class Crowd {
   /** Entrou um pedaço da cidade: dali saem os lugares em que se senta, espera, compra e conversa. */
   feed(key: string, data: Source, inside?: (x: number, y: number) => boolean) { this.spots.feed(key, data, inside) }
   forget(key: string) { this.spots.forget(key) }
+
+  /** Vagas de sentar ocupadas, ou já prometidas, a até r metros. */
+  sitting(x: number, y: number, r: number): Point[] {
+    return this.people.flatMap((p): Point[] => {
+      const slot = p.spot?.slots[p.slot]
+      return slot?.seat && Math.hypot(slot.x - x, slot.y - y) < r && Math.hypot(p.x - slot.x, p.y - slot.y) < 3 ? [[slot.x, slot.y]] : []
+    })
+  }
 
   // ---- o que acontece em volta
 
@@ -196,8 +208,15 @@ export class Crowd {
   /** Daqui ninguém nota alguém surgindo. */
   private hidden(x: number, y: number) {
     const d = Math.hypot(x - this.me.x, y - this.me.y)
-    return d > SHOWN || (d > 12 && this.walls.sight(this.me.x, this.me.y, x, y) < 1)
+    if (d > SHOWN || d < 12) return d > SHOWN
+    // O corpo inteiro atrás da parede, e não só o meio dele.
+    const ox = ((y - this.me.y) / d) * 0.5, oy = ((this.me.x - x) / d) * 0.5
+    for (let k = -1; k < 2; k++) if (this.walls.sight(this.me.x, this.me.y, x + ox * k, y + oy * k) === 1) return false
+    return true
   }
+
+  /** Já há gente que chegue dentro dos lugares; na chuva cabe mais. */
+  private get full() { return this.indoors > this.people.length * (this.rain > 0.3 ? 0.4 : 0.22) }
 
   /** Caminhos em volta de quem joga. */
   private survey() {
@@ -209,7 +228,7 @@ export class Crowd {
     this.heaviest = Math.max(1, ...this.legs.map((l) => this.weight(l)))
   }
   /** Um calçadão com bancos e vitrines atrai mais que uma calçada vazia. */
-  private weight(leg: Leg) { return leg.length * Math.max(1, leg.edge.w ?? 1) * (1 + Math.min(4, this.spots.pull.get(leg.id) ?? 0) * 0.6) }
+  private weight(leg: Leg) { return this.ways.indoor(leg) ? this.full ? 0 : leg.length * 0.3 : leg.length * Math.max(1, leg.edge.w ?? 1) * (1 + Math.min(4, this.spots.pull.get(leg.id) ?? 0) * 0.6) }
   private someLeg(): Leg | null {
     this.survey()
     for (let i = 0; i < 12; i++) {
@@ -279,7 +298,11 @@ export class Crowd {
   private count() {
     const want = Math.round(this.people.length * presence(this.hour, this.rain))
     let out = 0
-    for (const p of this.people) if (p.state !== 'fora') out++
+    this.indoors = 0
+    for (const p of this.people) if (p.state !== 'fora') {
+      out++
+      if (this.ways.indoor(p.spot?.leg ?? p.party[0].leg)) this.indoors++
+    }
     const start = Math.floor(this.random() * this.leaders.length)
     for (let i = 0; i < this.leaders.length; i++) {
       const p = this.leaders[(start + i) % this.leaders.length], here = p.state !== 'fora'
@@ -310,11 +333,11 @@ export class Crowd {
     let best = Infinity, found: Spot | null = null
     for (let i = 0; i < 14 && at.length; i++) {
       const list = kinds[at[Math.floor(this.random() * at.length)]], spot = list[Math.floor(this.random() * list.length)]
-      if (!spot || (this.rain > 0.3 && !spot.dry) || !spot.usable()) continue
+      if (!spot || (this.rain > 0.3 && !spot.dry) || !spot.usable() || (this.full && this.ways.indoor(spot.leg))) continue
       const d = Math.hypot(spot.x - x, spot.y - y), score = d + this.random() * 45
       if (score >= best || d > far || Math.hypot(spot.x - me.x, spot.y - me.y) > FAR * 0.92) continue
       let free = 0
-      for (const t of spot.taken) if (t < 0) free++
+      for (let k = 0; k < spot.taken.length; k++) if (this.open(spot, k)) free++
       if (free < p.party.length) continue
       // Roda de conversa e foto são de um grupo só.
       if ((spot.kind === 'conversa' || spot.kind === 'foto') && free < spot.taken.length) continue
@@ -323,12 +346,14 @@ export class Crowd {
     }
     return found
   }
+  /** Vaga livre, e sem quem joga nela. */
+  private open(spot: Spot, k: number) { return spot.taken[k] < 0 && Math.hypot(spot.slots[k].x - this.me.x, spot.slots[k].y - this.me.y) > 0.8 }
   private reserve(p: Person, activity: Activity, spot: Spot | null) {
     for (const m of p.party) {
       m.activity = activity
       m.spot = spot
       if (!spot) continue
-      m.slot = spot.taken.indexOf(-1)
+      m.slot = spot.taken.findIndex((_, k) => this.open(spot, k))
       spot.taken[m.slot] = m.id
     }
   }
@@ -404,6 +429,8 @@ export class Crowd {
     this.cars = cars
     this.budget = 1
     this.quiet -= dt
+    if (mine?.horn && !this.horn) this.honk(mine)
+    this.horn = !!mine?.horn
     this.spots.step(this.walls)
     if (rain > 0.3 !== this.wet) {
       this.wet = rain > 0.3
@@ -525,6 +552,8 @@ export class Crowd {
         const reach = slot.seat ? FEET : 0
         tx = slot.x + Math.sin(slot.facing) * reach
         ty = slot.y + Math.cos(slot.facing) * reach
+        // Quem joga chegou antes: escolhe outra coisa.
+        if (!absent && Math.hypot(slot.x - me.x, slot.y - me.y) < 0.55) return this.drop(lead)
         if (Math.hypot(tx - p.x, ty - p.y) < 0.3) this.settle(p)
         else if ((p.left -= dt) < 0) return this.drop(lead)
       } else {
@@ -566,7 +595,7 @@ export class Crowd {
       if (lateral > 2.2 || lateral < -2.2 || ahead < -half - 0.6) continue
       // Espremido entre carros parados, passa de lado; em último caso, por cima da quina de um deles.
       if (fast < 1 && p.jam > 14 && p.jam % 5 < 2.5) continue
-      const tight = p.jam > 7 ? 0.25 : 0, wide = (c.length > 7 ? 1.55 : 1.2) - tight, long = half + 0.3 - tight
+      const tight = p.jam > 7 ? 0.25 : 0, wide = (c.width ?? 1.8) / 2 + 0.3 - tight, long = half + 0.3 - tight
       if (fast < 1) {
         const a = ahead * way, ta = (tx - c.x) * sin + (ty - c.y) * cos, tb = (tx - c.x) * cos - (ty - c.y) * sin, away = Math.hypot(rx, ry)
         if (away < nearest && blocks(a, lateral, ta, tb, long, wide)) {

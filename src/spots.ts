@@ -9,7 +9,7 @@ import { type Ways, walkTo } from './ways.ts'
  * Onde as pessoas param. Nada aqui é escrito à mão: tudo sai dos dados do bairro (bancos, pontos, terminais, tendas,
  * canteiros, vitrines, fichas dos lugares), então um bairro novo já nasce com estes lugares.
  */
-export type SpotKind = 'banco' | 'mureta' | 'onibus' | 'vitrine' | 'compras' | 'balcao' | 'foto' | 'conversa' | 'abrigo'
+export type SpotKind = 'banco' | 'mureta' | 'onibus' | 'vitrine' | 'compras' | 'balcao' | 'foto' | 'conversa' | 'abrigo' | 'visita'
 
 /** Vaga de uma pessoa: onde fica, para onde olha (0 = norte) e, se é para sentar, a altura do assento. */
 export interface Slot { x: number; y: number; facing: number; seat: number }
@@ -51,7 +51,7 @@ const center = (ring: Point[]) => {
 }
 
 /** Lugares possíveis de um pedaço da cidade; cada um ainda será conferido contra as paredes. */
-export function* drafts(data: Source, ways: Ways, inside: (x: number, y: number) => boolean, covers: Point[][], fair: Point[][]): Generator<Draft, void> {
+export function* drafts(data: Source, ways: Ways, inside: (x: number, y: number) => boolean, covers: Point[][], fair: Point[][], halls: Point[][]): Generator<Draft, void> {
   for (const b of data.benches) yield { kind: 'banco', x: b.x, y: b.y, dry: false, reach: 14, on: b.on, slots: row(b.x, b.y, b.facing, Math.max(1, Math.round(b.width / 0.9)), 0.8, b.tall) }
   for (const [x, y, a] of data.stops) {
     const f: Point = [Math.sin(a), Math.cos(a)], r: Point = [f[1], -f[0]]
@@ -88,12 +88,12 @@ export function* drafts(data: Source, ways: Ways, inside: (x: number, y: number)
     if (!inside(mx, my) || leg.length < 9) continue
     for (let s = 4.5, k = 0; s < leg.length - 3; s += 13, k++) {
       walkTo(leg, s, 0, p)
-      const [ax, ay] = p, roof = covers.some((c) => within(c, ax, ay)), stalls = roof && fair.some((c) => within(c, ax, ay))
+      const [ax, ay] = p, roof = covers.some((c) => within(c, ax, ay)), stalls = roof && fair.some((c) => within(c, ax, ay)), hall = roof && halls.some((c) => within(c, ax, ay))
       for (const side of [1, -1]) {
         const reach = w + (roof ? 0.5 : 1.3)
         walkTo(leg, s, side * reach, p)
         const [x, y] = p, facing = Math.atan2(ax - x, ay - y)
-        if (roof) yield { kind: stalls && k % 2 ? 'compras' : 'abrigo', x, y, dry: true, reach: reach + 1, leg, s, slots: row(x, y, facing + (stalls && k % 2 ? Math.PI : 0), 2, 0.8) }
+        if (roof) yield { kind: hall ? 'visita' : stalls && k % 2 ? 'compras' : 'abrigo', x, y, dry: true, reach: reach + 1, leg, s, slots: row(x, y, hall ? Math.atan2(leg.points[leg.points.length - 1][0] - ax, leg.points[leg.points.length - 1][1] - ay) : facing + (stalls && k % 2 ? Math.PI : 0), 2, 0.8) }
         else yield { kind: 'conversa', x, y, dry: false, reach: reach + 1, leg, s, slots: Array.from({ length: 4 }, (_, i) => { const t = facing + (i + 0.5) * Math.PI / 2; return at(x + Math.sin(t) * 0.55, y + Math.cos(t) * 0.55, t + Math.PI) }) }
       }
     }
@@ -136,7 +136,7 @@ function* views(place: Place, ways: Ways): Generator<Draft, void> {
 
 /** Lugares de parar que estão carregados, por tipo. */
 export class Spots {
-  readonly kinds: Record<SpotKind, Spot[]> = { banco: [], mureta: [], onibus: [], vitrine: [], compras: [], balcao: [], foto: [], conversa: [], abrigo: [] }
+  readonly kinds: Record<SpotKind, Spot[]> = { banco: [], mureta: [], onibus: [], vitrine: [], compras: [], balcao: [], foto: [], conversa: [], abrigo: [], visita: [] }
   /** Quantos lugares há em cada trecho: é onde há mais gente. */
   readonly pull = new Map<number, number>()
   private queue: { key: string; steps: Iterator<Draft, void> }[] = []
@@ -159,9 +159,9 @@ export class Spots {
   feed(key: string, data: Source, inside: (x: number, y: number) => boolean = () => true) {
     this.forget(key)
     const mine = this.places.filter((p) => inside(...p.at)), covers = [...roofs(this.places), ...data.canopies.map(({ p }) => p[0])]
-    const fair = roofs(this.places.filter((p) => p.sound === 'feira'))
+    const fair = roofs(this.places.filter((p) => p.sound === 'feira')), halls = roofs(this.places.filter((p) => p.stairs?.hall))
     this.tiles.set(key, { spots: [], roads: data.roads, inside })
-    this.queue.push({ key, steps: drafts(data, this.ways, inside, covers, fair) })
+    this.queue.push({ key, steps: drafts(data, this.ways, inside, covers, fair, halls) })
     for (const place of mine) if (place.map || place.model) this.queue.push({ key, steps: views(place, this.ways) })
   }
 

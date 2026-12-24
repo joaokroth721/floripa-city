@@ -4,7 +4,9 @@ import type { Point, Rings } from '../types.ts'
 export interface Spot { at: Point; facing: number; text: string }
 
 /** Escadaria em leque: meio da fachada, direção para fora, degrau e raios do patamar e da base, em metros. Sobe até floor. */
-export interface Flight { at: Point; out: Point; step: number; top: number; bottom: number; reach: number }
+export interface Flight { at: Point; out: Point; step: number; top: number; bottom: number; reach: number
+  /** Piso de dentro, atrás da fachada: meia largura, de quantos a quantos metros para dentro e, se houver, quanto sobe a mais. */
+  hall?: [number, number, number, number?][] }
 
 /** Tudo o que o jogo sabe de um lugar. Só name e short são obrigatórios. */
 export interface Ficha {
