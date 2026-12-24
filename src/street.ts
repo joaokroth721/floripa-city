@@ -3,6 +3,7 @@ import { Body, type Room } from './bodies.ts'
 import type { Thing as Solidity, Walls } from './collision.ts'
 import type { Mover } from './crowd.ts'
 import { pushFromCars } from './drive.ts'
+import { type Lamp, paintMaterial } from './glow.ts'
 import { keep, once } from './shared.ts'
 import { Contact, contactMaterial, Solid } from './solid.ts'
 import { lean } from './drape.ts'
@@ -15,10 +16,13 @@ import type { Point } from './types.ts'
  * velocidade que o carro precisa para arrancar, quanto o carro perde e raio da sombra no chão.
  * run: correndo, também se derruba a pé. seat: dá para sentar; altura do assento e para que lado da peça ele olha.
  */
-interface Kind { size: [number, number, number]; tall: number; speed: number; slow: number; shade: number; run?: boolean; seat?: { high: number; front: 1 | -1 } }
+interface Kind { size: [number, number, number]; tall: number; speed: number; slow: number; shade: number; run?: boolean; seat?: { high: number; front: 1 | -1 }
+  /** Luminária: altura, quanto avança na direção da peça e alcance da luz no chão. */
+  light?: { z: number; out: number; reach: number } }
 const KINDS = {
-  poste: { size: [0.34, 0.34, 3.7], tall: 3.7, speed: 7, slow: 0.62, shade: 0.5 },
-  posteOrla: { size: [0.34, 0.34, 8], tall: 8, speed: 9, slow: 0.5, shade: 0.5 },
+  poste: { size: [0.34, 0.34, 3.7], tall: 3.7, speed: 7, slow: 0.62, shade: 0.5, light: { z: 3.45, out: 0, reach: 17 } },
+  posteRua: { size: [0.3, 0.3, 7.6], tall: 7.6, speed: 9, slow: 0.5, shade: 0.45, light: { z: 7.3, out: 2, reach: 23 } },
+  posteOrla: { size: [0.34, 0.34, 8], tall: 8, speed: 9, slow: 0.5, shade: 0.5, light: { z: 7.8, out: 0, reach: 22 } },
   banco: { size: [1.75, 0.6, 0.86], tall: 0.47, speed: 3, slow: 0.75, shade: 1.1, seat: { high: 0.47, front: -1 } },
   bancoOrla: { size: [1.8, 0.6, 0.95], tall: 0.5, speed: 3, slow: 0.75, shade: 1, seat: { high: 0.5, front: 1 } },
   vaso: { size: [1.1, 1.1, 0.85], tall: 1.2, speed: 4, slow: 0.55, shade: 0.95 },
@@ -39,6 +43,11 @@ export class Patch {
   readonly group = new THREE.Group()
   private groups = new Map<string, Group>()
   shadows?: THREE.InstancedMesh
+  /** Luminárias que não saem do lugar: terminais, trapiche, o vão do Mercado. */
+  readonly lights: Lamp[] = []
+
+  /** Luz presa a uma cobertura ou parede; z: altura sobre o chão. */
+  light(x: number, y: number, z: number, reach: number, power = 1, hidden = false) { this.lights.push({ x, y, z: height(x, y) + z, reach, power, hidden }) }
 
   /** Tronco, coluna ou poste que não sai do lugar. */
   post(x: number, y: number, r: number, top = Infinity) { this.fixed.push({ ring: circle(x, y, r), top }) }
@@ -58,7 +67,7 @@ export class Patch {
 
   /** Cria as malhas e entrega as formas às paredes. */
   build(walls: Walls) {
-    const material = once('pintura', () => new THREE.MeshLambertMaterial({ vertexColors: true }))
+    const material = once('pintura', paintMaterial)
     for (const { ring, top } of this.fixed) walls.thing(ring, top)
     for (const { kind, draw, at } of this.groups.values()) {
       const solid = new Solid()
@@ -111,6 +120,16 @@ export class Street extends Patch {
 
   /** Peças de todos os pedaços presentes. */
   get present(): Item[] { return this.all ??= this.patches.flatMap((p) => p.items) }
+
+  /** Luminárias dos pedaços presentes; as derrubadas ficam de fora. */
+  lamps(): Lamp[] {
+    const out = this.patches.flatMap((p) => p.lights)
+    for (const { kind: { light }, body, x, y, angle } of this.present) if (light && !body)
+      out.push({ x: x + Math.cos(angle) * light.out, y: y + Math.sin(angle) * light.out, z: height(x, y) + light.z, reach: light.reach })
+    return out
+  }
+  /** Quantas peças estão soltas: muda quando um poste cai. */
+  get fallen() { return this.loose.length }
 
   /** ground: altura do chão, para o que cai. */
   settle(walls: Walls, ground: Room['ground']) {

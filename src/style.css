@@ -94,7 +94,9 @@ body:not(.playing) #where, body:not(.playing) #corner { opacity: 0; visibility: 
 #menu legend { padding: 0; margin-bottom: 8px; }
 #menu fieldset p { margin: 8px 0 0; font-size: 14px; }
 .choice { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
-.choice:not(.even) label:first-child { grid-column: 1 / -1; }
+.choice:not(.even, .pair) label:first-child { grid-column: 1 / -1; }
+.choice.pair { grid-template-columns: repeat(2, 1fr); }
+.choice.pair span { text-align: center; line-height: 1.15; padding: 0 10px; }
 .choice label { position: relative; }
 .choice input { position: absolute; inset: 0; opacity: 0; margin: 0; width: 100%; height: 100%; }
 .choice span { display: grid; place-content: center; min-height: 48px; border-radius: 24px; border: 2px solid #ffffff8c; }

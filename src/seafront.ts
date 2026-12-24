@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { BULB, paintMaterial } from './glow.ts'
 import { once } from './shared.ts'
 import { chunks } from './chunks.ts'
 import { drape } from './drape.ts'
@@ -55,6 +56,8 @@ export function createSeafront(map: MapData, scene: THREE.Object3D, contact: Con
       for (let k = 0; k <= n; k++) {
         const x = a[0] + dir[0] * (length * k) / n, y = a[1] + dir[1] * (length * k) / n
         small.box(x, y, dir, 0.16, 0.16, 0.1, 1.24, BLUE)
+        if (k % 6 === 3) street.light(x, y, 1.5, 8, 0.8)
+        if (k % 6 === 3) small.box(x, y, dir, 0.2, 0.2, 1.24, 1.42, BULB)
         if (k % 3 === 0) edge.cone(x, y, -3, 0, 0.22, 0.22, 6, 0x6f6a62)
       }
     })
@@ -66,7 +69,7 @@ export function createSeafront(map: MapData, scene: THREE.Object3D, contact: Con
       s.cone(0, 0, 0, 0.5, 0.17, 0.12, 6, WHITE)
       s.cone(0, 0, 0.5, 8, 0.1, 0.065, 6, WHITE)
       s.box(0, 0, [1, 0], 2.6, 0.08, 7.9, 8, WHITE)
-      for (const k of [-1, 1]) s.box(k * 1.3, 0, [1, 0], 0.62, 0.24, 7.8, 7.92, 0xf4ead0)
+      for (const k of [-1, 1]) s.box(k * 1.3, 0, [1, 0], 0.62, 0.24, 7.8, 7.92, BULB)
     })
   }
   for (const [x, y, sea] of map.orla.benches) {
@@ -84,7 +87,7 @@ export function createSeafront(map: MapData, scene: THREE.Object3D, contact: Con
     street.post(x, y, 0.22)
   })
 
-  const material = once('pintura', () => new THREE.MeshLambertMaterial({ vertexColors: true }))
+  const material = once('pintura', paintMaterial)
   const solidEdge = new THREE.Mesh(edge.geometry(), material)
   solidEdge.receiveShadow = true
   scene.add(chunks(solidEdge, 200))

@@ -1,28 +1,21 @@
 import * as THREE from 'three'
+import { day, LIGHT } from './daylight.ts'
+import { LAMPS, lampMap } from './glow.ts'
 import opening from './map/abertura.json'
 
-export const HAZE = 0xf3c9a0
-/** Direção do sol poente, a oeste-sudoeste, como no verão. */
-export const SUNSET = new THREE.Vector3(-0.845, 0.16, 0.51).normalize()
 export const SEA = -1.6
 
-const glsl = (v: THREE.Vector3 | THREE.Color) => `vec3(${v.toArray().map((n) => n.toFixed(5))})`
-const flatSun = new THREE.Vector3(SUNSET.x, 0, SUNSET.z).normalize()
-
 /** Cor do ar no horizonte, mais quente do lado do sol. É a mesma no céu, no mar e na neblina. */
-const hazeColor = /* glsl */`
-  vec3 hazeColor(vec3 d, float rain) {
-    float toward = max(dot(normalize(vec3(d.x, 0.0, d.z) + 1e-5), ${glsl(flatSun)}), 0.0);
-    vec3 fine = mix(${glsl(new THREE.Color(HAZE))}, ${glsl(new THREE.Color(0xff9a4d))}, pow(toward, 5.0) * 0.75);
-    return mix(fine, ${glsl(new THREE.Color(0x74808c))}, rain);
+const hazeColor = /* glsl */`${LIGHT}
+  vec3 hazeColor(vec3 d) {
+    float toward = max(dot(normalize(vec3(d.x, 0.0, d.z) + 1e-5), normalize(vec3(L_SUN.x, 0.0, L_SUN.z))), 0.0);
+    return mix(L_HAZE, L_WARM, pow(toward, 5.0) * L_WARMTH);
   }`
 const skyColor = /* glsl */`${hazeColor}
-  uniform float uRain;
-  const vec3 SUN = ${glsl(SUNSET)};
   vec3 skyColor(vec3 d) {
-    vec3 c = mix(hazeColor(d, uRain), mix(${glsl(new THREE.Color(0x5b93bd))}, ${glsl(new THREE.Color(0x3f4a57))}, uRain), smoothstep(0.0, 0.62, max(d.y, 0.0)));
-    float near = max(dot(d, SUN), 0.0);
-    return c + ${glsl(new THREE.Color(0xff9a4d))} * (pow(near, 90.0) * 0.55 + pow(near, 900.0) * 0.9) * (1.0 - uRain);
+    vec3 c = mix(hazeColor(d), L_ZENITH, smoothstep(0.0, 0.62, max(d.y, 0.0)));
+    float near = max(dot(d, L_SHINE), 0.0);
+    return c + L_HALO * (pow(near, 90.0) * 0.55 + pow(near, 900.0) * 0.9);
   }`
 
 /** A neblina do Three.js tem uma cor só; esta usa a cor do céu atrás de cada ponto, sem faixa no horizonte. */
@@ -36,12 +29,7 @@ export function matchFogToSky() {
   #endif`
   chunk.fog_fragment = `#ifdef USE_FOG
     float fogFactor = smoothstep(fogNear, fogFar, vFogDepth);
-    // fogColor traz a força da chuva; direto na tela ela chega convertida para sRGB.
-    float rain = fogColor.r;
-    #ifdef TONE_MAPPING
-      rain = pow(rain, 2.2);
-    #endif
-    vec3 air = hazeColor(vFogRay, rain);
+    vec3 air = hazeColor(vFogRay);
     #ifdef TONE_MAPPING
       air = toneMapping(air);
     #endif
@@ -83,30 +71,46 @@ const clouds = /* glsl */`
   float puff(vec2 p) { return texture2D(uCloud, p).r * 0.68 + texture2D(uCloud, p * 3.1 + 0.37).r * 0.32; }
   vec2 cloudAt(vec3 d) { return d.xz / (max(d.y, 0.0) + 0.14) * vec2(0.13, 0.17) + vec2(uTime * 0.0006, 0.31); }`
 
+/** Estrelas em células na direção do olhar, e a lua cheia com as manchas dela. */
+const NIGHT = /* glsl */`
+  float dot3(vec3 p) { p = fract(p * vec3(0.1031, 0.1030, 0.0973)); p += dot(p, p.yzx + 33.33); return fract((p.x + p.y) * p.z); }
+  vec3 stars(vec3 d) {
+    vec3 a = abs(d), p = d / max(a.x, max(a.y, a.z)) * 62.0, cell = floor(p + 0.5);
+    float luck = dot3(cell), size = fract(luck * 91.7);
+    if (luck < 0.96) return vec3(0.0);
+    vec3 at = normalize(cell + (vec3(dot3(cell + 3.0), dot3(cell + 5.0), dot3(cell + 9.0)) - 0.5) * 0.6);
+    float spot = smoothstep(0.0016 + 0.0014 * size, 0.0004, length(d - at)), beat = 0.8 + 0.2 * sin(uTime * 1.7 + luck * 900.0);
+    return mix(tom(1.0, 0.86, 0.7), tom(0.75, 0.87, 1.0), size) * spot * beat * (0.22 + 0.9 * size * size);
+  }
+  float moon(vec3 d) {
+    vec2 at = vec2(dot(d, normalize(vec3(-L_SHINE.z, 0.0, L_SHINE.x))), d.y - L_SHINE.y) * 14.0;
+    return 0.62 + 0.62 * smoothstep(0.36, 0.60, texture2D(uCloud, at * 0.35 + 0.21).r * 0.7 + texture2D(uCloud, at * 1.1).r * 0.3);
+  }`
+
 /** Encosta a malha no fundo da cena: desenhada por último, só custa onde nada a cobre. */
 const behind = (depth: number) => `gl_Position.z = gl_Position.w * ${depth};`
 
-export interface Sky { backdrop: THREE.Group; sea: THREE.Mesh; update(camera: THREE.Vector3, time: number, near: number, far: number, rain: number): void }
+export interface Sky { backdrop: THREE.Group; sea: THREE.Mesh; update(camera: THREE.Vector3, time: number, near: number, far: number): void }
 
 export function createSky(light: boolean): Sky {
-  const cloud = { value: cloudTexture(light ? 256 : 512) }, uTime = { value: 0 }, uRain = { value: 0 }
+  const cloud = { value: cloudTexture(light ? 256 : 512) }, uTime = { value: 0 }, uDay = { value: day }
   const group = new THREE.Group()
   const dome = new THREE.Mesh(new THREE.SphereGeometry(400, 32, 20), new THREE.ShaderMaterial({
-    uniforms: { uCloud: cloud, uTime, uRain }, side: THREE.BackSide, depthWrite: false,
+    uniforms: { uCloud: cloud, uTime, uDay }, side: THREE.BackSide, depthWrite: false,
     vertexShader: 'varying vec3 vDir; void main() { vDir = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); gl_Position.z = gl_Position.w; }',
-    fragmentShader: `${skyColor} ${clouds} varying vec3 vDir;
+    fragmentShader: `${skyColor} ${clouds} ${NIGHT} varying vec3 vDir;
       void main() {
         vec3 d = normalize(vDir);
         vec3 c = skyColor(d);
-        float near = max(dot(d, SUN), 0.0);
-        c = mix(c, vec3(3.4, 2.5, 1.5), smoothstep(0.99955, 0.99975, near) * (1.0 - uRain));
-        // Nuvens de fim de tarde: borda dourada do lado do sol, miolo arroxeado.
+        float near = max(dot(d, L_SHINE), 0.0);
+        if (L_STARS > 0.0 && d.y > 0.0) c += stars(d) * L_STARS * smoothstep(0.02, 0.3, d.y);
+        if (L_MOON < 0.5) c = mix(c, L_DISC, smoothstep(0.99955, 0.99975, near) * (1.0 - L_RAIN));
+        else c = mix(c, L_DISC * moon(d), smoothstep(0.99936, 0.99944, near) * (1.0 - L_RAIN));
+        // Nuvens: borda iluminada do lado do sol ou da lua, miolo na sombra. Com chuva o céu fecha.
         vec2 p = cloudAt(d);
-        float n = puff(p), body = smoothstep(mix(0.50, 0.22, uRain), mix(0.68, 0.62, uRain), n);
-        float edge = clamp(0.45 + (n - puff(p + SUN.xz * 0.028)) * 5.0, 0.0, 1.0);
-        vec3 tint = mix(vec3(0.52, 0.42, 0.47), vec3(1.15, 0.80, 0.60), edge) + vec3(1.0, 0.45, 0.16) * pow(near, 7.0) * (0.35 + edge) * 0.7;
-        // Com chuva o céu fecha: nuvens cinza, sem dourado.
-        tint = mix(tint, mix(vec3(0.075, 0.09, 0.11), vec3(0.20, 0.23, 0.26), edge), uRain);
+        float n = puff(p), body = smoothstep(mix(0.50, 0.22, L_RAIN), mix(0.68, 0.62, L_RAIN), n);
+        float edge = clamp(0.45 + (n - puff(p + L_SHINE.xz * 0.028)) * 5.0, 0.0, 1.0);
+        vec3 tint = mix(L_CLOUD_DARK, L_CLOUD_LIT, edge) + L_CLOUD_RIM * pow(near, 7.0) * (0.35 + edge);
         c = mix(c, tint, body * 0.82 * smoothstep(0.015, 0.17, d.y));
         gl_FragColor = vec4(c, 1.0);
         #include <tonemapping_fragment>
@@ -134,15 +138,15 @@ export function createSky(light: boolean): Sky {
     g.setAttribute('position', new THREE.Float32BufferAttribute(position, 3))
     g.setIndex(index)
     const ring = new THREE.Mesh(g, new THREE.ShaderMaterial({
-      uniforms: { uRain },
+      uniforms: { uDay },
       side: THREE.DoubleSide,
       vertexShader: `varying vec3 vDir; void main() { vDir = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); ${behind(order ? 0.99998 : 0.99999)} }`,
       // O ar esconde o pé dos morros; a crista fica azulada.
-      fragmentShader: `${hazeColor} uniform float uRain; varying vec3 vDir;
+      fragmentShader: `${hazeColor} varying vec3 vDir;
         void main() {
           vec3 d = normalize(vDir);
-          vec3 hill = ${order ? 'vec3(0.17, 0.21, 0.22)' : 'vec3(0.36, 0.36, 0.40)'};
-          gl_FragColor = vec4(mix(hazeColor(d, uRain), mix(hill, vec3(0.10, 0.12, 0.14), uRain), ${order ? '0.62' : '0.5'} * smoothstep(-0.03, 0.07, d.y) + 0.12), 1.0);
+          vec3 hill = ${order ? 'tom(0.17, 0.21, 0.22)' : 'tom(0.36, 0.36, 0.40)'} * L_HILL + L_HILL_WET;
+          gl_FragColor = vec4(mix(hazeColor(d), hill, ${order ? '0.62' : '0.5'} * smoothstep(-0.03, 0.07, d.y) + 0.12), 1.0);
           #include <tonemapping_fragment>
           #include <colorspace_fragment>
         }`,
@@ -152,25 +156,49 @@ export function createSky(light: boolean): Sky {
   })
   group.traverse((o) => { o.frustumCulled = false })
 
-  const uniforms = { uCloud: cloud, uTime, uRain, uNear: { value: 1 }, uFar: { value: 2 } }
+  const uniforms = { uCloud: cloud, uTime, uDay, uNear: { value: 1 }, uFar: { value: 2 }, uLamps: { value: lampMap } }
   const water = sea(uniforms)
   return {
     backdrop: group, sea: water,
-    update(camera, time, near, far, rain) {
+    update(camera, time, near, far) {
       group.position.copy(camera)
       uTime.value = time
-      uRain.value = rain
       uniforms.uNear.value = near
       uniforms.uFar.value = far
     },
   }
 }
 
+/** À noite, a orla e a ponte se refletem na baía: o raio refletido procura as luzes, em vez de desenhar a cena de novo. */
+const onWater = (() => {
+  const [[x0, y0], [x1, y1]] = opening.bridge, long = Math.hypot(x1 - x0, y1 - y0), way = [(x1 - x0) / long, -(y1 - y0) / long]
+  const f = (...v: number[]) => v.map((n) => n.toFixed(4)).join(', ')
+  return /* glsl */`
+  vec3 cityOnWater(vec3 p, vec3 r) {
+    vec3 c = vec3(0.0);
+    // Postes da orla: o mapa de luz lido onde o raio passa pela altura das luminárias.
+    vec2 at = p.xz + r.xz / max(r.y, 0.015) * 9.0;
+    float post = lampAt(at).r;
+    c += L_LAMP * post * post * post * 1.6;
+    // Ponte Hercílio Luz: o plano dela, em pé sobre a água.
+    vec2 from = vec2(${f(x0, -y0)}), way = vec2(${f(way[0], way[1])}), side = vec2(-way.y, way.x);
+    float t = dot(from - p.xz, side) / (abs(dot(r.xz, side)) < 1e-4 ? 1e-4 : dot(r.xz, side));
+    float along = dot(p.xz + r.xz * t - from, way), high = p.y + r.y * t;
+    if (t > 0.0 && along > 0.0 && along < ${f(long)}) {
+      float beat = pow(0.5 + 0.5 * cos((along - 12.0) * 0.2244), 6.0), sag = (along - 392.0) / 170.0;
+      float chain = abs(sag) < 1.0 ? 39.0 + 35.0 * sag * sag : max(0.0, 74.0 - (abs(sag) - 1.0) * 60.0);
+      c += L_LAMP * (exp(-pow((high - 35.0) / 2.6, 2.0)) * (0.12 + beat) * 1.7
+        + (step(26.0, high) * step(high, chain) * 0.10 + exp(-pow((high - chain) / 3.0, 2.0)) * 0.16) * L_FLOOD);
+    }
+    return c;
+  }`
+})()
+
 function sea(uniforms: Record<string, THREE.IUniform>): THREE.Mesh {
   const mesh = new THREE.Mesh(new THREE.CircleGeometry(9000, 48).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({
     uniforms,
     vertexShader: 'varying vec3 vPos; void main() { vec4 w = modelMatrix * vec4(position, 1.0); vPos = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
-    fragmentShader: `${skyColor} ${clouds}
+    fragmentShader: `${skyColor} ${clouds} ${LAMPS} ${onWater}
       uniform float uNear, uFar; varying vec3 vPos;
       float hash(vec2 p) { p = fract(p * vec2(0.1031, 0.1030)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }
       // Inclinação de um ruído suave: ondas sem repetição visível.
@@ -206,13 +234,15 @@ function sea(uniforms: Record<string, THREE.IUniform>): THREE.Mesh {
         r.y = abs(r.y);
         float f = 0.04 + 0.96 * pow(1.0 - max(dot(-d, n), 0.0), 5.0);
         // Água verde da baía, mais clara onde a onda se inclina para o sol.
-        vec3 deep = vec3(0.018, 0.085, 0.095) + vec3(0.02, 0.07, 0.055) * clamp(0.5 - dot(s, SUN.xz) * 3.0, 0.0, 1.0);
+        vec3 deep = tom(0.018, 0.085, 0.095) + tom(0.02, 0.07, 0.055) * clamp(0.5 - dot(s, L_SHINE.xz) * 3.0, 0.0, 1.0);
+        deep *= L_SEA;
         vec3 above = skyColor(r);
-        above = mix(above, mix(vec3(0.80, 0.58, 0.50), vec3(0.12, 0.14, 0.16), uRain), smoothstep(0.50, 0.68, texture2D(uCloud, cloudAt(r)).r) * 0.45 * smoothstep(0.02, 0.2, r.y));
+        above = mix(above, mix(L_CLOUD_DARK, L_CLOUD_LIT, 0.5) * tom(0.958, 0.951, 0.935), smoothstep(0.50, 0.68, texture2D(uCloud, cloudAt(r)).r) * 0.45 * smoothstep(0.02, 0.2, r.y));
         vec3 c = mix(deep, above, clamp(f, 0.0, 0.88));
         // Longe, a trilha do sol se abre porque as ondas pequenas já não aparecem.
-        c += vec3(1.0, 0.58, 0.26) * pow(max(dot(r, SUN), 0.0), mix(420.0, 130.0, smoothstep(80.0, 900.0, dist))) * 2.4 * (1.0 - uRain);
-        c = mix(c, hazeColor(d, uRain), smoothstep(uNear, uFar, dist));
+        c += L_GLITTER * pow(max(dot(r, L_SHINE), 0.0), mix(420.0, 130.0, smoothstep(80.0, 900.0, dist)));
+        if (L_LAMPS > 0.0) c += cityOnWater(vPos, r) * (0.12 + f) * L_LAMPS * smoothstep(6.0, 60.0, dist);
+        c = mix(c, hazeColor(d), smoothstep(uNear, uFar, dist));
         gl_FragColor = vec4(c, 1.0);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>

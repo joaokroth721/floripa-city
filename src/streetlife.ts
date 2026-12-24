@@ -1,13 +1,19 @@
 import * as THREE from 'three'
+import net from './map/malha.json' with { type: 'json' }
+import { BULB, paintMaterial } from './glow.ts'
 import { once } from './shared.ts'
 import { chunks } from './chunks.ts'
 import { drape } from './drape.ts'
 import { lamp } from './props.ts'
-import { spot } from './places/index.ts'
+import type { Ficha } from './places/ficha.ts'
+import { FICHAS, spot } from './places/index.ts'
 import { palm } from './seafront.ts'
 import { type Contact, type P3, Solid } from './solid.ts'
 import type { Patch } from './street.ts'
-import { seam } from './tiles.ts'
+import type { Edge } from './network.ts'
+import { STANDS } from './bikes.ts'
+import { byTile, postsOf } from './postes.ts'
+import { seam, type TileData } from './tiles.ts'
 import type { MapData, Point } from './types.ts'
 
 const CLOTH = 0x2456b8, GOODS = [0xd9573f, 0xf0e2c4, 0x3f7f8c, 0xe5ab3c, 0x8a5a86, 0x6d9a4a]
@@ -52,6 +58,27 @@ function catamaran(s: Solid, x: number, y: number, dir: Point) {
   for (const k of [-3.2, 3.2]) s.box(...at(-1, k), dir, 13, 0.06, 4.15, 4.22, 0xd6d8d6)
 }
 
+/** Poste de rua: concreto fino, braço sobre o asfalto e a luminária na ponta. */
+const pole = (s: Solid) => {
+  s.cone(0, 0, 0, 7.5, 0.13, 0.08, 6, 0xb3aea5)
+  s.box(1, 0, [1, 0], 2.1, 0.07, 7.32, 7.4, 0x8f9496)
+  s.box(2.1, 0, [1, 0], 0.7, 0.26, 7.34, 7.46, 0x7d8284)
+  s.box(2.1, 0, [1, 0], 0.56, 0.18, 7.29, 7.34, BULB)
+}
+
+/** Diante de uma escadaria a vista fica livre: ali quem ilumina é o próprio monumento. */
+const open = (Object.values(FICHAS) as Ficha[]).flatMap(({ stairs }): [Point, number][] => stairs ? [[stairs.at, 70]] : []).concat(STANDS.map(({ at, bikes }): [Point, number] => [at, bikes * 0.5 + 1.5]))
+
+/** Iluminação pública de um quadrado; posição em src/postes.ts. */
+export function createPosts(key: string, data: TileData, route: Point[], street: Patch) {
+  const at = once('malha por quadrado', () => ({ roads: byTile(net.roads as Edge[]), walks: byTile(net.paths as Edge[]) }))
+  const posts = postsOf(key, data, at.roads.get(key) ?? [], at.walks.get(key) ?? [], route, open)
+  for (const { at: [x, y], to } of posts.street) street.stand('posteRua', x, y, to, pole)
+  // Rua estreita demais para um poste: a claridade das janelas e portas.
+  for (const [x, y] of posts.tight) street.light(x, y, 4.5, 20, 0.45, true)
+  for (const { at: [x, y], to } of posts.walk) street.stand('poste', x, y, to, (s) => lamp(s, 0, 0, [1, 0], 0))
+}
+
 /** O que as fotos mostram na rua: tendas, palmeiras-imperiais, postes de globo, canteiros e o barco. */
 export function createStreetLife(map: MapData, scene: THREE.Object3D, contact: Contact, street: Patch): THREE.Group {
   const s = new Solid()
@@ -76,7 +103,7 @@ export function createStreetLife(map: MapData, scene: THREE.Object3D, contact: C
     const { at, facing } = spot('trapiche', 'atracadouro')
     catamaran(s, ...at, [Math.sin(facing), Math.cos(facing)])
   }
-  const mesh = new THREE.Mesh(drape(s.geometry()), once('pintura', () => new THREE.MeshLambertMaterial({ vertexColors: true })))
+  const mesh = new THREE.Mesh(drape(s.geometry()), once('pintura', paintMaterial))
   mesh.castShadow = mesh.receiveShadow = true
   const group = chunks(mesh, 90, 420)
   scene.add(group)
