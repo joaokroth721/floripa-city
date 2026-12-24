@@ -1,3 +1,4 @@
+import type { Motor } from './frota.ts'
 import type { Out } from './roadsounds.ts'
 
 const GAIN = 3.2
@@ -9,7 +10,7 @@ export class Ambience {
   private crowd?: GainNode
   private shower?: GainNode
   private noise?: AudioBuffer
-  private motor?: { tone: OscillatorNode; amp: GainNode }
+  private motor?: { tone: OscillatorNode; amp: GainNode; muffle: BiquadFilterNode }
   private nextBird = 2
   private walked = 0
   private hit = 0
@@ -59,7 +60,7 @@ export class Ambience {
     amp.gain.value = 0
     tone.connect(muffle).connect(amp).connect(this.master)
     tone.start()
-    this.motor = { tone, amp }
+    this.motor = { tone, amp, muffle }
 
     this.bed('lowpass', 420, 0.5, 0.10, 0.09, 0.05)
     this.shower = c.createGain()
@@ -93,16 +94,19 @@ export class Ambience {
     wave.start()
   }
 
-  /** speed em m/s, ou null fora do carro. */
-  engine(speed: number | null) {
+  /** speed em m/s, ou null fora do carro; top: máxima dele; gas: quanto o pé aperta, de 0 a 1. */
+  engine(speed: number | null, motor: Motor = { idle: 38, rev: 46, gears: 3, loud: 0.045, muffle: 340 }, top = 15, gas = 0) {
     if (this.context?.state !== 'running') return
-    const want = speed === null ? -1 : speed
+    const want = speed === null ? -1 : speed + motor.idle * 100 + gas * 0.2
     if (Math.abs(want - this.last.speed) < 0.05) return
     this.last.speed = want
     const now = this.context.currentTime, v = speed ?? 0
-    this.motor!.amp.gain.setTargetAtTime(speed === null ? 0 : 0.045 + v * 0.002, now, 0.12)
-    // Três marchas: o giro cai a cada troca.
-    this.motor!.tone.frequency.setTargetAtTime(38 + ((v % 5.2) / 5.2) * 46 + v * 1.6, now, 0.09)
+    this.motor!.amp.gain.setTargetAtTime(speed === null ? 0 : motor.loud * (0.85 + gas * 0.3) + v * 0.0016, now, 0.12)
+    if (speed === null) return
+    // O giro cai a cada troca de marcha.
+    const gear = top / motor.gears
+    this.motor!.muffle.frequency.setTargetAtTime(motor.muffle * (1 + gas * 0.25), now, 0.1)
+    this.motor!.tone.frequency.setTargetAtTime(motor.idle + ((v % gear) / gear) * motor.rev + (v / top) * motor.idle * 0.7, now, 0.09)
   }
 
   /** Batida de alguma coisa no chão ou no carro; force em m/s. */

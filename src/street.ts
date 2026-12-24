@@ -150,13 +150,14 @@ export class Street extends Patch {
     for (const item of this.present) {
       if (item.body || speed < item.kind.speed) continue
       const dx = item.x - car.x, dy = item.y - car.y
-      if (Math.abs(dx) + Math.abs(dy) > 7) continue
+      if (Math.abs(dx) + Math.abs(dy) > car.length + 3) continue
       const ahead = (dx * sin + dy * cos) * way, side = dx * cos - dy * sin, half = Math.max(item.kind.size[0], item.kind.size[1]) / 2
-      if (ahead < 0 || ahead > car.length / 2 + 0.15 + half + speed * dt || Math.abs(side) > 0.95 + half) continue
+      if (ahead < 0 || ahead > car.length / 2 + 0.15 + half + speed * dt || Math.abs(side) > (car.width ?? 1.8) / 2 + 0.05 + half) continue
       // De raspão, sai também para o lado.
       const out = Math.max(-1, Math.min(1, side / 1.2)) * 0.6, l = Math.hypot(1, out)
       this.release(item, (sin * way + cos * out) / l, (cos * way - sin * out) / l, speed)
-      car.speed *= item.kind.slow
+      // O pesado quase não sente.
+      car.speed *= item.kind.slow ** (1 / (car.mass ?? 1))
       hit = Math.max(hit, speed)
     }
     return hit

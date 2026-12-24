@@ -3,8 +3,9 @@ import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import { Walls } from '../src/collision.ts'
 import { Crowd } from '../src/crowd.ts'
-import { drive, exitSpot, parkedCars, pushFromCars } from '../src/drive.ts'
+import { drive, exitSpot, pushFromCars } from '../src/drive.ts'
 import { Traffic } from '../src/traffic.ts'
+import { Parking } from '../src/vagas.ts'
 import type { MapData, Point, Rings } from '../src/types.ts'
 
 const read = (name: string) => JSON.parse(readFileSync(new URL(`../src/map/${name}.json`, import.meta.url), 'utf8'))
@@ -60,7 +61,9 @@ test('carro do trânsito para antes de quem está na frente', () => {
 })
 
 test('dirigir ao acaso não atravessa prédios e dá para descer', () => {
-  const cars = parkedCars(net.roads, walls, map.route[0], 6)
+  const parking = new Parking(net.roads, false, walls, () => true, () => {})
+  parking.update(1, sx, sy, [])
+  const cars = parking.cars.slice(0, 6)
   assert.equal(cars.length, 6)
   let seed = 9
   const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647

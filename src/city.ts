@@ -75,6 +75,9 @@ export class City {
     }
   }
 
+  /** Tudo o que há a até r metros deste ponto já está montado, com as paredes. */
+  ready(x: number, y: number, r: number) { return this.keys.every((key) => this.tiles.has(key) || distance(key, x, y) > r) }
+
   get busy() { return !!this.job || this.queue.length > 0 }
   info() { return { montados: this.tiles.size, total: this.keys.length, fila: this.queue.length, maiorEtapaMs: Math.round(this.slowest) } }
 

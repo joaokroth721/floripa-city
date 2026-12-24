@@ -24,7 +24,7 @@ import { earshot, FICHAS, furnish, locate, roofs, spot, trunks } from './places/
 import { Player } from './player.ts'
 import { Governor, ladder, type Level } from './quality.ts'
 import { LEVELS, load, type Settings } from './settings.ts'
-import { parkedFleet, parkedWalls } from './yards.ts'
+import { parkedFleet } from './yards.ts'
 import { createWorld } from './world.ts'
 import { Effects } from './effects.ts'
 import { Crates } from './oranges.ts'
@@ -61,14 +61,8 @@ const player = new Player(start[0], start[1], walls, map.limit, deck)
 const input = new Input(view)
 const chart = new Chart(map, tileKeys, readTile, start, touch ? KEEP.touch : KEEP.desk)
 const hud = new Hud(map, goal, chart)
-// Os carros que dá para dirigir ficam perto do começo: basta conferir as paredes de lá.
-const nearby = tileKeys.filter((key) => tileDistance(key, ...start) < 420).map((key) => {
-  const tile = readTile(key)
-  chart.feed(key, tile)
-  return tile
-})
-const parking = new Walls([...parkedWalls(map), ...map.buildings.flatMap((b) => b.c ?? [b.p]), ...nearby.flatMap((t) => t.buildings.map((b) => b.p))])
-const life = new Life(walls, start, touch, parkedFleet(map), parking)
+for (const key of tileKeys) if (tileDistance(key, ...start) < 420) chart.feed(key, readTile(key))
+const life = new Life(walls, start, touch, parkedFleet(map), (x, y) => city.ready(x, y, 30))
 const ambience = new Ambience()
 input.yaw = player.heading = Math.atan2(next[0] - start[0], next[1] - start[1])
 world.scene.add(player.body, life.group)

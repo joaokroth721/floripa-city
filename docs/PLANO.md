@@ -122,6 +122,21 @@ Fora do escopo por enquanto: multiplayer, polícia, Lagoa, praias, monetização
   - Missões apontam para o id e um ponto de encontro (`spots`), por exemplo `spot('mercado', 'vao')`.
   - Prédio marcado com nome em `tools/build_map.py` precisa de ficha com modelo; `tests/places.test.ts` confere.
   - Limite conhecido: os modelos ainda são todos construídos na carga (de 10 a 60 ms cada nesta máquina). Com dezenas de marcos, passar a construir só os que estiverem perto.
+- **Interações, estados e veículos: prontos para avaliação** (`src/acoes`, `src/frota.ts`).
+  - **Criar uma interação:** um arquivo em `src/acoes` e uma linha em `ACTIONS`, no `index.ts` da pasta. `main.ts` não muda.
+    `offers` devolve o que a coisa oferece: texto do botão, lugar, alcance, prioridade, altura do piso e o que acontece.
+    O jogo mostra até três opções (E, Q e R, ou botões na tela). Prioridades em uso: conversar 10, carro 5, bicicleta 4, sentar 0.
+  - Peça da rua em que se senta: basta `seat` na ficha dela, em `src/street.ts`.
+  - **Criar um estado** (barco, nado): o nome em `StateName` (`src/acoes/estados.ts`) e uma ficha em `states`, com para onde se pode ir, câmera,
+    botões de toque, corpo visível, passo da física e saída. O estado que leva a ele precisa citá-lo em `to`.
+    `leave(true)` vem do recomeço e não pode recusar. `tests/estados.test.ts` confere todos: ninguém fica preso, invisível ou sem controle.
+  - Quem anda sobre rodas a pé, como a bicicleta, usa `player.advance`, que já cuida de parede, piso e ponte. A postura é `player.pose`.
+  - Estar em cima da ponte não é um estado: é o piso em que se está, e vale a pé e de bicicleta.
+  - **Criar um veículo:** uma ficha em `FROTA` (`src/frota.ts`), o desenho em `MODELS` (`src/vehicles.ts`), a ligação entre os dois em `BY_MODEL`
+    e a frequência em `SHARE` (`src/vagas.ts`). `tests/frota.test.ts` imprime a comparação entre os tipos.
+  - Carros parados aparecem na cidade toda, até 26 no PC e 14 no celular. Surgem a 90 m ou mais; o último dirigido fica onde foi largado.
+  - Bicicletas em quatro paraciclos (`STANDS`, em `src/bikes.ts`): dois na Beira-Mar, um na Praça XV e um no Mercado.
+  - Provisório: sentar e pedalar usam pernas e braços retos, até o personagem ter joelho e cotovelo.
 - Falta medir os quadros por segundo em aparelhos reais: os testes automáticos rodam sem placa de vídeo.
 - Cores, janelas e boa parte das alturas são provisórias até a fase 3.
 
