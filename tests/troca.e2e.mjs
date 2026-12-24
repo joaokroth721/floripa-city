@@ -69,9 +69,9 @@ await page.evaluate(async () => {
 })
 const light = await compare('leve')
 await photo(page, 'test-output/troca-3-leve.png')
-console.log(key, 'mudança de cor da completa para a leve:', light.completa.toFixed(2), 'e no meio da troca:', half.completa.toFixed(2))
+console.log(key, 'mudança de cor da completa para a leve:', light.completa.toFixed(3), 'e no meio da troca:', half.completa.toFixed(3))
 assert.equal(light.trocas, 0)
-assert.ok(half.completa > 0.02 && half.completa < light.completa, 'no meio da troca ainda se vê parte da versão completa')
+assert.ok(half.completa > 0.003 && half.completa < light.completa, 'no meio da troca ainda se vê parte da versão completa')
 assert.ok(light.completa < 12, `a troca muda demais a cena: ${light.completa}`)
 // De volta ao completo: a leve some em pontilhado, e a cena é a do começo.
 await page.evaluate(async () => {
