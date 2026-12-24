@@ -1,4 +1,4 @@
-# Personagens manezinhos: onde entram no enredo
+# Personagens e folclore da ilha: onde entram no enredo
 
 Proposta para avaliação. Complementa `ENREDO.md` e `CAPITULO-1.md`, que estão no branch `claude/inspiring-allen-1mbknj`. Nada daqui está no jogo ainda.
 
@@ -107,9 +107,67 @@ Servidor do restaurante universitário. Um estudante com câmera pergunta sobre 
 
 Antes da festa, faltam peças do boi, e cada uma está com um aliado: a cabeça com Seu Didi, a saia da Maricota com Dona Zoraide e a boca da Bernunça com Nacho.
 
-- O jogador veste o boi e brinca pelo Largo, com Ginga à frente.
+- Davi, que sabe laçar, faz o Cavalinho: brinca pelo Largo com Ginga à frente e laça o boi no fim. A Maricota gira e acerta quem chega perto.
 - Na brincadeira o boi morre e volta à vida, na mesma noite em que Caio recupera o nome.
 - **Cena marcante:** a Bernunça "engole" Davi e Caio, e os dois saem de dentro dela rindo.
+
+## Folclore da ilha por capítulo
+
+As lendas são populares e têm várias versões. Usamos os temas, com textos próprios; os causos publicados por Cascaes não são copiados.
+
+**Regra:** o jogo nunca confirma se a magia existe. Sempre há uma explicação possível, e alguém que não acredita nela.
+
+| Capítulo | Elemento | Como entra |
+|---|---|---|
+| **Centro** | Voltas na Figueira | Interação livre (abaixo) |
+| **Centro** | Bruxas de Itaguaçu | Tainha conta no táxi: elas não convidaram o diabo para a festa e viraram pedra. Quem chega à ilha deve pedir licença a elas |
+| **Rio Vermelho** | Bruxas e boitatá | "Luz no mato": Davi acha que segue uma bruxa ou um boitatá, mas são as lanternas de quem mede os terrenos |
+| **Rio Vermelho** | Benzedura e proteções | A benzedeira põe arruda, alecrim e guiné sob o travesseiro de Davi e uma tesoura aberta debaixo da cama |
+| **Rio Vermelho** | Lobisomem de Ratones | Extra noturna: algo ronda as galinhas. É um cachorro perdido, ou quase isso |
+| **Ingleses** | Pão-por-Deus | Pista do Caio (abaixo) |
+| **Ingleses** | Tesouro dos piratas | Extra de moto nas dunas: o mapa leva a uma lata com fotos dos antigos moradores |
+| **Canasvieiras** | Mulher de branco | Na volta a pé da festa, um vulto na estrada. É uma garçonete, tão assustada quanto Davi |
+| **Campeche** | Crendices do mar | No barco, nada de chinelo nem de banana. Quem desobedece ouve bronca da tripulação |
+| **UFSC** | Horas mortas | Às 18h, os colegas da república contam assombrações. Boa hora para uma luz apagar |
+| **Lagoa** | Peri e Conceição | Tide conta na travessia: os dois foram separados e viraram lagoas, em pontas diferentes da ilha. Davi pensa no Caio |
+| **Lagoa** | Fantasmas de Naufragados | Extra de barco: seguir uma luz no nevoeiro |
+| **Final** | Boi de Mamão | Festa no Largo (acima) |
+
+### Voltas na Figueira
+
+Cabe no mapa atual e não depende das missões. O jogo conta as voltas a pé em torno da árvore, e Seu Didi comenta sem tirar os olhos do dominó.
+
+| Voltas | Seu Didi |
+|---|---|
+| 1, sentido horário | "Uma é pra voltar pra ilha. Mas tu mal chegaste!" |
+| 3, sentido horário | "Três é pra casar. Já tens com quem?" |
+| 7, sentido horário | "Sete é um desejo. Não me conta, que estraga." |
+| 3, sentido anti-horário | "Ao contrário desfaz casamento, istepô! O meu tu deixa quieto." |
+
+- **No final:** quem deu as sete voltas ouve: *"E o desejo, veio?"*
+
+### Pão-por-Deus: a letra do Caio
+
+É um coração de papel com uma quadrinha, entregue por volta de 1º de novembro para pedir algo a alguém. O capítulo 3 passa por essa data.
+
+1. **Ingleses, missão 5:** em um dos envelopes devolvidos há um coração de papel sem nome. A família achou que era de uma criança.
+
+   > Lá vai o meu coração,
+   > devolver o que é de vocês.
+   > Não me perguntem o nome,
+   > só me perdoem desta vez.
+
+2. **Campeche:** o bilhete "Para de me procurar" tem a mesma letra. Davi entende quem devolvia o dinheiro.
+3. **Lagoa, um ano depois:** Davi deixa um coração na porta do Caio, com um só pedido: *"Volta comigo."*
+
+### A licença das bruxas
+
+Tainha conta a lenda no começo, e Davi não acredita. No final, antes de escolher onde morar, ele pode olhar para o mar e pedir licença, em voz baixa. O vento para. Ninguém comenta.
+
+### Fora da lista
+
+- **Farra do boi:** é proibida e envolve maus-tratos.
+- **Pelznickel, Ahó Ahó e dragão da Joaquina:** vêm de outras tradições ou não têm origem clara.
 
 ## Manezês nas falas
 
@@ -136,7 +194,7 @@ Quanto mais tempo Davi passa na ilha, mais ele entende e usa. No início ele est
 
 ## Ordem sugerida
 
-1. **Já, sem esperar o capítulo 1:** Neném, Lábia, Mormaço e Ginga como NPCs de conversa, e o manezês nas falas do Nilo e dos pedestres.
+1. **Já, sem esperar o capítulo 1:** Neném, Lábia, Mormaço e Ginga como NPCs de conversa, as voltas na Figueira e o manezês nas falas do Nilo e dos pedestres.
 2. **Com as missões 1 a 3:** a pista da Neném sobre Duda e as manchetes, que dependem do progresso salvo.
 3. **Com a missão 5:** "A Sogra fugiu", que depende do cachorro.
 4. **Com cada região nova:** Nico, Osni e o Boi de Mamão.
