@@ -119,6 +119,8 @@ def plans(entries=None):
     data = entries or read()
     found, known = [], [v for e in data.get("ignorar", []) for v in e["via"]]
     roads = [(n, p, g) for n, p, g in load("segment") if p["subtype"] == "road"]
+    if not any("road_flags" in p for _, p, _ in roads):
+        raise MapError("data/raw/segment.geojson foi baixado sem as marcas de ponte e túnel: rode python tools/fetch_overture.py segment")
     for entry in data.get("passagem", []):
         hit = [(n, p, g) for n, p, g in roads if matches(p, entry["via"])]
         if len(hit) != 1:

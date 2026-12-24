@@ -1,6 +1,6 @@
 """Relevo do jogo: src/map/relevo.json, lido só por src/relief.ts.
 
-Uso: python tools/build_relief.py (por último, depois de cut_map.py, build_network.py e build_opening.py; tools/mapa.py já o chama)
+Uso: python tools/build_relief.py (depois de build_network.py e build_opening.py, e antes de passagens.py; tools/mapa.py já o chama)
 
 Fonte: Copernicus DEM GLO-30 (30 m, AWS). Na comparação com os Terrain Tiles (SRTM), a orla sai em 1 a 2 m,
 como é de verdade, em vez de 5 m. É um modelo de superfície: inclui parte dos prédios e das copas.

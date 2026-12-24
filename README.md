@@ -24,8 +24,9 @@ python -m unittest discover tools              # testes das ferramentas
 
 - Bairros: `tools/regioes.toml`. Cada um gera o próprio arquivo e não mexe no dos outros.
 - Cor, altura, fachada, prédios, árvores, postes e bancos corrigidos à mão: `tools/correcoes.toml`. O próprio arquivo explica cada campo, e nenhum comando grava nele.
+- Viadutos, passarelas, escadas, rua em corte e túneis: `tools/passagens.toml`, com as alturas estimadas. Pede `data/raw` baixado.
 - Só são gravados os arquivos que mudaram; a lista sai no fim.
 
-As etapas também rodam separadas, nesta ordem: `fetch_overture.py`, `build_map.py`, `cut_map.py`, `build_network.py`, `build_opening.py`, `build_relief.py`.
+As etapas também rodam separadas, nesta ordem: `fetch_overture.py`, `build_map.py`, `build_network.py`, `build_opening.py`, `build_relief.py`, `passagens.py`, `build_network.py` de novo (leva as alturas) e `cut_map.py`.
 
 Dados do mapa: © colaboradores do OpenStreetMap e Overture Maps Foundation (ODbL), Google Open Buildings e Microsoft. Relevo: Copernicus DEM (© DLR e.V. 2010-2014 e © Airbus Defence and Space GmbH 2014-2018, fornecido pelo programa Copernicus da União Europeia e da ESA); horizonte: Terrain Tiles (Mapzen/AWS).

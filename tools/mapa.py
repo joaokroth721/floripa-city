@@ -158,9 +158,9 @@ def main(argv=None):
                 build_relief.main()
             except OSError as e:
                 raise MapError(f"o mapa saiu, mas não consegui baixar as altitudes: {e}. Repita só python tools/build_relief.py") from None
-        # Com o terreno pronto, as passagens; a malha é refeita para levar a altura delas.
-        passagens.main()
-        build_network.main()
+            # Com o terreno pronto, as passagens; a malha é refeita para levar a altura delas.
+            passagens.main()
+            build_network.main()
     else:
         print("Atenção: sem data/raw, a malha de carros e pedestres não foi refeita. Se a correção põe ou tira prédio, "
               "rode python tools/fetch_overture.py e repita.")

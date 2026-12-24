@@ -69,7 +69,7 @@ Fora do escopo por enquanto: multiplayer, polícia, Lagoa, praias, monetização
   - Lado leste do Centro: Avenida Hercílio Luz, Praça Getúlio Vargas, Teatro Álvaro de Carvalho, IEE e IFSC, até a Avenida Mauro Ramos. A área desenhada passou de 104 para 176 hectares.
   - Lado oeste: Ponte Hercílio Luz, Parque da Luz, Rita Maria, orla oeste e as quadras da Rio Branco e do Colégio Catarinense. São 245 hectares desenhados no total.
   - A ponte pode ser atravessada a pé até a cabeceira do continente. O viaduto da ilha desce só 10 m, em rampa suave de 240 m, até a cabeceira no alto do morro. O vão central e as torres não mudaram.
-  - A Rua Almirante Lamego fica interrompida para carros junto à cabeceira, onde corta o barranco. O Elevado Carl Hoepcke é desenhado no chão.
+  - A Rua Almirante Lamego passa por baixo da cabeceira da ponte, em corte, e está aberta para carros (veja **Andares e passagens**).
   - Parte dos prédios (2.264 de 4.745), as palmeiras da orla oeste e muitas árvores são preenchimento.
   - Teatro: cor, vãos e qual ponta é a frente precisam de conferência por foto; por enquanto as duas pontas são iguais.
 - **Para completar o Centro, nesta ordem:**
@@ -95,7 +95,17 @@ Fora do escopo por enquanto: multiplayer, polícia, Lagoa, praias, monetização
   - O nível 0 é a orla, os aterros, o Mercado e a Alfândega (cerca de 2 m reais). A Praça XV sobe de 2 a 8 m, a Catedral fica a 10 m, o Parque da Luz a 27 m e o alto entre o Centro e a Beira-Mar chega a 30 m.
   - Aproximado: o dado inclui prédios e copas, então é filtrado e suavizado; a Praça XV e a cabeceira da ponte têm alturas estimadas; ladeiras de mais de 12% foram suavizadas.
   - Em ladeira, as lojas descem em lances com a rua, e o lado baixo do prédio ganha andares embaixo: alguns ficam mais altos do que são.
-  - Viadutos, túneis e passarelas ainda não existem; `storeys`, em `src/relief.ts`, é onde eles entram.
+  - `ground` escolhe entre o terreno e as passagens que passam por cima ou por baixo dele.
+- **Andares e passagens: prontos para avaliação.** Um sistema só para viaduto, passarela, escada, rua em corte e túnel.
+  - Ninguém tem número de andar: basta a altura dos pés. `ground`, em `src/relief.ts`, dá o piso que se alcança a partir dela, e muros, pilares e guarda-corpos só valem na altura deles. Por isso dá para passar por cima e por baixo do mesmo ponto.
+  - `tools/passagens.toml` diz o que é passagem. O traçado, o nome e o trecho suspenso vêm do dado aberto (marcas `is_bridge` e `is_tunnel`); ponte do dado que não estiver no arquivo, nem na lista do que fica de fora, faz a ferramenta parar.
+  - `tools/passagens.py` faz as contas (seções, muros, pilares) em `src/map/passagens.json`, e `tools/cut_map.py` reparte pelos quadrados. A malha de carros e pedestres leva a altura de cada ponto, então o trânsito acerta o nível mesmo longe, onde a cidade não está montada.
+  - No jogo: `src/passages.ts` é a física, sem Three.js, e `src/overpass.ts` é o desenho, de perto e de longe.
+  - Feitos: Elevado Carl Hoepcke, as duas pistas do Elevado Francisco Dias Velho, a passarela da Avenida Gustavo Richard, as quatro pontezinhas do lago da Praça Getúlio Vargas, a Rua Almirante Lamego em corte e a escada dela até a cabeceira da ponte. Os elevados saem da área desenhada e fecham antes do fim, como a ponte.
+  - A Ponte Hercílio Luz usa a mesma física, com as medidas de `src/deck.ts`. O vão central, as torres e o resto do desenho são os mesmos; só o muro de pedra da cabeceira encurtou de 20 para 4 m, com um apoio do outro lado da rua, para a Almirante Lamego passar.
+  - **Estimado, a conferir por foto ou visita:** todas as alturas (o dado aberto não traz nenhuma; 6,2 m de piso, para 5 m livres embaixo), larguras, inclinação das rampas, posição dos pilares, guarda-corpos e as duas escadas da passarela. As fotos de `docs/referencias-street-view` não mostram os elevados. O nível da Almirante Lamego segue a tendência do modelo de relevo.
+  - Fora: a ponte sem tipo nem acesso no dado sobre a Paulo Fontes, perto da Rodoviária (w37705611); o acesso de 4 m da Câmara Municipal; e rampas de garagem particular. Não há túnel de rua na área: túnel tem física, desenho e luz, mas só teste de unidade. O Antonieta de Barros entra quando o mapa chegar lá.
+  - Na área jogável nenhuma rua com trânsito passa por baixo dos elevados: as da Gustavo Richard e da Paulo Fontes ficam logo depois da borda. Trânsito embaixo só sob a Ponte Hercílio Luz.
 - **Cidade em pedaços: pronta para avaliação.** A cidade é dividida em 58 quadrados de 240 m (`src/tiles.ts`, `src/city.ts`).
   - Só os quadrados até 320 m de quem joga (200 m no celular) ficam completos. São montados aos poucos entre os quadros e soltos, com a memória, quando ficam longe.
   - O resto aparece em versão leve, com a mesma cor, altura e fachada (`src/longe.ts`). Na abertura, o caminho do voo é montado com antecedência.
@@ -136,6 +146,7 @@ Fora do escopo por enquanto: multiplayer, polícia, Lagoa, praias, monetização
 
 | Dado | Fonte | Situação |
 |---|---|---|
+| Pontes e túneis | Overture Maps, marcas `is_bridge` e `is_tunnel` dos segmentos | dá traçado e trecho suspenso; não traz altura, e a largura (só em caminhos) não serve |
 | Ruas, prédios, comércios | Overture Maps, versão 2026-12-16 (inclui OpenStreetMap) | testado: 5.254 prédios e 1.727 segmentos de via no Centro |
 | Relevo | Copernicus DEM GLO-30 (30 m), na AWS | em uso, filtrado; inclui parte dos prédios. Os Terrain Tiles (SRTM), menos precisos, ficaram só no horizonte |
 | Relevo detalhado | Geoportal da prefeitura | não respondeu; seria a melhor fonte |
