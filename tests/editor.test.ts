@@ -5,9 +5,9 @@ import { appendFileSync, cpSync, mkdtempSync, readdirSync, readFileSync, rmSync,
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
-import { type Block, type Entry, homeOf, Model, type NewFix, type OldFix, origin, type Spot, type SpotFix } from '../src/editor/modelo.ts'
+import { type Block, dressed, type Entry, homeOf, Model, type NewFix, type OldFix, origin, type Spot, type SpotFix } from '../src/editor/modelo.ts'
 import type { TileData } from '../src/tiles.ts'
-import type { MapData, Point } from '../src/types.ts'
+import type { Building, MapData, Point } from '../src/types.ts'
 import { read, tiles } from './cidade.ts'
 
 const root = new URL('..', import.meta.url).pathname
@@ -37,6 +37,11 @@ test('sem rascunho, os vizinhos e a versão leve são os do mapa', () => {
     assert.deepEqual(sorted(m.rim(key, (k) => m.original(k)).map((b) => [b.p, b.h])), sorted(m.original(key).rim.map((b) => [b.p, b.h])), key)
     assert.deepEqual(m.far(key), { boxes: far[key]?.boxes ?? [], trees: far[key]?.trees ?? [], ...(far[key]?.looks ? { looks: far[key].looks } : {}) }, key)
   }
+})
+
+test('correção que já está no mapa não conta como mudança', () => {
+  const b = { p: [[[0, 0], [9, 0], [9, 9], [0, 9]]], h: 7, k: 1, x: { cor: 1, telhado: 'laje' }, s: 1 } as unknown as Building
+  assert.equal(JSON.stringify(dressed(b, { sem_loja: true, telhado: 'laje' })), JSON.stringify(b))
 })
 
 test('quase todo prédio tem um ponto que só é dele', () => {

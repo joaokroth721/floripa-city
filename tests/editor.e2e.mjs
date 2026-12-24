@@ -1,6 +1,6 @@
 // O editor de correções no navegador: apontar, corrigir, desfazer, guardar e copiar, no PC e no celular; e gravar com npm run dev.
-// Uso: npm run build && node tests/editor.e2e.mjs [pc|celular|moldura|gravar]
-// Sem nada, só o PC: o resto roda em editor-celular.e2e.mjs e editor-gravar.e2e.mjs, para caber no tempo de cada trabalho do GitHub.
+// Uso: npm run build && node tests/editor.e2e.mjs [pc|pecas|celular|moldura|gravar]
+// Sem nada, só os prédios no PC: o resto roda em editor-pecas, editor-celular e editor-gravar.e2e.mjs, para caber no tempo de cada trabalho do GitHub.
 import assert from 'node:assert/strict'
 import { spawn, spawnSync } from 'node:child_process'
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
@@ -151,6 +151,14 @@ const START = [-313, 361], OPEN = [-390, 190]
 /** Todas as operações, do mesmo jeito no PC e no celular. */
 async function operations(page, name, touch) {
   const on = kit(page, page, name, touch)
+  await buildings(on, page, name, touch)
+  await pieces(on, page, name, touch)
+  await copy(on, page, name)
+  return on
+}
+
+/** Mudar, desfazer, refazer e remover um prédio que já existe. */
+async function buildings(on, page, name, touch) {
   await on.stand(START, [-330, 420])
   await on.fits()
   await on.shot('01-aberto')
@@ -221,6 +229,10 @@ async function operations(page, name, touch) {
   await on.press('Desfazer')
   assert.equal(await on.toml(), last)
 
+}
+
+/** Peças da rua, prédio novo, ladeira e marco. */
+async function pieces(on, page, name, touch) {
   // Peças novas no chão. Um lugar aberto, ao sul do Mercado.
   await on.stand(OPEN, [-330, 260], 0.25)
   for (const [i, [kind, label]] of [['arvore', 'Árvore'], ['poste', 'Poste'], ['banco', 'Banco']].entries()) {
@@ -306,8 +318,9 @@ async function operations(page, name, touch) {
   const fresh = await on.chosen()
   assert.deepEqual([fresh.fix.largura, fresh.fix.cor], [8.5, '#e6b78e'])
   // Por cima de outro prédio não dá.
+  const taken = await page.evaluate(([x, y]) => { const m = window.__editor.model; return m.blocks(m.near(x, y, 0)[0]).find(({ b, fix }) => !b.n && !fix).b.p[0][0] }, START)
   await on.press('Mudar de lugar')
-  await page.evaluate((p) => window.__editor.put({ at: [...p, 0], far: 9 }), before.b.p[0][0])
+  await page.evaluate((p) => window.__editor.put({ at: [...p, 0], far: 9 }), taken)
   assert.match(await page.locator('#editor .aviso').textContent(), /já existe outro prédio|fecharia/)
   await on.shot('15-lugar-ocupado')
   await on.press('Cancelar')
@@ -356,13 +369,15 @@ async function operations(page, name, touch) {
   await on.shot('17-rascunho')
   await on.fits()
 
-  // Copiar: o texto que aparece é o que vale.
+}
+
+/** Copiar: o texto que aparece é o que vale. */
+async function copy(on, page, name) {
   await on.press(/^Copiar/, false)
   await page.locator('#editor textarea').waitFor()
   assert.equal(await page.locator('#editor textarea').inputValue(), await on.toml())
   await on.shot('18-copiado')
   writeFileSync(join(root, `test-output/editor/${name}-correcoes.toml`), await on.toml())
-  return on
 }
 
 /** As ferramentas do mapa aceitam o que o navegador exportou? */
@@ -391,7 +406,9 @@ const runs = {
     assert.equal(await page.evaluate(() => !!document.getElementById('editor') || !!window.__editor), false)
     await page.keyboard.press('Control+Alt+e')
     await page.locator('#editor').waitFor()
-    const on = await operations(page, 'pc', false)
+    const on = kit(page, page, 'pc', false)
+    await buildings(on, page, 'pc', false)
+    await copy(on, page, 'pc')
 
     // Arrastar olha em volta e não escolhe nada; as teclas andam.
     const yaw = await page.evaluate(() => window.__game.input.yaw)
@@ -445,6 +462,16 @@ const runs = {
     await on.press('Apagar o rascunho')
     assert.equal(await on.toml(), '')
     accepted('pc')
+  }),
+
+  pecas: () => session('pecas', { viewport: { width: 1100, height: 640 } }, async (page) => {
+    await page.goto(`${url}#editor`)
+    await street(page)
+    await page.locator('#editor').waitFor()
+    const on = kit(page, page, 'pecas', false)
+    await pieces(on, page, 'pecas', false)
+    await copy(on, page, 'pecas')
+    accepted('pecas')
   }),
 
   celular: () => session('celular', phone, async (page) => {
@@ -526,7 +553,7 @@ const runs = {
         }, b.p[0])
         assert.deepEqual([now.b.h, now.b.x, now.fixes], [b.h, b.x, 0])
         assert.ok(Math.hypot(now.at[0] - START[0], now.at[1] - START[1]) < 3, String(now.at))
-        await page.waitForFunction(() => !window.__game.city.busy)
+        await page.evaluate(() => { const { city } = window.__game; while (city.busy) city.work(50) })
         await on.frames()
         await on.shot('depois')
 

@@ -100,10 +100,9 @@ export function dressed(b: Building, f: Aspect): Building {
   if (f.terreo) x.terreo = f.terreo
   if (f.sem_loja) out.s = 1
   else if (f.sem_loja === false) delete out.s
-  delete out.x
-  // Quem fica como estava guarda o mesmo texto, para se saber que nada mudou.
+  // Quem fica como estava guarda o mesmo texto, com os campos na mesma ordem, para se saber que nada mudou.
   const text = (v: Dress = {}) => JSON.stringify(Object.entries(v).sort(([p], [q]) => p < q ? -1 : 1))
-  if (text(x) === text(b.x)) { if (b.x) out.x = b.x } else if (Object.keys(x).length) out.x = x
+  if (text(x) !== text(b.x)) { if (Object.keys(x).length) out.x = x; else delete out.x }
   return out
 }
 
