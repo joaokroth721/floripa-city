@@ -219,6 +219,29 @@ class Corrections(unittest.TestCase):
         self.assertEqual(tuple(n.strip().strip("'") for n in names.split(",") if n.strip()), correcoes.BAYS)
 
 
+class Survey(unittest.TestCase):
+    def test_correcao_a_mao_vale_por_cima_do_levantamento_campo_a_campo(self):
+        surveyed = fixed('[[predio]]\nid = "b"\ncor = "#0000ff"\nmarquise = true')
+        b = next(b for b in fixed('[[predio]]\nid = "b"\ncor = "#ff0000"', surveyed)["buildings"] if b.get("id") == "b")
+        self.assertEqual(b["x"], {"cor": 0xff0000, "marquise": True})
+
+    def test_elementos_toldo_e_cor_da_marquise(self):
+        b = next(b for b in fixed('[[predio]]\nid = "b"\nelementos = ["curva", "arcos"]\ntoldo = "#00ff00"\ncor_marquise = "#0000ff"')["buildings"] if b.get("id") == "b")
+        self.assertEqual(b["x"], {"toldo": 0x00ff00, "laje": 0x0000ff, "elementos": ["curva", "arcos"]})
+        with self.assertRaises(MapError):
+            fixed('[[predio]]\nid = "b"\nelementos = ["chafariz"]')
+
+    def test_elementos_sao_os_do_jogo(self):
+        line = next(v for v in (regioes.ROOT / "src" / "types.ts").read_text().splitlines() if "type Elemento" in v)
+        self.assertEqual(tuple(v.strip().strip("'") for v in line.split("=")[1].split("|")), correcoes.PARTS)
+
+    def test_levantamento_por_foto_e_valido_e_nao_repete_predio(self):
+        entries = correcoes.read_fixes(correcoes.SURVEY)["predio"]
+        targets = [e.get("id") or tuple(e["ponto"]) for e in entries]
+        self.assertGreater(len(targets), 400)
+        self.assertEqual(len(targets), len(set(targets)))
+
+
 class Cutting(unittest.TestCase):
     def test_correcao_chega_a_versao_completa_e_a_leve_no_quadrado_certo(self):
         plain, corrected = cut_map.cut([TOWN]), cut_map.cut([fixed('[[predio]]\nid = "b"\ncor = "#0000ff"')])

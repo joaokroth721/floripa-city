@@ -11,8 +11,11 @@ export interface Person {
   /** Tempo parado diante de um obstáculo, e quanto ainda falta para contorná-lo. */
   stuck: number; dodge: number
 }
-/** z: altura do piso. tilt: em uma passagem, quanto ela sobe por metro para a frente; fora delas quem manda é o terreno. */
-export interface Mover { x: number; y: number; z: number; tilt?: number; heading: number; speed: number; length: number }
+/**
+ * z: altura do piso. tilt: em uma passagem, quanto ela sobe por metro para a frente; fora delas quem manda é o terreno.
+ * width em metros e mass em toneladas; sem eles, vale um carro comum.
+ */
+export interface Mover { x: number; y: number; z: number; tilt?: number; heading: number; speed: number; length: number; width?: number; mass?: number }
 /** Um em cima do viaduto e o outro embaixo? */
 export const apart = (a: { z: number }, b: { z: number }) => Math.abs(a.z - b.z) > 2.2
 
@@ -84,7 +87,7 @@ export class Crowd {
       let tx = cx + (ox - cx) * k, ty = cy + (oy - cy) * k
 
       const ax = p.x - x, ay = p.y - y, d = Math.hypot(ax, ay), reach = 1.1
-      if (d < reach && d > 1e-3 && Math.abs(p.z - z) < 2) {
+      if (d < reach && d > 1e-3 && Math.abs(p.z - z) < 3) {
         tx += (ax / d) * (reach - d) * 1.6
         ty += (ay / d) * (reach - d) * 1.6
       }

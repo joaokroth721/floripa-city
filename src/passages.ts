@@ -97,6 +97,13 @@ export class Passages {
     return found
   }
 
+  /** Quem está em z pisa em uma escada? */
+  steps(x: number, y: number, z: number): boolean {
+    let found = false
+    this.each(x, y, (up, flag) => { if (flag & STAIRS && Math.abs(up - z) < 0.6) found = true })
+    return found
+  }
+
   /** O lado de baixo do primeiro tabuleiro acima de quem está em z; Infinity a céu aberto. */
   ceiling(x: number, y: number, z: number): number {
     let low = Infinity

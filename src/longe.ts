@@ -23,7 +23,7 @@ function spots({ boxes, trees, looks, decks }: Far[string]): Spot[][] {
   for (let i = 0; i < boxes.length; i += 8) {
     if (taken([boxes[i], boxes[i + 1]])) continue
     const [x, y, w, d, degrees, h, luck, plain] = boxes.slice(i, i + 8)
-    const { floors, style, color } = lookOf(luck, h, looks?.[i / 8]), angle = (degrees * Math.PI) / 180
+    const { floors, style, color } = lookOf(luck, h, [x, y], looks?.[i / 8]), angle = (degrees * Math.PI) / 180
     const { base, low } = footing(plan(x, y, angle, w, d)), foot = Math.min(base - 3, low - 1)
     blocks.push({ at: matrix(x, y, foot, angle, w, base + h - foot, d), tint: color, look: [layer(style.upper[0]), layer(style.upper[1]), (luck % 97) / 97, style.period] })
     if (plain && (style.roof === 'telha' || (floors <= 4 && style.roof === 'platibanda'))) {

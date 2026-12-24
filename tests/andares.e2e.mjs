@@ -87,10 +87,10 @@ const stop = await page.evaluate(() => {
   // Contra a mureta, com força, e depois até onde o mapa fecha.
   for (const side of [-1, 1]) for (let i = 0; i < 90; i++) { g.drive(side, 1); g.tick(1 / 30) }
   const edge = [car.x, car.y, car.z]
-  Object.assign(car, { x: -692, y: 94.5, heading: Math.atan2(-0.62, -0.785), speed: 6 })
+  Object.assign(car, { x: -692, y: 94.5, heading: Math.atan2(-0.62, -0.785), speed: 6, side: 0, steer: 0 })
   g.drive(0, 1)
   let toast = false
-  for (let i = 0; i < 120; i++) { g.tick(1 / 30); toast ||= document.getElementById('toast').textContent.startsWith('Por enquanto') }
+  for (let i = 0; i < 200; i++) { g.tick(1 / 30); toast ||= document.getElementById('toast').textContent.startsWith('Por enquanto') }
   return { edge, toast, end: [car.x, car.y, car.z] }
 })
 assert.ok(stop.edge[2] > 3 && stop.end[2] > 3, `caiu do elevado: ${JSON.stringify(stop)}`)

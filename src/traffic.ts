@@ -16,7 +16,7 @@ export class Traffic {
     this.net = new Network(edges)
     for (let i = 0; i < count; i++) {
       const bus = i % 8 === 7
-      const car = { look: i, bus, length: bus ? 10.5 : 4, speed: 0, wait: 0, force: 0 } as Car
+      const car = { look: i, bus, length: bus ? 10.5 : 4, width: bus ? 2.5 : 1.8, mass: bus ? 11 : 1.2, speed: 0, wait: 0, force: 0 } as Car
       this.place(car, x, y, 0)
       this.cars.push(car)
     }
@@ -71,8 +71,8 @@ export class Traffic {
     car.tilt = (front - back) / axle / 2
   }
 
-  /** others: quem joga, pedestres e carros fora do trânsito. */
-  update(dt: number, x: number, y: number, others: { x: number; y: number; z: number }[]) {
+  /** others: quem joga e pedestres; length, se for de carro. left: carros largados no caminho, que depois de um tempo se contornam. */
+  update(dt: number, x: number, y: number, others: { x: number; y: number; z: number; length?: number }[], left: Mover[] = []) {
     for (const car of this.cars) {
       const half = car.length / 2, sin = Math.sin(car.heading), cos = Math.cos(car.heading)
       let want = (car.leg.edge.v ?? 8) * (car.bus ? 0.7 : 0.85)
@@ -90,9 +90,12 @@ export class Traffic {
       }
       // Além dessa distância ninguém faz o carro frear.
       const far = (o: { x: number; y: number; z: number }) => Math.abs(o.x - car.x) + Math.abs(o.y - car.y) > 40 || apart(o, car)
-      for (const o of others) if (!far(o)) yield_(o.x, o.y, 0.3, 1.5)
+      for (const o of others) if (!far(o)) yield_(o.x, o.y, o.length ? o.length / 2 : 0.3, o.length ? 1.9 : 1.5)
       if (car.force > 0) car.force -= dt
-      else for (const o of this.cars) if (o !== car && !far(o)) yield_(o.x, o.y, o.length / 2, 1.9)
+      else {
+        for (const o of this.cars) if (o !== car && !far(o)) yield_(o.x, o.y, o.length / 2, 1.9)
+        for (const o of left) if (!far(o)) yield_(o.x, o.y, o.length / 2, 1.6)
+      }
 
       // Nó de trânsito: depois de esperar, um dos carros passa.
       car.wait = blocked ? car.wait + dt : 0
