@@ -39,7 +39,8 @@ async function run(name, options, quality) {
     await page.evaluate(() => localStorage.setItem('floripa-city:opcoes', localStorage.getItem('floripa-city:opcoes').replace('noite', 'tarde')))
     await page.reload()
     await page.waitForFunction(() => window.__game?.renderer.info.render.frame > 1)
-    await page.click('#direct')
+    // Com jogo guardado, Direto perguntaria antes de substituí-lo; em file:// este navegador às vezes esquece o que foi guardado.
+    await page.click(await page.isVisible('#continue') ? '#continue' : '#direct')
     await page.waitForFunction((n) => window.__game.stage() === 'playing' && window.__game.renderer.info.render.frame > n + 6, await page.evaluate(() => window.__game.renderer.info.render.frame))
     await page.evaluate(() => window.__hold())
     const day = await page.evaluate(() => {
