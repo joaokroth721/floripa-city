@@ -9,13 +9,17 @@ from shapely.geometry import LineString, Point, Polygon
 from regioes import ROOT, MapError, tile_of
 
 FILE = ROOT / "tools" / "correcoes.toml"
+SURVEY = ROOT / "tools" / "fachadas.toml"  # levantamento por foto; vem antes, e correcoes.toml vale por cima
 FLOOR = 3.2
 REACH = 2  # metros: até onde se procura a árvore, o poste ou o banco indicado
 ROOFS = ("telha", "platibanda", "laje")
 # Os mesmos de BAYS em src/facades.ts.
 BAYS = ("liso", "portaArco", "portaReta", "enrolar", "vitrine", "lojaModerna", "guilhotina", "veneziana", "arco", "sacada",
-        "deco", "aluminio", "persiana", "faixa")
-LOOK = {"altura", "andares", "cor", "telhado", "janelas", "terreo", "sem_loja"}
+        "deco", "aluminio", "persiana", "faixa", "aco", "portaria", "garagem", "moldura", "esquadria", "janelinha", "varanda",
+        "varandaVidro", "cortina", "brise")
+# Os mesmos de Elemento em src/types.ts.
+PARTS = ("curva", "pilotis", "balanco", "arcos", "cunhais", "balaustrada", "aletas", "torre")
+LOOK = {"altura", "andares", "cor", "telhado", "janelas", "terreo", "sem_loja", "marquise", "elementos", "toldo", "cor_marquise"}
 # Onde cada tipo fica no mapa. O primeiro é o padrão; os da orla têm rumo.
 KINDS = {"arvore": {"comum": "trees", "alta": "shade", "imperial": "royal", "palmeira": "palms"},
          "poste": {"globo": "globes", "orla": "lamps"}, "banco": {"orla": "benches"}}
@@ -32,6 +36,10 @@ def spot(value):
     return isinstance(value, list) and len(value) == 2 and all(map(number, value))
 
 
+def paint(value):
+    return isinstance(value, str) and re.fullmatch("#[0-9a-fA-F]{6}", value)
+
+
 def bays(value):
     return isinstance(value, list) and len(value) in (1, 2) and all(v in BAYS for v in value)
 
@@ -41,10 +49,11 @@ CHECKS = {
     "nota": (lambda v: isinstance(v, str), "texto"), "tipo": (lambda v: isinstance(v, str), "texto"),
     "altura": (lambda v: number(v) and 1 <= v <= 300, "metros, de 1 a 300"),
     "andares": (lambda v: isinstance(v, int) and not isinstance(v, bool) and 1 <= v <= 90, "número inteiro, de 1 a 90"),
-    "cor": (lambda v: isinstance(v, str) and re.fullmatch("#[0-9a-fA-F]{6}", v), 'no formato "#a8c6e0"'),
+    **{k: (paint, 'no formato "#a8c6e0"') for k in ("cor", "toldo", "cor_marquise")},
+    "elementos": (lambda v: isinstance(v, list) and v and all(p in PARTS for p in v), "lista de: " + ", ".join(PARTS)),
     "telhado": (lambda v: v in ROOFS, "um de: " + ", ".join(ROOFS)),
     "janelas": (bays, "um ou dois vãos de: " + ", ".join(BAYS)), "terreo": (bays, "um ou dois vãos de: " + ", ".join(BAYS)),
-    "sem_loja": (lambda v: isinstance(v, bool), "true ou false"), "remover": (lambda v: v is True, "true"),
+    "sem_loja": (lambda v: isinstance(v, bool), "true ou false"), "marquise": (lambda v: isinstance(v, bool), "true ou false"), "remover": (lambda v: v is True, "true"),
     "rumo": (number, "graus"), "largura": (lambda v: number(v) and v > 0, "metros"), "fundo": (lambda v: number(v) and v > 0, "metros"),
     "contorno": (lambda v: isinstance(v, list) and len(v) > 2 and all(map(spot, v)), "lista de três ou mais pontos [x, y]"),
     **{k: (spot, "[x, y] em metros") for k in ("ponto", "em", "para", "acrescentar")},
@@ -134,13 +143,18 @@ def dressed(building, entry):
         b["h"] = round(float(entry.get("altura", entry.get("andares", 0) * FLOOR + 0.6)), 1)
     if "andares" in entry and "altura" in entry:
         look["andares"] = entry["andares"]
-    if "cor" in entry:
-        look["cor"] = int(entry["cor"][1:], 16)
+    for key, name in (("cor", "cor"), ("toldo", "toldo"), ("cor_marquise", "laje")):
+        if key in entry:
+            look[name] = int(entry[key][1:], 16)
+    if "elementos" in entry:
+        look["elementos"] = list(entry["elementos"])
     if "telhado" in entry:
         look["telhado"] = entry["telhado"]
     for key in ("janelas", "terreo"):
         if key in entry:
             look[key] = [entry[key][0], entry[key][-1]]
+    if "marquise" in entry:
+        look["marquise"] = entry["marquise"]
     if entry.get("sem_loja"):
         b["s"] = 1
     elif "sem_loja" in entry:

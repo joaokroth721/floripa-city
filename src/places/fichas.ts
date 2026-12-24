@@ -26,7 +26,10 @@ export const FICHAS = {
     name: 'Catedral Metropolitana', short: 'Catedral',
     model: 'catedral', front: { a: [47.1, 377.3], b: [68.5, 367.7], depth: 40.7 }, sign: 37, map: true,
     // O embasamento e a escadaria em leque que leva até a porta.
-    floor: 2.4, stairs: { at: [57.8, 372.5], out: [-0.41, -0.912], step: 0.2, top: 4.6, bottom: 10.6, reach: 1 },
+    floor: 2.4, stairs: { at: [57.8, 372.5], out: [-0.41, -0.912], step: 0.2, top: 4.6, bottom: 10.6, reach: 1,
+      // Alpendre, porta, entrada, nave, transepto e capela-mor: as medidas de src/cathedral.ts.
+      hall: [[4, 29.4, 38, 0.3], [4, 28.5, 29.4, 0.15], [11, 0, 28.5], [16.6, 14.4, 27]] },
+    cover: true,
     spots: { frente: { at: [50, 359.5], facing: 3.55, text: 'em frente à Catedral' } },
   },
   teatro: { name: 'Teatro Álvaro de Carvalho', short: 'Teatro (TAC)', model: 'teatro', map: true },

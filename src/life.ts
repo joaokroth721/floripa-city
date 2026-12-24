@@ -2,7 +2,7 @@ import * as THREE from 'three'
 import net from './map/malha.json'
 import { CarsView, type Drawn, PeopleView, Sight } from './actors.ts'
 import type { Walls } from './collision.ts'
-import { Crowd, type Mover } from './crowd.ts'
+import { Crowd, type Mover, type Person } from './crowd.ts'
 import { drive, exitSpot, type Parked, pushFromCars } from './drive.ts'
 import type { Edge } from './network.ts'
 import { slope } from './relief.ts'
@@ -22,6 +22,8 @@ export class Life {
   rolling: Mover | null = null
   private walls: Walls
   private people: PeopleView
+  /** Quem anda e quem só atende atrás de um balcão. */
+  private drawn: Person[]
   /** Listas fixas, para não montar outras a cada passo: todos os carros e quem o trânsito precisa respeitar. */
   readonly vehicles: Mover[]
   private me = { x: 0, y: 0, length: undefined as number | undefined }
@@ -30,14 +32,14 @@ export class Life {
   /** O que a câmera vê neste quadro. */
   readonly sight = new Sight()
 
-  /** ready: a cidade em volta deste ponto já está montada. */
-  constructor(walls: Walls, start: Point, light: boolean, still: Drawn[], ready: (x: number, y: number) => boolean) {
+  /** ready: a cidade em volta deste ponto já está montada; inside: caminhos e gente parada dentro dos lugares. */
+  constructor(walls: Walls, start: Point, light: boolean, still: Drawn[], ready: (x: number, y: number) => boolean, inside: { paths: Edge[]; still: Pick<Person, 'x' | 'y' | 'heading' | 'look'>[] } = { paths: [], still: [] }) {
     this.walls = walls
-    this.crowd = new Crowd(net.paths as Edge[], walls, light ? 38 : 70, ...start)
+    this.crowd = new Crowd([...net.paths as Edge[], ...inside.paths], walls, light ? 38 : 70, ...start)
     this.traffic = new Traffic(net.roads as Edge[], light ? 16 : 26, ...start)
     this.vehicles = [...this.traffic.cars]
     this.afoot = [...this.crowd.people, this.me]
-    this.people = new PeopleView(this.crowd.people, !light)
+    this.people = new PeopleView(this.drawn = [...this.crowd.people, ...inside.still.map((p) => ({ ...p, speed: 0, phase: 0, size: 0.92 + (p.look % 5) * 0.03 }) as Person)], !light)
     this.parking = new Parking(net.roads as Edge[], light, walls, ready, (car, entered) => {
       if (entered) {
         this.vehicles.push(car)
@@ -93,7 +95,7 @@ export class Life {
   /** Só desenha; roda uma vez por quadro. */
   draw(camera: THREE.PerspectiveCamera) {
     this.sight.aim(camera)
-    this.people.update(this.crowd.people, this.sight)
+    this.people.update(this.drawn, this.sight)
     this.cars.update(this.sight)
   }
 }
