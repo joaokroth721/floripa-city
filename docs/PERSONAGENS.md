@@ -4,9 +4,11 @@ Proposta para avaliação. Complementa `ENREDO.md` e `CAPITULO-1.md`, que estão
 
 **Critério:** cada personagem precisa ajudar a história, não só fazer graça. Todos são fictícios. Alguns partem de tipos reais da cidade, mas sem nome, rosto nem bordão de ninguém.
 
+**Nomes:** só nome, sobrenome ou apelido, nunca nome e sobrenome juntos. "Nico do Milho" pode; "Lucas dos Santos", não.
+
 ## Mudar antes: Dona Bilica
 
-A benzedeira do capítulo 2 tem o nome e o ofício da **Dona Bilica** da atriz Vanderleia Will, personagem em cena desde 1991. Sugestão: **Dona Etelvina**. São 9 trocas em `ENREDO.md` e 1 em `CAPITULO-1.md`. A alternativa é pedir autorização à atriz.
+A benzedeira do capítulo 2 tem o nome e o ofício da **Dona Bilica** que já existe no humor local, em cena desde 1991. Sugestão: **Dona Etelvina**. São 9 trocas em `ENREDO.md` e 1 em `CAPITULO-1.md`. A alternativa é pedir autorização à atriz que a criou.
 
 ## Resumo
 
@@ -72,7 +74,7 @@ Grita as notícias do jornal fictício *O Trapiche*. A manchete muda conforme a 
 | Após a missão 2 | "Entregador salva a tainha! Gelo passa bem!" |
 | Após a missão 3 | "Aluguel sobe de novo! Dono diz que é a vista!" |
 | Após a missão 6 | "Prédio novo no Norte da Ilha! Ninguém sabe de quem era o terreno!" |
-| Final | "Caio Antunes é inocente! Extra, extra!" |
+| Final | "Caio é inocente! Extra, extra!" |
 
 ### Ginga, passista `[-262, 303]`
 
