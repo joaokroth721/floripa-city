@@ -134,18 +134,27 @@ def encode(polygon):
 
 
 def market_walls(outline):
-    """O Mercado sem o vão central (16,8 m) e sem as bocas das pontas (14,4 m, com um pilar no meio)."""
+    """O Mercado sem o vão central (16,8 m), sem as bocas das pontas (14,4 m, com um pilar no meio) e sem os corredores
+    das alas, com as passagens para o vão e para a rua. As medidas de dentro são as de src/market.ts."""
     a, b, c, d = [np.array(p) for p in shapely.oriented_envelope(outline).exterior.coords[:4]]
     if np.linalg.norm(b - a) < np.linalg.norm(c - b):
         a, b, c = b, c, d
     middle, along, across = (a + c) / 2, b - a, c - b
-    length = np.linalg.norm(along)
-    axis = lambda reach: LineString([middle - along / length * reach, middle + along / length * reach])
-    court = axis(length / 2 - 9.5).buffer(8.4, cap_style="flat")
-    gates = axis(length / 2 + 2).buffer(7.2, cap_style="flat")
+    length, width = np.linalg.norm(along), np.linalg.norm(across)
+    ux, uz = along / length, across / width
+    block = lambda x0, x1, z0, z1: Polygon([middle + ux * x + uz * z for x, z in ((x0, z0), (x1, z0), (x1, z1), (x0, z1))])
+    half, side = length / 2, width / 2
+    court, gates = block(9.5 - half, half - 9.5, -8.4, 8.4), block(-half - 2, half + 2, -7.2, 7.2)
     # Pilar rente à fachada, no meio de cada boca.
-    pillars = axis(length / 2).buffer(0.45, cap_style="flat").difference(axis(length / 2 - 0.9).buffer(1, cap_style="flat"))
-    return [encode(p) for p in polygons(Polygon(outline.exterior).difference(court.union(gates)).union(pillars), 0.3)]
+    pillars = [block(x, x + 0.9, -0.45, 0.45) for x in (-half, half - 0.9)]
+    wall, hall, gap, door, mid = 0.5, 2.5, 1.5, 1.1, (8.4 + side) / 2
+    inside = []
+    for s in (-1, 1):
+        inside += [block(wall - half, half - wall, s * mid - hall, s * mid + hall), block(-half - 1, half + 1, s * mid - door, s * mid + door)]
+        for x in (-14.1, 14.1):
+            inside += [block(x - gap, x + gap, *sorted((s * (8.4 + wall), s * (side - wall)))), block(x - door, x + door, *sorted((s * 8, s * (side + 1))))]
+    solid = Polygon(outline.exterior).difference(unary_union([court, gates, *inside])).union(unary_union(pillars))
+    return [encode(p) for p in polygons(solid, 0.3)]
 
 
 INSTITUTIONS = {"school", "kindergarten", "university", "college", "hospital", "military", "religious"}

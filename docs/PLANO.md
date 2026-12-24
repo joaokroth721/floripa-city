@@ -91,7 +91,12 @@ Fora do escopo por enquanto: multiplayer, polícia, Lagoa, praias, monetização
   - Aproximado: cores a olho (clareadas, porque a luz do jogo satura), andares de torre com erro de uns 2 e 303 das 498 identificações são prováveis, e não certas.
   - Peças com volume: esquina curva, pilotis, térreo em balanço, arcos, cunhais, balaustrada, pilares inclinados, torre de igreja, toldo e marquise coloridos (69 prédios anotados pelas fotos), mais ar-condicionado, brises, cornijas, caixas-d'água e antenas em todos. O térreo recuado é só visual: a parede de colisão continua no contorno do prédio.
   - Vão do Mercado refeito pelas fotos de dentro: cobertura em guarda-chuva invertido sobre colunas azul-escuras, aduelas brancas, portas verdes, lojas acesas, mesas de madeira e aquecedores.
-  - Falta usar: fiação, muros e jardins na frente dos edifícios, paredes cegas com mural e os interiores (alas do Mercado, Catedral, Palácio, Teatro, Museu da Escola).
+  - Falta usar: fiação, muros e jardins na frente dos edifícios, paredes cegas com mural e os outros interiores (Catedral, Palácio, Teatro, Museu da Escola).
+- **Alas do Mercado por dentro: prontas para avaliação** (`src/market.ts`). Entra-se a pé pelas pontas, pela rua e pelo vão: doze portas abertas.
+  - Cada ala tem um corredor de 5 m com 36 bancas (peixe, frutas, grãos, frios, bares, cestaria e algumas fechadas), telha aparente, tesouras verdes, lanternim e gaivotas penduradas. Há quem atenda atrás dos balcões e fregueses andando.
+  - Nomes e números das bancas são inventados; a posição de portas, passagens e bancas é aproximada. Nas bancas não se entra.
+  - As medidas do corredor estão em dois lugares, que precisam mudar juntos: `src/market.ts` (desenho) e `market_walls`, em `tools/build_map.py` (paredes); `tests/market.test.ts` confere.
+  - Para outro interior: marcar o grupo com `userData.room` e as malhas com `userData.indoor`; ele só é desenhado a até 85 m e fica fora da versão vista de longe.
 - **Visual em GLSL: pronto para avaliação.** Reboco, vidro, petit-pavé, asfalto, grama e folhas têm shader próprio (`src/surfaces.ts`).
   - Na qualidade alta do PC entram também sombras de canto, brilho e correção de cor (`src/effects.ts`). A automática desliga isso primeiro e, em aparelho fraco, volta aos materiais simples.
   - Tempo variável, sol ou chuva, nas opções. Com chuva, o chão reflete a rua; embaixo dos terminais não chove.

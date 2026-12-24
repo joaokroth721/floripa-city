@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { BOTTOM, REACH, RISE, STEP, toe, TOP } from './stairs.ts'
+import { clutter, interior, shell } from './market.ts'
 import { footing, height } from './relief.ts'
 import { outward, Solid } from './solid.ts'
 import type { Patch } from './street.ts'
@@ -8,10 +9,10 @@ import type { Place } from './places/index.ts'
 import type { Point } from './types.ts'
 
 // Cores, vãos e ornamentos conferidos com as fotos de docs/referencias-street-view; medidas aproximadas.
-const PAINT = { market: 0xf0c765, customs: 0xf1c98a, trim: 0xf7f3e8, tile: 0xb5613f, wood: 0x24504a, teal: 0x2f6f69, dark: 0x2b2a2c, stone: 0xa08f7a, floor: 0xb9a892, church: 0xf0bf7c, palace: 0xd9878a, slate: 0x8d8780, marketTile: 0x94553f, cloth: 0xefe9dc, theatre: 0xf0dca4, brown: 0x9c6c3e, roof: 0x2a2c33, niche: 0x9a5a45 }
+export const PAINT = { market: 0xf0c765, customs: 0xf1c98a, trim: 0xf7f3e8, tile: 0xb5613f, wood: 0x24504a, teal: 0x2f6f69, dark: 0x2b2a2c, stone: 0xa08f7a, floor: 0xb9a892, church: 0xf0bf7c, palace: 0xd9878a, slate: 0x8d8780, marketTile: 0x94553f, cloth: 0xefe9dc, theatre: 0xf0dca4, brown: 0x9c6c3e, roof: 0x2a2c33, niche: 0x9a5a45 }
 
 /** Junta peças coloridas em uma malha só. */
-class Kit {
+export class Kit {
   private parts: THREE.BufferGeometry[] = []
 
   add(geometry: THREE.BufferGeometry, color: number, matrix?: THREE.Matrix4) {
@@ -53,12 +54,12 @@ class Kit {
 }
 type P3 = [number, number, number]
 
-const arch = (w: number, h: number) => {
+export const arch = (w: number, h: number) => {
   const r = w / 2, s = new THREE.Shape()
   s.moveTo(-r, 0); s.lineTo(r, 0); s.lineTo(r, h - r); s.absarc(0, h - r, r, 0, Math.PI, false); s.lineTo(-r, 0)
   return s
 }
-const slab = (shape: THREE.Shape, depth: number) => new THREE.ExtrudeGeometry(shape, { depth, bevelEnabled: false, curveSegments: 5 })
+export const slab = (shape: THREE.Shape, depth: number) => new THREE.ExtrudeGeometry(shape, { depth, bevelEnabled: false, curveSegments: 5 })
 
 /** Vão em arco aplicado à parede: moldura, folha e bandeira. */
 function opening(kit: Kit, at: THREE.Matrix4, w: number, h: number, base: number, color: number, frame = PAINT.trim) {
@@ -131,18 +132,18 @@ const gable = (w: number, rise: number) => {
 }
 
 /** Matriz que põe +z para fora da parede que vai de a até b (planta em x, z). */
-function facing(ax: number, az: number, bx: number, bz: number, along: number): THREE.Matrix4 {
+export function facing(ax: number, az: number, bx: number, bz: number, along: number): THREE.Matrix4 {
   const length = Math.hypot(bx - ax, bz - az), t = along / length
   return new THREE.Matrix4().makeRotationY(-Math.atan2(bz - az, bx - ax))
     .setPosition(ax + (bx - ax) * t, 0, az + (bz - az) * t)
 }
 
 /** Fileira de vãos igualmente espaçados; skip deixa livre uma faixa no meio. */
-function row(kit: Kit, wall: [number, number, number, number], step: number, w: number, h: number, base: number, color: number, skip = 0) {
+function row(kit: Kit, wall: [number, number, number, number], step: number, w: number, h: number, base: number, color: number, skip = 0, open: number[] = []) {
   const length = Math.hypot(wall[2] - wall[0], wall[3] - wall[1]), n = Math.max(1, Math.floor(length / step))
   for (let i = 0; i < n; i++) {
     const along = (length * (i + 0.5)) / n
-    if (Math.abs(along - length / 2) < skip) continue
+    if (Math.abs(along - length / 2) < skip || open.some((d) => Math.abs(along - length / 2 - d) < 2.4)) continue
     opening(kit, facing(...wall, along), w, h, base, color)
   }
 }
@@ -157,33 +158,33 @@ function block(kit: Kit, x0: number, x1: number, z0: number, z1: number, h: numb
 }
 
 /** Aquecedores e colunas da cobertura no vão central, no espaço do modelo. */
-const HEATERS: Point[] = [[-18.2, 3.4], [-2.6, -3.4], [13, 3.4]]
+const HEATERS: Point[] = [[-20.8, 3.4], [-2.6, -3.4], [20.8, 3.4]]
 const POSTS = [-19.5, -6.5, 6.5, 19.5]
-/** Mesas compridas do vão central, no espaço do modelo. */
-const TABLES = Array.from({ length: 22 }, (_, n): Point => [((n >> 1) - 5) * 5.2, n % 2 ? 5.2 : -5.2])
+/** Portas entre as alas, o vão e a rua, a partir do meio do Mercado. */
+const DOORS = [-14.1, 14.1]
+/** Mesas compridas do vão central, no espaço do modelo; na frente das portas o caminho fica livre. */
+const TABLES = [-5, -4, -2, -1, 0, 1, 2, 4, 5].flatMap((k): Point[] => [[k * 5.2, -5.2], [k * 5.2, 5.2]])
 
 /** Mercado: duas alas, vão central coberto e, em cada ponta, um corpo de dois andares entre torres com mirante. */
 function market(L: number, W: number, H: number): THREE.Mesh {
   const kit = new Kit(), c = PAINT.market, tile = PAINT.marketTile, x = L / 2, z = W / 2
   const court = 8.4, gate = 7.2, end = x - 9.5, mouth = 4.7
   const h = H - 0.6
+  shell(kit, x, W, h, c, tile)
   for (const s of [-1, 1]) {
     const [z0, z1] = s < 0 ? [-z, -court] : [court, z]
-    block(kit, -x, x, z0, z1, h, c, 3, tile)
     crenels(kit, -x, x, z0, z1, h + 0.1)
     quoins(kit, [-x, x], [s * z], 0, h - 1.3)
-    // Lanternim: um segundo telhado, mais alto e estreito, ao longo de cada ala.
-    const mid = (z0 + z1) / 2, ridge = (z1 - z0) * 0.2
-    kit.box(-x + 5.5, x - 5.5, h + 1.2, h + 2.9, mid - ridge, mid + ridge, PAINT.wood)
-    kit.hip(-x + 4.9, x - 4.9, mid - ridge - 0.6, mid + ridge + 0.6, h + 2.9, 1.5, tile)
     // Fachada da rua e fachada voltada para o vão central.
     const out: [number, number, number, number] = s > 0 ? [-x + 1, z, x - 1, z] : [x - 1, -z, -x + 1, -z]
     const inn: [number, number, number, number] = s > 0 ? [end, court, -end, court] : [-end, -court, end, -court]
-    row(kit, out, 4.4, 2.2, 4.4, 0, PAINT.wood)
-    row(kit, inn, 4.4, 2.2, 4.2, 0, PAINT.dark)
+    // As portas abertas para as alas, em DOORS, são de shell.
+    row(kit, out, 4.4, 2.2, 4.4, 0, PAINT.wood, 0, DOORS)
+    row(kit, inn, 4.4, 2.2, 4.2, 0, PAINT.dark, 0, DOORS)
     for (const e of [-1, 1]) {
       const side: [number, number, number, number] = (e > 0) === (s > 0) ? [e * x, s * (z - 1), e * x, s * 11.6] : [e * x, s * 11.6, e * x, s * (z - 1)]
-      row(kit, side, 4.2, 2.2, 4.4, 0, PAINT.wood)
+      const span = Math.abs(side[3] - side[1]), mid = (court + z) / 2
+      for (const w of [mid - 4.6, mid + 4.6]) opening(kit, facing(...side, Math.abs(s * w - side[1]) / span * span), 2.2, 4.4, 0, PAINT.wood)
       // Torre: corpo amarelo com cantos brancos, ameias e mirante aberto de telhado escuro.
       const tx = e * (x - 1.9), tz = s * 9.3, r = 2.1, top = h + 5.2
       kit.box(tx - r, tx + r, 0, top, tz - r, tz + r, c)
@@ -234,6 +235,7 @@ function market(L: number, W: number, H: number): THREE.Mesh {
     const length = end * 2, n = Math.floor(length / 4.4)
     for (let i = 0; i < n; i++) {
       const at = facing(...inn, (length * (i + 0.5)) / n), lit = i % 3 !== 1
+      if (DOORS.some((d) => Math.abs((length * (i + 0.5)) / n - end - d) < 1)) continue
       for (let k = 0; k <= 10; k += 2) { // pedras alternadas, mais longas que a moldura
         const a = (Math.PI * k) / 10
         kit.add(new THREE.BoxGeometry(0.55, 0.42, 0.26).rotateZ(a).translate(Math.cos(a) * 1.36, 3.1 + Math.sin(a) * 1.36, 0.09), PAINT.trim, at)
@@ -282,7 +284,7 @@ function market(L: number, W: number, H: number): THREE.Mesh {
     kit.box(i * 7.8 - 0.01, i * 7.8 + 0.01, h - 1.5 - 2.2 * t * (1 - t), h - 1.1 - 2.2 * t * (1 - t), pz - 0.17, pz + 0.17, [0xc9383a, 0xf3ead8, 0xd9554a][k % 3])
   }
   const mesh = kit.mesh()
-  mesh.add(canopy(end, court, h))
+  mesh.add(canopy(end, court, h), interior(L, W, h))
   return mesh
 }
 
@@ -679,7 +681,8 @@ function porch(mesh: THREE.Mesh, place: Place, street: Patch) {
 }
 
 /** Corpos das mesas do vão: a mesa e uma fileira de cadeiras de cada lado. */
-function tables(mesh: THREE.Mesh, street: Patch) {
+function tables(mesh: THREE.Mesh, street: Patch, place: Place) {
+  clutter(place.building!, street)
   const a = mesh.rotation.y
   for (const [x, z] of TABLES) for (const [side, deep, top] of [[0, 0.9, 0.89], [-0.86, 0.44, 0.55], [0.86, 0.44, 0.55]]) {
     const n = z + side
@@ -692,7 +695,7 @@ function tables(mesh: THREE.Mesh, street: Patch) {
 
 /** Modelos que uma ficha pode pedir em model. */
 const MODELS: Record<string, (place: Place, street: Patch) => THREE.Object3D> = {
-  mercado: (place, street) => tables(fitted(place, market), street),
+  mercado: (place, street) => tables(fitted(place, market), street, place),
   alfandega: (place) => fitted(place, customs),
   teatro: (place, street) => porch(fitted(place, theatre), place, street),
   catedral: (place) => fronted(place, cathedral),

@@ -7,6 +7,8 @@ import type { Place } from './index.ts'
 
 /** Além desta distância, em metros, um detalhe de um metro ocupa cerca de um ponto da tela. */
 export const REACH = 800
+/** Até onde se vê o miolo de um lugar pelas portas. */
+const INDOOR = 85
 const TINY = 1, SMALL = 5
 
 /** Versão simples: sem as peças miúdas, com as pequenas trocadas por caixas da mesma cor e as grandes iguais. */
@@ -39,6 +41,8 @@ interface Model { place: Place; full: THREE.Object3D; far: THREE.Object3D }
 export class Landmarks {
   readonly group = new THREE.Group()
   private models: Model[] = []
+  /** O que só se vê de dentro. */
+  private rooms: { place: Place; room: THREE.Object3D }[] = []
 
   /** street recebe os corpos dos modelos, que ficam sempre. */
   constructor(places: Place[], street: Patch) {
@@ -46,7 +50,8 @@ export class Landmarks {
       const full = landmark(place, street)
       if (!full) continue
       const far = new THREE.Group(), meshes: THREE.Mesh[] = []
-      full.traverse((o) => { if (o instanceof THREE.Mesh) meshes.push(o) })
+      full.traverse((o) => { if (o instanceof THREE.Mesh && !o.userData.indoor) meshes.push(o) })
+      full.traverse((o) => { if (o.userData.room) this.rooms.push({ place, room: o }) })
       far.add(...meshes.map(plain))
       far.position.copy(full.position)
       far.quaternion.copy(full.quaternion)
@@ -67,6 +72,11 @@ export class Landmarks {
       far.visible = !near
       ;(near ? far : full).traverse((o) => { if (o instanceof THREE.Mesh) o.geometry.dispose() })
     }
+  }
+
+  /** De fora e de longe, o miolo dos lugares não é desenhado. */
+  view(eye: THREE.Vector3) {
+    for (const { place: { at }, room } of this.rooms) room.visible = Math.hypot(eye.x - at[0], -eye.z - at[1]) < INDOOR
   }
 
   info() { return Object.fromEntries(this.models.map(({ place, full }) => [place.id, full.visible ? 'completo' : 'simples'])) }
