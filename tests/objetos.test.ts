@@ -57,9 +57,9 @@ test('catálogo: cada ficha está completa e a versão simples é mesmo mais lev
     if (kind.simple) assert.ok(kind.swap && size(true) < size(false) * 0.72, `${id}: a versão simples tem ${size(true)} de ${size(false)} triângulos`)
     for (const m of parts) for (const v of m.geometry.getAttribute('position').array) assert.ok(Number.isFinite(v), id)
     assert.ok(kind.far === undefined || kind.far > (kind.swap ?? 0), `${id}: some antes de trocar`)
-    // Tomba quem tem um corpo só; e no que se senta o assento é o topo de algum corpo.
+    // Tomba quem tem um corpo só, e no que se senta o assento é o topo do corpo.
     if (kind.speed !== undefined) assert.ok(!kind.bodies || kind.bodies.length === 1, id)
-    if (kind.sit) assert.ok([kind.tall, ...kind.bodies?.map((b) => b.top) ?? []].includes(kind.sit), id)
+    if (kind.seat) assert.ok(kind.seat.high === kind.tall && kind.speed !== undefined, id)
     // O desenho cabe na altura que a ficha diz; o vaso conta sem as flores.
     const box = new THREE.Box3()
     for (const m of parts) { m.geometry.computeBoundingBox(); box.union(m.geometry.boundingBox!) }

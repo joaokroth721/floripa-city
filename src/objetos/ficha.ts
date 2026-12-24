@@ -42,8 +42,8 @@ export interface Objeto {
   sound?: Sound
   /** Raio da sombra no chão. */
   shade?: number
-  /** Altura do assento, no que serve para sentar. */
-  sit?: number
+  /** Dá para sentar: altura do assento e para que lado da peça ele olha. Só vale no que tomba, que é o que Street.present lista. */
+  seat?: { high: number; front: 1 | -1 }
   /** Onde ficam as lâmpadas e a cor delas. Só informa: quem ilumina é outro. */
   light?: { at: P3[]; color: number }
   /** Peça de linha (mureta, grade, fio), posta de um ponto a outro: comprimento de cada módulo; 0 estica um só. */

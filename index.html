@@ -17,7 +17,7 @@
   <p id="toast" role="status"></p>
   <p id="credits">Mapa © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">colaboradores do OpenStreetMap</a>, <a href="https://docs.overturemaps.org/attribution/" target="_blank" rel="noopener">Overture Maps</a>, Google e Microsoft. Relevo: Copernicus DEM</p>
 </div>
-<div id="drive"><output id="speed" hidden></output><button id="action" type="button" hidden><kbd>E</kbd><span id="action-label"></span></button></div>
+<div id="drive"><output id="speed" hidden></output><button id="action" type="button" hidden><kbd>E</kbd><span id="action-label"></span></button><button id="action-2" class="other" type="button" hidden><kbd>Q</kbd><span id="action-2-label"></span></button><button id="action-3" class="other" type="button" hidden><kbd>R</kbd><span id="action-3-label"></span></button></div>
 <div id="talk" role="dialog" aria-labelledby="talk-who" aria-describedby="talk-text" hidden><strong id="talk-who"></strong><p id="talk-text"></p><button id="talk-next" type="button">Continuar</button></div>
 <div id="stick"><i></i></div>
 <div id="buttons"><button id="run" type="button">Correr</button><button id="jump" type="button">Pular</button></div>
@@ -32,7 +32,7 @@
     <div><dt>Mouse</dt><dd>olhar</dd></div>
     <div><dt>Shift</dt><dd>correr</dd></div>
     <div><dt>Espaço</dt><dd>pular</dd></div>
-    <div><dt>E</dt><dd>conversar e entrar no carro</dd></div>
+    <div><dt>E</dt><dd>conversar, entrar, sentar</dd></div>
     <div><dt>M</dt><dd>mapa</dd></div>
     <div><dt>Esc</dt><dd>pausar</dd></div>
   </dl>
@@ -88,8 +88,10 @@
       <div><dt>W A S D ou setas</dt><dd>andar</dd></div>
       <div><dt>Mouse</dt><dd>olhar</dd></div>
       <div><dt>Shift</dt><dd>correr</dd></div>
-      <div><dt>Espaço</dt><dd>pular</dd></div>
-      <div><dt>E</dt><dd>conversar, entrar no carro ou descer</dd></div>
+      <div><dt>Espaço</dt><dd>pular; no carro e na bicicleta, freio</dd></div>
+      <div><dt>H</dt><dd>buzina e campainha</dd></div>
+      <div><dt>E</dt><dd>conversar, entrar, sentar ou sair</dd></div>
+      <div><dt>Q e R</dt><dd>outras opções, quando houver</dd></div>
       <div><dt>M</dt><dd>abrir o mapa</dd></div>
       <div><dt>Esc ou P</dt><dd>pausar</dd></div>
     </dl>
@@ -98,8 +100,8 @@
       <div><dt>Lado esquerdo</dt><dd>andar</dd></div>
       <div><dt>Lado direito</dt><dd>olhar</dd></div>
       <div><dt>Correr</dt><dd>liga e desliga a corrida</dd></div>
-      <div><dt>Pular</dt><dd>pular</dd></div>
-      <div><dt>Conversar e Entrar no carro</dt><dd>aparecem perto de alguém ou de um carro estacionado</dd></div>
+      <div><dt>Pular</dt><dd>pular; no carro vira freio de mão</dd></div>
+      <div><dt>Conversar, Entrar, Sentar</dt><dd>aparecem perto de alguém, de um carro parado ou de um banco</dd></div>
       <div><dt>Minimapa</dt><dd>abrir o mapa</dd></div>
     </dl>
     <button type="button" class="main" data-back data-first>Voltar</button>

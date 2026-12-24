@@ -38,15 +38,15 @@ export const OBJETOS = {
   // Para sentar
   banco: {
     name: 'banco', model: m.banco, simple: m.bancoLonge, swap: 40, far: 240, size: [1.75, 0.6, 0.86], tall: 0.47,
-    speed: 3, slow: 0.75, sound: 'madeira', shade: 1.1, sit: 0.47,
+    speed: 3, slow: 0.75, sound: 'madeira', shade: 1.1, seat: { high: 0.47, front: -1 },
   },
   bancoOrla: {
     name: 'banco da orla', model: m.bancoOrla, far: 260, size: [1.8, 0.6, 0.95], tall: 0.5,
-    speed: 3, slow: 0.75, sound: 'madeira', shade: 1, sit: 0.5,
+    speed: 3, slow: 0.75, sound: 'madeira', shade: 1, seat: { high: 0.5, front: 1 },
   },
-  bancoTerminal: { name: 'banco do terminal', model: m.bancoTerminal, far: 200, size: [2.2, 0.45, 0.66], tall: 0.57, sound: 'metal', sit: 0.57 },
+  bancoTerminal: { name: 'banco do terminal', model: m.bancoTerminal, far: 200, size: [2.2, 0.45, 0.66], tall: 0.57, sound: 'metal' },
   ponto: {
-    name: 'ponto de ônibus', model: m.ponto, far: 330, size: [3.8, 1.5, 2.55], tall: 2.55, sound: 'metal', sit: 0.42,
+    name: 'ponto de ônibus', model: m.ponto, far: 330, size: [3.8, 1.5, 2.55], tall: 2.55, sound: 'metal',
     bodies: [{ at: [0, -0.65], w: 3.6, d: 0.1 }, { at: [0, -0.3], w: 2.6, d: 0.4, top: 0.42 }],
   },
   // Miudezas da calçada

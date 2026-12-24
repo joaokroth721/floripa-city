@@ -9,7 +9,8 @@ export interface Person {
   /** Tempo parado diante de um obstáculo, e quanto ainda falta para contorná-lo. */
   stuck: number; dodge: number
 }
-export interface Mover { x: number; y: number; heading: number; speed: number; length: number }
+/** width em metros e mass em toneladas; sem eles, vale um carro comum. */
+export interface Mover { x: number; y: number; heading: number; speed: number; length: number; width?: number; mass?: number }
 
 /** Pedestres em volta de quem joga; quem fica longe reaparece em outro caminho próximo. */
 export class Crowd {
