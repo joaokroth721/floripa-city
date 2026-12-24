@@ -383,6 +383,7 @@ function tick(dt: number) {
   player.view = input.yaw
   actions.step(dt, intent)
   const { now } = actions
+  life.hour = time.hour
   life.update(dt, player.x, player.y, player.aloft)
   ambience.knock(world.street.update(dt, !now.afoot || player.aloft ? null : [player.x, player.y], life.vehicles))
   if (stage === 'playing') {

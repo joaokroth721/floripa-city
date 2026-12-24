@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import net from './map/malha.json'
 import { CarsView, type Drawn, PeopleView, Sight } from './actors.ts'
+import { GOLDEN } from './daylight.ts'
 import type { Walls } from './collision.ts'
 import { Crowd, type Mover, type Person } from './crowd.ts'
 import { drive, exitSpot, type Parked, pushFromCars } from './drive.ts'
@@ -18,6 +19,8 @@ export class Life {
   /** Carros parados que dá para dirigir, espalhados pela cidade. */
   readonly parking: Parking
   driving: Parked | null = null
+  /** Hora do jogo, de 0 a 24, posta por main.ts a cada passo. */
+  hour = GOLDEN
   /** Quem joga sobre rodas: os pedestres saem da frente. Com a buzina, a velocidade daqui é maior e eles saem antes. */
   rolling: Mover | null = null
   private walls: Walls
