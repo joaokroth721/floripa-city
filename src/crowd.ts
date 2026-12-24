@@ -163,7 +163,10 @@ export class Crowd {
       p.ty = y
       if (d < best) [voice, best] = [p, d]
     }
-    if (voice) this.say(voice, kind, 3)
+    if (!voice) return
+    // Pelo menos o mais próximo olha.
+    if (voice.scare <= 0 && !voice.seat) voice.stare = Math.max(voice.stare, 2)
+    this.say(voice, kind, 3)
   }
 
   /** Buzina: quem está na frente do carro sai do caminho. */

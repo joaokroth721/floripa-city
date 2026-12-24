@@ -32,7 +32,7 @@ export const ACTIVITIES: Record<Activity, Routine> = {
   vitrine: { at: ['vitrine'], stay: [10, 26], moves: ['olhando', 'parado'], haste: 0.9, far: 90, hours: [[14, 5]] },
   banco: { at: ['banco', 'mureta'], stay: [60, 160], moves: ['parado', 'olhando'], haste: 0.9, far: 130 },
   onibus: { at: ['onibus'], stay: [45, 120], moves: ['parado', 'olhando'], haste: 1.15, far: 170, hours: [[7.5, 1.5], [12.5, 1.5], [18, 2]] },
-  conversa: { at: ['conversa', 'mureta'], stay: [45, 110], moves: ['conversando', 'parado', 'acenando'], haste: 0.95, far: 110, least: 2 },
+  conversa: { at: ['conversa', 'conversa', 'conversa', 'mureta'], stay: [70, 160], moves: ['conversando', 'parado', 'acenando'], haste: 0.95, far: 110, least: 2 },
   descanso: { at: ['mureta', 'banco', 'conversa'], stay: [60, 180], moves: ['olhando', 'parado'], haste: 0.85, far: 160 },
   compras: { at: ['compras'], stay: [25, 60], moves: ['olhando', 'conversando'], haste: 1, far: 150, hours: [[11, 4], [16.5, 3]] },
   foto: { at: ['foto'], stay: [14, 30], moves: ['olhando'], haste: 0.95, far: 140, hours: [[13, 6]] },
@@ -53,10 +53,10 @@ export interface Habit {
 
 export const PROFILES: Record<Profile, Habit> = {
   trabalhador: { share: 26, pace: [1.35, 1.65], company: 0.2, likes: { trabalho: 5, onibus: 3, vitrine: 1, compras: 1, banco: 0.6 } },
-  morador: { share: 24, pace: [1.05, 1.35], company: 0.4, likes: { passeio: 2, compras: 3, vitrine: 2, conversa: 3, banco: 1.5, onibus: 1, visita: 2 } },
+  morador: { share: 24, pace: [1.05, 1.35], company: 0.4, likes: { passeio: 2, compras: 3, vitrine: 2, conversa: 5, banco: 1.5, onibus: 1, visita: 2 } },
   turista: { share: 14, pace: [0.9, 1.2], company: 0.8, likes: { foto: 5, passeio: 2, vitrine: 2, compras: 2, descanso: 1.5, visita: 4 } },
-  estudante: { share: 16, pace: [1.2, 1.5], company: 0.65, likes: { conversa: 4, onibus: 3, passeio: 1.5, descanso: 2.5, vitrine: 1 } },
-  idoso: { share: 14, pace: [0.7, 0.95], company: 0.45, likes: { descanso: 5, banco: 4, conversa: 3, compras: 2, passeio: 1, visita: 3 } },
+  estudante: { share: 16, pace: [1.2, 1.5], company: 0.65, likes: { conversa: 7, onibus: 3, passeio: 1.5, descanso: 2.5, vitrine: 1 } },
+  idoso: { share: 14, pace: [0.7, 0.95], company: 0.45, likes: { descanso: 5, banco: 4, conversa: 5, compras: 2, passeio: 1, visita: 3 } },
   vendedor: { share: 6, pace: [1, 1.3], company: 0, likes: { venda: 9, compras: 2, passeio: 1, banco: 1 } },
 }
 

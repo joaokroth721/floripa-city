@@ -38,8 +38,8 @@ const go = (x, y, yaw, seconds, weather = 'sol') => page.evaluate(([x, y, yaw, s
 const watch = (test, away = 5) => page.evaluate(([test, away]) => {
   const g = window.__game, { player, input, life, walls } = g, ok = new Function('p', `return ${test}`), all = life.crowd.people.filter((p) => p.state !== 'fora')
   let best = -Infinity, spot = null
-  for (const p of all) if (ok(p)) for (let a = 0; a < 6.28; a += 0.5) {
-    const x = p.x + Math.sin(a) * away, y = p.y + Math.cos(a) * away, far = away + 6.5
+  for (const p of all) if (ok(p)) for (let a = 0; a < 6.28; a += 0.25) {
+    const x = p.x + Math.sin(a) * away, y = p.y + Math.cos(a) * away, far = away + 5.4
     if (walls.sight(p.x, p.y, p.x + Math.sin(a) * far, p.y + Math.cos(a) * far) < 1 || walls.clearance(x, y, 1) < 0.4) continue
     // Nenhum tronco ou poste entre a câmera e a pessoa; bancos e muretas não tampam.
     let free = true
@@ -57,9 +57,9 @@ const watch = (test, away = 5) => page.evaluate(([test, away]) => {
   return spot
 }, [test, away])
 /** Como watch, mas espera a vida trazer alguém: a rua muda a cada vez que o roteiro roda. */
-const seek = async (test, away) => {
-  for (let i = 0; i < 12; i++) {
-    const found = await watch(test, away)
+const seek = async (test, away = 5) => {
+  for (let i = 0; i < 40; i++) {
+    const found = await watch(test, Math.max(2.5, away - (i % 3)))
     if (found) return found
     await page.evaluate(() => { for (let i = 0; i < 300; i++) window.__game.tick(0.05) })
   }
