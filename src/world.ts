@@ -220,6 +220,7 @@ export function createWorld(map: MapData, places: Place[], light: boolean, walls
       fade(small, camera, this.reach)
       street.view(camera, this.reach)
       city.view(camera, this.reach)
+      landmarks.view(camera)
     },
   }
   return world

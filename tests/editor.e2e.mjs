@@ -1,6 +1,6 @@
 // O editor de correções no navegador: apontar, corrigir, desfazer, guardar e copiar, no PC e no celular; e gravar com npm run dev.
-// Uso: npm run build && node tests/editor.e2e.mjs [pc|moldura|gravar]
-// O celular roda à parte, em editor-celular.e2e.mjs, para caber no tempo de cada trabalho do GitHub.
+// Uso: npm run build && node tests/editor.e2e.mjs [pc|celular|moldura|gravar]
+// Sem nada, só o PC: o resto roda em editor-celular.e2e.mjs e editor-gravar.e2e.mjs, para caber no tempo de cada trabalho do GitHub.
 import assert from 'node:assert/strict'
 import { spawn, spawnSync } from 'node:child_process'
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
@@ -44,9 +44,11 @@ function kit(page, scope, name, touch) {
     async stand([x, y], [tx, ty], pitch = 0.05) {
       await scope.evaluate(([x, y, tx, ty, pitch]) => {
         const g = window.__game
-        Object.assign(g.player, { x, y, speed: 0 })
+        Object.assign(g.player, { x, y, speed: 0, floor: g.ground(x, y) })
         Object.assign(g.input, { yaw: Math.atan2(tx - x, ty - y), pitch })
-        g.city.ensure(x, y)
+        // Monta tudo de uma vez: esperar os quadros levaria um minuto nas máquinas do GitHub.
+        g.city.focus([{ x, y, reach: 320 }])
+        while (g.city.busy) g.city.work(50)
       }, [x, y, tx, ty, pitch])
       await scope.waitForFunction(() => !window.__game.city.busy, null, { timeout: 60000 })
       await on.frames(4)
@@ -178,6 +180,12 @@ async function operations(page, name, touch) {
   await page.locator('#editor').getByLabel('Térreo, primeiro vão').selectOption('portaArco')
   await on.shot('05-telhado-e-vaos')
   await page.locator('#editor').getByLabel('Tem loja no térreo').click()
+  await page.locator('#editor').getByLabel('Marquise sobre a calçada').click()
+  await page.locator('#editor').getByText('Detalhes com volume').click()
+  await page.locator('#editor').getByLabel('Pedras brancas nos cantos').setChecked(true)
+  const edges = await on.chosen()
+  assert.ok(edges.b.x.elementos.includes('cunhais') && typeof edges.b.x.marquise === 'boolean')
+  await on.shot('05-detalhes')
   const done = await on.chosen()
   assert.deepEqual([done.b.x.telhado, done.b.x.janelas, done.b.x.terreo[0]], ['telha', ['arco', 'sacada'], 'portaArco'])
   assert.equal((await on.fixes()).length, 1)
@@ -544,5 +552,5 @@ const runs = {
     }
   },
 }
-for (const name of process.argv[2] ? [process.argv[2]] : Object.keys(runs).filter((k) => k !== 'celular')) await runs[name]()
+for (const name of (process.argv[2] ?? 'pc').split(',')) await runs[name]()
 site.close()

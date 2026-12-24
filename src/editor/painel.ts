@@ -35,6 +35,10 @@ export function select(name: string, value: string, options: [string, string][],
   return s
 }
 
+/** Sim ou não. */
+export const check = (name: string, checked: boolean, set: (on: boolean) => void) =>
+  el('label', { className: 'linha' }, name, el('input', { type: 'checkbox', checked, 'data-foco': name, onchange: (e: Event) => set((e.target as HTMLInputElement).checked) }))
+
 /** Uma opção entre poucas, como nas opções do jogo. */
 export function choice(name: string, value: string, options: [string, string][], set: (v: string) => void) {
   return el('fieldset', {}, el('legend', {}, name), el('div', { className: 'choice even' }, ...options.map(([v, text]) =>
@@ -57,4 +61,10 @@ export const BAY_NAMES: Record<string, string> = {
   liso: 'Parede lisa', portaArco: 'Porta em arco', portaReta: 'Porta reta', enrolar: 'Porta de enrolar', vitrine: 'Vitrine', lojaModerna: 'Loja moderna',
   guilhotina: 'Janela de guilhotina', veneziana: 'Janela com veneziana', arco: 'Janela em arco', sacada: 'Porta com sacada', deco: 'Janela art déco',
   aluminio: 'Janela de alumínio', persiana: 'Janela com persiana', faixa: 'Janela em faixa',
+  moldura: 'Janela com moldura', esquadria: 'Janela larga', janelinha: 'Janela pequena', varanda: 'Varanda', varandaVidro: 'Varanda de vidro', cortina: 'Fachada de vidro',
+  brise: 'Brises', aco: 'Porta de aço', portaria: 'Portaria', garagem: 'Garagem',
+}
+export const PART_NAMES: Record<string, string> = {
+  curva: 'Esquina arredondada', pilotis: 'Térreo recuado, com colunas', balanco: 'Térreo recuado, sem colunas', arcos: 'Térreo recuado, com arcos', cunhais: 'Pedras brancas nos cantos',
+  balaustrada: 'Balaústres no alto', aletas: 'Pilares inclinados', torre: 'Torre de igreja',
 }

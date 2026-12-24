@@ -10,13 +10,13 @@ import tempfile
 from pathlib import Path
 
 from correcoes import FILE, apply_fixes, read_fixes
-from cut_map import read_city
-from regioes import MapError, read_regions
+from cut_map import surveyed
+from regioes import MapError
 
 
 def check(path):
     fixes = read_fixes(path)
-    apply_fixes([read_city(r) for r in read_regions()[0]], fixes)
+    apply_fixes(surveyed()[0], fixes)
     return sum(map(len, fixes.values()))
 
 

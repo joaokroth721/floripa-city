@@ -1,6 +1,6 @@
 import { type Bay, BAYS } from '../facades.ts'
 import { distance, tileAt, type TileData } from '../tiles.ts'
-import { type Building, type Fix as Dress, type Point, type Rings, within } from '../types.ts'
+import { type Building, type Elemento, type Fix as Dress, type Point, type Rings, within } from '../types.ts'
 
 /** Onde cada tipo fica no mapa; igual a KINDS em tools/correcoes.py. */
 export const KINDS = {
@@ -9,10 +9,12 @@ export const KINDS = {
   banco: { orla: 'benches' },
 } as const
 export type Kind = keyof typeof KINDS
+/** Peças com volume, como em Elemento (src/types.ts). */
+export const PARTS: Elemento[] = ['curva', 'pilotis', 'balanco', 'arcos', 'cunhais', 'balaustrada', 'aletas', 'torre']
 
 /** O que se pode pedir para um prédio, com os nomes de tools/correcoes.toml. */
 export interface Aspect {
-  altura?: number; andares?: number; cor?: string; telhado?: Dress['telhado']; janelas?: [Bay, Bay]; terreo?: [Bay, Bay]; sem_loja?: boolean
+  altura?: number; andares?: number; cor?: string; telhado?: Dress['telhado']; janelas?: [Bay, Bay]; terreo?: [Bay, Bay]; sem_loja?: boolean; marquise?: boolean; elementos?: Elemento[]
 }
 /** canto: primeiro vértice do prédio, para um rascunho antigo não acertar outro. Não vai para o arquivo. */
 export interface OldFix extends Aspect { kind: 'predio'; ponto: Point; canto: Point; marco?: string; remover?: true }
@@ -91,15 +93,17 @@ export function dressed(b: Building, f: Aspect): Building {
     if (f.altura !== undefined && f.andares !== undefined) x.andares = f.andares
   }
   if (f.cor) x.cor = parseInt(f.cor.slice(1), 16)
+  if (f.elementos) x.elementos = f.elementos
+  if (f.marquise !== undefined) x.marquise = f.marquise
   if (f.telhado) x.telhado = f.telhado
   if (f.janelas) x.janelas = f.janelas
   if (f.terreo) x.terreo = f.terreo
   if (f.sem_loja) out.s = 1
   else if (f.sem_loja === false) delete out.s
   delete out.x
-  // Sempre na mesma ordem, a de tools/correcoes.py: assim se compara pelo texto.
-  const kept = (['andares', 'cor', 'telhado', 'janelas', 'terreo'] as const).filter((k) => x[k] !== undefined)
-  if (kept.length) out.x = Object.fromEntries(kept.map((k) => [k, x[k]])) as Dress
+  // Quem fica como estava guarda o mesmo texto, para se saber que nada mudou.
+  const text = (v: Dress = {}) => JSON.stringify(Object.entries(v).sort(([p], [q]) => p < q ? -1 : 1))
+  if (text(x) === text(b.x)) { if (b.x) out.x = b.x } else if (Object.keys(x).length) out.x = x
   return out
 }
 
@@ -120,6 +124,8 @@ interface State { tiles: Map<string, TileData>; fixOf: Map<Building, OldFix | Ne
 /** O mapa com o rascunho por cima. Não desenha nada: diz o que mudou, e gera o texto para tools/correcoes.toml. */
 export class Model {
   fixes: Entry[] = []
+  /** Celular: os prédios longe do percurso têm menos relevo. */
+  light = false
   private source: Source
   private past: Entry[][] = []
   private future: Entry[][] = []
@@ -388,7 +394,7 @@ export class Model {
 }
 
 const say = (v: unknown): string => Array.isArray(v) ? `[${v.map(say).join(', ')}]` : typeof v === 'string' ? JSON.stringify(v) : String(v)
-const ORDER = ['marco', 'ponto', 'em', 'para', 'acrescentar', 'tipo', 'largura', 'fundo', 'rumo', 'altura', 'andares', 'cor', 'telhado', 'janelas', 'terreo', 'sem_loja', 'remover']
+const ORDER = ['marco', 'ponto', 'em', 'para', 'acrescentar', 'tipo', 'largura', 'fundo', 'rumo', 'altura', 'andares', 'cor', 'telhado', 'janelas', 'terreo', 'marquise', 'elementos', 'sem_loja', 'remover']
 function written(f: Entry): string {
   const skip = (k: string) => (k === 'ponto' && 'marco' in f && f.marco) || (k === 'tipo' && !('acrescentar' in f && f.acrescentar))
   return [`[[${f.kind}]]`, ...ORDER.filter((k) => (f as unknown as Record<string, unknown>)[k] !== undefined && !skip(k))
@@ -403,7 +409,8 @@ function valid(f: unknown): f is Entry {
   if (!f || typeof f !== 'object') return false
   const v = f as Record<string, unknown>, pair = (k: unknown) => Array.isArray(k) && k.length === 2 && k.every((b) => BAYS.includes(b))
   const look = opt(v.altura, (h) => num(h) && (h as number) >= 1 && (h as number) <= 300) && opt(v.andares, (n) => Number.isInteger(n) && (n as number) >= 1 && (n as number) <= 90)
-    && opt(v.cor, (c) => /^#[0-9a-f]{6}$/i.test(String(c))) && opt(v.telhado, (t) => ['telha', 'platibanda', 'laje'].includes(String(t))) && opt(v.janelas, pair) && opt(v.terreo, pair)
+    && opt(v.cor, (c) => /^#[0-9a-f]{6}$/i.test(String(c))) && opt(v.telhado, (t) => ['telha', 'platibanda', 'laje'].includes(String(t))) && opt(v.janelas, pair) && opt(v.terreo, pair) && opt(v.marquise, (m) => typeof m === 'boolean')
+    && opt(v.elementos, (e) => Array.isArray(e) && e.every((p) => PARTS.includes(p)))
   if (v.kind === 'predio') return look && pt(v.ponto) && pt(v.canto) && opt(v.marco, (m) => typeof m === 'string')
   if (v.kind === 'novo_predio') return look && pt(v.ponto) && [v.largura, v.fundo, v.rumo].every(num) && (num(v.altura) || num(v.andares))
   if (!(String(v.kind) in KINDS) || !(String(v.tipo) in KINDS[v.kind as Kind]) || !opt(v.rumo, num)) return false

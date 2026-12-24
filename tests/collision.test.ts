@@ -95,5 +95,7 @@ test('a escadaria da Catedral sobe em degraus baixos até a porta', () => {
     last = h
   }
   assert.ok(Math.abs(last - RISE) < 1e-9)
-  assert.equal(stairs(57.8 + 0.41 * 3, 372.5 + 0.912 * 3), 0)
+  // Porta adentro o piso segue no nível do patamar, sobe dois degraus na capela-mor e acaba nos fundos.
+  const inside = (d: number) => stairs(57.8 + 0.41 * d, 372.5 + 0.912 * d)
+  assert.deepEqual([3, 20, 29, 34, 45].map((d) => Math.round((inside(d) - RISE) * 100) / 100), [0, 0, 0.15, 0.3, -RISE])
 })

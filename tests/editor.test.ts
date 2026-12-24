@@ -89,9 +89,9 @@ function work(m: Model): Set<string> {
   const list = all(m).filter(({ b }) => m.pointIn(b)), nth = (i: number) => list[(i * 397) % list.length]
   go(undefined, old(m, nth(1), { cor: '#a8c6e0' }))
   go(undefined, old(m, nth(2), { andares: 7 }))
-  go(undefined, old(m, nth(3), { altura: 11.3, andares: 2, telhado: 'telha', janelas: ['arco', 'sacada'], terreo: ['portaArco', 'vitrine'] }))
+  go(undefined, old(m, nth(3), { altura: 11.3, andares: 2, telhado: 'telha', janelas: ['varanda', 'sacada'], marquise: true, elementos: ['cunhais', 'curva'], terreo: ['portaArco', 'vitrine'] }))
   go(undefined, old(m, nth(4), { sem_loja: true, telhado: 'laje' }))
-  go(undefined, old(m, nth(5), { sem_loja: false, altura: 6 }))
+  go(undefined, old(m, nth(5), { sem_loja: false, altura: 6, elementos: [], marquise: false }))
   // Na divisa entre quadrados, a versão do vizinho também muda.
   const edge = [...tiles.keys()].flatMap((k) => m.tile(k).rim.slice(0, 1).map((r) => list.find(({ b }) => b.p[0][0].join() === r.p[0][0].join())!)).filter(Boolean)
   go(undefined, old(m, edge[3], { andares: 9 }))

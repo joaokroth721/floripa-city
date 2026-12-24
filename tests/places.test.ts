@@ -24,7 +24,7 @@ test('lugares: fichas e mapa combinam', () => {
 test('lugares: valem o mesmo que antes das fichas', () => {
   assert.deepEqual(places.filter((p) => p.map).map((p) => p.short), ['Mercado Público', 'Casa da Alfândega', 'Palácio Cruz e Sousa', 'Catedral', 'Teatro (TAC)', 'Ponte Hercílio Luz'])
   assert.deepEqual(['mercado', 'alfandega', 'palacio', 'catedral', 'teatro', 'ponte', 'figueira', 'trapiche'].map((id) => signOf(of(id))), [20, 18.5, 19.5, 37, 20, null, null, null])
-  assert.deepEqual(roofs(places), [of('mercado').building!.p[0]])
+  assert.deepEqual(roofs(places), [of('mercado').building!.p[0], of('catedral').building!.p[0]])
   assert.deepEqual(trunks(places), [{ at: base.fig, r: 1.7 }])
   assert.ok(earshot(places, 'feira', -273.285, 295.955) < 0.01)
   assert.deepEqual([NILO, ...CLIENTS].map((c) => [c.at, c.facing]), [[[-271.4, 298.8], 2.6], [[-186, 246], 0.55], [[22, 263.5], -0.6], [[50, 359.5], 3.55]])
@@ -47,7 +47,7 @@ test('lugares: um lugar novo é só uma ficha', () => {
   assert.equal(signOf(novo), 18)
   assert.equal(signOf(list.at(-1)!), 12)
   assert.deepEqual(list.filter((p) => p.map).slice(-2).map((p) => p.short), ['Coreto', 'Mirante'])
-  assert.equal(roofs(list).length, 2)
+  assert.equal(roofs(list).length, 3)
   assert.equal(earshot(list, 'feira', ...novo.at), 0)
   assert.ok(taken(novo.at, fichas) && !taken(novo.at), 'o prédio comum dá lugar ao novo')
   assert.equal(stairs(5000, 5001, flightsOf(fichas)), 1)

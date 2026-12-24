@@ -24,11 +24,12 @@ python -m unittest discover tools              # testes das ferramentas
 
 - Bairros: `tools/regioes.toml`. Cada um gera o próprio arquivo e não mexe no dos outros.
 - Cor, altura, fachada, prédios, árvores, postes e bancos corrigidos à mão: `tools/correcoes.toml`. O próprio arquivo explica cada campo, e nenhum comando muda o que já está escrito; o editor do jogo só acrescenta no fim.
+- Fachadas levantadas pelas fotos de rua: `tools/fachadas.toml`, um prédio por linha. `correcoes.toml` vale por cima.
 - Só são gravados os arquivos que mudaram; a lista sai no fim.
 
 ### Corrigir a cidade de dentro do jogo
 
-Não precisa programar. Serve para prédio (cor, andares, altura, telhado, janelas, térreo, loja, remover, prédio novo), árvore, poste e banco.
+Não precisa programar. Serve para prédio (cor, andares, altura, telhado, janelas, térreo, loja, marquise, detalhes com volume, remover, prédio novo), árvore, poste e banco.
 Nos cinco marcos, só a altura muda.
 
 1. Abra o jogo com `#editor` no fim do endereço e entre na rua. No site publicado, entre na rua e aperte **Ctrl + Alt + E**; no celular, vá em Pausa, Controles, e toque cinco vezes no título "Controles".

@@ -11,6 +11,8 @@ import type { MapData } from '../types.ts'
 export interface Game {
   city: City; player: Player; input: Input; hud: Hud; street: Street; landmarks: Landmarks; map: MapData
   camera: THREE.PerspectiveCamera; scene: THREE.Scene; view: HTMLCanvasElement
+  /** Celular: os prédios longe do percurso têm menos relevo. */
+  light: boolean
   /** Altura do chão desenhado. */
   ground(x: number, y: number): number
   /** Um modelo entrou ou saiu de cena: os acabamentos precisam saber. */

@@ -9,11 +9,12 @@ import { Walls } from './collision.ts'
 import { readTile, tileKeys } from './quadras.ts'
 import { distance as tileDistance, type Focus } from './tiles.ts'
 import { Deck } from './deck.ts'
-import { stairs } from './stairs.ts'
 import { door } from './editor/porta.ts'
 import { ground as floorAt, height } from './relief.ts'
 import { upward } from './drape.ts'
-import { Hud } from './hud.ts'
+import { Actions } from './acoes/index.ts'
+import { KEYS } from './acoes/interacoes.ts'
+import { ACTIONS, Hud } from './hud.ts'
 import { Input } from './input.ts'
 import { Life } from './life.ts'
 import { clock as asTime, Mission } from './mission.ts'
@@ -24,10 +25,12 @@ import { earshot, FICHAS, furnish, locate, roofs, spot, trunks } from './places/
 import { Player } from './player.ts'
 import { Governor, ladder, type Level } from './quality.ts'
 import { LEVELS, load, type Settings } from './settings.ts'
-import { parkedFleet, parkedWalls } from './yards.ts'
+import { parkedFleet } from './yards.ts'
 import { createWorld } from './world.ts'
 import { Effects } from './effects.ts'
 import { Crates } from './oranges.ts'
+import { cathedralPaths } from './cathedral.ts'
+import { marketPaths, vendors } from './market.ts'
 import { createRain } from './rain.ts'
 import { shared, Surfaces } from './surfaces.ts'
 import { Weather } from './weather.ts'
@@ -61,14 +64,9 @@ const player = new Player(start[0], start[1], walls, map.limit, deck)
 const input = new Input(view)
 const chart = new Chart(map, tileKeys, readTile, start, touch ? KEEP.touch : KEEP.desk)
 const hud = new Hud(map, goal, chart)
-// Os carros que dá para dirigir ficam perto do começo: basta conferir as paredes de lá.
-const nearby = tileKeys.filter((key) => tileDistance(key, ...start) < 420).map((key) => {
-  const tile = readTile(key)
-  chart.feed(key, tile)
-  return tile
-})
-const parking = new Walls([...parkedWalls(map), ...map.buildings.flatMap((b) => b.c ?? [b.p]), ...nearby.flatMap((t) => t.buildings.map((b) => b.p))])
-const life = new Life(walls, start, touch, parkedFleet(map), parking)
+for (const key of tileKeys) if (tileDistance(key, ...start) < 420) chart.feed(key, readTile(key))
+const market = map.buildings.find((b) => b.n === FICHAS.mercado.name)!
+const life = new Life(walls, start, touch, parkedFleet(map), (x, y) => city.ready(x, y, 30), { paths: [...marketPaths(market), ...cathedralPaths(FICHAS.catedral.front)], still: vendors(market) })
 const ambience = new Ambience()
 input.yaw = player.heading = Math.atan2(next[0] - start[0], next[1] - start[1])
 world.scene.add(player.body, life.group)
@@ -87,7 +85,9 @@ let open = 1, detail: Level
 type Stage = 'menu' | 'opening' | 'playing'
 let stage: Stage = 'menu', flight = 0, clock = 0
 let stale = true, frames = 0, counted = 0
-let arrived = false, elapsed = 0, distance = 5.2, streetTimer = 0
+/** Câmera: distância até quem joga, a que o estado pede e a altura do olhar. */
+let distance = 5.2, span = 5.2, eyes = 1.55
+let arrived = false, elapsed = 0, streetTimer = 0
 
 function resize() {
   renderer.setSize(innerWidth, innerHeight, false)
@@ -153,83 +153,38 @@ addEventListener('keydown', (e) => {
 })
 
 const mission = new Mission()
-try { mission.best = Number(localStorage.getItem('floripa-entregas')) || null } catch { /* sem gravação */ }
 const cast = mission.contacts.map((c) => ({ x: c.at[0], y: c.at[1], heading: c.facing, speed: 0, phase: 0, look: c.look, size: 1 }))
 const castView = new PeopleView(cast, !touch)
 world.scene.add(castView.group)
-let lines: string[] = []
 
-/** Mostra a próxima fala; no fim devolve os controles. */
-function nextLine() {
-  const line = lines.shift()
-  byId('talk').hidden = !line
-  document.body.classList.toggle('talking', !!line)
-  input.enabled = !line && stage === 'playing' && !menu.isOpen
-  if (line) {
-    byId('talk-text').textContent = line
-    byId('talk-next').textContent = lines.length ? 'Continuar' : 'Fechar'
-    byId('talk-next').focus()
-  } else view.focus()
-}
-byId('talk-next').addEventListener('click', () => { nextLine(); if (!lines.length && input.enabled) input.capture() })
+/** Tudo o que se pode fazer na rua e o estado de quem joga: a pé, sentado, dirigindo (src/acoes). */
+const actions = new Actions({
+  player, life, input, walls, deck, street: world.street, ambience, mission, weather, scene: world.scene, limit: map.limit, light: touch, view,
+  toast: (text, seconds) => hud.toast(text, seconds),
+}, () => { input.enabled = steering() })
+/** Os controles valem agora? */
+const steering = () => stage === 'playing' && !menu.isOpen && actions.now.controls
 
-function talk() {
-  const contact = mission.near(player.x, player.y)
-  if (!contact) return false
-  const said = mission.talk(contact)
-  if (mission.best) try { localStorage.setItem('floripa-entregas', String(mission.best)) } catch { /* sem gravação */ }
-  byId('talk-who').textContent = said.who
-  lines = said.lines
-  input.reset()
-  player.heading = Math.atan2(contact.at[0] - player.x, contact.at[1] - player.y)
-  nextLine()
-  return true
-}
-
-/** Conversa, entra no carro estacionado mais próximo, ou desce do atual. */
-function useCar() {
-  if (stage !== 'playing' || menu.isOpen) return
-  if (!byId('talk').hidden) return nextLine()
-  if (life.driving) {
-    const moving = Math.abs(life.driving.speed) > 3, spot = life.leave()
-    if (!spot) return hud.toast(moving ? 'Pare o carro para descer.' : 'Não há espaço para descer aqui.', 2)
-    ;[player.x, player.y] = spot
-    player.body.visible = true
-  } else if (player.aloft) {
-    return
-  } else if (talk()) {
-    return
-  } else if (life.enter(player.x, player.y)) {
-    player.body.visible = false
-    input.pitch = 0.2
-  }
-}
-byId('action').addEventListener('click', useCar)
+const act = (n: number) => { if (stage === 'playing' && !menu.isOpen) actions.use(n) }
+ACTIONS.forEach((id, n) => byId(id).addEventListener('click', () => act(n)))
 addEventListener('keydown', (e) => {
-  if (e.code === 'KeyE' && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) useCar()
+  const n = KEYS.indexOf(e.code)
+  if (n >= 0 && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) act(n)
 })
 
 /** Volta ao Mercado, com o percurso zerado. */
 function restart() {
-  if (life.driving) life.driving.speed = 0
-  life.driving = null
-  player.body.visible = true
-  ;[player.x, player.y] = start
+  actions.reset()
+  player.stand(...start)
   input.yaw = player.heading = Math.atan2(next[0] - start[0], next[1] - start[1])
   input.pitch = 0.2
-  player.height = 0
-  player.floor = floorAt(...start)
-  player.aloft = false
-  player.update(1, { x: 0, y: 0, run: false, jump: false }, input.yaw) // perde o embalo e o pulo
   arrived = false
   elapsed = 0
   crates.reset()
   world.street.reset()
   mission.state = 'livre'
   mission.reset()
-  lines = []
-  nextLine()
-  distance = 5.2
+  distance = span = 5.2
   setGoal(goal)
   veil()
 }
@@ -315,7 +270,7 @@ const menu = new Menu({
     document.exitPointerLock?.()
   },
   resume() {
-    input.enabled = stage === 'playing' && !!byId('talk').hidden
+    input.enabled = steering()
     if (stage !== 'menu') ambience.start()
     if (input.enabled) input.capture()
   },
@@ -342,9 +297,11 @@ const WET_LOW = new THREE.Color(0x74808c), WET_HIGH = new THREE.Color(0x46525f)
 
 /** Câmera do jogo, atrás de quem joga. */
 function gameView(dt: number): { eye: Vec3; look: Vec3 } {
-  const eye = (life.driving ? 1.9 : 1.55) + player.height + player.floor
+  const want = actions.now.camera(), ease = Math.min(1, dt * 6)
+  eyes += (want.eye - eyes) * ease
+  span += (want.full - span) * ease
+  const eye = eyes + player.height + player.floor, full = span
   const flat = Math.cos(input.pitch), sin = Math.sin(input.yaw), cos = Math.cos(input.yaw)
-  const full = life.driving ? 7.6 : 5.2
   const free = player.aloft ? 1 : walls.sight(player.x, player.y, player.x - sin * (full * flat + 0.5), player.y - cos * (full * flat + 0.5))
   const room = Math.max(0.9, free * (full + 0.5) - 0.5)
   // Aproxima na hora para não atravessar parede; afasta devagar.
@@ -404,47 +361,28 @@ function tick(dt: number) {
   }
   const intent = input.enabled ? input.read() : { x: 0, y: 0, run: false, jump: false }
   const moving = Math.hypot(intent.x, intent.y) > 0.1
-  if (!life.driving && moving && intent.y > -0.2 && performance.now() / 1000 - input.lastLook > 1.5 && document.pointerLockElement !== view) {
+  if (actions.now.afoot && moving && intent.y > -0.2 && performance.now() / 1000 - input.lastLook > 1.5 && document.pointerLockElement !== view) {
     input.yaw += Math.sin(player.heading - input.yaw) * dt * 1.1
   }
   const from = [player.x, player.y]
-  const car = life.driving
-  let outside = false
-  if (car) {
-    const before = [car.x, car.y]
-    ambience.knock(world.street.strike(car, dt))
-    life.drive(dt, intent.y, intent.x)
-    outside = !within(map.limit, car.x, car.y) || deck.blocks(car.x, car.y) || stairs(car.x, car.y) > 0
-    if (outside) {
-      ;[car.x, car.y] = before
-      car.speed *= -0.2
-    }
-    ;[player.x, player.y, player.heading] = [car.x, car.y, car.heading]
-    // A câmera volta para trás do carro quando ninguém está mexendo nela.
-    if (Math.abs(car.speed) > 1 && performance.now() / 1000 - input.lastLook > 1) input.yaw += Math.sin(car.heading - input.yaw) * dt * 2.6
-  } else {
-    outside = player.update(dt, intent, input.yaw)
-    const [px, py] = player.aloft ? [0, 0] : life.push(player.x, player.y)
-    if (px || py) [player.x, player.y] = walls.move(player.x, player.y, px, py, 0.35, player.height)
-    if (player.grounded && !player.aloft && world.street.bump(player.x, player.y, player.heading, player.speed)) ambience.knock(4)
-  }
-  if (outside) hud.toast(car && deck.blocks(car.x + Math.sin(car.heading) * 2, car.y + Math.cos(car.heading) * 2) ? 'A ponte é só para quem está a pé.' : 'Por enquanto o mapa vai até aqui.', 2)
+  player.view = input.yaw
+  actions.step(dt, intent)
+  const { now } = actions
   life.update(dt, player.x, player.y, player.aloft)
-  ambience.knock(world.street.update(dt, car || player.aloft ? null : [player.x, player.y], life.vehicles))
+  ambience.knock(world.street.update(dt, !now.afoot || player.aloft ? null : [player.x, player.y], life.vehicles))
   if (stage === 'playing') {
     weather.update(dt)
     finish()
-    if (crates.step(dt, player.x, player.y, car ? 1.1 : 0.3)) hud.toast('Ih, as laranjas!', 3)
+    if (crates.step(dt, player.x, player.y, now.girth)) hud.toast('Ih, as laranjas!', 3)
   }
-  hud.action(stage !== 'playing' || player.aloft ? '' : !byId('talk').hidden ? '' : car ? 'Descer' : mission.near(player.x, player.y) ? 'Conversar' : life.nearby(player.x, player.y) ? 'Entrar no carro' : '', car ? car.speed : null)
-  ambience.engine(car ? Math.abs(car.speed) : null)
+  hud.action(stage === 'playing' && now.controls ? actions.options() : [], now.speed?.() ?? null)
   // Na abertura a câmera está longe: o movimento do Mercado só aparece na chegada.
   const away = stage === 'playing' ? 0 : Math.max(0, DURATION - flight) * 12
-  ambience.update(dt, car ? 0 : Math.hypot(player.x - from[0], player.y - from[1]), player.grounded, intent.run,
+  ambience.update(dt, !now.afoot ? 0 : Math.hypot(player.x - from[0], player.y - from[1]), player.grounded, intent.run,
     away + earshot(places, 'feira', player.x, player.y))
   if (input.enabled && !arrived) elapsed += dt
 
-  if (stage === 'playing' && byId('talk').hidden && mission.update(dt) === 'falhou')
+  if (stage === 'playing' && now.controls && mission.update(dt) === 'falhou')
     hud.toast('O gelo derreteu! Fale com Seu Nilo para tentar de novo.', 5)
   const left = Math.hypot(goal[0] - player.x, goal[1] - player.y)
   if (!arrived && left < 2.5) {
@@ -465,7 +403,7 @@ function show(dt: number) {
   hud.countdown(mission.running ? `Gelo: ${asTime(mission.left)}` : '', mission.left < 45)
   if ((streetTimer -= dt) <= 0) {
     streetTimer = 0.4
-    hud.street(player.x, player.y, player.aloft ? FICHAS.ponte.short : '')
+    hud.street(player.x, player.y, player.aloft ? FICHAS.ponte.short : places.find((p) => (p.id === 'mercado' || p.id === 'catedral') && within(p.building!.p[0], player.x, player.y))?.short ?? '')
   }
   hud.pin(player.x, player.y)
   hud.minimap(player.x, player.y, input.yaw, player.heading, true, life.parked)
@@ -511,7 +449,7 @@ function draw() {
 const editor = door({
   city, player, input, hud, street: world.street, landmarks: world.landmarks, map, camera, scene: world.scene, view, ground,
   changed: (group, entered) => world.changed(group as THREE.Group, entered),
-  ready: () => stage === 'playing' && !menu.isOpen && !!byId('talk').hidden && !life.driving,
+  ready: () => stage === 'playing' && !menu.isOpen && actions.now.name === 'a pé', light: touch,
 })
 
 let last = performance.now()
@@ -555,4 +493,4 @@ document.addEventListener('visibilitychange', () => {
 })
 
 // Usado pelos testes automáticos.
-Object.assign(window, { __game: { editor, height, ground: floorAt, city, landmarks: world.landmarks, places, stream, deck, street: world.street, weather, effects, surfaces, crates, mission, governor, tick, show, draw, life, ambience, player, input, walls, map, renderer, camera, scene: world.scene, hud, bigmap, menu, suns, isDone: () => arrived, stage: () => stage, flight: () => flight } })
+Object.assign(window, { __game: { actions, editor, height, ground: floorAt, city, landmarks: world.landmarks, places, stream, deck, street: world.street, weather, effects, surfaces, crates, mission, governor, tick, show, draw, life, ambience, player, input, walls, map, renderer, camera, scene: world.scene, hud, bigmap, menu, suns, isDone: () => arrived, stage: () => stage, flight: () => flight } })

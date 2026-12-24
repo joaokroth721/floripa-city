@@ -1,3 +1,4 @@
+import { KEYS } from '../acoes/interacoes.ts'
 import { hash, lookOf } from '../buildings.ts'
 import { BAYS, type Bay } from '../facades.ts'
 import { FICHAS, type Ficha } from '../places/index.ts'
@@ -7,8 +8,8 @@ import { readTile, tileKeys, writeTile } from '../quadras.ts'
 import type { Building, Fix, Point } from '../types.ts'
 import css from './editor.css?inline'
 import { type Aim, aim, Mark, middleOf, rayAt } from './mira.ts'
-import { type Aspect, type Block, contains, dressed, type Entry, type FarTile, footprint, homeOf, type Kind, Model, type NewFix, type OldFix, origin, round, type Spot, type SpotFix, type Thing, turns } from './modelo.ts'
-import { BAY_NAMES, button, choice, colors, el, select, stepper } from './painel.ts'
+import { type Aspect, type Block, contains, dressed, type Entry, type FarTile, footprint, homeOf, type Kind, Model, type NewFix, type OldFix, origin, PARTS, round, type Spot, type SpotFix, type Thing, turns } from './modelo.ts'
+import { BAY_NAMES, button, check, choice, colors, el, PART_NAMES, select, stepper } from './painel.ts'
 import { BACK, type Game } from './porta.ts'
 
 const DRAFT = 'floripa-city:editor'
@@ -51,6 +52,7 @@ export class Editor {
   private pressed = false
   private late = false
   private subject = ''
+  private details = false
 
   private panel = el('aside', { id: 'editor', 'aria-label': 'Editor de correções' })
   private cross = el('div', { id: 'ed-mira', 'aria-hidden': 'true' })
@@ -85,6 +87,7 @@ export class Editor {
 
     const { changed, dropped } = kept ? { changed: [], dropped: 0 } : this.model.restore(this.load())
     kept = this.model
+    this.model.light = game.light
     this.repaint(changed)
     this.landmarks()
     if (dropped) {
@@ -156,7 +159,7 @@ export class Editor {
     } else if (inside) return
     else if (e.code === 'Enter' && (target === this.game.view || target === document.body)) { take(); this.act(this.look(), true) }
     else if (e.code === 'Delete' && this.chosen) { take(); this.remove() }
-    else if (e.code === 'KeyE') take()
+    else if (KEYS.includes(e.code)) take() // conversar, sentar e entrar no carro esperam o editor fechar
   }
 
   // ---------- mira ----------
@@ -231,7 +234,7 @@ export class Editor {
   // ---------- textos ----------
 
   private title(t: Thing) { return t.kind !== 'predio' ? NAMES[t.kind] : t.b.n ?? (t.fix?.kind === 'novo_predio' ? 'Prédio novo' : 'Prédio') }
-  private style_(b: Building) { return lookOf(hash(b.p[0][0]), b.h, b.x) }
+  private style_(b: Building) { return lookOf(hash(b.p[0][0]), b.h, b.p[0][0], b.x) }
   private summary(t: Thing): string {
     if (t.kind !== 'predio') return `${NAMES[t.kind].toLowerCase()}${TYPES[t.kind].length > 1 ? `, ${TYPES[t.kind].find(([k]) => k === t.tipo)![1].toLowerCase()}` : ''}`
     if (t.b.n) return `${t.b.n}, ${meters(t.b.h)} de altura`
@@ -246,7 +249,7 @@ export class Editor {
     if (f.kind === 'novo_predio') return 'Prédio novo'
     if (f.kind === 'predio') {
       if (f.remover) return 'Prédio removido'
-      const what = [f.cor && 'cor', f.andares && 'andares', f.altura && 'altura', f.telhado && 'telhado', f.janelas && 'janelas', f.terreo && 'térreo', f.sem_loja !== undefined && 'loja'].filter(Boolean)
+      const what = [f.cor && 'cor', f.andares && 'andares', f.altura && 'altura', f.telhado && 'telhado', f.janelas && 'janelas', f.terreo && 'térreo', f.marquise !== undefined && 'marquise', f.elementos && 'detalhes', f.sem_loja !== undefined && 'loja'].filter(Boolean)
       return `${f.marco ?? 'Prédio'}: ${what.join(', ')}`
     }
     return `${NAMES[f.kind]}: ${f.acrescentar ? 'nova peça' : f.remover ? 'remover' : f.para!.join() === f.em!.join() ? 'girar' : 'mudar de lugar'}`
@@ -350,7 +353,9 @@ export class Editor {
     const { b, fix } = this.chosen as Block
     const start: OldFix | NewFix | null = fix ?? this.target(b)
     if (!start) return
-    const put = { ...start, ...look } as OldFix
+    // Dizer a cor à mão tira as peças sorteadas: quem só troca a cor quer o resto como está.
+    const { parts } = this.style_(b), keep = look.cor && !b.x?.elementos && parts.length ? { elementos: parts } : {}
+    const put = { ...start, ...keep, ...look } as OldFix
     for (const k of Object.keys(put) as (keyof OldFix)[]) if (put[k] === undefined) delete put[k]
     if (this.change(fix, put)) this.again()
   }
@@ -468,14 +473,13 @@ export class Editor {
     const back = fix?.kind === 'predio' && button('Voltar ao original', () => { if (this.change((this.chosen as Block).fix, null)) this.again() })
     if (b.n && own(b)) return [el('h3', {}, b.n), el('p', { className: 'fatos' }, 'Este prédio vem da ficha do lugar, em src/places/fichas.ts: não dá para corrigir aqui.'), this.done()]
     if (b.n) return [el('h3', {}, b.n), el('p', { className: 'fatos' }, now), height, el('div', { className: 'botoes' }, this.done(), back)]
-    const { floors, style, color, pick } = this.style_(b)
+    const { floors, style, color, parts, pick } = this.style_(b)
     const window = style.upper.find((w) => w !== 'sacada') ?? 'arco'
-    const ground: [Bay, Bay] = b.s && !b.x?.terreo ? ['portaReta', window] : pick(style.ground)
+    const ground: [Bay, Bay] = b.s && !b.x?.terreo ? ['portaReta', window] : pick(style.ground, 4)
     const bays = (name: string, key: 'janelas' | 'terreo', pair: [Bay, Bay]) => el('fieldset', {}, el('legend', {}, name), el('div', { className: 'dois' }, ...[0, 1].map((i) =>
       select(name, pair[i], BAYS.map((v) => [v, BAY_NAMES[v]]), (v) => { const two: [Bay, Bay] = [...pair]; two[i] = v as Bay; this.dress({ [key]: two }) }, `${name}, ${i ? 'segundo' : 'primeiro'} vão`))))
     const free = fix?.kind === 'novo_predio' ? fix : null
     const size = (name: string, key: 'largura' | 'fundo') => stepper(name, free![key], 'metros', 0.5, 2.5, 80, (v) => this.dress({ [key]: v } as Aspect))
-    const shop = el('input', { type: 'checkbox', checked: !b.s, 'data-foco': 'loja', onchange: () => this.dress({ sem_loja: !b.s }) })
     return [
       el('h3', {}, this.title(this.chosen!)),
       el('p', { className: 'fatos' }, free ? 'Acrescentado por você. A seta no chão mostra a frente.' : now),
@@ -488,7 +492,12 @@ export class Editor {
       ...(style.roof === 'telha' && b.p[0].length > 5 ? [el('p', { className: 'fatos' }, 'Telha só aparece em prédio de quatro cantos.')] : []),
       ...(floors > 1 ? [bays('Janelas de cima', 'janelas', style.upper)] : []),
       bays('Térreo', 'terreo', ground),
-      el('label', { className: 'linha' }, 'Tem loja no térreo', shop),
+      el('p', { className: 'fatos' }, 'Portas e vitrines só aparecem nas paredes que dão para a rua.'),
+      check('Tem loja no térreo', !b.s, (on) => this.dress({ sem_loja: !on })),
+      check('Marquise sobre a calçada', !!style.marquise, (marquise) => this.dress({ marquise })),
+      el('details', { open: this.details, ontoggle: (e: Event) => { this.details = (e.target as HTMLDetailsElement).open } }, el('summary', {}, 'Detalhes com volume'),
+        el('p', { className: 'fatos' }, 'Aparecem nas paredes que dão para a rua.'),
+        ...PARTS.map((p) => check(PART_NAMES[p], parts.includes(p), (on) => this.dress({ elementos: on ? [...parts, p] : parts.filter((o) => o !== p) })))),
       el('div', { className: 'botoes' }, this.done(), back, button('Remover prédio', () => this.remove())),
     ]
   }

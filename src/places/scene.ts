@@ -7,6 +7,8 @@ import type { Place } from './index.ts'
 
 /** Além desta distância, em metros, um detalhe de um metro ocupa cerca de um ponto da tela. */
 export const REACH = 800
+/** Até onde se vê o miolo de um lugar pelas portas. */
+const INDOOR = 85
 const TINY = 1, SMALL = 5
 
 /** Versão simples: sem as peças miúdas, com as pequenas trocadas por caixas da mesma cor e as grandes iguais. */
@@ -39,7 +41,7 @@ function make(place: Place, street: Patch): Model | null {
   const full = landmark(place, street)
   if (!full) return null
   const far = new THREE.Group(), meshes: THREE.Mesh[] = []
-  full.traverse((o) => { if (o instanceof THREE.Mesh) meshes.push(o) })
+  full.traverse((o) => { if (o instanceof THREE.Mesh && !o.userData.indoor) meshes.push(o) })
   far.add(...meshes.map(plain))
   far.position.copy(full.position)
   far.quaternion.copy(full.quaternion)
@@ -51,6 +53,8 @@ function make(place: Place, street: Patch): Model | null {
 export class Landmarks {
   readonly group = new THREE.Group()
   private models: Model[] = []
+  /** O que só se vê de dentro. */
+  private rooms: { place: Place; room: THREE.Object3D }[] = []
 
   /** street recebe os corpos dos modelos, que ficam sempre. */
   constructor(places: Place[], street: Patch) {
@@ -59,8 +63,11 @@ export class Landmarks {
       if (!model) continue
       this.models.push(model)
       this.group.add(model.full, model.far)
+      this.enter(model)
     }
   }
+
+  private enter({ place, full }: Model) { full.traverse((o) => { if (o.userData.room) this.rooms.push({ place, room: o }) }) }
 
   /** Muda a altura de um marco, para o editor mostrar. Os corpos na rua são os de antes. changed: o que entrou (true) e o que saiu. */
   resize(name: string, h: number, changed: (o: THREE.Object3D, entered: boolean) => void) {
@@ -76,6 +83,8 @@ export class Landmarks {
       changed(o, true)
     }
     this.models[i] = next
+    this.rooms = this.rooms.filter(({ place }) => place !== old.place)
+    this.enter(next)
   }
 
   /** Pontos em volta dos quais tudo precisa estar completo: quem joga e, na abertura, o voo. */
@@ -89,6 +98,11 @@ export class Landmarks {
       far.visible = !near
       ;(near ? far : full).traverse((o) => { if (o instanceof THREE.Mesh) o.geometry.dispose() })
     }
+  }
+
+  /** De fora e de longe, o miolo dos lugares não é desenhado. */
+  view(eye: THREE.Vector3) {
+    for (const { place: { at }, room } of this.rooms) room.visible = Math.hypot(eye.x - at[0], -eye.z - at[1]) < INDOOR
   }
 
   info() { return Object.fromEntries(this.models.map(({ place, full }) => [place.id, full.visible ? 'completo' : 'simples'])) }
