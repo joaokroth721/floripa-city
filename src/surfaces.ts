@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { landTexture } from './drape.ts'
 import { PAVING } from './textures.ts'
 
 /**
@@ -48,7 +49,8 @@ const FLOOR_NORMAL = `
     tilt += at / max(ring, 0.02) * wave * 0.22 * pool * uRain * smoothstep(22.0, 4.0, vViewPosition.z);
     diffuseColor.rgb *= mix(1.0, mix(0.62, 0.42, pool), uWet);
   #endif
-  vec3 wn = normalize(vec3(-tilt.x, 1.0, tilt.y));
+  // As pedras inclinam a partir do próprio terreno, que pode estar em ladeira.
+  vec3 wn = normalize(inverseTransformDirection(normal, viewMatrix) + vec3(-tilt.x, 0.0, tilt.y));
   normal = normalize((viewMatrix * vec4(wn, 0.0)).xyz);`
 const FLOOR_LIGHT = `
   vec3 away = normalize(vSpot - cameraPosition), bounce = reflect(away, wn);
@@ -57,8 +59,11 @@ const FLOOR_LIGHT = `
   vec3 shine = sfSky(bounce) * edge * 0.28 * gloss + directLight.color * pow(max(dot(normal, halfway), 0.0), 38.0) * 0.22 * gloss;
   #ifdef WET
     #ifdef MIRROR
-      vec4 m = uMirrorAt * vec4(vSpot.x, 0.09, vSpot.z, 1.0);
-      vec3 seen = texture2D(uMirror, m.xy / m.w + wn.xz * vec2(0.35, 0.6) * mix(0.35, 1.0, pool)).rgb;
+      // O espelho é o plano do chão de quem joga; onde a rua se afasta dele, a poça volta a mostrar só o céu.
+      float plane = (uMirrorPlane.w - dot(uMirrorPlane.xz, vSpot.xz)) / uMirrorPlane.y;
+      vec4 m = uMirrorAt * vec4(vSpot.x, plane, vSpot.z, 1.0);
+      vec3 seen = texture2D(uMirror, m.xy / m.w + (wn.xz - uMirrorPlane.xz) * vec2(0.35, 0.6) * mix(0.35, 1.0, pool)).rgb;
+      seen = mix(seen, sfSky(bounce) * 0.7, smoothstep(0.25, 1.4, abs(vSpot.y - plane)));
     #else
       vec3 seen = sfSky(bounce) * 0.7;
     #endif
@@ -77,7 +82,7 @@ const WALL = `
   #endif
   // Reboco: ondulação da colher, grão fino, escorrido de chuva e umidade no rodapé.
   float streak = sfNoise(vec2(flatAt.x * 3.1, flatAt.y * 0.22)).x * sfNoise(vec2(flatAt.x * 9.0, flatAt.y * 0.4)).x;
-  float damp = smoothstep(1.5, 0.0, vSpot.y + coarse.x * 0.9);
+  float damp = smoothstep(1.5, 0.0, vSpot.y - vLow + coarse.x * 0.9);
   diffuseColor.rgb *= mix(vec3(1.0), (0.86 + 0.2 * coarse.x + 0.08 * (fine.x - 0.5) + 0.08 * (grit.x - 0.5) * near) * mix(vec3(1.0), vec3(0.74, 0.70, 0.66), clamp(streak * 0.95, 0.0, 1.0)) * mix(vec3(1.0), vec3(0.68, 0.68, 0.62), damp * 0.7), plaster);
   vec2 rough = (coarse.yz * 0.05 + fine.yz * 0.07 + grit.yz * 0.06 * near) * plaster;
   RELIEF
@@ -119,8 +124,20 @@ const LEAVES_LIGHT = 'totalEmissiveRadiance += diffuseColor.rgb * directLight.co
 export const shared = {
   uTime: { value: 0 }, uWet: { value: 0 }, uRain: { value: 0 },
   uMirror: { value: null as THREE.Texture | null }, uMirrorAt: { value: new THREE.Matrix4() },
+  /** Plano do espelho: normal e distância. */
+  uMirrorPlane: { value: new THREE.Vector4(0, 1, 0, 0) },
+  uLand: { value: null as THREE.Texture | null }, uLandAt: { value: new THREE.Vector4() },
   uSkyLow: { value: new THREE.Color() }, uSkyHigh: { value: new THREE.Color() },
 }
+
+{
+  const { map, frame } = landTexture()
+  shared.uLand.value = map
+  shared.uLandAt.value = frame
+}
+/** GLSL: altura do terreno em um ponto da cena. */
+export const LAND = `uniform sampler2D uLand; uniform vec4 uLandAt;
+  float land(vec2 p) { return texture2D(uLand, (vec2(p.x, -p.y) - uLandAt.xy) * uLandAt.zw).r; }`
 
 /** Mapa de relevo do petit-pavé, com as mesmas pedras de pavingTile: inclinação em xy e brilho em z. */
 function paveRelief(size: number): THREE.DataTexture {
@@ -181,7 +198,8 @@ function finish(base: THREE.MeshLambertMaterial, how: Finish, relief: () => THRE
     const sway = leaf ? `
       vec4 root = modelMatrix * LEAF_ROOT * vec4(0.0, 0.0, 0.0, 1.0);
       transformed.xz += (vec2(sin(uTime * 1.3 + root.x), cos(uTime * 1.1 + root.z)) * 0.05 + vec2(sin(uTime * 3.7 + position.y * 4.0 + root.x), sin(uTime * 4.3 + position.x * 4.0)) * 0.025) * max(position.y - 2.5, 0.0);` : ''
-    shader.vertexShader = `varying vec3 vSpot; uniform float uTime;
+    shader.vertexShader = `varying vec3 vSpot; varying float vLow; uniform float uTime;
+      ${floor || leaf || bay ? '' : LAND}
       #ifdef USE_INSTANCING
         #define LEAF_ROOT instanceMatrix
       #else
@@ -189,6 +207,7 @@ function finish(base: THREE.MeshLambertMaterial, how: Finish, relief: () => THRE
       #endif
       ${shader.vertexShader}`.replace('#include <project_vertex>', `${sway}
       vSpot = (modelMatrix * LEAF_ROOT * vec4(transformed, 1.0)).xyz;
+      vLow = ${floor || leaf ? '0.0' : 'land(vSpot.xz)'};
       #include <project_vertex>`)
     const surface = floor ? `float near = smoothstep(42.0, 5.0, vViewPosition.z); ${FLOOR[kind]} ${FLOOR_NORMAL}`
       : leaf ? LEAVES
@@ -198,7 +217,7 @@ function finish(base: THREE.MeshLambertMaterial, how: Finish, relief: () => THRE
     shader.fragmentShader = `${how === 'dry' ? '' : '#define WET\n'}${how === 'mirror' ? '#define MIRROR\n' : ''}
       #define POOLS ${grass ? '0.0' : '1.0'}
       #define SHINE ${grass ? '0.15' : '1.0'}
-      varying vec3 vSpot; uniform float uTime, uWet, uRain; uniform sampler2D uMirror, uRelief; uniform mat4 uMirrorAt; uniform mat2 uTurn;
+      varying vec3 vSpot; varying float vLow; uniform vec4 uMirrorPlane; uniform float uTime, uWet, uRain; uniform sampler2D uMirror, uRelief; uniform mat4 uMirrorAt; uniform mat2 uTurn;
       ${NOISE}\n${shader.fragmentShader}`
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${surface}`)
       .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>\n${light}`)

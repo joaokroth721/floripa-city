@@ -22,6 +22,8 @@ export class Body {
   private k2: number
   private still = 0
   private rest = 0
+  /** Tempo desde o último empurrão. */
+  private awake = 0
   readonly r: number
 
   /** size: largura (na direção heading), profundidade e altura. */
@@ -48,14 +50,16 @@ export class Body {
     const fast = Math.hypot(...this.w)
     if (fast > 9) this.w = this.w.map((c) => (c * 9) / fast)
     this.asleep = false
-    this.still = 0
+    this.still = this.awake = 0
   }
 
   step(dt: number, room: Room) {
     this.bump = 0
     if (this.asleep) return
     for (this.rest = Math.min(0.1, this.rest + dt); this.rest >= STEP; this.rest -= STEP) this.advance(room)
-    this.still = Math.hypot(...this.v) + Math.hypot(...this.w) * 0.3 < 0.16 ? this.still + dt : 0
+    // Atravessada em uma dobra do terreno ou encostada na parede, a peça ficaria balançando: depois de um tempo, assenta.
+    if ((this.awake += dt) > 4) for (const list of [this.v, this.w]) for (let i = 0; i < 3; i++) list[i] *= Math.exp(-7 * dt)
+    this.still = Math.hypot(...this.v) + Math.hypot(...this.w) * 0.3 < (this.awake > 6 ? 0.45 : 0.16) ? this.still + dt : 0
     if (this.still > 0.4) this.asleep = true
   }
 
@@ -71,11 +75,11 @@ export class Body {
     const size = Math.hypot(...q)
     for (let i = 0; i < 4; i++) q[i] /= size
 
-    const floor = room.ground(p[0], p[1])
-    const low = this.corners.map((corner) => this.turn(corner)).filter((r) => p[2] + r[2] < floor)
+    // Cada canto encosta no chão que está embaixo dele: em ladeira, a peça se deita na inclinação da rua.
+    const low = this.corners.map((corner) => this.turn(corner)).filter((r) => (r[3] = room.ground(p[0] + r[0], p[1] + r[1]) - p[2] - r[2]) > 0)
     let deep = 0
     for (const r of low) {
-      deep = Math.max(deep, floor - p[2] - r[2])
+      deep = Math.max(deep, r[3])
       const u = cross(w, r), at = [v[0] + u[0], v[1] + u[1], v[2] + u[2]]
       if (at[2] >= 0) continue
       this.bump = Math.max(this.bump, -at[2])

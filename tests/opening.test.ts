@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import { DURATION, openingKeys, sample } from '../src/path.ts'
+import { footing, height } from '../src/relief.ts'
 import type { MapData, Point } from '../src/types.ts'
 
 const read = (name: string) => JSON.parse(readFileSync(new URL(`../src/map/${name}.json`, import.meta.url), 'utf8'))
@@ -19,13 +20,14 @@ const inside = (ring: Point[], x: number, y: number) => ring.reduce((hit, p, i) 
 }, false)
 
 test('a câmera não atravessa prédio nem chão', () => {
+  const tops = map.buildings.map((c) => footing(c.p[0]).base + c.h)
   for (const { t, eye: [x, y, h] } of path) {
-    assert.ok(h > 1.5, `altura ${h} em ${t}s`)
-    const near = map.buildings.find((c) => h < c.h + 1.5 && inside(c.p[0], x, y))
+    assert.ok(h - height(x, y) > 1.5, `altura ${h} em ${t}s`)
+    // 2,8 m a mais pela casa de máquinas no alto dos prédios.
+    const near = map.buildings.find((c, i) => h < tops[i] + (c.h > 16 ? 4.3 : 1.5) && inside(c.p[0], x, y))
     assert.ok(!near, `prédio de ${near?.h} m em ${t}s, câmera a ${h.toFixed(1)} m`)
-    for (let i = 0; i < far.boxes.length; i += 7) {
-      const [cx, cy, w, d, angle, tall, base] = far.boxes.slice(i, i + 7)
-      // 2,8 m a mais pela casa de máquinas no alto dos prédios.
+    for (let i = 0; i < far.boxes.length; i += 6) {
+      const [cx, cy, w, d, angle, tall] = far.boxes.slice(i, i + 6), base = height(cx, cy)
       if (h > base + tall + 4.3 || Math.hypot(x - cx, y - cy) > w + d) continue
       const r = (angle * Math.PI) / 180, dx = x - cx, dy = y - cy
       const hit = Math.abs(dx * Math.cos(r) + dy * Math.sin(r)) < w / 2 + 1.5 && Math.abs(dy * Math.cos(r) - dx * Math.sin(r)) < d / 2 + 1.5

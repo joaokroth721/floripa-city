@@ -2,31 +2,37 @@ import * as THREE from 'three'
 import data from './map/longe.json'
 import { lookOf } from './buildings.ts'
 import { layer } from './facades.ts'
-import { crownShape, hip, matrix, roofMaterial, type Spot, unitBox, wallMaterial } from './outskirts.ts'
+import { crownShape, hip, matrix, plan, roofMaterial, type Spot, unitBox, wallMaterial } from './outskirts.ts'
+import { taken } from './places/index.ts'
+import { footing, height } from './relief.ts'
 import { once } from './shared.ts'
 import { corner, SIZE } from './tiles.ts'
+import type { Fix } from './types.ts'
 
 /** Quadrados por lado em cada malha: menos malhas, menos ordens de desenho. */
 const SPAN = 3
 
-type Far = Record<string, { boxes: number[]; trees: number[] }>
+/** looks: aparência corrigida à mão, pela ordem da caixa. */
+type Far = Record<string, { boxes: number[]; trees: number[]; looks?: Record<string, Fix> }>
 interface Sheet { mesh: THREE.InstancedMesh; tiles: Map<string, Spot[]>; stale: boolean }
 
 /** Caixas com a mesma cor, fachada e altura dos prédios de verdade, e copas simples. */
-function spots({ boxes, trees }: Far[string]): Spot[][] {
+function spots({ boxes, trees, looks }: Far[string]): Spot[][] {
   const blocks: Spot[] = [], roofs: Spot[] = [], crowns: Spot[] = []
   for (let i = 0; i < boxes.length; i += 8) {
+    if (taken([boxes[i], boxes[i + 1]])) continue
     const [x, y, w, d, degrees, h, luck, plain] = boxes.slice(i, i + 8)
-    const { floors, style, color } = lookOf(luck, h), angle = (degrees * Math.PI) / 180
-    blocks.push({ at: matrix(x, y, -3, angle, w, h + 3, d), tint: color, look: [layer(style.upper[0]), layer(style.upper[1]), (luck % 97) / 97, style.period] })
-    if (plain && floors <= 4 && style.roof !== 'laje') {
+    const { floors, style, color } = lookOf(luck, h, looks?.[i / 8]), angle = (degrees * Math.PI) / 180
+    const { base, low } = footing(plan(x, y, angle, w, d)), foot = Math.min(base - 3, low - 1)
+    blocks.push({ at: matrix(x, y, foot, angle, w, base + h - foot, d), tint: color, look: [layer(style.upper[0]), layer(style.upper[1]), (luck % 97) / 97, style.period] })
+    if (plain && (style.roof === 'telha' || (floors <= 4 && style.roof === 'platibanda'))) {
       const long = w >= d, [a, b] = long ? [w, d] : [d, w], eave = style.roof === 'telha' ? 1.1 : -0.4
-      roofs.push({ at: matrix(x, y, h - 0.05, long ? angle : angle + Math.PI / 2, a + eave, Math.min(4.5, b * (style.roof === 'telha' ? 0.27 : 0.15)), b + eave), tint: [0xffffff, 0xf0ded2, 0xe2cfc6][luck % 3] })
+      roofs.push({ at: matrix(x, y, base + h - 0.05, long ? angle : angle + Math.PI / 2, a + eave, Math.min(4.5, b * (style.roof === 'telha' ? 0.27 : 0.15)), b + eave), tint: [0xffffff, 0xf0ded2, 0xe2cfc6][luck % 3] })
     }
   }
   for (let i = 0; i < trees.length; i += 2) {
     const [x, y] = [trees[i], trees[i + 1]], id = Math.abs(x * 7 + y * 13), s = 2.1 + (id % 5) * 0.15
-    crowns.push({ at: matrix(x, y, 3.2, id, s, s, s), tint: [0x7faa50, 0x6b9a4c, 0x94ad55, 0x5f8e4c][id % 4] })
+    crowns.push({ at: matrix(x, y, height(x, y) + 3.2, id, s, s, s), tint: [0x7faa50, 0x6b9a4c, 0x94ad55, 0x5f8e4c][id % 4] })
   }
   return [blocks, roofs, crowns]
 }
@@ -41,7 +47,7 @@ export class FarCity {
     const shapes = [unitBox(), hip(), crownShape(1)]
     const materials = [wallMaterial(light), roofMaterial(1), once('copas ao longe', () => new THREE.MeshLambertMaterial({ vertexColors: true }))]
     const cells = new Map<string, Map<string, Spot[]>[]>()
-    for (const [key, value] of Object.entries(data as Far)) {
+    for (const [key, value] of Object.entries(data as unknown as Far)) {
       const [x, y] = corner(key), cell = `${Math.floor(x / SIZE / SPAN)}_${Math.floor(y / SIZE / SPAN)}`
       if (!cells.has(cell)) cells.set(cell, shapes.map(() => new Map()))
       spots(value).forEach((list, i) => list.length && cells.get(cell)![i].set(key, list))

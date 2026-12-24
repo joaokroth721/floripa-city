@@ -1,11 +1,10 @@
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import { Walls } from '../src/collision.ts'
 import { CLIENTS, Mission, NILO, TIME } from '../src/mission.ts'
-import type { MapData } from '../src/types.ts'
+import { wholeCity } from './cidade.ts'
 
-const map: MapData = JSON.parse(readFileSync(new URL('../src/map/centro.json', import.meta.url), 'utf8'))
+const map = wholeCity()
 
 test('missão completa: três entregas e a volta, com recorde', () => {
   const m = new Mission()

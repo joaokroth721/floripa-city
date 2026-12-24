@@ -1,15 +1,15 @@
 """Malha por onde andam carros e pessoas: src/map/malha.json.
 
-Uso: python tools/build_network.py (depois de build_map.py)
+Uso: python tools/build_network.py (depois de build_map.py). Vale para todos os bairros, já com as correções à mão.
 """
-import json
 from collections import Counter, defaultdict
 
-from shapely.geometry import LineString, Point
+from shapely.geometry import LineString, Point, Polygon
 from shapely.ops import unary_union
 
-from build_map import AREA, CANOPIES, CORE, RAMP, ROOT, WIDTHS, city, load, market_walls, MARKET, cathedral_steps
-from shapely.geometry import Polygon
+from build_map import AREA, CORE, RAMP, WIDTHS, cathedral_steps, load
+from cut_map import finished
+from regioes import MAP, run, save
 
 DRIVE = {"trunk": 13, "primary": 11, "secondary": 9, "tertiary": 8, "residential": 6.5, "unclassified": 6.5}  # largura
 SPEED = {"trunk": 14, "primary": 12, "secondary": 9, "tertiary": 8, "residential": 6, "unclassified": 6}  # m/s
@@ -59,12 +59,9 @@ def network(classes, area, keep):
 
 def main():
     area = AREA.buffer(-5)
-    solids = []
-    for b in city(AREA):
-        if b["name"].startswith(CANOPIES):
-            continue
-        solids += [Polygon(r[0], r[1:]) for r in market_walls(b["geom"])] if b["name"] == MARKET else [b["geom"]]
-    solid = unary_union(solids + [RAMP, cathedral_steps()] + [Point(x, y).buffer(1.6) for x, y, _ in json.loads((ROOT / "src" / "map" / "centro.json").read_text())["tents"]])
+    cities, _ = finished()
+    walls = [Polygon(r[0], r[1:]).buffer(0) for c in cities for b in c["buildings"] for r in b.get("c", [b["p"]])]
+    solid = unary_union(walls + [RAMP, cathedral_steps()] + [Point(x, y).buffer(1.6) for c in cities for x, y, _ in c["tents"]])
 
     nodes, index = [], {}
 
@@ -128,11 +125,11 @@ def main():
         if sum(size[n] for n in group) > 15:
             best |= group
     paths = [e for e in paths if e["a"] in best]
-    target = ROOT / "src" / "map" / "malha.json"
-    target.write_text(json.dumps({"roads": roads, "paths": paths}, separators=(",", ":")))
+    target = MAP / "malha.json"
+    save(target, {"roads": roads, "paths": paths})
     km = lambda edges: sum(LineString(e["p"]).length for e in edges) / 1000
     print(f"{len(roads)} trechos de rua ({km(roads):.1f} km), {len(paths)} caminhos ({km(paths):.1f} km), {target.stat().st_size // 1024} KB")
 
 
 if __name__ == "__main__":
-    main()
+    run(main)

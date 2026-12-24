@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { LAND, shared } from './surfaces.ts'
 
 /** Vãos de fachada desenhados: cada um é uma camada da textura, de 3,2 m de lado. */
 export const BAYS = [
@@ -219,11 +220,11 @@ const DRAW: Record<Bay, (s: Sheet) => void> = {
 }
 const STREET: Bay[] = ['portaArco', 'portaReta', 'enrolar', 'vitrine', 'lojaModerna']
 
-let shared: THREE.DataArrayTexture | undefined
+let drawn: THREE.DataArrayTexture | undefined
 
 /** A mesma textura serve à cidade jogável e à distante. */
 export function bayTexture(light: boolean): THREE.DataArrayTexture {
-  if (shared) return shared
+  if (drawn) return drawn
   const size = light ? 256 : 512
   const data = new Uint8Array(size * size * 4 * BAYS.length)
   const sheet = new Sheet(size)
@@ -244,7 +245,7 @@ export function bayTexture(light: boolean): THREE.DataArrayTexture {
   texture.generateMipmaps = true
   texture.anisotropy = 8
   texture.needsUpdate = true
-  return shared = texture
+  return drawn = texture
 }
 
 /**
@@ -256,18 +257,21 @@ export function facadeMaterial(light: boolean): THREE.Material {
   const bays = { value: bayTexture(light) }
   material.onBeforeCompile = (shader) => {
     shader.uniforms.uBays = bays
-    shader.vertexShader = `attribute vec4 aLook; attribute float aTop; attribute vec2 aBay;
+    shader.uniforms.uLand = shared.uLand
+    shader.uniforms.uLandAt = shared.uLandAt
+    shader.vertexShader = `attribute vec4 aLook; attribute float aTop; attribute vec2 aBay; varying float vRise;
+      ${LAND}
       flat varying vec4 vLook; varying float vTop; varying vec2 vBay; varying vec3 vAt, vOut;
       ${shader.vertexShader}`.replace('#include <begin_vertex>', `#include <begin_vertex>
-      vLook = aLook; vTop = aTop; vBay = aBay; vAt = position; vOut = normal;`)
+      vLook = aLook; vTop = aTop; vBay = aBay; vAt = position; vOut = normal; vRise = position.y - land(position.xz);`)
     shader.fragmentShader = `uniform mediump sampler2DArray uBays;
-      flat varying vec4 vLook; varying float vTop; varying vec2 vBay; varying vec3 vAt, vOut;
+      flat varying vec4 vLook; varying float vTop, vRise; varying vec2 vBay; varying vec3 vAt, vOut;
       ${shader.fragmentShader}`
       .replace('#include <color_fragment>', `
         float column = floor(vBay.x), other = step(mod(column + vLook.z, vLook.w), 0.5);
         vec4 bay = texture(uBays, vec3(vBay.x, -vBay.y, mix(vLook.x, vLook.y, other)));
         diffuseColor.rgb = bay.rgb * mix(vec3(1.0), vColor.rgb, clamp(bay.a * 2.0 - 1.0, 0.0, 1.0));
-        diffuseColor.rgb *= mix(0.62, 1.0, smoothstep(-0.2, 1.6, vAt.y));
+        diffuseColor.rgb *= mix(0.62, 1.0, smoothstep(-0.2, 1.6, vRise));
         if (vTop > 0.0) diffuseColor.rgb *= mix(1.0, 0.6, smoothstep(vTop - 1.3, vTop, vAt.y));`)
       .replace('#include <emissivemap_fragment>', `
         float glass = clamp(1.0 - bay.a * 2.0, 0.0, 1.0);

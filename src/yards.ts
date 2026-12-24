@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import { once } from './shared.ts'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { chunks } from './chunks.ts'
+import { drape } from './drape.ts'
 import type { Drawn } from './actors.ts'
 import { type P3, Solid } from './solid.ts'
 import type { Patch } from './street.ts'
@@ -80,7 +81,7 @@ const plate = (rings: Point[][], y: number, color: number, down = false) => {
 }
 
 /** Pátios: vagas, terminais, faixas de pedestres, pontos e meio-fio. */
-export function createYards(map: MapData, scene: THREE.Object3D, street: Patch): THREE.Group[] {
+export function* createYards(map: MapData, scene: THREE.Object3D, street: Patch): Generator<void, THREE.Group[]> {
   const paint = new Solid(), frame = new Solid(), small = new Solid()
   const line = (x: number, y: number, dir: Point, w: number, d: number, color = WHITE) => {
     const at = (i: number, j: number): P3 => [x + dir[0] * w * i - dir[1] * d * j, y + dir[1] * w * i + dir[0] * d * j, 0.105]
@@ -124,7 +125,7 @@ export function createYards(map: MapData, scene: THREE.Object3D, street: Patch):
 
   const material = once('pintura', () => new THREE.MeshLambertMaterial({ vertexColors: true }))
   const add = (geometry: THREE.BufferGeometry, size: number, far: number, shadow: boolean) => {
-    const mesh = new THREE.Mesh(geometry, material)
+    const mesh = new THREE.Mesh(drape(geometry), material)
     mesh.castShadow = shadow
     mesh.receiveShadow = true
     const group = chunks(mesh, size, far)
@@ -132,5 +133,8 @@ export function createYards(map: MapData, scene: THREE.Object3D, street: Patch):
     return group
   }
   if (roofs.length) add(mergeGeometries([frame.geometry(), ...roofs]), 200, 0, true)
-  return [add(paint.geometry(), 110, 240, false), add(small.geometry(), 90, 260, true)]
+  yield
+  const lines = add(paint.geometry(), 110, 240, false)
+  yield
+  return [lines, add(small.geometry(), 90, 260, true)]
 }

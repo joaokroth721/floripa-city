@@ -1,0 +1,125 @@
+name: Testes
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+# Um envio novo na mesma branch cancela o que ainda estiver rodando do anterior.
+concurrency:
+  group: testes-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash
+
+env:
+  PLAYWRIGHT: 1.63.0
+
+jobs:
+  base:
+    name: Build e testes de unidade
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    outputs:
+      roteiros: ${{ steps.lista.outputs.roteiros }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - run: npm test
+      # Cada roteiro vira um trabalho; um arquivo novo em tests/ entra sozinho.
+      - name: Listar os roteiros do navegador
+        id: lista
+        run: |
+          lista=$(cd tests && ls *.e2e.mjs | jq -Rnc '[inputs | rtrimstr(".e2e.mjs")]')
+          echo "roteiros=$lista" | tee -a "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: dist
+          path: dist
+          if-no-files-found: error
+          retention-days: 3
+
+  mapa:
+    name: Ferramentas e arquivos do mapa
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.13'
+          cache: pip
+          cache-dependency-path: tools/requirements.txt
+      # Shapely com versão fixa: outra pode arredondar o corte de outro jeito.
+      - run: pip install -r tools/requirements.txt shapely==2.2.0
+      - name: Testes das ferramentas
+        run: |
+          achou=0
+          for pasta in tools tests; do
+            if [ -n "$(find "$pasta" -maxdepth 1 -name 'test*.py' -print -quit)" ]; then
+              achou=1
+              python -m unittest discover -s "$pasta" -p 'test*.py'
+            fi
+          done
+          [ "$achou" = 1 ] || echo 'Nenhum teste em Python por enquanto.'
+      - name: Conferir se quadras, base e longe vêm de centro.json
+        run: |
+          python tools/cut_map.py
+          if [ -n "$(git status --porcelain -- src/map)" ]; then
+            git status --short -- src/map
+            echo '::error::Arquivos gerados desatualizados: rode python tools/cut_map.py e inclua src/map no commit.'
+            exit 1
+          fi
+
+  navegador:
+    name: Navegador (${{ matrix.roteiro }})
+    needs: base
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        roteiro: ${{ fromJSON(needs.base.outputs.roteiros) }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          package-manager-cache: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: dist
+          path: dist
+      # Global, como na máquina de desenvolvimento: o jogo não ganha dependência nova.
+      - name: Instalar o Playwright e o Chromium
+        run: |
+          npm install --global "playwright@$PLAYWRIGHT"
+          echo "NODE_PATH=$(npm root --global)" >> "$GITHUB_ENV"
+          playwright install --with-deps --only-shell chromium
+      - name: Rodar o roteiro
+        timeout-minutes: 10
+        env:
+          ROTEIRO: ${{ matrix.roteiro }}
+        run: node --require ./tests/ultima-tela.cjs "tests/$ROTEIRO.e2e.mjs"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure()
+        with:
+          name: telas-${{ matrix.roteiro }}
+          path: test-output
+          if-no-files-found: ignore
+          retention-days: 7

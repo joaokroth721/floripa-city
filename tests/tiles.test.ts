@@ -1,26 +1,28 @@
 import assert from 'node:assert/strict'
-import { readdirSync, readFileSync } from 'node:fs'
+import { existsSync, readdirSync } from 'node:fs'
 import test from 'node:test'
 import { Walls } from '../src/collision.ts'
-import { corner, distance, plan, seam, SIZE, SLACK, tileAt, type TileData } from '../src/tiles.ts'
-import type { MapData, Rings } from '../src/types.ts'
+import { corner, distance, plan, seam, SIZE, SLACK, tileAt } from '../src/tiles.ts'
+import type { Building, MapData, Rings } from '../src/types.ts'
+import { read, tiles } from './cidade.ts'
 
-const at = (path: string) => new URL(`../src/map/${path}`, import.meta.url)
-const read = (path: string) => JSON.parse(readFileSync(at(path), 'utf8'))
-const city: MapData = read('centro.json')
-const tiles = new Map<string, TileData>(readdirSync(at('quadras')).map((f) => [f.replace('.json', ''), read(`quadras/${f}`)]))
+const extra = new URL('../src/map/bairros/', import.meta.url)
+/** Um arquivo por bairro, antes das correções à mão. */
+const cities: MapData[] = [read('centro.json'), ...(existsSync(extra) ? readdirSync(extra).map((f) => read(`bairros/${f}`)) : [])]
 const all = [...tiles.values()]
 
 test('os quadrados somam a cidade inteira, sem falta nem repetição', () => {
   const area = (list: Rings[]) => list.reduce((sum, rings) => sum + rings.reduce((s, r) =>
     s + r.reduce((t, a, i) => { const b = r[(i + 1) % r.length]; return t + (a[0] * b[1] - b[0] * a[1]) / 2 }, 0), 0), 0)
   for (const name of ['water', 'green', 'parking', 'sand', 'roads', 'paved', 'cobble', 'blocks', 'cycle'] as const) {
-    const whole = area(city[name]), sum = area(all.flatMap((t) => t[name]))
+    const whole = area(cities.flatMap((c) => c[name])), sum = area(all.flatMap((t) => t[name]))
     assert.ok(Math.abs(whole - sum) < 20 + whole * 0.002, `${name}: ${whole} m² no mapa, ${sum} m² nos quadrados. Rode tools/cut_map.py`)
   }
-  assert.equal(all.reduce((n, t) => n + t.buildings.length, 0), city.buildings.filter((b) => !b.n).length)
-  for (const name of ['trees', 'bays', 'zebras', 'tents', 'taxis', 'buses', 'globes', 'royal', 'shade'] as const)
-    assert.equal(all.reduce((n, t) => n + t[name].length, 0), city[name].length, name)
+  // Prédios, árvores e postes podem ter correções à mão: a conta deles está em tools/test_mapa.py.
+  for (const name of ['bays', 'zebras', 'tents', 'taxis', 'buses'] as const)
+    assert.equal(all.reduce((n, t) => n + t[name].length, 0), cities.reduce((n, c) => n + c[name].length, 0), name)
+  const outline = (b: Building) => JSON.stringify(b.p[0]), buildings = all.flatMap((t) => t.buildings.map(outline))
+  assert.ok(buildings.length > 1000 && new Set(buildings).size === buildings.length, 'prédio em dois quadrados')
   for (const [key, t] of tiles) for (const [x, y] of t.trees) assert.equal(tileAt(x, y), key)
 })
 

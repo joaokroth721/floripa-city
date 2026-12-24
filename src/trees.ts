@@ -1,6 +1,8 @@
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { hash } from './buildings.ts'
+import { lean } from './drape.ts'
+import { height, slope } from './relief.ts'
 import { type Contact, Solid } from './solid.ts'
 import { keep, once } from './shared.ts'
 import type { Patch } from './street.ts'
@@ -69,7 +71,8 @@ function plant(points: Point[], wood: THREE.BufferGeometry, bare: THREE.Material
   const m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), c = new THREE.Color()
   points.forEach((p, i) => {
     const id = hash(p), size = (0.85 + (id % 50) / 110) * scale
-    m.compose(new THREE.Vector3(p[0], 0, -p[1]), q.setFromAxisAngle(up, id), new THREE.Vector3(size, size * (0.92 + (id % 7) / 30), size))
+    m.compose(new THREE.Vector3(p[0], height(...p), -p[1]), q.setFromAxisAngle(up, id), new THREE.Vector3(size, size * (0.92 + (id % 7) / 30), size))
+    lean(m, ...slope(...p))
     trunk.setMatrixAt(i, m)
     crown.setMatrixAt(i, m)
     crown.setColorAt(i, c.set(greens[id % 4]))

@@ -1,9 +1,8 @@
 import { closest } from './collision.ts'
-import type { TileData } from './tiles.ts'
-import type { MapData, Point, Rings } from './types.ts'
+import { type Chart, SCALE } from './chart.ts'
+import type { MapData, Point } from './types.ts'
 
 const byId = <T extends HTMLElement>(id: string) => document.getElementById(id) as T
-export const SCALE = 1.5 // pixels por metro no mapa pré-desenhado
 
 /** Seta de quem joga, apontando para cima. */
 export function drawArrow(c: CanvasRenderingContext2D, size = 1) {
@@ -36,58 +35,11 @@ export class Hud {
   pace = 33
   private drawn = -Infinity
   marker: Point | null = null
-  readonly chart = document.createElement('canvas')
   private mini = byId<HTMLCanvasElement>('minimap')
   private timer = 0
-  private origin: Point
 
-  constructor(private map: MapData, public goal: Point) {
-    const [west, south, east, north] = map.bounds
-    this.origin = [west, north]
-    this.chart.width = Math.ceil((east - west) * SCALE)
-    this.chart.height = Math.ceil((north - south) * SCALE)
-    const c = this.chart.getContext('2d')!
-    c.fillStyle = '#4d8fa3'
-    c.fillRect(0, 0, this.chart.width, this.chart.height)
-    this.fill([map.area], '#e9dcc6')
-    this.marks()
+  constructor(private map: MapData, public goal: Point, readonly chart: Chart) {
     this.mini.width = this.mini.height = 264
-  }
-
-  private fill(areas: Rings[], color: string) {
-    const c = this.chart.getContext('2d')!
-    c.fillStyle = color
-    c.beginPath()
-    for (const ring of areas.flat()) {
-      ring.forEach((p, i) => c[i ? 'lineTo' : 'moveTo'](...this.pixel(p)))
-      c.closePath()
-    }
-    c.fill('evenodd')
-  }
-
-  /** O que fica por cima de qualquer quadrado. */
-  private marks() {
-    this.fill(this.map.pier, '#a9795a')
-    // Onde há passagem, só as paredes reais: o vão do Mercado aparece aberto.
-    this.fill(this.map.buildings.flatMap((b) => b.c ?? [b.p]), '#e0962a')
-  }
-
-  /** Desenha um quadrado no mapa da tela. */
-  paint(tile: TileData) {
-    this.fill(tile.water, '#4d8fa3')
-    this.fill(tile.green, '#9db870')
-    this.fill(tile.parking, '#bdb9ba')
-    this.fill(tile.sand, '#f3dfae')
-    this.fill(tile.roads, '#a7a3a6')
-    for (const ground of [tile.paved, tile.cobble, tile.blocks]) this.fill(ground, '#fff6e0')
-    this.fill(tile.canopies.map((v) => v.p), '#9fb0b3')
-    this.fill(tile.cycle, '#d08a72')
-    this.fill(tile.buildings.map((b) => b.p), '#b98a72')
-    this.marks()
-  }
-
-  private pixel([x, y]: Point): Point {
-    return [(x - this.origin[0]) * SCALE, (this.origin[1] - y) * SCALE]
   }
 
   /** known: nome já sabido, para não procurar a rua mais próxima. */
@@ -139,13 +91,13 @@ export class Hud {
     if (now - this.drawn < this.pace) return
     this.drawn = now
     const c = this.mini.getContext('2d')!, half = 132, zoom = 1.2
-    const [px, py] = this.pixel([x, y])
+    const { image, at } = this.chart.patch([x, y])
     c.setTransform(1, 0, 0, 1, 0, 0)
     c.clearRect(0, 0, 264, 264)
     c.translate(half, half)
     c.rotate(-yaw)
     c.scale(zoom, zoom)
-    c.drawImage(this.chart, -px, -py)
+    c.drawImage(image, -at[0], -at[1])
     // O que está longe fica preso na borda, na direção certa.
     const spot = (p: Point): Point => {
       const dx = (p[0] - x) * SCALE, dy = (y - p[1]) * SCALE

@@ -29,11 +29,13 @@ export function parkedCars(edges: Edge[], walls: Walls, near: Point, count: numb
   return chosen
 }
 
-/** Direção simples: acelera, freia, dá ré e desliza nas paredes. */
-export function drive(car: Mover, gas: number, wheel: number, dt: number, walls: Walls, others: Mover[]) {
+/** Direção simples: acelera, freia, dá ré e desliza nas paredes. climb: quanto a rua sobe por metro para a frente. */
+export function drive(car: Mover, gas: number, wheel: number, dt: number, walls: Walls, others: Mover[], climb = 0) {
   const braking = gas * car.speed < 0
   if (Math.abs(gas) > 0.08) car.speed += gas * (braking ? 13 : 5.5) * dt
   else car.speed -= Math.sign(car.speed) * Math.min(Math.abs(car.speed), 2.2 * dt)
+  // A ladeira pesa, mas não carrega: solto, o carro para em qualquer rua; em barranco, nem acelerando sobe.
+  if (Math.abs(car.speed) > 0.3 || Math.abs(gas) > 0.08) car.speed -= 9.8 * climb * (Math.abs(climb) > 0.25 ? 1.3 : 0.5) * dt
   car.speed = Math.max(REVERSE, Math.min(TOP, car.speed))
   const grip = Math.min(1, Math.abs(car.speed) / 5) / (1 + Math.abs(car.speed) * 0.07)
   car.heading += wheel * Math.sign(car.speed) * grip * 2.1 * dt
