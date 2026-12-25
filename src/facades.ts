@@ -385,10 +385,10 @@ export function facadeMaterial(light: boolean): THREE.Material {
         float lit = max(step(1.0 - L_NEAR, turn1), hall);
         // Cortina, abajur e televisão: a claridade muda de uma para outra e é maior no alto do cômodo.
         totalEmissiveRadiance += glass * lit * L_WINDOW * mix(tom(1.0, 1.0, 1.0), tom(0.75, 1.1, 2.1), step(0.86, turn2) * L_LAMPS) * (0.35 + 0.8 * turn2) * mix(0.75, 1.2, fract(vBay.y));
-        // Lojas: a vitrine desenhada ganha a própria luz enquanto estão abertas.
+        // Lojas: a vitrine desenhada ganha a própria luz enquanto estão abertas; as por ramo já são claras.
         float room = mix(vLook.x, vLook.y, other), high = fract(vBay.y);
         if (L_SHOPS > 0.0 && (room > 2.5 && room < 5.5 || room > ${layer('padaria')}.0 - 0.5))
-          totalEmissiveRadiance += diffuseColor.rgb * step(bay.a, 0.7) * step(turn2, L_SHOPS * 0.72) * L_WINDOW * tom(1.0, 1.15, 1.5) * 1.9 * smoothstep(0.02, 0.1, high) * smoothstep(0.72, 0.5, high);`)
+          totalEmissiveRadiance += diffuseColor.rgb * step(bay.a, 0.7) * step(turn2, L_SHOPS * 0.72) * L_WINDOW * tom(1.0, 1.15, 1.5) * (room > 5.5 ? 1.2 : 1.9) * smoothstep(0.02, 0.1, high) * smoothstep(0.72, 0.5, high);`)
   }
   return material
 }
