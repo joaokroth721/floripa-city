@@ -53,6 +53,11 @@ export const bikes: Maker = ({ player, input, life, walls, street, ambience, roa
       buttons: { run: ['Rápido', 'correr'], jump: ['Sino', 'buzina'] },
       camera: () => ({ eye: 1.75, full: 5.8 }),
       speed: () => ridden!.speed,
+      restrain(top, at) {
+        const bike = ridden!
+        if (Math.abs(bike.speed) > top) bike.speed = Math.sign(bike.speed) * top
+        if (at) [bike.x, bike.y] = [player.x, player.y] = at
+      },
       enter() {
         ridden = last!
         Object.assign(ridden, { speed: 0, steer: 0, lean: 0 })

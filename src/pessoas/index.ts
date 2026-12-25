@@ -2,13 +2,15 @@ import * as THREE from 'three'
 import { type Sight, Slots } from '../actors.ts'
 import { type Person, STRIDE } from '../crowd.ts'
 import { ground } from '../relief.ts'
+import { carga } from '../baixados.ts'
 import type { Player } from '../player.ts'
 import { type Body, Gait, moment, pace, read } from './ler.ts'
 
-/** Pedestres detalhados e o Davi, quem joga: modelos e movimentos da Microsoft Rocketbox (MIT, LICENSE.txt), preparados por tools/pessoas.mjs. */
-const FILES = import.meta.glob<string>('./*.bin', { query: '?url', import: 'default', eager: true })
-const SHEETS = import.meta.glob<string>('./*.webp', { query: '?url', import: 'default', eager: true })
+/** Pedestres detalhados e o Davi, quem joga: modelos e movimentos da Microsoft Rocketbox (MIT, LICENSE.txt), preparados por tools/pessoas.mjs. Os arquivos chegam pela carga, depois do começo do mapa. */
 export const GENTE = ['ana', 'fabio', 'bia', 'gil', 'carla', 'helio', 'dora', 'ivo', 'elisa', 'jorge']
+
+/** Vez na fila da carga: depois da cidade em volta e do mapa da tela. */
+const AFTER = 700
 
 /** Até onde vai cada versão e a sombra, em metros. No celular as leves entram mais cedo. */
 const VIEW = { fine: 11, middle: 32, shadow: 65, last: 400 }, VIEW_LIGHT = { ...VIEW, fine: 6, middle: 20 }
@@ -46,8 +48,9 @@ function motionTexture({ motion, bones, frames }: Body): THREE.DataTexture {
 
 interface Model { body: Body; levels: Slots[]; shadow: Slots | null; depth: THREE.Material }
 
-async function load(id: string, count: number, shadow: boolean): Promise<Model> {
-  const [file, map] = await Promise.all([fetch(FILES[`./${id}.bin`]).then((r) => r.arrayBuffer()), new THREE.TextureLoader().loadAsync(SHEETS[`./${id}.webp`])])
+/** rank: vez na fila da carga; o Davi vem logo, e os pedestres, depois das ruas em volta. */
+async function load(id: string, count: number, shadow: boolean, rank?: number): Promise<Model> {
+  const [file, map] = await Promise.all([carga().bytes(`gente/${id}`, rank), carga().ready(`rosto/${id}`, rank).then(() => new THREE.TextureLoader().loadAsync(carga().url(`rosto/${id}`)))])
   const body = read(file), motion = motionTexture(body)
   map.colorSpace = THREE.SRGBColorSpace
   map.anisotropy = 4
@@ -81,7 +84,7 @@ export class DetailedView {
   constructor(count: number, light: boolean, paced: (model: number, pace: number) => void) {
     this.reach = light ? VIEW_LIGHT : VIEW
     this.loaded = Promise.all(GENTE.map(async (id, i) => {
-      const model = this.models[i] = await load(id, Math.ceil(count / GENTE.length), !light)
+      const model = this.models[i] = await load(id, Math.ceil(count / GENTE.length), !light, AFTER)
       for (const s of [...model.levels, model.shadow]) if (s) this.group.add(s.mesh)
       paced(i, pace(model.body.clips.walk))
     }))

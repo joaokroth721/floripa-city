@@ -5,10 +5,14 @@ Jogo de mundo aberto em Florianópolis, no navegador. O plano e as fases estão 
 ```bash
 npm install
 npm run dev        # jogar localmente
-npm test           # colisão, rota e o editor contra as ferramentas do mapa
-npm run build      # gera dist/index.html, um arquivo só
-npm run test:e2e   # joga o percurso e a abertura no navegador (precisa do build e do Playwright)
+npm test           # colisão e rota
+npm run build      # gera dist/index.html, um arquivo só, que abre direto do disco e não busca nada na rede
+npm run build:partes # opção: gera dist-partes/, com os dados em arquivos que a página baixa quando precisa
+npm run test:e2e   # todos os roteiros do navegador (precisa dos dois builds e do Playwright)
 ```
+
+O que se publica é `dist/index.html`. `dist-partes/` pede um servidor que entregue `dados/` ao lado da página; os nomes levam um resumo do conteúdo,
+então ao trocar de versão deixe os arquivos da anterior no ar por um tempo: quem estava jogando ainda pode pedir algum deles.
 
 ## Mapa
 

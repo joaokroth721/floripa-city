@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict'
 import { mkdirSync } from 'node:fs'
 import { createRequire } from 'node:module'
+import { jogo } from './servidor.mjs'
 import { holdable, photo } from './foto.mjs'
 const { chromium } = createRequire(import.meta.url)('playwright')
 
@@ -14,7 +15,7 @@ const errors = []
 page.on('pageerror', (e) => errors.push(e.message))
 page.on('console', (m) => m.type() === 'error' && errors.push(m.text()))
 await page.addInitScript(() => { Element.prototype.requestPointerLock = undefined })
-await page.goto(new URL('../dist/index.html', import.meta.url).href)
+await page.goto(jogo)
 await page.waitForFunction(() => window.__game?.renderer.info.render.frame > 1)
 await page.click('#direct')
 await page.waitForFunction(() => window.__game.stage() === 'playing')

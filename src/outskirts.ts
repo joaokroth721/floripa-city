@@ -2,11 +2,12 @@ import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import opening from './map/abertura.json'
 import groundUrl from './map/solo.webp'
+import { carga } from './baixados.ts'
 import { chunks } from './chunks.ts'
 import { LIGHT } from './daylight.ts'
 import { type Bay, bayTexture, layer } from './facades.ts'
 import { outside } from './drape.ts'
-import { height } from './relief.ts'
+import { FOLD, height } from './relief.ts'
 import { once } from './shared.ts'
 import { roofTile } from './textures.ts'
 import { type Point, within } from './types.ts'
@@ -17,10 +18,11 @@ const [X0, Y0, X1, Y1] = opening.region
 /** Sorteio de sequência fixa: a cidade é sempre igual. */
 const dice = (seed: number) => () => (seed = (seed * 16807) % 2147483647) / 2147483647
 
-/** Só o que se vê: embaixo da área jogável, longe da borda, não há terreno do entorno. */
-function land(map: THREE.Texture, area: Point[]): THREE.Object3D {
-  const hidden = (x: number, y: number) => [-1, 0, 1].every((i) => [-1, 0, 1].every((j) => within(area, x + i * 24, y + j * 24)))
-  const { position, normal, index } = outside(hidden), uv: number[] = []
+/** O terreno todo, também embaixo da área jogável: é o chão dos quadrados que estão longe ou ainda não chegaram. */
+function land(map: THREE.Texture, cuts: number[][]): THREE.Object3D {
+  // Onde há rua em corte ou túnel fica um buraco, do tamanho de uma célula da grade: o chão taparia o caminho.
+  const half = FOLD / 2, hole = (x: number, y: number) => cuts.some(([w, s, e, n]) => x + half > w && x - half < e && y + half > s && y - half < n)
+  const { position, normal, index } = outside(hole), uv: number[] = []
   for (let i = 0; i < position.length; i += 3) uv.push((position[i] - X0) / (X1 - X0), (-position[i + 2] - Y0) / (Y1 - Y0))
   const g = new THREE.BufferGeometry()
   g.setAttribute('position', new THREE.Float32BufferAttribute(position, 3))
@@ -91,7 +93,7 @@ const HOME = [0xf0e4cd, 0xe9d3ad, 0xdfa98a, 0xf3efe6, 0xb9cfc4, 0xc3d2dc, 0xe6c3
 export const faces = (x: [Bay, Bay], z: [Bay, Bay] = x) => [layer(x[0]) + 64 * layer(z[0]), layer(x[1]) + 64 * layer(z[1])]
 
 export const wallMaterial = (light: boolean) => once('parede ao longe', () => makeWall(light))
-function makeWall(light: boolean): THREE.Material {
+export function makeWall(light: boolean): THREE.Material {
   const material = new THREE.MeshLambertMaterial()
   const bays = { value: bayTexture(light) }
   material.onBeforeCompile = (shader) => {
@@ -311,6 +313,6 @@ export function createOutskirts(area: Point[], light: boolean, ready: () => void
   })
   map.colorSpace = THREE.SRGBColorSpace
   map.anisotropy = 8
-  group.add(land(map, area), ...skyline.build(boxes.filter((b) => !within(area, b[0], b[1])), 17))
+  group.add(land(map, carga().index.cuts), ...skyline.build(boxes.filter((b) => !within(area, b[0], b[1])), 17))
   return group
 }

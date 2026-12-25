@@ -1,11 +1,12 @@
 // Fotografa pontos fixos da rua para comparar o visual antes e depois de uma mudança.
-// Uso: npm run build && node tests/visual.mjs depois [arquivo.html] [celular] [ponto,ponto] [hora]
+// Uso: npm run build && node tests/visual.mjs depois [arquivo-unico.html] [celular] [ponto,ponto] [hora]
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { pathToFileURL } from 'node:url'
+import { jogo } from './servidor.mjs'
 const { chromium } = createRequire(import.meta.url)('playwright')
 
-const [name = 'depois', file = 'dist/index.html', device = 'pc', only, hour = ''] = process.argv.slice(2)
+const [name = 'depois', file = 'dist', device = 'pc', only, hour = ''] = process.argv.slice(2)
 // x, y, direção do olhar em graus (0 = norte, 90 = leste), inclinação da câmera
 const views = {
   inicio: [-313, 361.7, 121, 0.12],
@@ -51,7 +52,7 @@ page.on('pageerror', (e) => console.error('ERRO', e.message))
 page.on('console', (m) => m.type() === 'error' && console.error(m.text().slice(0, 900)))
 // Qualidade fixa: na automática, a máquina lenta dos testes perderia as sombras.
 await page.addInitScript((quality) => localStorage.setItem('floripa-city:opcoes', JSON.stringify({ quality, weather: 'sol', time: 'tarde' })), device === 'celular' ? 'media' : 'alta')
-await page.goto(pathToFileURL(file).href)
+await page.goto(file === 'dist' ? jogo : pathToFileURL(file).href)
 await page.waitForFunction(() => window.__game?.renderer.info.render.frame > 1)
 await page.click('#direct')
 for (const [view, pose] of Object.entries(views)) {
