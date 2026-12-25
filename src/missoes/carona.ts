@@ -5,7 +5,7 @@ const vista = { place: 'beiramar', meet: 'vista' } as const
 /** Carona: as despedidas do Centro, a Duda ao lado até a Beira-Mar e o fim do capítulo 1. */
 export const CARONA: Roteiro = {
   id: 'carona',
-  depois: 'taxi',
+  depois: 'pirao',
   carro: { tipo: ['seda', 'popular', 'suv', 'picape'], vaga: { place: 'pontotaxi', meet: 'rua' }, objetivo: 'carona.objetivo_carro', chamar: 'carona.chamar', aviso: 'carona.outro_carro' },
   opcionais: { nilo: 'carona.adeus_nilo', tainha: 'carona.adeus_tainha', marlene: 'carona.adeus_marlene', didi: 'carona.adeus_didi', zenaide: 'carona.adeus_zenaide' },
   passos: [

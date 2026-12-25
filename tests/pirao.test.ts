@@ -31,7 +31,7 @@ const ponto = (id: string): Point => { const { place, meet } = PIRAO.passos.find
 function rua(passo: string, onde: Point, paredes = walls) {
   const g = game(undefined, paredes), { mission, player } = g.actions.game
   mission.runs.forEach((r, i) => { if (i < N) r.state = 'feita' })
-  if (passo === 'fim') mission.runs[N].state = 'feita'
+  if (passo === 'fim') mission.runs.forEach((r) => { r.state = 'feita' })
   else if (passo !== 'cheiro') Object.assign(mission.runs[N], { state: 'andando', step: PIRAO.passos.findIndex((p) => p.id === passo) })
   g.actions.reset()
   player.stand(...onde)
@@ -113,7 +113,7 @@ test('correndo atrás dele: não se perde, não encosta em parede e espera em ca
     while (r.g.machine.is('conversando')) r.g.actions.use(0)
   }
   assert.equal(r.mission.runs[N].state, 'feita')
-  assert.match(r.mission.objective, /^Passeio livre/)
+  assert.equal(r.mission.now.roteiro.depois, 'pirao', 'abre a seguinte')
   r.tick(4)
   assert.ok(r.gap() < 2.2, 'fica ao lado')
 })
@@ -223,7 +223,7 @@ test('jogo salvo em cada passo, também no meio da corrida, continua dali com o 
       if (p.guia) { mission.led = true; pirao.at.splice(0, 2, ...ponto(p.id)); mission.reach(...ponto(p.id)) } else mission.talk(QUEM[p.com!])
     }
     for (let i = 0; i < 60; i++) g.actions.step(1 / 30, STILL)
-    assert.match(mission.objective, /^Passeio livre/, passo)
+    assert.equal(mission.now.roteiro.depois, 'pirao', passo)
   }
 })
 

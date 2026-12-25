@@ -217,6 +217,7 @@ export class Missions {
   reach(x: number, y: number, speed = 0): string | null {
     if (this.speaker && Math.hypot(this.speaker.at[0] - x, this.speaker.at[1] - y) > AWAY) this.speaker = null
     const { step, target } = this
+    // Sem target, o passo pede um carro e não há nenhum por perto.
     if (!step?.ate || !target || Math.hypot(target.at[0] - x, target.at[1] - y) > step.ate.raio) return null
     if (step.guia && !this.led) return null
     if (step.carro && (!this.aboard || (step.carro === 'para' && Math.abs(speed) > STOPPED))) return null

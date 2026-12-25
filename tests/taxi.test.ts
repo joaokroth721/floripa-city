@@ -25,7 +25,7 @@ const { tainha } = PERSONAGENS, passo = (id: string) => TAXI.passos.find((p) => 
 const ponto = (id: string): Point => { const { place, meet } = passo(id).ate!; return (spot as (p: string, m: string) => { at: Point })(place, meet).at }
 
 /** As missões até esta: o que vem depois não muda o que se confere aqui. */
-const ATE_AQUI = ROTEIROS.slice(0, ROTEIROS.indexOf(TAXI) + 1)
+const ATE_AQUI = ROTEIROS.slice(0, ROTEIROS.indexOf(TAXI) + 2)
 
 function turno() {
   const m = new Missions([TAXI]), wallet = new Wallet()
@@ -41,6 +41,7 @@ test('corrida: só vale no carro certo, parado; fora dele o objetivo é o carro'
   const { m, now, chega } = turno()
   m.talk(tainha)
   assert.deepEqual([m.car?.tipo, m.objective, m.target], ['taxi', texto('taxi.objetivo_carro'), null])
+  assert.equal(m.reach(...ponto('rute')), null, 'sem táxi por perto, estar no ponto não vale nem quebra')
   m.cab = { at: [1, 2], facing: 0, text: '' }
   assert.equal(m.target, m.cab)
   m.reach(...ponto('rute'))
