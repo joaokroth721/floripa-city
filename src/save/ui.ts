@@ -8,7 +8,6 @@ import { texto } from '../textos/index.ts'
 export const TEXT = {
   when: (date: string) => texto('salvo.quando', { data: date }),
   undated: texto('salvo.sem_data'),
-  states: { entregando: texto('salvo.entregando'), voltando: texto('salvo.voltando') } as Record<string, string>,
   ask: (what: string) => texto('salvo.substituir_ao_comecar', { jogo: what }),
   broken: texto('salvo.estragado'),
   newer: texto('salvo.mais_novo'),
@@ -182,9 +181,9 @@ export class SaveUi {
   /** Uma linha sobre o jogo salvo. Usa só o que passou na conferência. */
   private describe(file: SaveFile): string {
     const date = new Date(file.quando), known = file.quando > 0 && !Number.isNaN(date.getTime())
-    const missions = this.session.view(file, 'missoes') as { entregas: { estado: string } } | null
+    const missions = this.session.view(file, 'missoes') as { resumo: string } | null
     const bag = this.session.view(file, 'inventario') as { dinheiro: number } | null
     return [known ? TEXT.when(date.toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })) : TEXT.undated,
-      TEXT.states[missions?.entregas.estado ?? ''], bag?.dinheiro ? reais(bag.dinheiro) : ''].filter(Boolean).join(', ')
+      missions?.resumo, bag?.dinheiro ? reais(bag.dinheiro) : ''].filter(Boolean).join(', ')
   }
 }

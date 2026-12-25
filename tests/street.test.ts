@@ -6,7 +6,7 @@ import { Walls } from '../src/collision.ts'
 import { drive } from '../src/drive.ts'
 import { landmark } from '../src/landmarks.ts'
 import { Crowd } from '../src/crowd.ts'
-import { CLIENTS, NILO } from '../src/mission.ts'
+import { PERSONAGENS } from '../src/missoes/personagens.ts'
 import type { Edge } from '../src/network.ts'
 import { locate, spot } from '../src/places/index.ts'
 import { putObjects } from '../src/objetos/ruas.ts'
@@ -55,10 +55,10 @@ test('rua: ninguém a pé atravessa banco, poste ou lixeira', () => {
 
 test('rua: percurso, missão e caixotes ficam livres', () => {
   for (const [x, y] of map.route) assert.ok(walls.clearance(x, y, 1) > 0.6, `rota em ${x}, ${y}`)
-  for (const { name, at } of [NILO, ...CLIENTS]) assert.ok(walls.clearance(...at, 1) > 0.2, name)
+  for (const { name, at } of Object.values(PERSONAGENS)) assert.ok(walls.clearance(...at, 1) > 0.2, name)
   const [, hole] = locate(map).find((p) => p.id === 'mercado')!.building!.p, { at: CRATES } = spot('mercado', 'caixotes')
   const box = new THREE.Box2().setFromPoints(hole.map((p) => new THREE.Vector2(...p)))
-  assert.ok(box.containsPoint(new THREE.Vector2(...CRATES)) && walls.clearance(...CRATES, 2) >= 1 && walls.sight(...NILO.at, ...CRATES) === 1)
+  assert.ok(box.containsPoint(new THREE.Vector2(...CRATES)) && walls.clearance(...CRATES, 2) >= 1 && walls.sight(...PERSONAGENS.nilo.at, ...CRATES) === 1)
 })
 
 test('banco: barra quem anda, aguenta quem pula em cima', () => {

@@ -1,7 +1,7 @@
 // O formato do jogo salvo: só regras, sem tela nem navegador, para poder ser testado.
 
 /** Versão do formato. Ao mudar: some 1, acrescente o passo em STEPS e um exemplo novo em tests/salvos. */
-export const VERSION = 2
+export const VERSION = 3
 const GAME = 'floripa-city'
 /** Um jogo salvo tem perto de 1 KB; muito acima disso não é um. */
 export const MAX = 100_000
@@ -20,6 +20,14 @@ export const round = (v: number, places = 2) => Number(v.toFixed(places))
 const STEPS: Record<number, (old: unknown) => unknown> = {
   // 1: só o recorde da missão, um número sozinho, gravado antes de existir jogo salvo.
   1: (best) => ({ jogo: GAME, versao: 2, quando: 0, partes: { missoes: { recordes: { entregas: best } } } }),
+  // 2: a entrega do peixe tinha estados só dela. Agora toda missão andando diz o passo em que está.
+  2(old) {
+    const { partes, ...rest } = old as SaveFile, missoes = partes.missoes as { andamento?: Dict } | null, now = isDict(missoes) && isDict(missoes.andamento) ? missoes.andamento.entregas : null
+    const passo = isDict(now) && (now.estado === 'entregando' ? now.proximo : now.estado === 'voltando' && 'volta')
+    if (!passo) return { ...rest, versao: 3, partes }
+    const entregas = { estado: 'andando', passo, resta: (now as Dict).resta }
+    return { ...rest, versao: 3, partes: { ...partes, missoes: { ...missoes, andamento: { ...missoes!.andamento, entregas } } } }
+  },
 }
 
 export const blank = (): SaveFile => ({ jogo: GAME, versao: VERSION, quando: 0, partes: {} })

@@ -3,7 +3,7 @@ import test from 'node:test'
 import * as THREE from 'three'
 import { STANDS } from '../src/bikes.ts'
 import { Walls } from '../src/collision.ts'
-import { CLIENTS, NILO } from '../src/mission.ts'
+import { PERSONAGENS } from '../src/missoes/personagens.ts'
 import { OBJETOS } from '../src/objetos/catalogo.ts'
 import type { Objeto } from '../src/objetos/ficha.ts'
 import { putObjects } from '../src/objetos/ruas.ts'
@@ -79,7 +79,7 @@ test('mapa: os objetos existem no catálogo, estão na calçada e não fecham na
     // Quem anda (70 cm) passa entre o objeto e a parede; a lixeira de casa fica encostada, e passa-se pela frente.
     if (id !== 'lixeiraCasa') assert.ok(walls.clearance(x, y, 1) > 0.85, `${id} aperta a passagem em ${x}, ${y}`)
     for (const q of map.route) assert.ok(Math.hypot(q[0] - x, q[1] - y) > 7, `${id} no percurso`)
-    for (const { name, at } of [NILO, ...CLIENTS]) assert.ok(Math.hypot(at[0] - x, at[1] - y) > 3, `${id} em cima de ${name}`)
+    for (const { name, at } of Object.values(PERSONAGENS)) assert.ok(Math.hypot(at[0] - x, at[1] - y) > 3, `${id} em cima de ${name}`)
     for (const [zx, zy] of map.zebras) assert.ok(Math.hypot(zx - x, zy - y) > 2.2, `${id} na faixa de pedestres`)
   }
   for (const { at, bikes } of STANDS) for (const { id, at: q } of points) assert.ok(Math.hypot(at[0] - q[0], at[1] - q[1]) > bikes * 0.4 + 1, `${id} nas bicicletas`)

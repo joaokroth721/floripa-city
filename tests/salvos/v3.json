@@ -1,0 +1,20 @@
+{
+  "jogo": "floripa-city",
+  "versao": 3,
+  "quando": 1798070400000,
+  "partes": {
+    "jogador": { "x": -150.25, "y": 262.5, "rumo": 1.2, "ponte": false },
+    "missoes": {
+      "recordes": { "entregas": 92.4, "missao-que-nao-existe": 10 },
+      "andamento": { "entregas": { "estado": "andando", "passo": "didi", "resta": 151.37 } }
+    },
+    "tempo": { "clima": { "chovendo": true, "resta": 40.5, "chuva": 1, "molhado": 0.8 }, "hora": 17.5 },
+    "mundo": { "passeio": true, "marcador": [-200, 300] },
+    "inventario": {
+      "itens": { "tainha": 2, "item-que-nao-existe": 4 },
+      "dinheiro": 1200,
+      "historico": [{ "valor": 1200, "motivo": "entrega" }]
+    },
+    "parte-que-nao-existe": { "livre": [1, 2, 3] }
+  }
+}

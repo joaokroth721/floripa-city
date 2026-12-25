@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { readdirSync, readFileSync } from 'node:fs'
 import test from 'node:test'
 import * as THREE from 'three'
-import { CLIENTS, NILO } from '../src/mission.ts'
+import { PERSONAGENS } from '../src/missoes/personagens.ts'
 import { earshot, type Ficha, FICHAS, type Fichas, furnish, locate, roofs, signOf, spot, taken, trunks } from '../src/places/index.ts'
 import { Landmarks, REACH } from '../src/places/scene.ts'
 import { flightsOf, stairs } from '../src/stairs.ts'
@@ -27,8 +27,8 @@ test('lugares: valem o mesmo que antes das fichas', () => {
   assert.deepEqual(roofs(places), [of('mercado').building!.p[0], of('catedral').building!.p[0]])
   assert.deepEqual(trunks(places), [{ at: base.fig, r: 1.7 }])
   assert.ok(earshot(places, 'feira', -273.285, 295.955) < 0.01)
-  assert.deepEqual([NILO, ...CLIENTS].map((c) => [c.at, c.facing]), [[[-271.4, 298.8], 2.6], [[-186, 246], 0.55], [[22, 263.5], -0.6], [[50, 359.5], 3.55]])
-  assert.deepEqual([NILO, ...CLIENTS].map((c) => `${c.place}/${c.meet}`), ['mercado/vao', 'alfandega/largo', 'figueira/banco', 'catedral/frente'])
+  assert.deepEqual(Object.values(PERSONAGENS).map((c) => [c.at, c.facing]), [[[-271.4, 298.8], 2.6], [[-186, 246], 0.55], [[22, 263.5], -0.6], [[50, 359.5], 3.55]])
+  assert.deepEqual(Object.values(PERSONAGENS).map((c) => `${c.place}/${c.meet}`), ['mercado/vao', 'alfandega/largo', 'figueira/banco', 'catedral/frente'])
   assert.deepEqual(spot('mercado', 'caixotes').at, [-268.6, 296.85])
 })
 

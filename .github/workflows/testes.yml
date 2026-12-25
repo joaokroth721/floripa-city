@@ -103,7 +103,8 @@ jobs:
     name: Navegador (${{ matrix.roteiro }})
     needs: base
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    # Folga para as máquinas lentas: o mesmo roteiro leva de 5 a 10 minutos, e a preparação, de 1 a 9.
+    timeout-minutes: 25
     strategy:
       fail-fast: false
       matrix:
@@ -138,7 +139,7 @@ jobs:
           echo "NODE_PATH=$(npm root --global)" >> "$GITHUB_ENV"
           playwright install --with-deps --only-shell chromium
       - name: Rodar o roteiro
-        timeout-minutes: 10
+        timeout-minutes: 15
         env:
           ROTEIRO: ${{ matrix.roteiro }}
         run: node --require ./tests/ultima-tela.cjs "tests/$ROTEIRO.e2e.mjs"

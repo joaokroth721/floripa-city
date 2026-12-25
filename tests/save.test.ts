@@ -1,15 +1,22 @@
 import assert from 'node:assert/strict'
 import { readdirSync, readFileSync } from 'node:fs'
 import test from 'node:test'
+import { Bag, bagPart, Wallet } from '../src/bag/bag.ts'
+import { reward, square } from '../src/bag/missoes.ts'
 import { Walls } from '../src/collision.ts'
-import { CLIENTS, Mission, NILO, TIME } from '../src/mission.ts'
-import { blank, MAX, open, pack, type SaveFile, unpack, VERSION } from '../src/save/format.ts'
+import { ENTREGAS } from '../src/missoes/entregas.ts'
+import { Missions } from '../src/missoes/motor.ts'
+import { PERSONAGENS } from '../src/missoes/personagens.ts'
+import { blank, MAX, open, pack, round, type SaveFile, unpack, VERSION } from '../src/save/format.ts'
 import { missionPart, playerPart, type Stand, timePart, type World, worldPart } from '../src/save/parts.ts'
 import { settle } from '../src/save/place.ts'
 import { EVERY, type Part, Session } from '../src/save/session.ts'
 import { KEY, OLD, SPARE, Store } from '../src/save/store.ts'
+import { texto } from '../src/textos/index.ts'
 import type { Point } from '../src/types.ts'
 import { Weather } from '../src/weather.ts'
+
+const { nilo: NILO, zenaide, didi, marlene } = PERSONAGENS, CLIENTS = [zenaide, didi, marlene], TIME = ENTREGAS.relogio!.segundos
 
 const sample = (name: string) => readFileSync(new URL(`./salvos/${name}`, import.meta.url), 'utf8')
 const good = (raw: string): SaveFile => {
@@ -36,7 +43,7 @@ function withStorage(value: Map<string, string> | null, run: () => void) {
 
 /** Um jogo de mentira, com as partes de verdade. */
 function game(safe = () => true) {
-  const mission = new Mission(), weather = new Weather(), start: Stand = { x: 0, y: 0, rumo: 0, ponte: false }
+  const mission = new Missions([ENTREGAS]), weather = new Weather(), start: Stand = { x: 0, y: 0, rumo: 0, ponte: false }
   const state = { at: start, world: { passeio: false, marcador: null } as World }
   const store = new Store()
   const session = new Session([
@@ -47,10 +54,10 @@ function game(safe = () => true) {
 }
 
 test('há um exemplo por versão, e todos abrem na atual', () => {
-  assert.deepEqual(readdirSync(new URL('./salvos', import.meta.url)).sort(), Array.from({ length: VERSION }, (_, i) => `v${i + 1}.json`))
+  assert.deepEqual(readdirSync(new URL('./salvos', import.meta.url)).filter((n) => /^v\d+\.json$/.test(n)).sort(), Array.from({ length: VERSION }, (_, i) => `v${i + 1}.json`))
   assert.equal(good(sample('v1.json')).versao, VERSION)
   assert.deepEqual(good(sample('v1.json')).partes, { missoes: { recordes: { entregas: 92.4 } } })
-  assert.deepEqual(good(sample('v2.json')), JSON.parse(sample('v2.json')))
+  for (const v of ['v2.json', 'v3.json']) assert.deepEqual(good(sample(v)), JSON.parse(sample('v3.json')))
 })
 
 test('recorde antigo: vale no jogo novo, mas não é um jogo para continuar', () => {
@@ -59,7 +66,7 @@ test('recorde antigo: vale no jogo novo, mas não é um jogo para continuar', ()
     const { session, mission } = game(), found = session.peek()
     assert.ok(found.ok && !Session.resumable(found.file))
     session.start()
-    assert.equal(mission.best, 92.4)
+    assert.equal(mission.now.best, 92.4)
     session.now()
     assert.equal((good(kept.get(KEY)!).partes.missoes as any).recordes.entregas, 92.4)
     assert.equal(kept.get(OLD), '92.4', 'a chave antiga fica')
@@ -67,12 +74,12 @@ test('recorde antigo: vale no jogo novo, mas não é um jogo para continuar', ()
 })
 
 test('continuar devolve tudo e regrava igual, inclusive o que esta versão não conhece', () => {
-  const kept = new Map([[KEY, sample('v2.json')]])
+  const kept = new Map([[KEY, sample('v3.json')]])
   withStorage(kept, () => {
     const { session, mission, weather, state } = game(), found = session.peek()
     assert.ok(found.ok && Session.resumable(found.file))
     assert.deepEqual(session.resume(found.file), [])
-    assert.deepEqual([mission.state, mission.target.id, mission.left, mission.best], ['entregando', 'didi', 151.37, 92.4])
+    assert.deepEqual([mission.now.state, mission.target.id, mission.now.left, mission.now.best], ['andando', 'didi', 151.37, 92.4])
     assert.deepEqual(weather.state(), { raining: true, left: 40.5, rain: 1, wet: 0.8 })
     assert.deepEqual(state.at, { x: -150.25, y: 262.5, rumo: 1.2, ponte: false })
     assert.deepEqual(state.world, { passeio: true, marcador: [-200, 300] })
@@ -97,12 +104,39 @@ test('parte estragada: o resto volta, e a gravação original é guardada', () =
   }
 })
 
-test('missão: cliente ou relógio sem sentido volta ao começo, sem travar', () => {
-  const part = missionPart(new Mission())
-  for (const entregas of [{ estado: 'entregando', proximo: 'ninguem', resta: 9 }, { estado: 'entregando', proximo: 'didi', resta: -1 }, { estado: 'voando' }, 'x'])
-    assert.equal(part.check({ andamento: { entregas } }).entregas.estado, 'livre')
-  assert.equal(part.check({ andamento: { entregas: { estado: 'voltando', resta: 1e9 } } }).entregas.resta, TIME)
-  for (const best of [-3, 1e9, 'dez', null]) assert.equal(part.check({ recordes: { entregas: best } }).recorde, null)
+test('missão: passo ou relógio sem sentido volta ao começo, sem travar', () => {
+  const part = missionPart(new Missions([ENTREGAS])), first = (raw: object) => part.check(raw).runs[0]
+  for (const entregas of [{ estado: 'andando', passo: 'ninguem', resta: 9 }, { estado: 'andando', passo: 'pedido', resta: 9 }, { estado: 'andando', passo: 'didi', resta: -1 }, { estado: 'andando', passo: 'didi' }, { estado: 'voando' }, 'x'])
+    assert.equal(first({ andamento: { entregas } }).state, 'livre')
+  assert.equal(first({ andamento: { entregas: { estado: 'andando', passo: 'volta', resta: 1e9 } } }).left, TIME)
+  for (const best of [-3, 1e9, 'dez', null]) assert.equal(first({ recordes: { entregas: best } }).best, null)
+})
+
+// Gerado pelo jogo anterior aos roteiros (8d2440c): cada jogo salvo e o que ele mostrava ao continuar, dali até uma segunda volta. Não muda mais.
+test('jogos salvos antes dos roteiros continuam do mesmo ponto e seguem iguais', () => {
+  const cases = JSON.parse(sample('v2-entregas.json'))
+  assert.equal(cases.length, 14)
+  for (const { nome, salvo, ruins, resumo, volta, depois, historico } of cases) withStorage(new Map(), () => {
+    const mission = new Missions([ENTREGAS]), bag = new Bag(), wallet = new Wallet()
+    reward(mission, bag, wallet)
+    const session = new Session([missionPart(mission), bagPart(bag, wallet)], new Store()), file = good(JSON.stringify(salvo))
+    const see = () => ({
+      alvo: mission.target.id, relogio: mission.countdown.text ? round(mission.now.left) : null, recorde: mission.now.best, peixes: bag.count('tainha'), saldo: wallet.balance,
+    })
+    assert.equal((session.view(file, 'missoes') as { resumo: string }).resumo, resumo ? texto(resumo) : '', nome)
+    assert.deepEqual(session.resume(file), ruins, nome)
+    square(mission, bag)
+    assert.deepEqual(see(), volta, nome)
+    for (const { quem, ...then } of depois) {
+      mission.update(10)
+      assert.equal(mission.target.id, quem, nome)
+      mission.talk(mission.target)
+      assert.deepEqual(see(), then, nome)
+    }
+    assert.deepEqual(wallet.history, historico, nome)
+    const other = salvo.partes.missoes.andamento['missao-que-nao-existe']
+    if (other) assert.deepEqual((session.file().partes.missoes as any).andamento['missao-que-nao-existe'], other)
+  })
 })
 
 test('hora do dia: fica guardada até existir um relógio, que então a recebe', () => {
@@ -140,10 +174,10 @@ test('jogar do zero mantém o recorde e guarda o jogo anterior; apagar leva tudo
   withStorage(kept, () => {
     const { session, mission, state } = game()
     session.start()
-    assert.deepEqual([mission.state, mission.best, state.at.x], ['livre', 92.4, 0])
+    assert.deepEqual([mission.now.state, mission.now.best, state.at.x], ['livre', 92.4, 0])
     assert.equal(kept.get(SPARE), sample('v2.json'))
     session.erase()
-    assert.equal(mission.best, null)
+    assert.equal(mission.now.best, null)
     assert.deepEqual([...kept.keys()], ['floripa-city:opcoes'])
   })
 })
@@ -217,8 +251,8 @@ test('uma parte que lança erro não derruba as outras', () => {
 })
 
 test('missão avisa cada passo, já depois da mudança', () => {
-  const m = new Mission(), heard: string[] = []
-  m.listen(({ kind, client }) => heard.push([kind, client, m.state].filter(Boolean).join(' ')))
+  const m = new Missions([ENTREGAS]), heard: string[] = []
+  m.listen(({ passo }) => heard.push(`${passo?.id ?? 'fim'} ${m.now.state}`))
   m.talk(NILO)
   m.talk(CLIENTS[2])
   for (const c of CLIENTS) m.talk(c)
@@ -228,8 +262,8 @@ test('missão avisa cada passo, já depois da mudança', () => {
   m.update(TIME + 1)
   m.talk(NILO)
   for (const c of [...CLIENTS, NILO]) m.talk(c)
-  assert.deepEqual(heard, ['aceita entregando', 'entregue zenaide entregando', 'entregue didi entregando', 'entregue marlene voltando', 'cancelada livre',
-    'aceita entregando', 'falhou livre', 'aceita entregando', 'entregue zenaide entregando', 'entregue didi entregando', 'entregue marlene voltando', 'concluida feita'])
+  const round1 = ['zenaide andando', 'didi andando', 'marlene andando']
+  assert.deepEqual(heard, ['pedido andando', ...round1, 'fim livre', 'pedido andando', 'fim livre', 'pedido andando', ...round1, 'volta feita'])
 })
 
 const box = (x: number, y: number, r: number): Point[] => [[x - r, y - r], [x + r, y - r], [x + r, y + r], [x - r, y + r]]

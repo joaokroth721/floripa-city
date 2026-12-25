@@ -4,7 +4,8 @@ import { drive } from '../src/drive.ts'
 import { park } from '../src/vagas.ts'
 import { Player } from '../src/player.ts'
 import { Weather } from '../src/weather.ts'
-import { Mission } from '../src/mission.ts'
+import { ROTEIROS } from '../src/missoes/index.ts'
+import { Missions } from '../src/missoes/motor.ts'
 import type { Point } from '../src/types.ts'
 import { read } from './cidade.ts'
 
@@ -38,7 +39,7 @@ export function game(makers?: Maker[]) {
   const street = { present: [bench], strike: () => 0, bump: () => false }
   const actions = new Actions({
     player, life, input, walls, street, ambience, limit, light: true,
-    mission: new Mission(), weather: new Weather(), scene: { add() {} }, view: element('view'), toast: (t: string) => { said.push(t) },
+    mission: new Missions(ROTEIROS), weather: new Weather(), scene: { add() {} }, view: element('view'), toast: (t: string) => { said.push(t) },
   } as unknown as Kind['game'], () => {}, makers)
   return { at, player, car, bench, life, input, walls, street, actions, said, heard, machine: actions.machine }
 }

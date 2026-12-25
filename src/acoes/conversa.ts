@@ -1,5 +1,5 @@
 import { height } from '../relief.ts'
-import type { Contact } from '../mission.ts'
+import type { Personagem } from '../missoes/personagens.ts'
 import type { Maker } from './index.ts'
 import { texto } from '../textos/index.ts'
 
@@ -7,7 +7,7 @@ const byId = (id: string) => document.getElementById(id)!
 
 /** Conversa com quem faz parte da missão: enquanto há fala na tela, o resto dos controles espera. */
 export const talks: Maker = ({ player, input, mission, view }, { machine }) => {
-  let lines: string[] = [], who: Contact | null = null
+  let lines: string[] = [], who: Personagem | null = null
 
   /** Mostra a próxima fala; no fim devolve os controles. */
   const next = () => {
@@ -50,7 +50,7 @@ export const talks: Maker = ({ player, input, mission, view }, { machine }) => {
       step(dt, intent) { player.update(dt, intent, player.view) },
       offers: () => [{ text: texto('jogo.continuar_conversa'), at: [player.x, player.y], reach: 1, act: next }],
     }],
-    offers: () => mission.contacts.map((c) => ({
+    offers: () => mission.contacts.filter((c) => mission.speaks(c)).map((c) => ({
       text: texto('jogo.conversar'), at: c.at, reach: 2.6, priority: 10, floor: height(...c.at),
       act() {
         who = c

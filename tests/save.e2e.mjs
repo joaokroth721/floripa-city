@@ -42,7 +42,7 @@ async function session(name, options, run, setup) {
       shot: (step) => photo(page, `test-output/save/${name}-${step}.png`),
       state: () => page.evaluate(() => {
         const { mission, player, stage, weather, hud, bag, wallet } = window.__game
-        return { estado: mission.state, alvo: mission.target.id, resta: mission.left, recorde: mission.best, x: player.x, y: player.y, rumo: player.heading, fase: stage(), tempo: weather.state(), marcador: hud.marker, peixes: bag.count('tainha'), saldo: wallet.balance }
+        return { estado: mission.now.state, alvo: mission.target.id, resta: mission.now.left, recorde: mission.now.best, x: player.x, y: player.y, rumo: player.heading, fase: stage(), tempo: weather.state(), marcador: hud.marker, peixes: bag.count('tainha'), saldo: wallet.balance }
       }),
       kept: (key = KEY) => page.evaluate((k) => localStorage.getItem(k), key),
       playing: () => page.waitForFunction(() => window.__game.stage() === 'playing'),
@@ -136,7 +136,7 @@ async function whole(k) {
   assert.equal((await k.state()).fase, 'playing', 'a abertura não se repete')
   const after = await k.state()
   console.log(`  continuar levou ${took.toFixed(0)} ms`)
-  assert.deepEqual([after.estado, after.alvo], ['entregando', 'didi'])
+  assert.deepEqual([after.estado, after.alvo], ['andando', 'didi'])
   assert.deepEqual([after.peixes, after.saldo], [2, 1200])
   assert.ok(before.resta - after.resta < 3 && before.resta >= after.resta - 0.01, `gelo: ${before.resta} -> ${after.resta}`)
   assert.ok(Math.hypot(after.x - before.x, after.y - before.y) < 1, 'mesmo lugar')
@@ -196,7 +196,7 @@ async function carry(k) {
   await k.press('#save-yes')
   assert.equal(await k.page.evaluate(() => window.__game.menu.isOpen), false)
   const now = await k.state()
-  assert.deepEqual([now.estado, now.alvo, now.recorde, now.peixes, now.saldo], ['entregando', 'didi', 92.4, 2, 1200])
+  assert.deepEqual([now.estado, now.alvo, now.recorde, now.peixes, now.saldo], ['andando', 'didi', 92.4, 2, 1200])
   assert.ok(Math.hypot(now.x + 150.25, now.y - 262.5) < 1)
   assert.ok(await k.kept(SPARE), 'o jogo substituído fica guardado')
   await k.page.waitForFunction(([key]) => localStorage.getItem(key).includes('parte-que-nao-existe'), [KEY])
@@ -396,7 +396,7 @@ const runs = {
     await k.press('#direct')
     await k.playing()
     await k.talk('nilo')
-    assert.equal((await k.state()).estado, 'entregando')
+    assert.equal((await k.state()).estado, 'andando')
     await k.panel('salvo')
     await k.press('#save-copy')
     await k.page.waitForFunction(() => document.querySelector('#save-note').textContent)
@@ -413,7 +413,7 @@ const runs = {
     await k.page.fill('#save-text', text)
     await k.press('#save-check')
     await k.press('#save-yes')
-    assert.deepEqual([(await k.state()).estado, (await k.state()).alvo], ['entregando', 'zenaide'])
+    assert.deepEqual([(await k.state()).estado, (await k.state()).alvo], ['andando', 'zenaide'])
   }, () => {
     Object.defineProperty(window, 'localStorage', { get() { throw new DOMException('bloqueado', 'SecurityError') } })
     Object.defineProperty(navigator, 'clipboard', { value: { writeText: () => Promise.reject(new DOMException('bloqueado', 'NotAllowedError')) } })

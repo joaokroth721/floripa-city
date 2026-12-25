@@ -24,5 +24,13 @@ export const falas = <K extends ChaveDeFalas>(chave: K, ...[valores]: Dados<K>):
 export const conversa = <K extends ChaveDeConversa>(chave: K, ...[valores]: Dados<K>): Fala[] =>
   (TEXTOS[chave] as unknown as readonly Fala[]).map(({ quem, fala }) => ({ quem, fala: compor(fala, valores as Entrada | undefined) }))
 
+type SoPede<K, V extends string> = K extends keyof Valores ? [Valores[K]] extends [V] ? K : never : K
+/** Chaves que não pedem nada além destes valores: para dados que guardam a chave e deixam a frase para depois, como os roteiros. */
+export type FraseCom<V extends string> = SoPede<Chave, V>
+export type FalasCom<V extends string> = SoPede<ChaveDeFalas, V>
+export const fraseCom = <V extends string>(chave: FraseCom<V>, valores: Record<V, string | number>): string => compor(TEXTOS[chave] as Frase, valores)
+export const falasCom = <V extends string>(chave: FalasCom<V>, valores: Record<V, string | number>): string[] =>
+  (TEXTOS[chave] as unknown as readonly Frase[]).map((f) => compor(f, valores))
+
 /** Número com casas fixas, como se escreve em português: 1,5. */
 export const decimal = (n: number, casas: number) => n.toFixed(casas).replace('.', ',')
