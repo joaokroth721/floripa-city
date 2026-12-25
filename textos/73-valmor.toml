@@ -45,13 +45,13 @@ conversa = [
   { quem = "Seu Valmor", fala = "(larga o caixote) O Caio me levou cento e cinquenta reais e sumiu anteontem." },
 ]
 
-# Botões de resposta. O valor é o de src/bag/valores.ts.
-resposta_pagar = "Eu pago a dívida dele, R$ 150."
+# Botões de resposta. O valor é o de src/bag/valores.ts, com espaço que não quebra a linha.
+resposta_pagar = "Eu pago a dívida dele, R$ 150."
 resposta_trabalhar = "Eu trabalho pra pagar."
 resposta_problema = "Isso é problema dele."
 
 # Embaixo da primeira resposta, apagada, quando o dinheiro não chega.
-falta = "Você não tem R$ 150."
+falta = "Você não tem R$ 150."
 
 # O que ele diz depois de cada resposta, na mesma ordem.
 pagou = [

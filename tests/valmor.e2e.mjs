@@ -69,7 +69,7 @@ await jogar('valmor', async (t) => {
       await t.shot(`1-respostas-${width}`)
     }
     await t.page.setViewportSize({ width: 360, height: 640 })
-    const pagar = t.page.getByRole('button', { name: 'Eu pago a dívida dele, R$ 150. Você não tem R$ 150.' })
+    const pagar = t.page.getByRole('button', { name: /^Eu pago a dívida dele, R\$\s150\. Você não tem R\$\s150\.$/ })
     assert.equal(await pagar.getAttribute('aria-disabled'), 'true')
     await t.page.tap('#answer-1', { force: true })
     assert.deepEqual([(await t.state()).escolhas.valmor, await t.page.isVisible('#talk-answers')], [undefined, true])

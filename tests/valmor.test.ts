@@ -44,7 +44,7 @@ test('as três respostas: cada uma com o seu caminho, guardada pelo id, e todas 
 })
 
 test('sem R$ 150 a primeira resposta não vale; com o dinheiro certo, vale e zera o saldo', () => {
-  assert.ok([texto('valmor.resposta_pagar'), texto('valmor.falta')].every((t) => t.includes(`R$ ${VALORES.divida / 100}`)))
+  assert.ok([texto('valmor.resposta_pagar'), texto('valmor.falta')].every((t) => t.includes(`R$\u00a0${VALORES.divida / 100}`)))
   const pobre = dia(VALORES.divida - 1), certo = dia(VALORES.divida)
   for (const { m } of [pobre, certo]) { m.talk(nilo); m.talk(valmor) }
   assert.deepEqual(pobre.m.choice!.map((o) => pobre.m.able(o)), [false, true, true])
@@ -109,7 +109,7 @@ test('resposta que não dá para escolher: apagada, com o motivo, e nem o númer
   g.player.stand(valmor.at[0], valmor.at[1] - 1.5)
   g.actions.use(0)
   for (let i = 0; i < 9; i++) g.actions.use(0)
-  assert.deepEqual(['answer-1', 'answer-2'].map((id) => [element(id)['aria-disabled'], element(`${id}-why`).textContent]), [['true', 'Você não tem R$ 150.'], ['false', '']])
+  assert.deepEqual(['answer-1', 'answer-2'].map((id) => [element(id)['aria-disabled'], element(`${id}-why`).textContent]), [['true', texto('valmor.falta')], ['false', '']])
   assert.deepEqual([mission.escolhas, element('talk-answers').hidden], [{}, false])
 })
 
