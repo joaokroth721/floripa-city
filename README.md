@@ -21,7 +21,7 @@ pip install -r tools/requirements.txt          # Python 3.11 ou mais novo
 python tools/mapa.py                           # tudo; baixa os dados abertos se faltarem
 python tools/mapa.py --bairro centro           # só um bairro, ou uma parte dele (--listar mostra os nomes)
 python tools/mapa.py --quadras -2_5,-1_5       # só estes quadrados de 240 m
-python tools/mapa.py --correcoes               # só aplica as correções à mão, em 1 segundo e sem baixar nada
+python tools/mapa.py --correcoes               # só aplica as correções à mão, em poucos segundos e sem baixar nada
 python tools/mapa.py --procurar -300,250       # que prédio, árvore ou poste há em um ponto (--gps: latitude,longitude)
 python -m unittest discover tools              # testes das ferramentas
 ```
@@ -31,6 +31,8 @@ python -m unittest discover tools              # testes das ferramentas
 - Fachadas levantadas pelas fotos de rua: `tools/fachadas.toml`, um prédio por linha. `correcoes.toml` vale por cima.
 - Viadutos, passarelas, escadas, rua em corte e túneis: `tools/passagens.toml`, com as alturas estimadas. Pede `data/raw` baixado.
 - Só são gravados os arquivos que mudaram; a lista sai no fim.
+
+- Placas, semáforos, postes de fiação, lixeiras de casa, orelhões e bicicletários são postos por regra em `tools/objetos.py`, sempre que os quadrados são cortados.
 
 ### Corrigir a cidade de dentro do jogo
 

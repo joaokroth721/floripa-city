@@ -4,13 +4,18 @@ import type { Point, Rings } from './types.ts'
 
 /**
  * Iluminação pública: onde ficam os postes que o mapa aberto não traz. Só contas, sem Three.js.
+ * Nas ruas residenciais quem ilumina é o poste de fiação, que já vem nos dados do quadrado (tools/objetos.py): aqui só se preenche o resto.
  * Nas ruas com carros, um poste de braço a cada 30 m, alternando de lado; nos calçadões, o poste de globos das fotos.
  * Tudo sai da malha de ruas e do próprio quadrado: bairro novo já nasce iluminado.
  */
 export interface Post { at: Point; /** Para onde aponta o braço: a rua. */ to: Point }
 
 const EVERY = { street: 30, walk: 21 }, APART = 13
-const NUDGE = [0, 4, -4, 8, -8]
+/** Perto de um poste de fiação a rua já tem luz. */
+const WIRED = 25
+/** Recuo das divisas oeste e sul: o vizinho não sabe dos postes daqui. A faixa é de quem está do outro lado, e nunca ficam dois juntos. */
+const SEAM = APART
+const NUDGE = [0, 4, -4, 8, -8, 12, -12]
 /** Largura, em metros, a partir da qual um caminho de pedestres é calçadão. */
 const PROMENADE = 2
 
@@ -75,6 +80,8 @@ export function byTile(edges: Edge[]): Map<string, Edge[]> {
 export function postsOf(key: string, data: TileData, roads: Edge[], walks: Edge[], route: Point[], clear: [Point, number][] = []): { street: Post[]; walk: Post[]; tight: Point[] } {
   const [west, south] = corner(key), sheet = new Sheet(west, south), used: Point[] = [], street: Post[] = [], walk: Post[] = [], tight: Point[] = []
   const lit: Point[] = [...data.globes, ...data.orla.lamps.map(([x, y]): Point => [x, y])]
+  const things = data.objetos ?? {}, around = [...(things.posteFiacao ?? []).map(([x, y]) => [x, y, WIRED]), ...data.nearby ?? []] as number[][]
+  const alone = ([x, y]: Point) => around.every(([a, b, r]) => Math.hypot(a - x, b - y) >= r)
   for (const area of [...data.roads, ...data.parking]) sheet.area(area, PAVED)
   for (const area of [...data.water, ...data.sand, ...data.cycle, ...data.beds]) sheet.area(area, TAKEN)
   for (const { p } of [...data.buildings, ...data.canopies]) {
@@ -84,6 +91,7 @@ export function postsOf(key: string, data: TileData, roads: Edge[], walks: Edge[
   const spots = (list: number[][], r: number) => { for (const [x, y] of list) sheet.near([x, y], [x, y], r) }
   spots([...data.trees, ...data.royal, ...data.orla.palms], 1.1); spots(data.shade, 1.6)
   spots([...data.stops, ...data.tents, ...data.orla.benches], 3); spots([...data.taxis, ...data.bays], 2.9); spots(data.buses, 6.5)
+  for (const [id, r] of [['placa', 1], ['semaforo', 1.4], ['orelhao', 1.4], ['lixeiraCasa', 1.1], ['bicicletario', 2.6], ['posteFiacao', 1]] as const) spots((things[id] ?? []) as number[][], r)
   spots(route, 12) // ali o mobiliário já tem os dele
   for (const [p, r] of clear) sheet.near(p, p, r)
   for (const [x, y, , w] of data.zebras) sheet.near([x, y], [x, y], w / 2 + 1.6)
@@ -92,7 +100,7 @@ export function postsOf(key: string, data: TileData, roads: Edge[], walks: Edge[
   lines(roads, ({ o = 0 }) => Math.abs(o) + 1.6)
 
   const far = (p: Point, list: Point[], r: number) => list.every((q) => Math.hypot(p[0] - q[0], p[1] - q[1]) >= r)
-  const fits = ([x, y]: Point, p: Point = [x, y]) => [-0.4, 0, 0.4].every((i) => [-0.4, 0, 0.4].every((j) => !sheet.at(x + i, y + j))) && far(p, lit, APART + 3) && far(p, used, APART)
+  const fits = ([x, y]: Point, p: Point = [x, y]) => [-0.4, 0, 0.4].every((i) => [-0.4, 0, 0.4].every((j) => !sheet.at(x + i, y + j))) && far(p, lit, APART + 3) && far(p, used, APART) && alone(p) && tileAt(x, y) === key && Math.min(x - west, y - south) >= SEAM
 
   const along = (list: Edge[], every: number, place: (at: Point, side: Point, e: Edge) => boolean, lost?: Point[]) => {
     for (const e of list) {
@@ -140,5 +148,5 @@ export function postsOf(key: string, data: TileData, roads: Edge[], walks: Edge[
     walk.push({ at: p, to: [-side[0], -side[1]] })
     return true
   })
-  return { street, walk, tight: tight.filter((p) => far(p, [...lit, ...used], 20)) }
+  return { street, walk, tight: tight.filter((p) => far(p, [...lit, ...used], 20) && alone(p)) }
 }

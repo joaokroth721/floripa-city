@@ -6,12 +6,10 @@ import { cathedralPaths } from '../src/cathedral.ts'
 import { marketPaths } from '../src/market.ts'
 import { FICHAS, locate } from '../src/places/index.ts'
 import { createProps } from '../src/props.ts'
+import { putObjects } from '../src/objetos/ruas.ts'
 import { createSeafront } from '../src/seafront.ts'
-import { Contact } from '../src/solid.ts'
 import { benches, Street } from '../src/street.ts'
-import { createStreetLife } from '../src/streetlife.ts'
 import { distance, tileAt } from '../src/tiles.ts'
-import { createGrove, createTrees } from '../src/trees.ts'
 import type { MapData, Point } from '../src/types.ts'
 import { createYards, parkedWalls } from '../src/yards.ts'
 import { read, tiles, wholeCity } from './cidade.ts'
@@ -20,13 +18,11 @@ const market = (m: MapData) => m.buildings.find((b) => b.n === FICHAS.mercado.na
 export const map: MapData = wholeCity(), net = read('malha.json'), places = locate(map)
 const indoor = [...marketPaths(market(map)), ...cathedralPaths(FICHAS.catedral.front as { a: Point; b: Point; depth: number })]
 /** Cidade inteira com paredes e mobiliário, sem tela. */
-const street = new Street(), scene = new THREE.Scene(), contact = new Contact()
+const street = new Street(), scene = new THREE.Scene()
 for (const place of places) landmark(place, street)
-createTrees(map.trees, map.route, scene, contact, street)
-createGrove(map.shade, scene, contact, street)
-createStreetLife(map, scene, contact, street)
-createProps(map, scene, contact, street)
-createSeafront(map, scene, contact, street)
+putObjects(map, street)
+createProps(map, street)
+createSeafront(map, scene, street)
 for (const _ of createYards(map, scene, street));
 export const walls = new Walls([...parkedWalls(map), ...map.buildings.flatMap((b) => b.c ?? [b.p])])
 street.settle(walls, () => 0.09)

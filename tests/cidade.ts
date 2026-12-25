@@ -9,8 +9,10 @@ export const tiles = new Map<string, TileData>(readdirSync(at('quadras')).map((f
 /** A cidade inteira como o jogo a monta, com as correções à mão: a base e todos os quadrados. */
 export function wholeCity(): MapData {
   const city = read('base.json'), all = [...tiles.values()]
+  const names = [...new Set(all.flatMap((t) => Object.keys(t.objetos ?? {})))]
+  city.objetos = Object.fromEntries(names.map((n) => [n, all.flatMap((t) => t.objetos?.[n] ?? [])]))
   for (const [name, value] of Object.entries(all[0])) {
-    if (name === 'area' || name === 'rim' || name === 'passages') continue
+    if (['area', 'rim', 'objetos', 'passages', 'nearby'].includes(name)) continue
     city[name] = name === 'orla' ? Object.fromEntries(Object.keys(value).map((k) => [k, all.flatMap((t) => t.orla[k as keyof TileData['orla']])]))
       : [...(name === 'buildings' ? city.buildings : []), ...all.flatMap((t) => t[name as 'trees'])]
   }

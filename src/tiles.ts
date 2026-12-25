@@ -6,7 +6,7 @@ export const SIZE = 240
 
 /** Um quadrado tem o mesmo formato do mapa inteiro, só com o que está nele. rim: vizinhos de parede de fora. */
 export type TileData = Omit<MapData, 'area' | 'bounds' | 'limit' | 'route' | 'fig' | 'streets' | 'places' | 'coast' | 'pier'>
-  & { area: MapData['area'][]; rim: MapData['buildings']; passages?: Passage[] }
+  & { area: MapData['area'][]; rim: MapData['buildings']; passages?: Passage[]; /** Postes que já iluminam logo depois da divisa: x, y e a que distância outro pode ficar. */ nearby?: number[][] }
 
 /** Ponto em volta do qual a cidade precisa estar pronta. */
 export interface Focus { x: number; y: number; reach: number }

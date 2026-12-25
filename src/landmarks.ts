@@ -281,12 +281,18 @@ function market(L: number, W: number, H: number): THREE.Mesh {
     kit.add(new THREE.CylinderGeometry(0.13, 0.1, 0.26, 8).translate(px, 2.1, pz), 0x8a5a3a)
     kit.add(new THREE.CylinderGeometry(0.12, 0.5, 0.16, 12).translate(px, 2.3, pz), 0x3a3a3c)
   }
+  const flags = new Kit()
   for (let i = -3; i <= 3; i++) for (let k = 0; k < 26; k++) {
     const t = k / 25, pz = -court + court * 2 * t
-    kit.box(i * 7.8 - 0.01, i * 7.8 + 0.01, h - 1.5 - 2.2 * t * (1 - t), h - 1.1 - 2.2 * t * (1 - t), pz - 0.17, pz + 0.17, [0xc9383a, 0xf3ead8, 0xd9554a][k % 3])
+    flags.box(i * 7.8 - 0.01, i * 7.8 + 0.01, h - 1.5 - 2.2 * t * (1 - t), h - 1.1 - 2.2 * t * (1 - t), pz - 0.17, pz + 0.17, [0xc9383a, 0xf3ead8, 0xd9554a][k % 3])
   }
   const mesh = kit.mesh()
-  mesh.add(canopy(end, court, h), interior(L, W, h))
+  // As bandeirinhas são miúdas mas a sombra delas dança na parede: ficam inteiras e somem de longe (src/places/scene.ts).
+  const line = flags.mesh()
+  line.userData.whole = true
+  line.userData.far = 170
+  line.geometry.computeBoundingSphere()
+  mesh.add(canopy(end, court, h), interior(L, W, h), line)
   return mesh
 }
 

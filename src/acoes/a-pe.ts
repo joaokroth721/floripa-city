@@ -11,7 +11,7 @@ export const onFoot: Maker = ({ player, life, street, ambience, toast }) => ({
       if (player.update(dt, intent, player.view)) toast('Por enquanto o mapa vai até aqui.', 2)
       const [px, py] = life.push(player.x, player.y, player.floor)
       if (px || py) player.shove(px, py)
-      if (player.grounded && !player.aloft && street.bump(player.x, player.y, player.heading, player.speed)) ambience.knock(4)
+      if (player.grounded && !player.aloft && street.bump(player.x, player.y, player.heading, player.speed)) ambience.knock(4, street.sound)
     },
   }],
 })

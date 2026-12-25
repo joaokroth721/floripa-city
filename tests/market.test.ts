@@ -58,9 +58,18 @@ test('o miolo do Mercado só é desenhado de perto e não entra na versão simpl
   assert.equal(rooms[0].visible, true)
   marks.view(new THREE.Vector3(x + 200, 2, -y))
   assert.equal(rooms[0].visible, false)
-  let triangles = 0
-  rooms[0].traverse((o) => { if (o instanceof THREE.Mesh) triangles += (o.geometry.index ?? o.geometry.getAttribute('position')).count / 3 })
-  assert.ok(triangles > 20000 && triangles < 130000, `${triangles} triângulos`)
+  marks.group.updateMatrixWorld()
+  const shown = (px: number, py: number) => {
+    marks.view(new THREE.Vector3(px, 1.6, -py))
+    let triangles = 0
+    rooms[0].traverse((o) => { if (o instanceof THREE.Mesh && o.visible) triangles += (o.geometry.index ?? o.geometry.getAttribute('position')).count / 3 })
+    return triangles
+  }
+  // No corredor da ala sul e na Conselheiro Mafra, em frente ao Mercado.
+  const inside = shown(-299.3, 291.7), outside = shown(-262, 330)
+  assert.ok(inside > 40000 && inside < 110000, `dentro: ${inside} triângulos`)
+  assert.ok(outside > 10000 && outside < 65000, `na rua: ${outside} triângulos`)
+  assert.equal(shown(-299.3, 291.7), inside, 'quem volta vê tudo de novo')
 })
 
 test('jogo salvo dentro do Mercado volta no mesmo corredor, e atrás do balcão volta para onde se anda', () => {

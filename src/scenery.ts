@@ -25,6 +25,7 @@ export function createScenery(scene: THREE.Scene, area: Point[], light: boolean,
   const sky = createSky(light), harbor = createHarbor(light), distant = new THREE.Group()
   const solid = new THREE.Group()
   let casting = false
+  const spot = new THREE.Vector3()
   const cast = (on: boolean) => {
     casting = on
     solid.traverse((o) => { if (o instanceof THREE.InstancedMesh && !o.userData.flat) o.castShadow = on })
@@ -43,8 +44,14 @@ export function createScenery(scene: THREE.Scene, area: Point[], light: boolean,
       harbor.group.visible = moving
       if (moving) harbor.update(time)
       // No jogo, o que a neblina já cobriu por inteiro não vai para a placa de vídeo.
-      if (distant.visible) city.traverse((o) => {
-        if (o instanceof THREE.InstancedMesh) o.visible = moving || o.boundingSphere!.center.distanceTo(camera) - o.boundingSphere!.radius < far
+      if (distant.visible) solid.traverse((o) => {
+        if (!(o instanceof THREE.Mesh)) return
+        if (!(o instanceof THREE.InstancedMesh) && !o.geometry.boundingSphere) o.geometry.computeBoundingSphere()
+        const { center, radius } = (o as THREE.InstancedMesh).boundingSphere ?? o.geometry.boundingSphere!, { crown } = o.userData
+        const away = spot.copy(center).applyMatrix4(o.matrixWorld).distanceTo(camera) - radius
+        // Copa distante é um borrão na neblina: some antes dos prédios e, fora do voo, basta uma bola de folhas.
+        o.visible = moving || away < far * (crown ? 0.62 : 1)
+        if (crown) o.geometry = moving || away < 120 ? crown.full : away < 500 ? crown.single : crown.least
       })
     },
     cast(on) { if (on !== casting) cast(on) },

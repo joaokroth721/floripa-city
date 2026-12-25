@@ -9,7 +9,7 @@
 <body class="loading">
 <canvas id="view" aria-label="Vista do jogo" tabindex="-1"></canvas>
 <div id="hud">
-  <div id="where"><strong id="street">Rua Conselheiro Mafra</strong><span id="goal"></span><b id="countdown" hidden></b><span id="money" hidden><b id="balance"></b> <em id="gain" role="status"></em></span><span id="pin" hidden></span><span id="fps" hidden></span></div>
+  <div id="where"><strong id="street">Rua Conselheiro Mafra</strong><span id="goal"></span><b id="countdown" hidden></b><span id="money" hidden><b id="balance"></b> <em id="gain" role="status"></em></span><span id="pin" hidden></span><span id="fps" hidden></span><div id="medidor" hidden><p id="medidor-texto"></p><button id="copy-stats" type="button">Copiar medidas</button></div></div>
   <div id="corner">
     <button id="radar" type="button" aria-label="Abrir mapa"><canvas id="minimap"></canvas></button>
     <button id="pause" type="button" aria-label="Pausar"><i></i></button>
@@ -100,6 +100,7 @@
     <label class="line">Inverter o eixo vertical <input id="opt-invertY" type="checkbox"></label>
     <label class="line">Mostrar o minimapa <input id="opt-minimap" type="checkbox"></label>
     <label class="line">Mostrar quadros por segundo <input id="opt-fps" type="checkbox"></label>
+    <button id="copy-options" type="button" hidden>Copiar medidas</button>
     <button type="button" class="main" data-back>Voltar</button>
   </section>
   <section data-name="controles" hidden>

@@ -114,8 +114,11 @@ const frame = ({ x, z, look }: Stall) => new THREE.Matrix4().makeRotationY(look 
 const FRUIT = [0xe58a2b, 0x8fae3a, 0xd9402f, 0xe9c43a, 0x5c8a35, 0xb8513f]
 const JARS = [0xb98a4a, 0x8a4f2c, 0xd9c08a, 0x6f7d3c, 0xa33f2a, 0xe6dcc0, 0x3f5a4a]
 
-/** Desenha uma banca. body: o que recebe luz; glow: lâmpadas e fundos acesos. */
-function stall(body: Kit, glow: Kit, s: Stall) {
+/** Até onde, em metros, as mercadorias são desenhadas uma a uma; adiante, cada fileira vira manchas das mesmas cores. */
+const GOODS = 24
+
+/** Desenha uma banca. body: o que recebe luz; glow: lâmpadas e fundos acesos; goods: mercadoria miúda; blur: a mesma, vista de longe. */
+function stall(body: Kit, glow: Kit, goods: Kit, blur: Kit, s: Stall) {
   const at = frame(s), { w, n, kind } = s, half = w / 2, deep = 2.7, top = 2.7
   const box = (x: number, y: number, z: number, sx: number, sy: number, sz: number, color: number, kit = body) => kit.add(new THREE.BoxGeometry(sx, sy, sz).translate(x, y, z), color, at)
   let seed = n * 97 + 13
@@ -144,15 +147,18 @@ function stall(body: Kit, glow: Kit, s: Stall) {
   box(0, top - 0.02, -deep / 2, w, 0.05, deep, WHITE)
   box(0, 0.03, -deep / 2, w, 0.05, deep, 0xcfc8bb)
   for (const x of [-w / 4, w / 4]) box(x, top - 0.07, -1.3, w / 3, 0.05, 0.22, 0xfff3d6, glow)
+  /** Manchas lado a lado no lugar de uma fileira. */
+  const smear = (n: number, each: (k: number, wide: number) => void) => { for (let k = 0; k < n; k++) each(k, (w - 0.4) / n) }
   const shelves = (rows: number, y0: number, step: number, colors: number[], round: boolean) => {
     for (let r = 0; r < rows; r++) {
       const y = y0 + r * step
       box(0, y, -deep + 0.25, w - 0.2, 0.04, 0.42, WOOD)
       for (let x = -half + 0.32; x < half - 0.25; x += 0.34) {
         const t = 0.16 + luck() * 0.16, color = colors[Math.floor(luck() * colors.length)]
-        if (round) body.add(new THREE.CylinderGeometry(0.1, 0.11, t, 6).translate(x, y + 0.02 + t / 2, -deep + 0.25), color, at)
-        else box(x, y + 0.02 + t / 2, -deep + 0.25, 0.24, t, 0.24, color)
+        if (round) goods.add(new THREE.CylinderGeometry(0.1, 0.11, t, 6).translate(x, y + 0.02 + t / 2, -deep + 0.25), color, at)
+        else box(x, y + 0.02 + t / 2, -deep + 0.25, 0.24, t, 0.24, color, goods)
       }
+      smear(4, (k, wide) => box(-half + 0.2 + wide * (k + 0.5), y + 0.12, -deep + 0.25, wide * 0.8, 0.2, 0.2, colors[(k * 3 + r) % colors.length], blur))
     }
   }
   const counter = (color: number, front: number, high = 0.95) => {
@@ -166,8 +172,9 @@ function stall(body: Kit, glow: Kit, s: Stall) {
     body.add(new THREE.BoxGeometry(w - 0.36, 0.1, 0.78).rotateX(0.2).translate(0, 0.86, -0.5), 0xeaf3f6, at)
     for (let r = 0; r < 3; r++) for (let x = -half + 0.42; x < half - 0.35; x += 0.36) {
       const tray = Math.floor((x + half) / 0.95), color = [0x9fb0b8, 0xe58a6a, 0xc9ced0, 0xd9603f, 0x7d8f98][(tray + r + n) % 5]
-      body.add(new THREE.SphereGeometry(0.15, 5, 3).scale(1.15, 0.3, 0.5).rotateY(0.5 + luck() * 0.3).rotateX(0.2).translate(x, 0.965 - r * 0.045, -0.72 + r * 0.22), color, at)
+      goods.add(new THREE.SphereGeometry(0.15, 5, 3).scale(1.15, 0.3, 0.5).rotateY(0.5 + luck() * 0.3).rotateX(0.2).translate(x, 0.965 - r * 0.045, -0.72 + r * 0.22), color, at)
     }
+    smear(4, (k, wide) => blur.add(new THREE.BoxGeometry(wide * 0.72, 0.05, 0.52).rotateX(0.2).translate(-half + 0.2 + wide * (k + 0.5), 0.93, -0.5), [0x9fb0b8, 0xe58a6a, 0xc9ced0, 0xd9603f, 0x7d8f98][(k + 1 + n) % 5], at))
     box(0, 1.36, -0.24, w - 0.36, 0.03, 0.3, 0xd5dadb)
     for (const e of [-1, 0, 1]) box(e * (half - 0.2), 1.12, -0.14, 0.03, 0.5, 0.03, 0xd5dadb)
     body.add(new THREE.CylinderGeometry(0.17, 0.17, 0.07, 12).rotateX(Math.PI / 2).translate(half - 0.8, 1.95, -0.6), 0xf0efe9, at)
@@ -181,13 +188,15 @@ function stall(body: Kit, glow: Kit, s: Stall) {
         const x = (k - (m - 1) / 2) * 0.72, color = FRUIT[(k + r * 2 + n) % FRUIT.length]
         box(x, y / 2, z, 0.68, y, 0.48, r ? 0xa9804f : 0xb98f5c)
         box(x, y + 0.01, z, 0.6, 0.04, 0.4, 0x5b4030)
-        for (let i = 0; i < 6; i++) body.add(new THREE.IcosahedronGeometry(0.105, 0).rotateY(luck() * 3).translate(x - 0.19 + (i % 3) * 0.19, y + 0.1, z + (i > 2 ? 0.09 : -0.1)), color, at)
+        for (let i = 0; i < 6; i++) goods.add(new THREE.IcosahedronGeometry(0.105, 0).rotateY(luck() * 3).translate(x - 0.19 + (i % 3) * 0.19, y + 0.1, z + (i > 2 ? 0.09 : -0.1)), color, at)
+        box(x, y + 0.08, z, 0.54, 0.14, 0.34, color, blur)
       }
     }
     shelves(3, 1.15, 0.45, FRUIT, true)
   } else if (kind === 'graos') {
     counter(WOOD, 0x8a6240)
-    for (let x = -half + 0.5; x < half - 0.35; x += 0.55) body.add(new THREE.CylinderGeometry(0.2, 0.17, 0.3, 8).translate(x, 1.16, -0.5), JARS[Math.floor(luck() * JARS.length)], at)
+    for (let x = -half + 0.5; x < half - 0.35; x += 0.55) goods.add(new THREE.CylinderGeometry(0.2, 0.17, 0.3, 8).translate(x, 1.16, -0.5), JARS[Math.floor(luck() * JARS.length)], at)
+    smear(4, (k, wide) => box(-half + 0.2 + wide * (k + 0.5), 1.14, -0.5, wide * 0.8, 0.26, 0.3, JARS[(k * 2 + n) % JARS.length], blur))
     shelves(5, 0.5, 0.42, JARS, true)
   } else if (kind === 'bar') {
     counter(0x7d5236, 0xa9764c, 1.04)
@@ -199,13 +208,18 @@ function stall(body: Kit, glow: Kit, s: Stall) {
     }
   } else if (kind === 'frios') {
     counter(0xc99a3a, 0xe9e3d3)
-    for (let x = -half + 0.5; x < half - 0.4; x += 0.42) body.add(new THREE.CylinderGeometry(0.17, 0.17, 0.12 + luck() * 0.08, 10).translate(x, 1.07, -0.5), [0xe8c35a, 0xf0dca0, 0xd99a3a][Math.floor(luck() * 3)], at)
-    for (let x = -half + 0.4; x < half - 0.3; x += 0.24) body.add(new THREE.CapsuleGeometry(0.045, 0.3, 1, 5).translate(x, 2.15 - luck() * 0.12, -0.55), luck() > 0.4 ? 0x8a2f28 : 0xb9684a, at)
+    for (let x = -half + 0.5; x < half - 0.4; x += 0.42) goods.add(new THREE.CylinderGeometry(0.17, 0.17, 0.12 + luck() * 0.08, 10).translate(x, 1.07, -0.5), [0xe8c35a, 0xf0dca0, 0xd99a3a][Math.floor(luck() * 3)], at)
+    for (let x = -half + 0.4; x < half - 0.3; x += 0.24) goods.add(new THREE.CapsuleGeometry(0.045, 0.3, 1, 5).translate(x, 2.15 - luck() * 0.12, -0.55), luck() > 0.4 ? 0x8a2f28 : 0xb9684a, at)
     box(0, 2.42, -0.55, w - 0.3, 0.03, 0.03, STEEL)
+    smear(3, (k, wide) => {
+      box(-half + 0.2 + wide * (k + 0.5), 1.06, -0.5, wide * 0.8, 0.14, 0.28, [0xe8c35a, 0xf0dca0, 0xd99a3a][k], blur)
+      box(-half + 0.2 + wide * (k + 0.5), 2.09, -0.55, wide * 0.8, 0.36, 0.05, k % 2 ? 0xb9684a : 0x8a2f28, blur)
+    })
     shelves(3, 1.1, 0.45, JARS, false)
   } else {
     counter(0x9c7a4c, 0xc9a874)
-    for (let x = -half + 0.5; x < half - 0.4; x += 0.6) body.add(new THREE.CylinderGeometry(0.24, 0.17, 0.24, 9).translate(x, 1.13, -0.5), [0xb98a4a, 0xd9b878, 0x8a5f34][Math.floor(luck() * 3)], at)
+    for (let x = -half + 0.5; x < half - 0.4; x += 0.6) goods.add(new THREE.CylinderGeometry(0.24, 0.17, 0.24, 9).translate(x, 1.13, -0.5), [0xb98a4a, 0xd9b878, 0x8a5f34][Math.floor(luck() * 3)], at)
+    smear(4, (k, wide) => box(-half + 0.2 + wide * (k + 0.5), 1.12, -0.5, wide * 0.7, 0.22, 0.34, [0xb98a4a, 0xd9b878, 0x8a5f34][k % 3], blur))
     for (let x = -half + 0.5; x < half - 0.4; x += 0.7) box(x, 2.1, -0.4, 0.5, 0.7, 0.02, [0xf4f0e6, 0xe9dcc4, 0xc9d6dc][Math.floor(luck() * 3)])
     shelves(4, 0.6, 0.48, [0xc9a874, 0xf0e8d8, 0xa3512f, 0x4f7f8b], false)
   }
@@ -278,6 +292,8 @@ function indoorMaterial(): THREE.Material {
 export function interior(L: number, W: number, h: number): THREE.Group {
   const body = new Kit(), glow = new Kit(), panel = new Kit(), x = L / 2, group = new THREE.Group()
   group.userData.room = true
+  // Quem está em uma das alas vê tudo; de fora, pelas portas, só o que é grande.
+  group.userData.inside = wings(W).map(({ z0, z1 }) => new THREE.Box3(new THREE.Vector3(-x, -3, z0), new THREE.Vector3(x, h + 4, z1)))
   const beam = (a: number[], b: number[], w: number, color: number) => {
     const p = new THREE.Vector3(...a), q = new THREE.Vector3(...b), d = q.clone().sub(p)
     body.add(new THREE.BoxGeometry(w, w * 1.4, d.length()), color, new THREE.Matrix4().lookAt(q, p, new THREE.Vector3(0, 1, 0.001)).setPosition(p.add(q).multiplyScalar(0.5)))
@@ -359,7 +375,12 @@ export function interior(L: number, W: number, h: number): THREE.Group {
     }
   }
   const list = stalls(L, W)
-  for (const s of list) stall(body, glow, s)
+  // Mercadoria por trechos do corredor: perto, peça por peça; adiante, em manchas.
+  const spans = new Map<string, [Kit, Kit]>()
+  for (const s of list) {
+    const key = `${Math.floor(s.x / 13.5)} ${s.z > 0}`, [goods, blur] = spans.get(key) ?? spans.set(key, [new Kit(), new Kit()]).get(key)!
+    stall(body, glow, goods, blur, s)
+  }
   for (const [px, pz] of tables(L, W)) {
     body.box(px - 0.42, px + 0.42, 0.72, 0.77, pz - 0.32, pz + 0.32, 0x9c6236)
     body.box(px - 0.04, px + 0.04, 0.03, 0.72, pz - 0.04, pz + 0.04, 0x33302c)
@@ -372,10 +393,15 @@ export function interior(L: number, W: number, h: number): THREE.Group {
   const solid = body.mesh(), lamps = glow.mesh()
   solid.material = indoorMaterial()
   lamps.material = bulbs(0xffffff, true)
-  // Em pedaços, para só ir à placa de vídeo o trecho do corredor que está à vista.
   const windows = panel.mesh()
   windows.material = daylit()
-  group.add(chunks(solid, 20), lamps, windows, signs(list))
+  group.add(solid, lamps, windows, signs(list))
+  for (const pair of spans.values()) pair.forEach((kit, i) => {
+    const mesh = kit.mesh(), part = chunks(mesh, Infinity).children[0] as THREE.Mesh
+    part.material = solid.material
+    part.userData[i ? 'from' : 'far'] = GOODS
+    group.add(part)
+  })
   group.traverse((o) => {
     // Só aparece de perto e fica fora da versão simples do Mercado (src/places/scene.ts).
     o.userData.indoor = true

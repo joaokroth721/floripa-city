@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { paintMaterial } from './glow.ts'
 import { type Passage, CLEAR, CUT, OPEN, PARAPET, RETAINING, type Section, STAIRS, TUNNEL } from './passages.ts'
 import { height } from './relief.ts'
 import { once } from './shared.ts'
@@ -134,7 +135,7 @@ export function createPassages(list: Passage[]): THREE.Mesh[] {
       lamps.box(x, y, [dir[0] / l, dir[1] / l], 1.4, 0.3, a[4] + CLEAR - 0.14, a[4] + CLEAR - 0.02, 0xffe9c0)
     })
   }
-  const paint = once('pintura', () => new THREE.MeshLambertMaterial({ vertexColors: true }))
+  const paint = once('pintura', paintMaterial)
   const out = [deck.plain, body].filter((s) => s.position.length).map((s) => s.mesh(paint))
   for (const [name, { position, normal }] of [['asfalto', deck.tar], ['lajota', deck.slab]] as const) if (position.length) {
     const g = new THREE.BufferGeometry(), uv = new Float32Array((position.length / 3) * 2)

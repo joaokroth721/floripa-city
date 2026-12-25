@@ -228,11 +228,11 @@ class Skyline {
   }
 }
 
-/** Copa de uma ou três bolas de folhas, clara em cima e escura embaixo. */
-export function crownShape(lumps: 1 | 3): THREE.BufferGeometry {
+/** Copa de uma ou três bolas de folhas, clara em cima e escura embaixo. far: só oito faces, para quem está a centenas de metros. */
+export function crownShape(lumps: 1 | 3, far = false): THREE.BufferGeometry {
   const color: number[] = [], v = new THREE.Vector3()
   const parts = [[0, 0.1, 0, lumps === 1 ? 1 : 0.78], [0.55, -0.12, 0.25, 0.58], [-0.45, -0.05, -0.42, 0.62]].slice(0, lumps).map(([x, y, z, r]) => {
-    const g = new THREE.IcosahedronGeometry(1, 0), p = g.getAttribute('position')
+    const g = far ? new THREE.OctahedronGeometry(1.08, 0) : new THREE.IcosahedronGeometry(1, 0), p = g.getAttribute('position')
     // Normais de esfera: a copa parece redonda mesmo com poucas faces.
     g.setAttribute('normal', p.clone())
     for (let i = 0; i < p.count; i++) {
@@ -301,7 +301,10 @@ export function createOutskirts(area: Point[], light: boolean, ready: () => void
     const close = trees.filter(({ at: { elements: e } }) => e[12] > -1250 && e[12] < 0 && -e[14] > 0 && -e[14] < 900)
     const rest = new Set(close), wood = plant(trees.filter((t) => !rest.has(t)), crownShape(1), leaves)
     wood.traverse((o) => { o.userData.flat = true })
-    group.add(plant(close, crownShape(3), leaves), wood, ...skyline.build(homes, 31))
+    const crowns = plant(close, crownShape(3), leaves), single = crownShape(1), least = crownShape(1, true)
+    // Para quem está na rua, src/scenery.ts troca as copas de três bolas pela de uma e encurta o alcance das duas.
+    for (const o of [...crowns.children, ...wood.children] as THREE.InstancedMesh[]) o.userData.crown = { full: o.geometry, single, least }
+    group.add(crowns, wood, ...skyline.build(homes, 31))
     ready()
   })
   map.colorSpace = THREE.SRGBColorSpace

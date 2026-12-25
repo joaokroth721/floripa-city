@@ -17,8 +17,10 @@ from shapely.geometry.polygon import orient
 
 import passagens
 from correcoes import SURVEY, apply_fixes, middle, read_fixes
+from objetos import furnish, string
 from regioes import MAP, SIZE, MapError, cell_of, changed, read_regions, run, save, tile_of
 
+WIRED, LIT = 25, 16  # metros de um poste com fio, ou de um do mapa, até outro; como em src/postes.ts
 LAYERS = ("water", "green", "parking", "sand", "roads", "paved", "cobble", "blocks", "largo", "mosaic", "cycle")
 SPOTS = ("bays", "zebras", "stops", "buses", "taxis", "tents", "trees", "royal", "globes", "shade")
 
@@ -111,6 +113,9 @@ def cut(cities, passages=()):
         for name, spots in city["orla"].items():
             for spot in spots:
                 tile(tile_of(*spot[:2]))["orla"][name].append(spot)
+        for name, spots in city.get("objetos", {}).items():
+            for spot in spots:
+                tile(tile_of(*spot[:2])).setdefault("objetos", {}).setdefault(name, []).append(spot)
         for bed in city["beds"]:
             tile(tile_of(*middle(bed[0])))["beds"].append(bed)
         for canopy in city["canopies"]:
@@ -134,6 +139,13 @@ def cut(cities, passages=()):
     for city in cities:
         for x, y in city["trees"] + city["shade"] + city["royal"]:
             blank(tile_of(x, y))["trees"] += [round(x), round(y)]
+    # Cada quadrado sabe dos postes com luz logo depois da divisa, para não pôr outro ao lado (src/postes.ts).
+    for city in cities:
+        for spots, reach in ((city.get("objetos", {}).get("posteFiacao", []), WIRED), (city["globes"] + city["orla"]["lamps"], LIT)):
+            for x, y, *_ in spots:
+                for k in {tile_of(x + i, y + j) for i in (-reach, 0, reach) for j in (-reach, 0, reach)} - {tile_of(x, y)}:
+                    if k in tiles:
+                        tiles[k].setdefault("nearby", []).append([x, y, reach])
     for k, found in passagens.pieces(passages).items():
         tile(k)["passages"] = found
         blank(k)["decks"] = [[p["w"], p["t"], [[round((a + c) / 2, 1), round((b + d) / 2, 1), z] for a, b, c, d, z in p["s"]], p["f"], p["piers"]] for p in found]
@@ -193,7 +205,7 @@ def plain(points):
 
 def essence(value, name=""):
     """Para comparar dois quadrados pelo que desenham: ordem das listas e início dos contornos não contam."""
-    if name == "orla":
+    if name in ("orla", "objetos"):
         return {k: sorted(v) for k, v in value.items()}
     if name in ("area", *LAYERS):
         value = [[plain(rings[0]), *sorted(map(plain, rings[1:]))] for rings in value]
@@ -246,9 +258,12 @@ def surveyed():
 
 
 def finished():
-    """Os bairros como o jogo os vê, com as correções aplicadas."""
+    """Os bairros como o jogo os vê: com as correções aplicadas e os objetos por regra, que também aceitam correção."""
     cities, regions = surveyed()
-    return apply_fixes(cities, read_fixes()), regions
+    fixes, crossings = read_fixes(), passagens.finished()
+    objects = {"objeto": fixes.pop("objeto", [])}
+    cities = [furnish(c, crossings) for c in apply_fixes(cities, fixes)]
+    return [string(c, crossings) for c in apply_fixes(cities, objects)], regions
 
 
 def main():

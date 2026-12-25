@@ -26,9 +26,11 @@ import { Input } from './input.ts'
 import { Life } from './life.ts'
 import { clock as asTime, Mission } from './mission.ts'
 import { PeopleView } from './actors.ts'
+import { Medidor } from './medidor.ts'
 import { Menu } from './menu.ts'
 import { DURATION, openingKeys, sample, TITLE, type Vec3 } from './path.ts'
 import { earshot, FICHAS, furnish, locate, roofs, spot, trunks } from './places/index.ts'
+import { complaints, heaviest, LIMITS, SCENES, SEEN } from './peso.ts'
 import { Player } from './player.ts'
 import { Governor, ladder, type Level } from './quality.ts'
 import { missionPart, playerPart, type Stand, timePart, worldPart } from './save/parts.ts'
@@ -102,7 +104,7 @@ let open = 1, detail: Level
 
 type Stage = 'menu' | 'opening' | 'playing'
 let stage: Stage = 'menu', flight = 0, clock = 0
-let stale = true, frames = 0, counted = 0
+let stale = true
 /** Segura quem chega antes da rua. */
 const wait = new Wait(city)
 /** Câmera: distância até quem joga, a que o estado pede e a altura do olhar. */
@@ -235,6 +237,9 @@ function setGoal(at: Point) {
 const suns: THREE.DirectionalLight[] = []
 world.scene.traverse((o) => { if (o instanceof THREE.DirectionalLight && o.castShadow) suns.push(o) })
 
+/** Ritmo e peso, para medir em aparelho de verdade. */
+let chosen: Settings['quality'] = 'auto'
+const medidor = new Medidor({ renderer, city, at: () => player, quality: () => chosen === 'auto' ? `automática, degrau ${governor.level + 1} de ${steps.length}` : chosen })
 const steps = ladder(touch, devicePixelRatio), governor = new Governor(steps.length)
 let automatic = true, refresh = 1
 
@@ -291,7 +296,8 @@ function apply(settings: Settings) {
   weather.mode = settings.weather
   time.mode = settings.time
   document.body.classList.toggle('no-minimap', !settings.minimap)
-  byId('fps').hidden = !settings.fps
+  medidor.on = settings.fps
+  chosen = settings.quality
   hud.pace = settings.minimap ? touch ? 50 : 33 : Infinity
   automatic = settings.quality === 'auto'
   tune(settings.quality === 'auto' ? steps[governor.level] : LEVELS[settings.quality])
@@ -480,7 +486,7 @@ function tick(dt: number) {
   life.hour = time.hour
   life.rain = stage === 'playing' ? weather.rain : 0
   life.update(dt, player.x, player.y, player.floor)
-  ambience.knock(world.street.update(dt, !now.afoot || player.aloft ? null : [player.x, player.y], life.vehicles))
+  ambience.knock(world.street.update(dt, !now.afoot || player.aloft ? null : [player.x, player.y], life.vehicles), world.street.sound)
   if (stage === 'playing') {
     weather.update(dt)
     time.update(dt)
@@ -582,18 +588,12 @@ renderer.setAnimationLoop((now) => {
   if (menu.isOpen) {
     if (stale) draw()
     stale = false
-    frames = 0
-    counted = now
+    medidor.rest(now)
     governor.rest()
     return
   }
   if (automatic && stage !== 'menu' && governor.frame(gap, stage === 'playing')) tune(steps[governor.level])
-  frames++
-  if (now - counted > 500) {
-    byId('fps').textContent = `${Math.round((frames * 1000) / (now - counted))} fps`
-    frames = 0
-    counted = now
-  }
+  medidor.frame(now, gap)
   const spent = rest
   do {
     const dt = Math.min(rest, 0.05)
@@ -621,4 +621,4 @@ document.addEventListener('visibilitychange', () => {
 })
 
 // Usado pelos testes automáticos.
-Object.assign(window, { __game: { carga: carga(), wait, actions, editor, bag, wallet, session, store, passages, height, ground: floorAt, city, landmarks: world.landmarks, places, stream, deck, street: world.street, weather, time, lights: world.lights, effects, surfaces, crates, mission, governor, tick, show, draw, life, ambience, player, input, walls, map, renderer, camera, scene: world.scene, hud, bigmap, menu, suns, isDone: () => arrived, stage: () => stage, flight: () => flight } })
+Object.assign(window, { __game: { carga: carga(), wait, actions, editor, bag, wallet, session, store, passages, height, ground: floorAt, city, landmarks: world.landmarks, places, stream, deck, street: world.street, weather, time, lights: world.lights, effects, surfaces, crates, mission, governor, tick, show, draw, life, ambience, player, input, walls, map, renderer, camera, scene: world.scene, hud, bigmap, menu, medidor, peso: { LIMITS, SCENES, SEEN, complaints, heaviest }, tileKeys, suns, isDone: () => arrived, stage: () => stage, flight: () => flight } })
