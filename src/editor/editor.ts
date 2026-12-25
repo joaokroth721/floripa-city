@@ -234,7 +234,7 @@ export class Editor {
   // ---------- textos ----------
 
   private title(t: Thing) { return t.kind !== 'predio' ? NAMES[t.kind] : t.b.n ?? (t.fix?.kind === 'novo_predio' ? 'Prédio novo' : 'Prédio') }
-  private style_(b: Building) { return lookOf(hash(b.p[0][0]), b.h, b.p[0][0], b.x) }
+  private style_(b: Building) { return lookOf(hash(b.p[0][0]), b.h, middleOf(b), b.x) }
   private summary(t: Thing): string {
     if (t.kind !== 'predio') return `${NAMES[t.kind].toLowerCase()}${TYPES[t.kind].length > 1 ? `, ${TYPES[t.kind].find(([k]) => k === t.tipo)![1].toLowerCase()}` : ''}`
     if (t.b.n) return `${t.b.n}, ${meters(t.b.h)} de altura`

@@ -1,12 +1,14 @@
 import * as THREE from 'three'
 import { LIGHT } from './daylight.ts'
 import { LAND, shared } from './surfaces.ts'
+import { arch, rect, WINDOWS } from './vitrines.ts'
 
 /** Vãos de fachada desenhados: cada um é uma camada da textura, de 3,2 m de lado. */
 export const BAYS = [
   'liso', 'portaArco', 'portaReta', 'enrolar', 'vitrine', 'lojaModerna',
   'guilhotina', 'veneziana', 'arco', 'sacada', 'deco', 'aluminio', 'persiana', 'faixa',
   'aco', 'portaria', 'garagem', 'moldura', 'esquadria', 'janelinha', 'varanda', 'varandaVidro', 'cortina', 'brise',
+  'padaria', 'cafe', 'tecidos', 'armarinho', 'livros', 'sapatos', 'flores', 'otica',
 ] as const
 export type Bay = (typeof BAYS)[number]
 export const layer = (bay: Bay) => BAYS.indexOf(bay)
@@ -15,21 +17,10 @@ export const layer = (bay: Bay) => BAYS.indexOf(bay)
 type Kind = 'muro' | 'solto' | 'vidro'
 const MASK: Record<Kind, string> = { muro: '#fff', solto: '#808080', vidro: '#000' }
 
-const rect = (x: number, y: number, w: number, h: number) => { const p = new Path2D(); p.rect(x, y, w, h); return p }
-/** Retângulo com o topo em arco de altura rise. */
-function arch(x: number, y: number, w: number, h: number, rise: number) {
-  const p = new Path2D()
-  p.moveTo(x, y + h); p.lineTo(x, y + rise)
-  if (rise) p.ellipse(x + w / 2, y + rise, w / 2, rise, 0, Math.PI, 2 * Math.PI)
-  else p.lineTo(x + w, y)
-  p.lineTo(x + w, y + h); p.closePath()
-  return p
-}
-
 interface Opening { x: number; y: number; w: number; h: number; rise?: number; trim?: number; color?: string }
 
 /** Desenha em uma grade de 100 x 100, com a base do andar em y = 100. */
-class Sheet {
+export class Sheet {
   readonly paint: CanvasRenderingContext2D
   readonly mask: CanvasRenderingContext2D
   readonly size: number
@@ -98,6 +89,7 @@ class Sheet {
 
 const GREEN = '#3f6b54', BLUE = '#3d6488', BROWN = '#7a4a2e'
 const DRAW: Record<Bay, (s: Sheet) => void> = {
+  ...WINDOWS,
   liso: () => {},
   portaArco(s) {
     const hole = s.opening({ x: 27, y: 25, w: 46, h: 75, rise: 20, trim: 5 })
@@ -316,14 +308,11 @@ const DRAW: Record<Bay, (s: Sheet) => void> = {
     s.fill('muro', '#fff', rect(0, 88, 100, 12)); s.shade(rect(0, 88, 100, 1.2), '#fff5'); s.fill('muro', '#fff', rect(0, 0, 100, 8)); s.shade(rect(0, 7, 100, 1.2), '#0004')
   },
 }
-const STREET: Bay[] = ['portaArco', 'portaReta', 'enrolar', 'vitrine', 'lojaModerna', 'aco', 'portaria', 'garagem']
+const STREET: Bay[] = ['portaArco', 'portaReta', 'enrolar', 'vitrine', 'lojaModerna', 'aco', 'portaria', 'garagem', ...BAYS.slice(BAYS.indexOf('padaria'))]
 
 let drawn: THREE.DataArrayTexture | undefined
 
-/** A mesma textura serve à cidade jogável e à distante. */
-export function bayTexture(light: boolean): THREE.DataArrayTexture {
-  if (drawn) return drawn
-  const size = light ? 256 : 512
+function drawBays(size: number): Uint8Array {
   const data = new Uint8Array(size * size * 4 * BAYS.length)
   const sheet = new Sheet(size)
   BAYS.forEach((bay, i) => {
@@ -335,7 +324,15 @@ export function bayTexture(light: boolean): THREE.DataArrayTexture {
     for (let k = 3; k < color.length; k += 4) color[k] = mask[k - 3]
     data.set(color, i * color.length)
   })
-  const texture = new THREE.DataArrayTexture(data, size, size, BAYS.length)
+  return data
+}
+
+/** A mesma textura serve à cidade jogável e à distante. */
+export function bayTexture(light: boolean): THREE.DataArrayTexture {
+  if (drawn) return drawn
+  const size = light ? 256 : 512, texture = new THREE.DataArrayTexture(null, size, size, BAYS.length)
+  // Desenha só na hora de mandar para a placa de vídeo e não guarda a cópia: são 32 MB no PC. Se a placa reiniciar, desenha de novo.
+  texture.image = { get data() { return drawBays(size) }, width: size, height: size, depth: BAYS.length }
   texture.colorSpace = THREE.SRGBColorSpace
   texture.wrapS = texture.wrapT = THREE.RepeatWrapping
   texture.magFilter = THREE.LinearFilter
@@ -388,10 +385,10 @@ export function facadeMaterial(light: boolean): THREE.Material {
         float lit = max(step(1.0 - L_NEAR, turn1), hall);
         // Cortina, abajur e televisão: a claridade muda de uma para outra e é maior no alto do cômodo.
         totalEmissiveRadiance += glass * lit * L_WINDOW * mix(tom(1.0, 1.0, 1.0), tom(0.75, 1.1, 2.1), step(0.86, turn2) * L_LAMPS) * (0.35 + 0.8 * turn2) * mix(0.75, 1.2, fract(vBay.y));
-        // Lojas: a vitrine desenhada ganha a própria luz enquanto estão abertas.
+        // Lojas: a vitrine desenhada ganha a própria luz enquanto estão abertas; as por ramo já são claras.
         float room = mix(vLook.x, vLook.y, other), high = fract(vBay.y);
-        if (L_SHOPS > 0.0 && room > 2.5 && room < 5.5)
-          totalEmissiveRadiance += diffuseColor.rgb * step(bay.a, 0.7) * step(turn2, L_SHOPS * 0.72) * L_WINDOW * tom(1.0, 1.15, 1.5) * 1.9 * smoothstep(0.02, 0.1, high) * smoothstep(0.72, 0.5, high);`)
+        if (L_SHOPS > 0.0 && (room > 2.5 && room < 5.5 || room > ${layer('padaria')}.0 - 0.5))
+          totalEmissiveRadiance += diffuseColor.rgb * step(bay.a, 0.7) * step(turn2, L_SHOPS * 0.72) * L_WINDOW * tom(1.0, 1.15, 1.5) * (room > 5.5 ? 1.2 : 1.9) * smoothstep(0.02, 0.1, high) * smoothstep(0.72, 0.5, high);`)
   }
   return material
 }
