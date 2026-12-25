@@ -6,6 +6,7 @@ import { body, furniture, interior as nave } from './cathedral.ts'
 import { clutter, interior, shell } from './market.ts'
 import { footing, height } from './relief.ts'
 import { outward, Solid } from './solid.ts'
+import { belfry, events, library, rectory, trinity } from './ufsc.ts'
 import type { Patch } from './street.ts'
 import type { Place } from './places/index.ts'
 import type { Point } from './types.ts'
@@ -717,6 +718,10 @@ const MODELS: Record<string, (place: Place, street: Patch) => THREE.Object3D> = 
   },
   palacio: (place) => fronted(place, palace),
   figueira: (place, street) => figTree(place.at, street),
+  reitoria: (place) => fronted(place, rectory),
+  trindade: (place, street) => belfry(fronted(place, trinity), street),
+  eventos: (place) => fronted(place, events),
+  biblioteca: (place) => fronted(place, library),
 }
 
 /** Desenho próprio do lugar, ou null se a ficha não pedir nenhum. */

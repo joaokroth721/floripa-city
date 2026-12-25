@@ -63,6 +63,14 @@ PLACES = {
     "Quartel do Comando Geral da Polícia Militar": "Quartel da PM", "Clube Doze": "Clube Doze",
     "Instituto Histórico e Geográfico": "Instituto Histórico", "Antiga Rodoviária de Florianópolis": "Antiga Rodoviária",
     "Igreja Nossa Senhora do Rosário": "Igreja do Rosário",
+    # Beira-Mar Norte, Trindade, UFSC e Santa Mônica.
+    "Centro Integrado de Cultura Professor Henrique da Silva Fontes": "CIC", "Praça Governador Celso Ramos": "Praça Celso Ramos",
+    "Casa d'Agronômica": "Casa d'Agronômica", "Terminal de Integração da Trindade (TITRI)": "Terminal da Trindade",
+    "Praça Santos Dumont": "Praça Santos Dumont", "Praça da Cidadania": "Praça da Cidadania", "Reitoria I": "Reitoria da UFSC",
+    "Biblioteca Universitária": "Biblioteca Universitária", "Restaurante universitário": "RU",
+    "Centro de Cultura e Eventos": "Centro de Cultura e Eventos", "Santíssima Trindade": "Igreja da Trindade",
+    "Hospital Universitário Polydoro Ernani de São Thiago": "Hospital Universitário", "Colégio de Aplicação": "Colégio de Aplicação",
+    "Bosque do CFH": "Bosque do CFH", "Villa Romana Shopping": "Villa Romana", "Universidade do Estado de Santa Catarina": "UDESC",
 }
 
 
@@ -133,6 +141,11 @@ def wild():
     """Mato e capim dentro da cidade; as matas grandes do morro ficam de fora."""
     return [shapely.make_valid(g) for _, p, g in load("land") if p["class"] in ("wood", "scrub", "grassland")
             and g.geom_type.endswith("Polygon") and g.area < 60000]
+
+
+def marsh(area):
+    """Mangue: ali não se inventa prédio, e o chão é mato com árvores baixas."""
+    return unary_union([shapely.make_valid(g).intersection(area) for _, p, g in load("land") if p["class"] == "wetland" and g.intersects(area)])
 
 
 def ring(coords):
@@ -283,7 +296,7 @@ def infill(area, buildings, lots_seed=5):
     for kind in ("land_use", "infrastructure"):
         spare += [shapely.make_valid(g) for _, p, g in load(kind)
                   if (p["class"] in OPEN or p["subtype"] == "park") and g.geom_type.endswith("Polygon") and g.intersects(area)]
-    spare += [g for g in wild() if g.intersects(area)]
+    spare += [g for g in wild() if g.intersects(area)] + [marsh(area)]
     spare += [g.buffer(1.8) for _, p, g in load("land") if p["class"] == "tree" and g.within(area)]
     # Em volta (e no vão) dos marcos não se inventa nada.
     spare += [Polygon(b["geom"].exterior).buffer(10) for b in buildings if b["name"] in LANDMARKS]
@@ -521,7 +534,7 @@ def build(region):
 
     green = [g for _, p, g in load("land_use") if (p["subtype"] in ("park", "horticulture") or p["class"] in ("grass", "pitch")) and g.intersects(area)
              and g.area < 60000 and g.geom_type.endswith("Polygon")]
-    green += [g for g in wild() if g.intersects(area)]
+    green += [g for g in wild() if g.intersects(area)] + [marsh(area)]
     garden = palace_garden()
     green.append(garden)
     # O que sobra do aterro vira gramado.
@@ -563,6 +576,11 @@ def build(region):
     for spot in grid(area, 9, (7, 5, 3, 11, 4), old):
         if lawn.contains(spot) and all(spot.distance(t) > 6 for t in trees):
             trees.append(spot)
+
+    swamp = marsh(area).difference(unary_union([solid.buffer(3), paved.buffer(1.2), roads.buffer(4), water.buffer(1)]))
+    if not swamp.is_empty:
+        shapely.prepare(swamp)
+        trees += [spot for spot in grid(swamp, 13, (7, 5, 3, 11, 9), False) if swamp.contains(spot)]
 
     # A Hercílio Luz é arborizada: árvores no canteiro entre as duas pistas, de preenchimento.
     avenue = unary_union([g for n, p, g in load("segment") if n == "Avenida Hercílio Luz" and p["class"] in WIDTHS and g.intersects(area)])
