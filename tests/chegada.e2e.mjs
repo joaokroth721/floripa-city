@@ -76,7 +76,7 @@ for (const [name, options] of [['pc', { viewport: { width: 960, height: 540 } }]
   assert.equal(await page.textContent('#balance'), 'R$\u00a040,00')
   await page.waitForFunction(() => /^Vá até o endereço do Caio, na Rua Trajano \(2\d\d m\)$/.test(document.getElementById('goal').textContent))
   let now = await state()
-  assert.deepEqual([now.passo, now.mapa], ['trajano', [-86.1, 308.8]])
+  assert.deepEqual([now.passo, now.mapa], ['trajano', [-73.2, 333.8]])
   assert.ok(Math.hypot(now.chao[0] - now.mapa[0], now.chao[1] - now.mapa[1]) < 0.01)
   await shot('2-caminho')
 

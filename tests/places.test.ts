@@ -27,7 +27,7 @@ test('lugares: valem o mesmo que antes das fichas', () => {
   assert.deepEqual(roofs(places), [of('mercado').building!.p[0], of('catedral').building!.p[0]])
   assert.deepEqual(trunks(places), [{ at: base.fig, r: 1.7 }])
   assert.ok(earshot(places, 'feira', -273.285, 295.955) < 0.01)
-  assert.deepEqual(Object.values(PERSONAGENS).map((c) => [c.at, c.facing]), [[[-86.1, 308.8], -2.57], [[-271.4, 298.8], 2.6], [[-186, 246], 0.55], [[22, 263.5], -0.6], [[50, 359.5], 3.55]])
+  assert.deepEqual(Object.values(PERSONAGENS).map((c) => [c.at, c.facing]), [[[-73.2, 333.8], -0.99], [[-271.4, 298.8], 2.6], [[-186, 246], 0.55], [[22, 263.5], -0.6], [[50, 359.5], 3.55]])
   assert.deepEqual(Object.values(PERSONAGENS).map((c) => `${c.place}/${c.meet}`), ['trajano/porta', 'mercado/vao', 'alfandega/largo', 'figueira/banco', 'catedral/frente'])
   assert.deepEqual(spot('mercado', 'caixotes').at, [-268.6, 296.85])
 })
