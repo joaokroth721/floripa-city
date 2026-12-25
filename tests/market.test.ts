@@ -68,7 +68,7 @@ test('o miolo do Mercado só é desenhado de perto e não entra na versão simpl
   // No corredor da ala sul e na Conselheiro Mafra, em frente ao Mercado.
   const inside = shown(-299.3, 291.7), outside = shown(-262, 330)
   assert.ok(inside > 40000 && inside < 110000, `dentro: ${inside} triângulos`)
-  assert.ok(outside > 10000 && outside < 60000, `na rua: ${outside} triângulos`)
+  assert.ok(outside > 10000 && outside < 65000, `na rua: ${outside} triângulos`)
   assert.equal(shown(-299.3, 291.7), inside, 'quem volta vê tudo de novo')
 })
 

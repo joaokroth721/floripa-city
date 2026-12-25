@@ -628,8 +628,10 @@ export function* createBuildings(own: Building[], rim: Building[], route: Point[
   const meshes = [walls.mesh(once('fachada', () => facadeMaterial(light))), solid.mesh(paint),
     tiles.mesh(once('telha', () => new THREE.MeshLambertMaterial({ map: roofTile(), vertexColors: true }))), extras.mesh(paint)]
   yield
+  // No celular pesa mais o número de desenhos que o de triângulos: blocos maiores.
+  const cell = light ? 120 : 80
   // Os enfeites grandes projetam a própria sombra; o resto, uma cópia simples só com as posições.
-  scene.add(casters(meshes.slice(0, 3), 80))
+  scene.add(casters(meshes.slice(0, 3), cell))
   yield
   for (const m of meshes) m.castShadow = m === meshes[3]
   const small: THREE.Group[] = []
@@ -638,7 +640,7 @@ export function* createBuildings(own: Building[], rim: Building[], route: Point[
     scene.add(chunks(m, m === meshes[1] ? 120 : Infinity))
     yield
   }
-  for (const [m, size, far] of [[meshes[3], 80, 230], [bands.mesh(paint, false), 120, 170], [trim.mesh(paint, false), 80, 75], [fine.mesh(paint, false), 80, 90],
+  for (const [m, size, far] of [[meshes[3], cell, 230], [bands.mesh(paint, false), 120, 170], [trim.mesh(paint, false), cell, 75], [fine.mesh(paint, false), cell, 90],
     [signs.mesh(once('letreiros', () => new THREE.MeshLambertMaterial({ map: signTexture(), vertexColors: true })), false), Infinity, 150]] as [THREE.Mesh, number, number][]) {
     const group = chunks(m, size, far)
     small.push(group)

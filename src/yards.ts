@@ -127,7 +127,7 @@ export function* createYards(map: MapData, scene: THREE.Object3D, street: Patch)
   }
   if (roofs.length) add(mergeGeometries([frame.geometry(), ...roofs]), 200, 0, true)
   yield
-  const lines = add(paint.geometry(), 110, 240, false)
+  const lines = add(paint.geometry(), Infinity, 240, false)
   yield
-  return [lines, add(small.geometry(), 90, 260, true)]
+  return [lines, add(small.geometry(), 120, 260, true)]
 }

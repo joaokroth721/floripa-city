@@ -59,7 +59,7 @@ function make(place: Place, street: Patch): Model | null {
   mid.forEach((m, i) => { m.castShadow = meshes[i].castShadow })
   full.traverse((o) => { if (o instanceof THREE.Mesh && o.geometry.userData.parts && !whole(o)) list.push(o) })
   for (const mesh of list) {
-    const { parent } = mesh, blocks = tiered(mesh, mesh.userData.indoor ? 27 : 45)
+    const { parent } = mesh, blocks = tiered(mesh, mesh.userData.indoor ? 45 : 60)
     if (mesh === full) full = blocks
     else parent!.remove(mesh), parent!.add(blocks)
   }
