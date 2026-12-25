@@ -32,7 +32,7 @@ export const TAXI: Roteiro = {
 
     { id: 'volta', com: 'tainha', objetivo: 'taxi.objetivo_voltar', falas: 'taxi.fim', salvo },
     {
-      id: 'lurdes', telefone: 'toca', objetivo: 'taxi.objetivo_atender', falas: 'taxi.lurdes', salvo: 'salvo.no_sofa',
+      id: 'lurdes', telefone: 'toca', escurece: true, objetivo: 'taxi.objetivo_atender', falas: 'taxi.lurdes', salvo: 'salvo.no_sofa',
       escolha: { id: 'lurdes-1', opcoes: [
         { id: 'mentira', texto: 'taxi.resposta_mentira', falas: 'taxi.lurdes_mentira' },
         { id: 'atraso', texto: 'taxi.resposta_atraso', falas: 'taxi.lurdes_atraso' },

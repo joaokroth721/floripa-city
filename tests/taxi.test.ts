@@ -106,7 +106,7 @@ test('cada resposta à Dona Lurdes fica guardada, e só depois dela a noite segu
     for (let i = 0; i < 7; i++) chega()
     m.talk(tainha)
     assert.equal(m.call().at(-1)!.quem, 'Dona Lurdes')
-    assert.deepEqual([now(), m.choice?.length, m.dark, m.escolhas], ['lurdes', 3, false, {}])
+    assert.deepEqual([now(), m.choice?.length, m.dark, m.escolhas], ['lurdes', 3, true, {}])
     assert.equal(m.call().length, 2, 'quem saiu sem responder ouve de novo')
     assert.equal(m.answer(n).length, 1)
     assert.deepEqual([now(), m.choice, m.dark, m.escolhas], ['sono', null, true, { 'lurdes-1': id }])
