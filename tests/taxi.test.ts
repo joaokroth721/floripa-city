@@ -135,7 +135,7 @@ test('jogo salvo em cada passo continua dali; com passageiro a bordo, do embarqu
       else if (p.escolha) m.call(), m.answer(0)
       else m.call()
     }
-    assert.ok(m.runs.every((r) => r.state === 'feita'), id)
+    assert.ok(m.runs.every((r) => r.state === (r.roteiro.extra ? 'livre' : 'feita')), id)
     assert.equal(wallet.balance, saldo, id)
     assert.equal(m.escolhas['lurdes-1'], ['sono', 'fim'].includes(id) ? 'verdade' : 'mentira')
   }
