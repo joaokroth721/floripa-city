@@ -113,7 +113,10 @@ for (const [name, options] of [['pc', { viewport: { width: 960, height: 540 } }]
   await go()
   const from = (await state()).tempo, won = await finish()
   await stop()
-  await page.waitForFunction(() => document.getElementById('caption-text').textContent.startsWith('Foi o vento'))
+  // Ele também chega, para perto de quem joga e descansa ali.
+  const { me, rival } = await pass(6)
+  assert.ok(Math.hypot(me[0] - rival[0], me[1] - rival[1]) < 9, JSON.stringify({ me, rival }))
+  await page.waitForFunction(() => /vento|Matasse/.test(document.getElementById('caption-text').textContent))
   await shot('vitoria')
   console.log(`${name}: ${won.melhor.toFixed(1)} s, largando ${from.toFixed(1)} s depois do já; o Cabeça nunca a menos de ${won.near.toFixed(2)} m`)
   assert.deepEqual([won.estado, won.saldo], ['feita', 15000])

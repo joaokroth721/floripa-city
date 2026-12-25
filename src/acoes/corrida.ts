@@ -16,7 +16,9 @@ const AGAIN = 60
 /** Corrida contra alguém das missões: põe os dois na largada, move o adversário e avisa a missão de quem ganhou. */
 export const races: Maker = ({ player, input, life, mission, toast, veil, figure }, { machine }) => {
   /** Quem está fora do ponto de encontro: correndo, descansando ou voltando. */
-  let rival: (Runner & { rest?: number }) | null = null
+  let rival: Runner | null = null
+  /** Acabada a corrida: até onde ele ainda vai, e quanto falta de descanso. */
+  let until = 0, rest = 0
   /** Onde a última corrida acabou. */
   let ended: Point | null = null
 
@@ -55,7 +57,9 @@ export const races: Maker = ({ player, input, life, mission, toast, veil, figure
     ended = [player.x, player.y]
     mission.finish(seconds, lost)
     mission.race = null
-    rival!.rest = REST
+    // Quem perde também cruza a linha, e os dois se encontram lá.
+    until = lost ? rival!.track.length + 2 : rival!.s
+    rest = REST
   }
 
   return {
@@ -86,10 +90,10 @@ export const races: Maker = ({ player, input, life, mission, toast, veil, figure
         }
         show(dt)
       } else if (rival) {
-        const resting = rival.rest! > 0, [x, y] = rival.at
-        rival.rest! -= dt
-        rival.step(dt, resting ? 0 : JOG, others(), resting ? 1 : -1)
-        show(dt, resting ? 1 : -1)
+        const arriving = rest > 0 && rival.s < until, way = rest > 0 ? 1 : -1, [x, y] = rival.at
+        if (!arriving) rest -= dt
+        rival.step(dt, arriving || way < 0 ? JOG : 0, others(), way)
+        show(dt, way)
         if (rival.s <= 0 || Math.hypot(x - player.x, y - player.y) > UNSEEN) home()
       }
     },

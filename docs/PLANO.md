@@ -282,6 +282,12 @@ Fora do escopo por enquanto: multiplayer, polícia, Lagoa, praias, monetização
   - A resposta à Dona Lurdes fica no jogo salvo, em `missoes.escolhas`, com o id `lurdes-1`: `mentira`, `atraso` ou `verdade`. Ainda não muda nada.
   - Pontos que mudaram em relação ao roteiro: o Instituto recuou para dentro do mapa, em [437,6; 8,9], o casal embarca uma quadra adiante de onde desce o Seu Ademar, em [-273,8; 1457,7], e desce na cabeceira da ponte, em [-1148,2; 773,4], porque do fim da Avenida Paulo Fontes ela não aparece.
   - `tests/estrada.ts` acha o caminho pelas ruas e dirige por ele: serve para conferir qualquer corrida nova.
+- **Missão extra "O mais rápido da ilha": pronta para avaliação** (`src/missoes/cabeca.ts`). Abre depois do turno do Tainha: corrida a pé contra o Cabeça, de uma cabeceira à outra da Ponte Hercílio Luz (787 m).
+  - Quem corre sem parar leva 121 a 122 s e ganha por uns 3 s: ele sai na frente a 7,2 m/s, cansa e é alcançado perto do fim. Perder ou queimar a largada não custa nada, e "Correr de novo" leva os dois de volta à largada.
+  - As contas da corrida estão em `src/missoes/corrida.ts` e a ligação com o jogo, em `src/acoes/corrida.ts`. O adversário desvia ou freia, e nunca encosta em ninguém. Jogo salvo no meio volta à largada.
+  - Só o Davi tem o movimento de correr. `src/atleta.ts` o empresta ao Cabeça na hora de carregar; se `tools/pessoas.mjs` passar a gravar a corrida nos outros corpos, esse arquivo some.
+  - O prêmio é de R$ 20,00, uma vez só, e o recorde. O roteiro prevê um tênis, que espera a troca de roupa.
+  - Se a ponte mudar, `caminho` e os pontos `largada` e `continente`, em `src/places/fichas.ts`, mudam junto: `tests/corrida.test.ts` acusa.
 - Falta medir os quadros por segundo em aparelhos reais: os testes automáticos rodam sem placa de vídeo. O resumo com "Copiar medidas" já serve para isso.
 - Cores, janelas e alturas dos prédios que não aparecem nas fotos continuam provisórias.
 
