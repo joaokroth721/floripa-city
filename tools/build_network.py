@@ -7,13 +7,14 @@ from collections import Counter, defaultdict
 from shapely.geometry import LineString, Point, Polygon
 from shapely.ops import unary_union
 
-from build_map import AREA, CORE, RAMP, WIDTHS, cathedral_steps, load
+from build_map import AREA, CORE, RAMP, REGIONS, WIDTHS, cathedral_steps, load
 from cut_map import finished
 from passagens import Terrain, lift, plans, prepare
 from regioes import MAP, run, save
 
-DRIVE = {"trunk": 13, "primary": 11, "secondary": 9, "tertiary": 8, "residential": 6.5, "unclassified": 6.5}  # largura
-SPEED = {"trunk": 14, "primary": 12, "secondary": 9, "tertiary": 8, "residential": 6, "unclassified": 6}  # m/s
+DRIVE = {"motorway": 13, "trunk": 13, "primary": 11, "secondary": 9, "tertiary": 8, "residential": 6.5, "unclassified": 6.5}  # largura
+SPEED = {"motorway": 16, "trunk": 14, "primary": 12, "secondary": 9, "tertiary": 8, "residential": 6, "unclassified": 6}  # m/s
+OLD_BRIDGE = "992d7faa"
 WALK = {"pedestrian", "footway", "living_street"}
 
 
@@ -33,7 +34,7 @@ def network(classes, area, keep, above):
     above: passagens que saem da área desenhada; o trecho de fora é cortado, em vez de sumir."""
     lines = []
     for name, props, line in load("segment"):
-        if props["subtype"] != "road" or props["class"] not in classes or not line.intersects(area) or "Ponte" in name:
+        if props["subtype"] != "road" or props["class"] not in classes or not line.intersects(area) or "Ponte" in name and props["id"] not in above:
             continue
         if keep == "drive" and denied(props, None):
             continue
@@ -86,7 +87,7 @@ def main():
         # Mão única anda no meio; mão dupla, à direita do eixo.
         both = forward and backward
         # Avenida larga de mão única tem duas faixas.
-        offsets = [DRIVE[kind] / 4] if both else [-2.7, 2.7] if DRIVE[kind] >= 11 else [0]
+        offsets = [DRIVE[kind] / 4] if both else [-5.7, -1.9, 1.9, 5.7] if "Ponte" in ((props["names"] or {}).get("primary") or "") else [-2.7, 2.7] if DRIVE[kind] >= 11 else [0]
         line = LineString(points)
         for offset in offsets:
             lanes = [line.parallel_offset(offset, side) for side in ("left", "right")] if offset else [line]
@@ -134,7 +135,27 @@ def main():
             best |= group
     paths = [e for e in paths if e["a"] in best]
     target, land = MAP / "malha.json", Terrain()
-    save(target, lift({"roads": roads, "paths": paths}, prepare(passages, land)))
+    result = lift({"roads": roads, "paths": paths}, prepare(passages, land))
+    # A Hercílio Luz tem as medidas de src/deck.ts: 30 m de tabuleiro e, na ilha, 240 m de rampa até a rua.
+    if any(r.apart for r in REGIONS):
+        way = next(g for _, p, g in load("segment") if p["id"].startswith(OLD_BRIDGE))
+        if way.coords[0][0] < way.coords[-1][0]:
+            way = way.reverse()
+        cuts = sorted({way.project(Point(c)) for c in way.coords} | {240.0})
+        spots, foot = [way.interpolate(c) for c in cuts], land.at(*way.coords[0][:2])
+        levels = [round(foot + (30 - foot) * min(1, c / 240), 2) for c in cuts]
+        ends = [(round(p.x, 1), round(p.y, 1)) for p in spots]
+        deck = {"a": node(ends[0]), "b": node(ends[-1]), "p": ends, "h": levels}
+        roads.append({**deck, "v": 9, "o": 2.1, "f": 1, "r": 1})
+        for side in ("left", "right"):
+            edge = []
+            for c in cuts:
+                p, q = way.interpolate(max(0, c - 1)), way.interpolate(min(way.length, c + 1))
+                out, n = 3.8 if side == "left" else -3.8, p.distance(q)
+                here = way.interpolate(c)
+                edge.append((round(here.x - (q.y - p.y) / n * out, 1), round(here.y + (q.x - p.x) / n * out, 1)))
+            paths.append({"a": node(edge[0]), "b": node(edge[-1]), "p": edge, "w": 0.2, "h": levels})
+    save(target, result)
     km = lambda edges: sum(LineString(e["p"]).length for e in edges) / 1000
     print(f"{len(roads)} trechos de rua ({km(roads):.1f} km), {len(paths)} caminhos ({km(paths):.1f} km), {target.stat().st_size // 1024} KB")
 

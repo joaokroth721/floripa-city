@@ -109,7 +109,7 @@ def build_ground(water):
             if color and geometry.geom_type.endswith("Polygon"):
                 fill(draw, shapely.make_valid(geometry).intersection(region), color, "#bfb4a5")
     for name, props, line in load("segment"):
-        width = {**WIDTHS, "motorway": 14}.get(props["class"])
+        width = WIDTHS.get(props["class"])
         if props["subtype"] != "road" or not width or "Ponte" in name or not line.intersects(region):
             continue
         draw.line(pixels(line.coords), fill="#d8c8a8" if props["class"] == "pedestrian" else "#6f6c6f",

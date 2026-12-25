@@ -7,8 +7,6 @@ bicicleta_andando = "Freie para descer."
 carro_andando = "Pare o carro para descer."
 sem_espaco = "Não há espaço para descer aqui."
 
-# Ao tentar entrar de carro na ponte.
-ponte_a_pe = "A ponte é só para quem está a pé."
 
 # Ao tentar entrar de carro em uma passarela.
 passarela_a_pe = "Aqui só passa quem está a pé."

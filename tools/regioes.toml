@@ -68,6 +68,53 @@ contorno = [
   [-560, 1580], [-660, 1590], [-780, 1590], [-860, 1450],
 ]
 
+# Bocaiúva, Beiramar Shopping, Trompowsky, Presidente Coutinho e a Mauro Ramos norte, até o alto da Beira-Mar.
+[[bairro]]
+nome = "bocaiuva"
+titulo = "Bocaiúva"
+
+[[bairro.parte]]
+nome = "trompowsky"
+kit = "residencial"
+contorno = [
+  [-80, 905], [330, 860], [740, 860], [760, 1000], [752, 1400], [735, 1500], [700, 1600], [690, 1720], [712, 1830],
+  [700, 1960], [560, 2010], [460, 2050], [200, 1860], [200, 1530], [-80, 1400],
+]
+
+# Aterro da Baía Sul: Rodoviária e Parque Náutico, CentroSul e Passarela do Samba, tribunais, Assembleia e Menino Deus.
+[[bairro]]
+nome = "aterro"
+titulo = "Aterro da Baía Sul"
+
+[[bairro.parte]]
+nome = "rita-maria"
+contorno = [
+  [-1180, 540], [-600, 420], [-400, 0], [-250, -60], [-250, -330], [-560, -180], [-800, -30], [-1010, 80], [-1180, 380],
+]
+
+[[bairro.parte]]
+nome = "centrosul"
+contorno = [[-330, -60], [100, -40], [330, -650], [300, -690], [0, -690], [-150, -480], [-330, -290]]
+
+[[bairro.parte]]
+nome = "prainha"
+contorno = [
+  [60, 0], [75, -5], [280, -140], [377, -48], [480, -52], [500, 20], [560, 0], [570, -470], [420, -470], [330, -690], [60, -400],
+]
+
+# Cabeceira continental das três pontes: chega-se a ela só por cima da água.
+[[bairro]]
+nome = "estreito"
+titulo = "Estreito"
+ilha = true
+
+[[bairro.parte]]
+nome = "cabeceira"
+kit = "residencial"
+contorno = [
+  [-2330, 60], [-2330, 700], [-2230, 900], [-2150, 1000], [-2030, 1000], [-1640, 700], [-1640, 300], [-1890, 60],
+]
+
 # Kits de fachada por rua (todos os prédios com o meio a até tantos metros dela: ate; sem ele, 35), contorno ou círculo.
 # Vale o primeiro bloco que servir; depois, o kit do bairro. tools/fachadas.toml e tools/correcoes.toml passam por cima.
 [[fachada]]
@@ -89,16 +136,32 @@ kit = "centro-moderno"
 ruas = ["Rua Tenente Silveira", "Avenida Rio Branco", "Avenida Paulo Fontes", "Rua Felipe Schmidt", "Avenida Prefeito Osmar Cunha"]
 
 [terreno]
+# Onde a rua do dado é interrompida, porque o relevo de 20 em 20 m não separa os dois níveis:
+# a rua sem saída e a Servidão Ramos, no pé do barranco da cabeceira continental, 28 m abaixo da ponte.
+sem_rua = [
+  [[-2016, 622], [-1912, 622], [-1912, 700], [-2016, 700]],
+  [[-1965, 505], [-1896, 505], [-1896, 595], [-1965, 595]],
+]
 # Ao sul da Avenida Paulo Fontes fica o aterro, que é aberto de verdade.
-aterro = [[-900, 505], [-590, 378], [-300, 243], [-150, 172], [-60, 100], [60, -20], [60, -400], [-900, -400]]
+aterro = [
+  [[-900, 505], [-590, 378], [-300, 243], [-150, 172], [-60, 100], [60, -20], [60, -400], [-900, -400]],
+  [
+    [-900, 490], [-1060, 470], [-1200, 400], [-1200, -800], [290, -800], [300, -640], [380, -430], [330, -250], [200, -150],
+    [95, -75], [60, -30], [60, -400], [-900, -400],
+  ],
+]
 # Do lado do mar da Avenida Beira-Mar Norte só há orla: nada de prédio inventado.
 orla = [
   [
     [-1250, 1150], [-850, 1262], [-700, 1312], [-500, 1375], [-300, 1440], [-130, 1505], [0, 1562], [200, 1645],
-    [400, 1730], [400, 2300], [-1250, 2300],
+    [400, 1730], [470, 1790], [520, 1890], [548, 1990], [580, 2200], [580, 2300], [-1250, 2300],
   ],
   [
     [-803, 1322], [-1104, 1219], [-1178, 1187], [-1215, 1160], [-1251, 1119], [-1268, 1094], [-1292, 1035],
     [-1300, 963], [-1293, 922], [-1217, 652], [-1200, 612], [-1150, 545], [-1500, 400], [-1500, 1500], [-803, 1500],
+  ],
+  [
+    [-2130, 1010], [-2090, 960], [-1990, 880], [-1925, 780], [-1880, 660], [-1868, 590], [-1858, 480], [-1900, 400], [-1930, 330],
+    [-1935, 180], [-1990, 90], [-2060, 50], [-1600, 50], [-1600, 1010],
   ],
 ]

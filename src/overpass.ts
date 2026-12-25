@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { paintMaterial } from './glow.ts'
+import { BULB, paintMaterial } from './glow.ts'
 import { type Passage, CLEAR, CUT, OPEN, PARAPET, RETAINING, type Section, STAIRS, TUNNEL } from './passages.ts'
 import { height } from './relief.ts'
 import { once } from './shared.ts'
@@ -41,7 +41,8 @@ function floor({ tar, slab, plain: s }: Floors, p: Passage) {
       // Bordo contínuo, e tracejado no meio.
       const edge = c + 0.45
       for (const [m, n] of [[edge, edge + 0.12], [-edge - 0.12, -edge]]) strip(s, a, b, m, n, LIFT + 0.02, WHITE)
-      if (Math.floor(along / 5) % 2 === 0) strip(s, a, b, wide(a) / 2 - 0.07, wide(a) / 2 + 0.07, LIFT + 0.02, WHITE)
+      // Uma linha no meio; na ponte de quatro faixas, três.
+      for (const k of p.w > 14 ? [-3.8, 0, 3.8] : [0]) if (Math.floor(along / 5) % 2 === 0) strip(s, a, b, wide(a) / 2 + k - 0.07, wide(a) / 2 + k + 0.07, LIFT + 0.02, WHITE)
     }
     if (flag & OPEN) {
       // O lado de baixo do tabuleiro; as laterais são as próprias muretas.
@@ -113,6 +114,24 @@ const rectangle = (x: number, y: number, angle: number, w: number, d: number): P
 /** Corpo dos pilares, para as paredes. */
 export const footings = ({ piers }: Pick<Passage, 'piers'>) => piers.map(([x, y, angle, w, d, low, high]) => ({ ring: rectangle(x, y, angle, w, d), low, high }))
 
+/** Postes altos e curvos das pontes de quatro faixas, dos dois lados. */
+function posts(s: Solid, p: Passage) {
+  if (p.w < 14) return
+  let gone = 0
+  for (let i = 1; i < p.s.length; i++) {
+    const [a, b] = [p.s[i - 1], p.s[i]], step = Math.hypot((b[0] + b[2] - a[0] - a[2]) / 2, (b[1] + b[3] - a[1] - a[3]) / 2)
+    if (gone > 0 && gone < 38) { gone += step; continue }
+    gone = step
+    if (!(p.f[i - 1] & OPEN)) { gone = 0; continue }
+    for (const side of [0.3, -0.3]) {
+      const [x, y] = across(b, side < 0 ? wide(b) + side : side), [ix, iy] = across(b, side < 0 ? wide(b) - 2.2 : 2.2), l = Math.hypot(ix - x, iy - y), dir: Point = [(ix - x) / l, (iy - y) / l]
+      s.box(x, y, [1, 0], 0.16, 0.16, b[4], b[4] + 9, 0xe4e4e0)
+      s.box((x + ix) / 2, (y + iy) / 2, dir, l, 0.1, b[4] + 8.9, b[4] + 9, 0xe4e4e0)
+      s.box(ix, iy, dir, 0.7, 0.3, b[4] + 8.8, b[4] + 8.95, BULB)
+    }
+  }
+}
+
 function columns(s: Solid, p: Passage) {
   for (const [x, y, angle, w, d, low, high] of p.piers) {
     const dir: Point = [Math.cos(angle), Math.sin(angle)]
@@ -129,6 +148,7 @@ export function createPassages(list: Passage[]): THREE.Mesh[] {
     floor(deck, p)
     edges(body, p)
     columns(body, p)
+    posts(body, p)
     p.f.forEach((flag, i) => {
       if (!(flag & TUNNEL)) return
       const [a, b] = [p.s[i], p.s[i + 1]], [x, y] = across(a, wide(a) / 2), dir: Point = [b[0] - a[0], b[1] - a[1]], l = Math.hypot(...dir)

@@ -378,7 +378,8 @@ def build(items, land):
     ready = prepare(items, land)
     inside, head = bridge()
     landing = land.at(*head)
-    lanes = [(p["id"], g.buffer(WIDTHS.get(p["class"], 2.4) / 2)) for _, p, g in load("segment")
+    # A pista e, nas avenidas, a calçada dela.
+    lanes = [(p["id"], g.buffer(WIDTHS.get(p["class"], 2.4) / 2 + (2 if p["class"] == "primary" else 0))) for _, p, g in load("segment")
              if p["subtype"] == "road" and any(g.distance(i.line) < 5 for i in items)]
     result = []
     for passage in ready:

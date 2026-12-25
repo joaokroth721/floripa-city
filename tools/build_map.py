@@ -49,7 +49,7 @@ SQUARE, LARGO = "Praça XV de Novembro", "Largo São João Paulo II"
 CATHEDRAL_FRONT, TRANSEPT = ((47.1, 377.3), (68.5, 367.7)), (16.9, 14.1, 27.3)
 # Desenho do piso do largo, aproximado: dois círculos ligados por faixas.
 ROSETTES, BANDS = [(57, 357), (97, 340)], [(28, 373.5), (57, 357), (97, 340), (120, 330)]
-WIDTHS = {"trunk": 14, "primary": 13, "secondary": 9, "tertiary": 8, "residential": 7,
+WIDTHS = {"motorway": 14, "trunk": 14, "primary": 13, "secondary": 9, "tertiary": 8, "residential": 7,
           "living_street": 7, "pedestrian": 9, "service": 4.5, "unclassified": 7}
 # Nomes que aparecem no mapa, além dos marcos: os dos dados e como todo mundo chama.
 PLACES = {
@@ -77,8 +77,17 @@ def load(kind):
     if not path.exists():
         raise MapError(f"falta {path.relative_to(ROOT)}: rode python tools/fetch_overture.py")
     features = json.loads(path.read_text())["features"]
-    return [((f["properties"].get("names") or {}).get("primary") or "", f["properties"], project(shape(f["geometry"])))
-            for f in features]
+    found = [((f["properties"].get("names") or {}).get("primary") or "", f["properties"], project(shape(f["geometry"])))
+             for f in features]
+    if kind != "segment":
+        return found
+    out = []
+    for name, props, line in found:
+        if props["class"] not in ("motorway", "trunk", "primary", "secondary", "cycleway") and "Ponte" not in name and line.intersects(GROUND["sem_rua"]):
+            out += [(name, {**props, "id": f"{props['id']}/{i}"}, part) for i, part in enumerate(shapely.get_parts(line.difference(GROUND["sem_rua"]))) if part.length > 5]
+        else:
+            out.append((name, props, line))
+    return out
 
 
 def polygons(geometry, min_area=1.0):
@@ -478,7 +487,7 @@ def build(region):
             walk.append(line.buffer(width / 2, cap_style="round"))
         else:
             floor = grounded(above[props["id"]]) if props["id"] in above else [line]
-            (major if props["class"] in ("trunk", "primary", "secondary") else minor).extend((part, width) for part in floor)
+            (major if props["class"] in ("motorway", "trunk", "primary", "secondary") else minor).extend((part, width) for part in floor)
         if name:
             # Nome pelo qual todo mundo conhece a avenida.
             name = name.replace("Avenida Jornalista Rubens de Arruda Ramos", "Avenida Beira-Mar Norte")

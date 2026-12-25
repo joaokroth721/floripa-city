@@ -15,7 +15,9 @@ const tiles = readdirSync(new URL('../src/map/quadras/', import.meta.url)).map((
 test('postes: as ruas têm luz, sem poste repetido nem colado em outro, nem na divisa dos quadrados', () => {
   const own = tiles.flatMap((t) => [...t.street, ...t.walk].map((p) => p.at)), wired = tiles.flatMap((t) => (t.data.objetos?.posteFiacao ?? []).map(([x, y]) => [x, y] as Point))
   const map = tiles.flatMap((t) => [...t.data.globes, ...t.data.orla.lamps].map(([x, y]) => [x, y] as Point)), gap = (a: Point, b: Point) => Math.hypot(a[0] - b[0], a[1] - b[1])
-  assert.ok(own.length + wired.length > 850 && own.length + wired.length < 1500, `${own.length} sem fio e ${wired.length} com fio`)
+  // De 12 a 26 por quilômetro de rua.
+  const long = net.roads.reduce((sum, e) => sum + e.p.slice(1).reduce((d, p, i) => d + Math.hypot(p[0] - e.p[i][0], p[1] - e.p[i][1]), 0), 0) / 1000, each = (own.length + wired.length) / long
+  assert.ok(each > 12 && each < 26, `${own.length} sem fio e ${wired.length} com fio em ${long} km`)
   own.forEach((a, i) => own.slice(0, i).forEach((b) => assert.ok(gap(a, b) > 12, `${a} e ${b}`)))
   wired.forEach((a, i) => wired.slice(0, i).forEach((b) => assert.ok(gap(a, b) > 12, `com fio: ${a} e ${b}`)))
   // Onde passa a fiação, é ela que ilumina: o outro poste só entra depois.

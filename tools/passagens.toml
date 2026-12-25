@@ -32,6 +32,28 @@
 # um dos dois. A Ponte Hercílio Luz usa o mesmo sistema, mas o desenho e as medidas dela estão em src/deck.ts.
 
 [[passagem]]
+id = "pedro-ivo"
+via = "17b03493"
+nome = "Ponte Pedro Ivo Campos"
+tipo = "carro"
+largura = 16.5
+perfil = [[0, 8], [70, 9.6], [220, 14], [460, 17], [820, 16.5], [1010, 12.5], [1115, 7.4], [1255, 0]]
+espessura = 1.6
+estimada = true
+nota = "Sentido ilha, quatro faixas. Altura pelas fotos de docs/referencias-street-view/37 e pelo vão livre sobre a Osvaldo Rodrigues Cabral."
+
+[[passagem]]
+id = "colombo-salles"
+via = "7c51c2f8"
+nome = "Ponte Colombo Salles"
+tipo = "carro"
+largura = 16.5
+perfil = [[0, 0], [140, 7.4], [245, 12.5], [435, 16.5], [795, 17], [1020, 14], [1160, 10.8], [1224, 8.7]]
+espessura = 1.6
+estimada = true
+nota = "Sentido continente, quatro faixas; mesmas alturas da Pedro Ivo."
+
+[[passagem]]
 id = "hoepcke"
 via = "3d656797"
 tipo = "carro"
@@ -39,7 +61,6 @@ largura = 8.6
 altura = 6.2
 rampa = 0.065
 encontro = 1.9
-fim = [105, -1]
 estimada = true
 nota = "OSM w539428496: ponte de 70 a 426 m, nível 1. Duas faixas; altura pelo vão livre comum de 5 m mais a estrutura. A rampa acaba antes de a Paulo Fontes encostar nela."
 
@@ -49,7 +70,6 @@ via = "c3bec463"
 tipo = "carro"
 largura = 9.6
 altura = 6.2
-fim = [321, -1]
 estimada = true
 nota = "OSM w35161227, sentido Centro: ponte de 286 a 517 m, nível 1, por cima das duas pistas da Gustavo Richard."
 
@@ -59,7 +79,6 @@ via = "e9e3f77d"
 tipo = "carro"
 largura = 9.6
 altura = 6.2
-fim = [-1, 592]
 estimada = true
 nota = "OSM w35161897, sentido ponte: de 385 a 627 m, nível 1."
 
@@ -72,10 +91,8 @@ largura = 2.6
 perfil = [[42.8, 0], [54.8, 6.0], [130, 6.0], [141.8, 0]]
 acima = true
 degraus = [[42.8, 54.8], [130, 141.8]]
-fim = [-1, 122]
 espessura = 0.5
 guarda = "grade"
-acesso = [[-139.5, -76], [-107, -107]]
 estimada = true
 nota = "OSM w582541735, nível 1 por cima da Avenida Gustavo Richard. O dado não diz como se sobe: as escadas são estimativa."
 
@@ -172,3 +189,19 @@ motivo = "acesso de 4 m ao prédio da Câmara Municipal, que termina na parede"
 [[ignorar]]
 via = ["2e35ed29", "523e41f9"]
 motivo = "rampas de garagem particular, sem saída do outro lado: não há túnel de rua na área"
+
+[[ignorar]]
+via = ["690100ce"]
+motivo = "passarela de pedestres pendurada embaixo da Ponte Pedro Ivo: falta foto de como ela é"
+
+[[ignorar]]
+via = ["3ab78789", "83396e2d"]
+motivo = "acessos do Túnel Antonieta de Barros: entram quando o mapa chegar ao Saco dos Limões; até lá, a avenida acaba antes"
+
+[[ignorar]]
+via = ["805d4965", "eee32390"]
+motivo = "garagem do Beiramar Shopping"
+
+[[ignorar]]
+via = ["dc2d99e7"]
+motivo = "acesso antigo à cabeceira continental, sem tipo no dado"

@@ -49,12 +49,13 @@ for (const [name, options] of [['pc', { viewport: { width: 480, height: 270 } }]
   assert.ok(Math.abs(up.body - up.floor) < 0.8 && up.camera > up.floor, JSON.stringify(up))
   await page.waitForFunction(() => document.getElementById('street').textContent === 'Ponte Hercílio Luz')
   await photo(page, `test-output/ponte-${name}.png`)
-  // Na outra ponta, depois da curva, o mapa acaba sem queda.
-  await page.evaluate(() => { const { deck, player } = window.__game; player.floor = 30; [player.x, player.y] = deck.stop })
-  await page.waitForFunction(() => document.getElementById('toast').textContent.startsWith('Por enquanto'))
-  assert.equal(await page.evaluate(() => window.__game.player.floor), 30)
-  // E dá para descer de volta à rua.
-  await page.evaluate(() => { const { deck, player } = window.__game; [player.x, player.y] = deck.at(8, 0) })
+  // Na outra ponta sai-se na rua do continente, no mesmo nível.
+  await page.evaluate(() => { const { deck, player } = window.__game, [left] = deck.local(...deck.stop); player.floor = 30; [player.x, player.y] = deck.at(left - 4, 0) })
+  await face(400)
+  await page.waitForFunction(() => { const { player, deck } = window.__game; return !player.on && deck.local(player.x, player.y)[0] > deck.local(...deck.stop)[0] + 2 }, null, { timeout: 60000 })
+  assert.ok(await page.evaluate(() => Math.abs(window.__game.player.floor - 30)) < 1.5)
+  // E, na ilha, dá para descer de volta à rua.
+  await page.evaluate(() => { const { deck, player } = window.__game; player.floor = 20; [player.x, player.y] = deck.at(8, 0) })
   await face(-1)
   await page.waitForFunction(() => !window.__game.player.on && Math.abs(window.__game.player.floor - window.__game.ground(window.__game.player.x, window.__game.player.y)) < 0.01, null, { timeout: 60000 })
   assert.deepEqual(errors, [])

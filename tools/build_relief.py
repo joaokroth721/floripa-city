@@ -35,8 +35,9 @@ LEVEL = 2  # altitude real do nível 0 do jogo
 STREET, LANE, HILL = 0.085, 0.14, 0.5
 MARGIN = 160
 # x, y, raio e altura no jogo: a copa fechada da Praça XV e do jardim do Palácio esconde o chão do modelo.
-ANCHORS = [(40, 195, 60, 1.6), (18, 269, 45, 3.6), (45, 345, 45, 7.6), (-15, 325, 40, 6.4), (60, 420, 45, 10.5)]
-HEAD_ISLAND, HEAD_MAINLAND = 19.5, 28.0  # cabeceiras: o tabuleiro fica a 30 m
+ANCHORS = [(40, 195, 60, 1.6), (18, 269, 45, 3.6), (45, 345, 45, 7.6), (-15, 325, 40, 6.4), (60, 420, 45, 10.5),
+           (-2000, 604, 70, 29.8)]
+HEAD_ISLAND, HEAD_MAINLAND = 19.5, 30.0  # cabeceiras: o tabuleiro fica a 30 m e, no continente, a rua chega nele no mesmo nível
 FLAT = 14  # folga plana em volta da orla, dos aterros e do começo do percurso
 
 
@@ -108,7 +109,7 @@ def touched(shape, xs, ys):
     return out
 
 
-def settle(height, limits, fixed, plateaus, passes=6000, street=STREET * CELL):
+def settle(height, limits, fixed, plateaus, passes=3000, street=STREET * CELL):
     """Reparte o excesso entre vizinhos até nenhuma rua passar do limite street. fixed: nós que não se mexem."""
     free = ~fixed
     across, up = limits
@@ -139,6 +140,9 @@ def settle(height, limits, fixed, plateaus, passes=6000, street=STREET * CELL):
 def main():
     read = lambda name: json.loads((MAP / f"{name}.json").read_text())
     cities, far, net = finished()[0], read("abertura"), read("malha")
+    # A Ponte Hercílio Luz também está na malha, mas não segura o terreno.
+    deck = lambda e: e.get("h") and None not in e["h"] and LineString(e["p"]).length > 700
+    net = {name: [e for e in edges if not deck(e)] for name, edges in net.items()}
     # Os bairros juntos: o relevo é um só, então não abre degrau na divisa entre eles.
     city = {name: [v for c in cities for v in c[name]] for name in ("coast", "pier", "sand", "canopies", "roads", "streets", "buildings")}
     x0, y0, x1, y1 = far["region"]
@@ -151,9 +155,7 @@ def main():
     for x, y, reach, level in ANCHORS:
         pull = np.exp(-0.5 * (np.hypot(xs - x, ys - y) / reach) ** 2 * 2)
         height += (level - height) * np.clip(pull * 1.15, 0, 1)
-    mainland, island = far["bridge"]
-    reach = np.hypot(xs - mainland[0], ys - mainland[1])
-    height = np.maximum(height, HEAD_MAINLAND - 0.17 * reach)
+    mainland, island = far["bend"][0], far["bridge"][1]
 
     # Água: a imagem do solo é transparente no mar.
     alpha = np.asarray(Image.open(MAP / "solo.webp").convert("RGBA"))[..., 3]
@@ -174,16 +176,21 @@ def main():
     for part in getattr(low, "geoms", [low]):
         flat |= touched(part, xs, ys)
     head = touched(Point(island).buffer(7), xs, ys)
+    other = touched(Point(mainland).buffer(1), xs, ys)
     fixed = ocean | (flat & ~head)
     height[fixed] = 0
     height[head] = HEAD_ISLAND
-    fixed |= head
+    height[other] = HEAD_MAINLAND
+    fixed |= head | other
     lines = lambda lists, wide: unary_union([LineString(l).buffer(wide) for l in lists if len(l) > 1])
     # Rua que corre por um barranco e tem perfil próprio (tools/passagens.toml): o terreno a acompanha onde pode.
     # Onde não pode, junto da cabeceira e da avenida lá embaixo, ela segue em corte ou com muro de arrimo.
     supported = [plan for plan in plans() if plan.entry.get("apoio")]
     own = lambda road, plan: LineString(road).intersection(plan.line.buffer(3)).length > 20
-    rest = [r["p"] for r in net["roads"] if not any(own(r["p"], plan) for plan in supported)]
+    # Tabuleiro de ponte sobre a água não segura o terreno: só as pontas dela tocam o chão.
+    spans = unary_union([plan.strip(wide=6) for plan in plans() if "perfil" in plan.entry and plan.entry["tipo"] == "carro" and not plan.entry.get("corte")])
+    clear = lambda road: [list(part.coords) for part in shapely.get_parts(LineString(road).difference(spans)) if part.length > 1]
+    rest = [part for r in net["roads"] if not any(own(r["p"], plan) for plan in supported) for part in clear(r["p"])]
     for plan in supported:
         # Só os nós rentes à rua, e nunca os que seguram outra: ladeira vizinha não paga por esta.
         others = lines(rest, 4)
@@ -202,11 +209,22 @@ def main():
     steep = np.where(street, STREET, np.where(asphalt, LANE, HILL)) * CELL
     # O barranco entre a cabeceira e a avenida que passa embaixo dela.
     steep[(away < 90) & ~street] = CELL * 1.1
+    # No continente é igual: a ponte passa por cima da Beira-Mar Continental a 60 m da cabeceira.
+    beyond = np.hypot(xs[:-1, :-1] + CELL / 2 - mainland[0], ys[:-1, :-1] + CELL / 2 - mainland[1])
+    steep[(beyond < 50) & (xs[:-1, :-1] >= mainland[0] - CELL)] = CELL * 1.5
+    steep[(beyond >= 50) & (beyond < 100) & ~street] = CELL * 1.1
     padded = np.pad(steep, 1, constant_values=HILL * CELL)
     limits = np.minimum(padded[:-1, 1:-1], padded[1:, 1:-1]), np.minimum(padded[1:-1, :-1], padded[1:-1, 1:])
     # Os marcos ficam nivelados: o pé da escadaria da Catedral, o Palácio e o Teatro.
     plateaus = [touched(shape, xs, ys) for shape in (cathedral_steps(), buildings[PALACE], buildings[THEATRE])]
     worst = settle(height, limits, fixed, plateaus)
+    if worst > 1:
+        for axis, limit in ((1, limits[0]), (0, limits[1])):
+            over = np.abs(np.diff(height, axis=axis)) - limit
+            over[limit > STREET * CELL + 1e-9] = 0
+            for j, i in list(zip(*np.unravel_index(np.argsort(-over, axis=None)[:4], over.shape))):
+                if over[j, i] > 1:
+                    print(f"  íngreme demais em ({xs[j, i]:.0f}, {ys[j, i]:.0f}): {over[j, i]:.1f} m além do limite")
 
     # Grade fina só em volta da área jogável; o resto, um nó a cada dois. Na divisa a fina repete a reta da outra.
     west, south, east, north = (pick(c["bounds"][i] for c in cities) for i, pick in enumerate((min, min, max, max)))

@@ -34,16 +34,20 @@ test('entra-se pela cabeceira, não por baixo nem pelo lado', () => {
   assert.ok(Math.abs(deck.local(...held)[1]) > HALF - 0.4)
 })
 
-test('em cima, os guarda-corpos seguram; no continente, o mapa acaba', () => {
+test('em cima, os guarda-corpos seguram; no continente, sai-se na rua', () => {
   for (const left of [30, 100, 400, 700]) for (const way of [1, -1]) {
     let [x, y] = deck.at(left, 0)
     const [tx, ty] = deck.at(left, way * 30)
     for (let i = 0; i < 60; i++) [x, y] = walls.move(x, y, (tx - x) * 0.05, (ty - y) * 0.05, 0.35, 0, rise(left))
     assert.ok(Math.abs(Math.abs(deck.local(x, y)[1]) - (HALF - 0.7)) < 0.2, `a ${left} m parou a ${deck.local(x, y)[1]} m do eixo`)
   }
-  const [x, y] = deck.stop, [bx, by] = deck.at(deck.local(x, y)[0] + 1, 0)
-  assert.ok(passages.closed(bridge, bx, by) && !passages.closed(bridge, ...deck.at(deck.local(x, y)[0] - 1, 0)) && !passages.closed(bridge, ...deck.at(5, 0)))
-  assert.equal(ground(x, y, DECK), DECK)
+  const [x, y] = deck.stop, left = deck.local(x, y)[0], out = deck.at(left + 8, 0)
+  assert.ok(!passages.closed(bridge, ...out) && bridge.k === 'carro')
+  for (const side of [-3, 0, 3]) assert.ok(Math.abs(height(...deck.at(left, side)) - DECK) < 0.4)
+  // A rua continua no mesmo nível, dentro da área de passeio.
+  assert.equal(passages.on(...out, ground(...out, DECK)), null)
+  const whole = read('base')
+  assert.ok(within(whole.limit, ...out) && Math.abs(ground(...out, DECK) - DECK) < 1.5)
 })
 
 test('a cabeceira está livre e alcança-se a pé a partir da rua', () => {
@@ -60,7 +64,9 @@ test('ruas e calçadas passam por baixo só onde há altura', () => {
     const [leg] = legs([e])
     for (let k = 0; k <= leg.length; k++) {
       const [x, y] = along(leg, k, 0), [left, side] = deck.local(x, y)
-      if (left < 0.5 || Math.abs(side) > HALF) continue
+      if (left < 0.5 || left > deck.local(...deck.stop)[0] - 0.5 || Math.abs(side) > HALF) continue
+      // Quem está no próprio tabuleiro.
+      if (Math.abs((legRise(leg, k) ?? 0) - rise(left)) < 0.6) continue
       // O vigamento do tabuleiro desce 0,8 m abaixo do piso.
       const room = rise(left) - 0.8 - (legRise(leg, k) ?? height(x, y))
       assert.ok(left > ABUTMENT && room > (net.roads.includes(e) ? 4 : 2.2), `${room} m livres a ${left} m da cabeceira`)
