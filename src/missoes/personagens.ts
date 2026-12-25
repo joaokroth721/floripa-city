@@ -22,6 +22,7 @@ const FICHAS = {
   ademar: waits(texto('taxi.nome_ademar'), 'helio', 'ouropreto', 'parada'),
   turista: waits(texto('taxi.nome_turista'), 'fabio', 'beiramar', 'parada'),
   turista2: waits(texto('taxi.nome_turista'), 'ana', 'beiramar', 'parada2'),
+  cabeca: waits(texto('cabeca.nome'), 'rui', 'ponte', 'largada'),
 }
 export type PersonagemId = keyof typeof FICHAS
 export const PERSONAGENS = Object.fromEntries(Object.entries(FICHAS).map(([id, ficha]) => [id, { id, ...ficha }])) as Record<PersonagemId, Personagem>

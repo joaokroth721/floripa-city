@@ -1,0 +1,79 @@
+# Missão extra: O mais rápido da ilha
+# Corrida a pé contra o Cabeça, de uma ponta à outra da Ponte Hercílio Luz. É fictício.
+# Nas conversas, quem = "Nome" é o que aparece no alto da caixa. Cada fala tem até 140 letras.
+
+# Nome, no alto da caixa de conversa e da legenda.
+nome = "Cabeça"
+
+# No mapa grande, ao lado do ponto em que ele espera.
+objetivo = "Corrida com o Cabeça"
+
+# Ao falar com ele antes de a missão abrir, ou enquanto outra anda.
+# Quem fala: Cabeça
+parado = [
+  "Olha a panturrilha. Não encosta, só olha.",
+  "Corro essa ponte em dois toques. Tu? Traz lanche.",
+]
+
+# Ao falar com ele, até vencer pela primeira vez. No fim, a corrida começa.
+desafio = [
+  { quem = "Cabeça", fala = "Então és tu o Serrano. De Lages? Lá se corre do quê, de vaca?" },
+  { quem = "Davi", fala = "Às vezes ela ganha. Tu, eu não sei." },
+  { quem = "Cabeça", fala = "A língua é boa. Vamos ver a perna: daqui até a cabeceira do continente, a pé. Se ganhares, vinte reais." },
+  { quem = "Davi", fala = "E se eu perder?" },
+  { quem = "Cabeça", fala = "Aí perdeste pra mim, que já é uma honra. Fica do meu lado e espera o “já”." },
+]
+
+# Ao falar com ele depois da primeira vitória. No fim, a corrida começa.
+# {melhor}: melhor tempo de quem joga, como 2:01
+outra_vez = [
+  { quem = "Cabeça", fala = "Ô, Serrano! Guardei teu lugar na largada. Teu melhor tempo é {melhor}, tá anotado." },
+  { quem = "Davi", fala = "E o teu?" },
+  { quem = "Cabeça", fala = "O meu não coube no papel. Bora, que correr sozinho não tem graça." },
+]
+
+# Objetivo no alto da tela, durante a corrida.
+# {lugar}: "na cabeceira do continente"
+objetivo_corrida = "Chegue antes do Cabeça {lugar}"
+
+# Relógio no alto da tela: antes da largada e durante a corrida.
+# {tempo}: segundos que faltam, como 3; na corrida, o tempo gasto, como 1:12
+contagem = "Largada em {tempo}"
+tempo = "Tempo: {tempo}"
+
+# Avisos passageiros: a largada, quem sai antes dela e quem pega carro ou bicicleta.
+ja = "Já!"
+queimou = "Queimou a largada! Espere o “já”."
+so_a_pe = "A corrida é a pé. Essa não valeu."
+
+# Legenda, na largada.
+largada = [
+  { quem = "Cabeça", fala = "Mofas com a pomba na balaia, Serrano!" },
+]
+
+# Legenda, quando ele chega primeiro.
+perdeu = [
+  { quem = "Cabeça", fala = "Dois toques, eu não falei? Respira, que eu te dou outra chance." },
+]
+
+# Botão de ação, depois da corrida.
+denovo = "Correr de novo"
+
+# Legenda, na primeira vitória.
+primeira = [
+  { quem = "Cabeça", fala = "Foi o vento. Tava contra. Só pra mim." },
+  { quem = "Cabeça", fala = "Tá. Matasse a pau. Mas não espalha." },
+  { quem = "Cabeça", fala = "Toma os vinte. E aparece mais, que aqui ninguém me acompanha." },
+]
+
+# Legenda, nas outras vitórias.
+# {tempo}: o tempo desta corrida
+venceu = [
+  { quem = "Cabeça", fala = "{tempo}. Ganhasse de novo. Eu tava te estudando, não tem?" },
+]
+
+# Legenda, quando ela é a mais rápida até agora.
+# {tempo}: o tempo desta corrida
+recorde = [
+  { quem = "Cabeça", fala = "{tempo}! Teu melhor tempo. Vou dizer pra todo mundo que fui eu que te treinei." },
+]

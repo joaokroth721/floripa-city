@@ -44,6 +44,8 @@ export class Carga {
   /** Pedidos de cada parte do jogo. */
   private wishes = new Map<string, Wish[]>()
   private waiting = new Map<string, (() => void)[]>()
+  /** O que está sendo lido por bytes. */
+  private reading = new Map<string, Promise<ArrayBuffer>>()
   /** Dos esperados, os que podem ficar para depois da cidade em volta. */
   private patient = new Map<string, number>()
   private busy = 0
@@ -108,8 +110,15 @@ export class Carga {
     return blob instanceof Blob ? URL.createObjectURL(blob) : this.inside(name) ?? this.index.files[name][0]
   }
 
-  /** Um arquivo que não é texto, lido uma vez só. Sem fetch: a moldura do site publicado pode proibir qualquer busca. */
-  async bytes(name: string, rank?: number): Promise<ArrayBuffer> {
+  /** Um arquivo que não é texto. Lido uma vez só: quem também precisa dele pede antes de ele chegar, e os dois recebem o mesmo. */
+  bytes(name: string, rank?: number): Promise<ArrayBuffer> {
+    let now = this.reading.get(name)
+    if (!now) this.reading.set(name, now = this.unpack(name, rank).finally(() => this.reading.delete(name)))
+    return now
+  }
+
+  /** Sem fetch: a moldura do site publicado pode proibir qualquer busca. */
+  private async unpack(name: string, rank?: number): Promise<ArrayBuffer> {
     await this.ready(name, rank)
     const blob = this.held.get(name)
     if (blob instanceof Blob) {

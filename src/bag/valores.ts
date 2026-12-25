@@ -8,6 +8,8 @@ export const VALORES = {
   corrida: 30_00,
   batida: 5_00,
   corridaMinima: 10_00,
+  // A aposta do Cabeça: paga uma vez só, na primeira vitória.
+  aposta: 20_00,
   // Correndo sobram uns 2 minutos: o bônus vale mais ou menos uma quarta entrega, e cada segundo conta.
   bonusPorSegundo: 10,
   // Ninguém dá 7 centavos de gorjeta: arredonda para baixo.
