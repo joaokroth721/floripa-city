@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import net from './map/malha.json'
 import { CarsView, type Drawn, PeopleView, Sight } from './actors.ts'
+import { GOLDEN } from './daylight.ts'
 import type { Walls } from './collision.ts'
 import { Crowd, type Mover, type Person, type Scene } from './crowd.ts'
 import { drive, exitSpot, type Parked, pushFromCars } from './drive.ts'
@@ -8,7 +9,6 @@ import { Bubbles } from './bubbles.ts'
 import type { Edge } from './network.ts'
 import type { Place } from './places/index.ts'
 import { ground, height, slope } from './relief.ts'
-import { DUSK } from './routines.ts'
 import type { Source } from './spots.ts'
 import { corner, SIZE } from './tiles.ts'
 import { Traffic } from './traffic.ts'
@@ -25,8 +25,8 @@ export class Life {
   driving: Parked | null = null
   /** Quem joga sobre rodas: os pedestres saem da frente. Com a buzina, a velocidade daqui é maior e eles saem antes. */
   rolling: Mover | null = null
-  /** Hora do dia, de 0 a 24, e força da chuva: mudam o que as pessoas fazem e quantas há na rua. */
-  hour = DUSK
+  /** Hora do dia, de 0 a 24, e força da chuva, postas por main.ts a cada passo: mudam o que as pessoas fazem e quantas há na rua. */
+  hour = GOLDEN
   rain = 0
   private scene: Scene = {}
   /** Tudo o que anda ou está parado sobre rodas, visto por quem está a pé. */
@@ -127,7 +127,7 @@ export class Life {
   draw(camera: THREE.PerspectiveCamera) {
     this.sight.aim(camera)
     this.people.update(this.drawn, this.sight)
-    this.cars.update(this.sight)
+    this.cars.update(this.sight, this.driving)
     this.bubbles.update(this.crowd.voices, camera)
   }
 }

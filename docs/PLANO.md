@@ -152,6 +152,15 @@ Fora do escopo por enquanto: multiplayer, polícia, Lagoa, praias, monetização
   - Missões apontam para o id e um ponto de encontro (`spots`), por exemplo `spot('mercado', 'vao')`.
   - Prédio marcado com nome em `tools/build_map.py` precisa de ficha com modelo; `tests/places.test.ts` confere.
   - Limite conhecido: os modelos ainda são todos construídos na carga (de 10 a 60 ms cada nesta máquina). Com dezenas de marcos, passar a construir só os que estiverem perto.
+- **Dia e noite: pronto para avaliação.** Amanhecer, dia, fim de tarde e noite, com sol ou chuva.
+  - Um dia dura 24 minutos e começa no pôr do sol da abertura, em passo desigual: cerca de 6 minutos de fim de tarde, 1,5 de crepúsculo, 6 de noite, 2,5 de amanhecer e 8 de dia.
+  - Opção "Hora do dia": passar o tempo, sempre fim de tarde, sempre dia ou sempre noite. A abertura é sempre no fim de tarde; com hora fixa, o céu corre até ela em poucos segundos.
+  - Padrão: passar o tempo. Quem joga pela primeira vez vê o pôr do sol durante toda a primeira entrega e só depois a cidade se acende; com a hora parada, quase ninguém descobriria a noite.
+  - O arco do sol é o de Florianópolis no verão, com um desvio de 9 graus em volta da hora da abertura, para passar pelo pôr do sol que o jogo já tinha.
+  - À noite: janelas e lojas acesas, postes, faróis, marcos e Ponte Hercílio Luz iluminados, reflexo na baía e no chão molhado, estrelas, lua cheia, grilos e cigarras.
+  - Os postes de rua (cerca de 900, `src/postes.ts`) são preenchimento: saem da malha de ruas, a cada 30 m, fora de asfalto, porta, faixa e árvore. São corpos como os outros: tombam, e apagam.
+  - Dentro do Mercado e da Catedral as lâmpadas ficam acesas; o que muda com a hora é a claridade que entra, os vitrais e as janelas.
+  - Quem precisa da hora lê `time.hour` em `src/main.ts` ou `life.hour`, de 0 a 24.
 - **Interações, estados e veículos: prontos para avaliação** (`src/acoes`, `src/frota.ts`).
   - **Criar uma interação:** um arquivo em `src/acoes` e uma linha em `ACTIONS`, no `index.ts` da pasta. `main.ts` não muda.
     `offers` devolve o que a coisa oferece: texto do botão, lugar, alcance, prioridade, altura do piso e o que acontece.
@@ -176,6 +185,22 @@ Fora do escopo por enquanto: multiplayer, polícia, Lagoa, praias, monetização
   - **Ligar o relógio:** escrever `life.hour`, de 0 a 24. Sem isso vale 17,5 (fim de tarde). A chuva vem de `life.rain`.
   - **Assustar ou chamar a atenção:** `life.crowd.event('tombo', x, y)`; a buzina vai em `life.rolling.horn`.
   - Limites: ninguém senta nos bancos dos terminais, nem nas cadeiras do Mercado e da Catedral; as pessoas não abrem guarda-chuva; travessia é na esquina, sem olhar a faixa pintada.
+- **Jogo salvo: pronto para avaliação** (`src/save`). Um texto só, com versão, dividido em partes: `jogador`, `missoes`, `inventario`, `tempo` e `mundo`.
+  - Grava a cada 15 s, ao pausar, ao esconder ou fechar a aba e a cada passo da missão. Sem `localStorage`, o jogo segue e avisa.
+  - "Continuar" aparece na tela inicial. Na pausa, "Jogo salvo" copia, cola e apaga. Jogar do zero pergunta antes e mantém o recorde.
+  - Parte estragada ou desconhecida não derruba as outras. O desconhecido volta para o arquivo como veio. O que sairia de cena fica em `floripa-city:jogo-anterior`, só o mais recente e ainda sem botão para recuperar.
+  - Lugar salvo que não serve mais vira o ponto livre mais próximo de onde se consegue sair andando (`src/save/place.ts`); sem nenhum a 40 m, o começo.
+  - **Dado novo:** em `src/save/parts.ts`, acrescentar o campo em `write` e em `check`, aceitando a falta dele, que é o caso dos jogos já salvos. Sistema novo: uma `Part` com id próprio, na lista de `Session` em `src/main.ts`. Para gravar na hora, `session.ask()`.
+  - Apontar sempre para ids (lugar, missão, cliente, item), nunca para a posição em uma lista. Um id publicado não muda.
+  - **Versão nova:** só quando um campo muda de nome ou de sentido. Somar 1 em `VERSION`, acrescentar um passo em `STEPS` (`src/save/format.ts`) e um exemplo em `tests/salvos`. Passos e exemplos já publicados não mudam mais.
+  - Quem salva dirigindo, pedalando ou sentado volta a pé, ao lado. Em cima da ponte, na Catedral e nas alas do Mercado, volta no mesmo lugar.
+  - Limites: o carro e a bicicleta em uso voltam para onde ficam no começo; laranjas e postes derrubados voltam ao lugar; com duas abas abertas, vale a última que gravar.
+- **Mochila e dinheiro: prontos para avaliação** (`src/bag`). Sem loja por enquanto. Tecla I, botão abaixo da pausa ou menu.
+  - **Item novo:** uma ficha em `src/bag/itens.ts`; a chave é o id, e o desenho é o miolo de um SVG de 48 x 48. Pôr e tirar com `bag.add(id, n)` e `bag.remove(id, n)`, que dizem se deu certo; é tudo ou nada.
+  - A mochila tem 12 lugares (`SLOTS`). Item de missão não ocupa lugar, para uma mochila cheia não travar a missão.
+  - Dinheiro em centavos inteiros: `wallet.move(valor, motivo)`, negativo para gasto. O texto de cada motivo fica em `src/bag/ui.ts`.
+  - Os valores ficam todos em `src/bag/valores.ts`: R$ 12,00 por entrega e R$ 0,10 por segundo de gelo que sobrar.
+  - A missão só avisa o que aconteceu (`mission.listen`); `src/bag/entregas.ts` é quem mexe na mochila e no dinheiro. Se o gelo derreter, os peixes saem e o que já foi pago fica.
 - Falta medir os quadros por segundo em aparelhos reais: os testes automáticos rodam sem placa de vídeo.
 - Cores, janelas e alturas dos prédios que não aparecem nas fotos continuam provisórias.
 
@@ -185,6 +210,27 @@ Fora do escopo por enquanto: multiplayer, polícia, Lagoa, praias, monetização
 - `tools/mapa.py` gera os arquivos do mapa a partir dos dados abertos e das correções à mão; o jogo só lê esses arquivos.
 - Coordenadas em metros, com origem no Centro.
 - Meta: 60 fps no PC e 30 fps em celular intermediário, medida a cada fase.
+
+### Luz
+
+A luz de cada hora sai de um lugar só, `src/daylight.ts`: sol, lua, céu, neblina, nuvens, mar, vidros, chuva e o quanto a cidade está acesa.
+O fim de tarde da abertura é a primeira tabela do arquivo (`golden`); mexer nela muda a cara do jogo.
+
+- Os números vão em um vetor, `uDay`, o mesmo para todos os materiais. Mudar a hora é trocar números: nada é recompilado.
+- As luzes dos postes ficam em um mapa visto de cima, pintado em volta de quem joga (`src/glow.ts`). Não há luz de verdade além da do sol ou da lua.
+
+**Regra para material novo:**
+
+1. Prefira `MeshLambertMaterial`: hora, neblina, postes e farol chegam sozinhos, sem escrever nada.
+2. Em shader, cor de céu, sol, neblina, vidro ou janela é sempre um nome `L_*` (`L_HAZE`, `L_ZENITH`, `L_SHINE`, `L_GLASS_LOW`, `L_WINDOW`...). A cor própria do material entra multiplicando, com `tom(r, g, b)`.
+3. `ShaderMaterial` recebe `uDay: { value: day }` e começa por `${LIGHT}`.
+4. O que acende à noite multiplica por `L_LAMPS` (postes e faróis), `L_SHOPS`, `L_FLOOD` (monumentos) ou compara com `L_NEAR` (janelas). Nada de ligar e desligar luz, sombra ou material conforme a hora.
+5. `MeshBasicMaterial` brilha igual de dia e à noite: só para sombra pintada, marcador do jogo ou lâmpada (`bulbs`). Os outros passam por `follows(material, 'L_...')`.
+   Dentro de um lugar, a claridade própria multiplica por `L_ROOM`, e o que se vê contra a luz de fora, como vitral, por `L_PANES`.
+6. Lâmpada em peça pintada usa a cor `BULB`; para clarear o chão, `street.light(...)` ou `light` no tipo da peça, em `src/street.ts`.
+
+`tests/daylight.test.ts` acusa cor de luz escrita à mão, material Basic ou luz nova fora da lista e confere, número por número, o fim de tarde da abertura.
+`tests/luz.e2e.mjs` percorre o dia inteiro e falha se algum shader novo for montado.
 
 ## Dados
 

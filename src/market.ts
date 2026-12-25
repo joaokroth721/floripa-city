@@ -4,6 +4,7 @@ import { arch, facing, Kit, PAINT, slab } from './landmarks.ts'
 import type { Edge } from './network.ts'
 import type { Patch } from './street.ts'
 import type { Building, Point } from './types.ts'
+import { bulbs, daylit, follows } from './glow.ts'
 
 /**
  * As duas alas do Mercado por dentro, pelas fotos 06 a 17 de docs/referencias-street-view/03-mercado-publico: corredor no
@@ -255,7 +256,7 @@ function signs(list: Stall[]): THREE.Mesh {
   g.setAttribute('position', new THREE.Float32BufferAttribute(position, 3))
   g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2))
   // Sem navegador (testes), fica só a forma.
-  return new THREE.Mesh(g, new THREE.MeshBasicMaterial(typeof document === 'undefined' ? {} : { map: signTexture(), color: 0xd8d4cc }))
+  return new THREE.Mesh(g, follows(new THREE.MeshBasicMaterial(typeof document === 'undefined' ? {} : { map: signTexture(), color: 0xd8d4cc }), 'L_ROOM'))
 }
 
 /** Luz de dentro: nada de sol, pouca luz do céu e a poça quente de cada lâmpada. */
@@ -268,14 +269,14 @@ function indoorMaterial(): THREE.Material {
       reflectedLight.indirectDiffuse *= 0.5;
       float pool = 0.5 + 0.5 * cos(vRoom.x * ${(Math.PI * 2 / TRUSS).toFixed(4)});
       float low = smoothstep(9.0, 3.5, vRoom.y);
-      totalEmissiveRadiance += diffuseColor.rgb * vec3(1.0, 0.90, 0.74) * mix(0.24, 0.34 + 0.24 * pool, low);`)
+      totalEmissiveRadiance += diffuseColor.rgb * L_ROOM * tom(1.0, 0.90, 0.74) * mix(0.24, 0.34 + 0.24 * pool, low);`)
   }
   return m
 }
 
 /** Tudo o que só se vê de dentro das alas. */
 export function interior(L: number, W: number, h: number): THREE.Group {
-  const body = new Kit(), glow = new Kit(), x = L / 2, group = new THREE.Group()
+  const body = new Kit(), glow = new Kit(), panel = new Kit(), x = L / 2, group = new THREE.Group()
   group.userData.room = true
   const beam = (a: number[], b: number[], w: number, color: number) => {
     const p = new THREE.Vector3(...a), q = new THREE.Vector3(...b), d = q.clone().sub(p)
@@ -327,7 +328,7 @@ export function interior(L: number, W: number, h: number): THREE.Group {
       // Venezianas claras do lanternim: é por aí que entra o dia.
       sheet([[-inner, up, lip], [inner, up, lip], [inner, h + 2.85, lip], [-inner, h + 2.85, lip]], GREEN)
       const into = Math.sign(mid - lip) * 0.05
-      for (let k = -inner + 1; k < inner - 1; k += 1.65) glow.box(k, k + 1.2, up + 0.25, h + 2.7, lip + into - 0.02, lip + into + 0.02, 0xe4edf0)
+      for (let k = -inner + 1; k < inner - 1; k += 1.65) panel.box(k, k + 1.2, up + 0.25, h + 2.7, lip + into - 0.02, lip + into + 0.02, 0xe4edf0)
       sheet([[-inner, h + 2.85, lip], [inner, h + 2.85, lip], [inner, h + 4.1, mid], [-inner, h + 4.1, mid]], red)
     }
     for (const e of [-1, 1]) {
@@ -370,9 +371,11 @@ export function interior(L: number, W: number, h: number): THREE.Group {
   }
   const solid = body.mesh(), lamps = glow.mesh()
   solid.material = indoorMaterial()
-  lamps.material = new THREE.MeshBasicMaterial({ vertexColors: true })
+  lamps.material = bulbs(0xffffff, true)
   // Em pedaços, para só ir à placa de vídeo o trecho do corredor que está à vista.
-  group.add(chunks(solid, 20), lamps, signs(list))
+  const windows = panel.mesh()
+  windows.material = daylit()
+  group.add(chunks(solid, 20), lamps, windows, signs(list))
   group.traverse((o) => {
     // Só aparece de perto e fica fora da versão simples do Mercado (src/places/scene.ts).
     o.userData.indoor = true
@@ -401,6 +404,8 @@ export function clutter(building: Building, street: Patch) {
     if (kind === 'fruta') street.block(...at(x, z + look * 0.26), dir, w - 0.4, 0.52, 0.5)
     if (kind === 'bar') street.block(...at(x, z + look * 0.24), dir, w - 0.6, 0.42, 0.74)
   }
+  // As lâmpadas do corredor iluminam quem passa.
+  for (const { mid } of wings(W)) for (let x = -L / 2 + 5; x < L / 2; x += 10) street.light(...at(x, mid), 4.6, 9, 0.45, true)
   for (const [x, z] of tables(L, W)) street.block(...at(x, z), dir, 1.6, 0.66, 0.77)
 }
 

@@ -3,6 +3,7 @@ import opening from './map/abertura.json'
 import { SEA } from './atmosphere.ts'
 import { deckHeight } from './bridge.ts'
 import { curve, Deck, rise } from './deck.ts'
+import { shadowy } from './glow.ts'
 import { type P3, Solid } from './solid.ts'
 import type { Point } from './types.ts'
 
@@ -91,7 +92,7 @@ export function createHarbor(light: boolean): { group: THREE.Group; update(time:
 
   const flock = 13, wings = new Float32Array(flock * 12 * 3), shape = new THREE.BufferGeometry()
   shape.setAttribute('position', new THREE.BufferAttribute(wings, 3).setUsage(THREE.DynamicDrawUsage))
-  const birds = new THREE.Mesh(shape, new THREE.MeshBasicMaterial({ color: 0x6f6a70, side: THREE.DoubleSide }))
+  const birds = new THREE.Mesh(shape, shadowy(0x6f6a70))
   birds.frustumCulled = false
   group.add(birds)
 

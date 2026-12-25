@@ -11,7 +11,7 @@ import { createSeafront } from './seafront.ts'
 import { once } from './shared.ts'
 import { Contact, contactMaterial } from './solid.ts'
 import { Patch, type Street } from './street.ts'
-import { createStreetLife } from './streetlife.ts'
+import { createPosts, createStreetLife } from './streetlife.ts'
 import { distance, type Focus, plan, type TileData } from './tiles.ts'
 import { createGrove, createTrees } from './trees.ts'
 import type { MapData, Rings } from './types.ts'
@@ -153,6 +153,8 @@ export class City {
     small.push(createStreetLife(map, group, contact, patch))
     yield
     small.push(createSeafront(map, group, contact, patch))
+    yield
+    createPosts(key, data, base.route, patch)
     yield
     small.push(...yield* createYards(map, group, patch))
     yield
