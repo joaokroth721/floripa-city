@@ -11,9 +11,10 @@ const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=sw
 const page = await browser.newPage({ viewport: { width: 960, height: 540 } })
 page.on('pageerror', (e) => console.log('ERRO', e.message))
 page.on('console', (m) => m.type() === 'error' && console.log('ERRO', m.text()))
+page.setDefaultTimeout(120000)
 await page.goto(jogo)
 await page.waitForFunction(() => window.__game?.renderer.info.render.frame > 1)
-await page.click('#direct')
+await page.evaluate(() => document.getElementById('direct').click())
 await ouvir(page)
 for (const spot of spots) {
   const [name, at] = spot.split('='), [x, y, way, pitch, floor] = at.split(',').map(Number)

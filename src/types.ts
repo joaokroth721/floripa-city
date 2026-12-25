@@ -13,7 +13,10 @@ export interface MapData {
   /** Retângulo que contém o mapa: oeste, sul, leste, norte. */
   bounds: [number, number, number, number]; area: Rings
   /** Até onde se anda. */
-  limit: Point[]; cycle: Rings[]; sand: Rings[]; pier: Rings[]; coast: Point[][]
+  limit: Point[]
+  /** Nome e contorno aproximado de cada bairro. */
+  zones?: { n: string; r: Point[] }[]
+  cycle: Rings[]; sand: Rings[]; pier: Rings[]; coast: Point[][]
   parking: Rings[]
   /** Vagas: x, y, rumo e se está ocupada. */
   bays: number[][]

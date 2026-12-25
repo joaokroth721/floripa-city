@@ -39,6 +39,13 @@ export const FICHAS = {
     name: 'Velha Figueira', short: 'Velha Figueira', at: [18.3, 269.2], model: 'figueira', trunk: 1.7,
     spots: { banco: { at: [22, 263.5], facing: -0.6, text: 'na Velha Figueira' } },
   },
+  rodoviaria: {
+    name: 'Terminal Rodoviário Rita Maria', short: 'Rodoviária', model: 'rodoviaria', map: true, sign: 14,
+    plot: { p: [[[-895.4, 308.3], [-699.5, 266.4], [-687.8, 321.1], [-883.7, 363.1]]], h: 9.5 },
+  },
+  centrosul: { name: 'CentroSul', short: 'CentroSul', model: 'centrosul', map: true, plot: { p: [[[-291.3, -198.4], [-173.6, -305], [-126, -252.5], [-243.7, -145.9]]], h: 10 } },
+  assembleia: { name: 'Assembleia Legislativa', short: 'Assembleia', model: 'assembleia', map: true, sign: 17, plot: { p: [[[216.8, -304.2], [156.3, -367], [199.4, -408.5], [259.9, -345.7]]], h: 12.5 } },
+  shopping: { name: 'Beiramar Shopping', short: 'Beiramar Shopping', model: 'shopping', map: true, sign: 29, plot: { p: [[[480.7, 1611.5], [564.8, 1672.6], [517.7, 1737.3], [433.6, 1676.2]]], h: 21 } },
   // O endereço que o Caio mandou: uma porta fechada, onde nenhuma marquise do outro lado da rua tapa a conversa.
   trajano: {
     name: 'Rua Trajano', short: 'Rua Trajano', at: [-97.9, 289.5],
