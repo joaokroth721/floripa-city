@@ -56,4 +56,27 @@ export const FICHAS = {
     // Meio do catamarã atracado e o rumo da proa.
     spots: { atracadouro: { at: [-690.5, 1484], facing: -0.36825, text: 'no Trapiche' } },
   },
+  // Trindade e UFSC: o dado aberto traz os prédios; o desenho, de src/ufsc.ts, entra no lugar deles. O nome no mapa vem de PLACES.
+  reitoria: {
+    name: 'Reitoria da UFSC', short: 'Reitoria da UFSC', model: 'reitoria',
+    plot: { p: [[[2972.5, -87.8], [2964.1, -188.1], [3002.3, -191.3], [3010.7, -91]]], h: 11.4 },
+    front: { a: [2972.5, -87.8], b: [2964.1, -188.1], depth: 38.3 },
+  },
+  trindade: {
+    name: 'Igreja da Santíssima Trindade', short: 'Igreja da Trindade', model: 'trindade',
+    // A planta em leque é NAVE, em src/ufsc.ts.
+    plot: { p: [[[2811.6, 352.7], [2817.8, 355], [2824.3, 358.8], [2830, 366.5], [2833.3, 375.4], [2820, 383.2], [2806.7, 385.5], [2796.7, 371.8], [2805.3, 361.7]]], h: 9.5 },
+    front: { a: [2816.8, 348.6], b: [2835.5, 374], depth: 34 },
+  },
+  eventos: {
+    name: 'Centro de Cultura e Eventos da UFSC', short: 'Centro de Eventos', model: 'eventos',
+    // O recuo na frente é a entrada coberta, por onde se anda.
+    plot: { p: [[[2967.9, -232.2], [2961.5, -231.7], [2961, -237.1], [2933.1, -234.7], [2933.6, -229.3], [2921.2, -228.2], [2918.5, -260.1], [2965.2, -264.1]]], h: 11 },
+    front: { a: [2967.9, -232.2], b: [2921.2, -228.2], depth: 32 },
+  },
+  biblioteca: {
+    name: 'Biblioteca Universitária da UFSC', short: 'Biblioteca Universitária', model: 'biblioteca',
+    plot: { p: [[[2943.9, 122.5], [2936.6, 37.8], [2997.6, 32.5], [3004.9, 117.2]]], h: 8.6 },
+    front: { a: [2943.9, 122.5], b: [2936.6, 37.8], depth: 61.2 },
+  },
 } satisfies Record<string, Ficha>

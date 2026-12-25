@@ -178,6 +178,52 @@ espessura = 0.16
 guarda = "grade"
 estimada = true
 
+[[passagem]]
+id = "kleinubing-sul"
+via = "0e81035f"
+nome = "Elevado Vilson Pedro Kleinübing"
+tipo = "carro"
+largura = 8.6
+perfil = [[75, 0], [185, 6.2], [440, 6.2], [568, 0]]
+acima = true
+estimada = true
+nota = "Da SC-401 para a Trindade: ponte de 182 a 526 m, nível 1, com a alça que passa por baixo dela mesma no fim. Desce um pouco antes do que o dado diz, para sobrar vão ali."
+
+[[passagem]]
+id = "kleinubing-norte"
+via = "5454c914"
+nome = "Elevado Vilson Pedro Kleinübing"
+tipo = "carro"
+largura = 8.6
+perfil = [[20, 0], [140, 6.2], [350, 6.2], [470, 0]]
+acima = true
+estimada = true
+nota = "Da Beira-Mar para a SC-401: ponte de 39 a 355 m, nível 1, por cima das pistas da Beira-Mar e da Avenida da Saudade."
+
+[[passagem]]
+id = "itacorubi-ida"
+via = "924e8cb0"
+nome = "Ponte do Rio Itacorubi"
+tipo = "carro"
+largura = 10.5
+altura = 1.1
+rampa = 0.045
+encontro = 0.6
+estimada = true
+nota = "Avenida Madre Benvenuta sobre o Rio Itacorubi: ponte baixa, de 141 a 185 m."
+
+[[passagem]]
+id = "itacorubi-volta"
+via = "34c356b2"
+nome = "Ponte do Rio Itacorubi"
+tipo = "carro"
+largura = 10.5
+altura = 1.1
+rampa = 0.045
+encontro = 0.6
+estimada = true
+nota = "A outra pista, de 194 a 241 m."
+
 [[ignorar]]
 via = ["992d7faa", "6f62ffc1", "7d3375e9"]
 motivo = "Ponte Hercílio Luz: src/deck.ts"
@@ -205,3 +251,40 @@ motivo = "garagem do Beiramar Shopping"
 [[ignorar]]
 via = ["dc2d99e7"]
 motivo = "acesso antigo à cabeceira continental, sem tipo no dado"
+
+[[ignorar]]
+via = ["04067168", "01683e72", "990244d2"]
+motivo = "ciclovia e calçadas que cruzam o Rio Itacorubi ao lado das pistas, na beira da área desenhada"
+
+[[ignorar]]
+via = ["6eed53ac", "b959f94d"]
+motivo = "SC-401 depois do elevado: a pista acaba na borda do mapa, no começo da ponte rasa sobre o rio"
+
+[[ignorar]]
+via = ["2adaa0cd", "29f1116f", "0c65023e", "d32bf334", "f9706598", "4a13fdcf", "cf6365f7"]
+motivo = "pontes rasas sobre o Canal Santa Mônica, que o dado só traz como linha, sem largura: a rua segue no chão"
+
+[[ignorar]]
+via = ["2d8d1e1f", "05bec634", "17479fd2", "196d5bc1", "23446ba0", "2cc77a79", "3fac637a", "481b250b", "4c6506df", "773f18de",
+       "93199b7b", "9fba525a", "ca267378", "d40b6d9e", "d6d291e7", "ffb0bc85"]
+motivo = "pontezinhas e pontilhões do campus da UFSC sobre córregos que o dado só traz como linha: o caminho segue no chão"
+
+[[ignorar]]
+via = ["164a1b6f", "4deed8db", "88743684"]
+motivo = "passeios cobertos por baixo de prédios do campus, marcados como túnel: não há desnível"
+
+[[ignorar]]
+via = ["3fee8765"]
+motivo = "rampa de garagem de condomínio"
+
+[[ignorar]]
+via = ["b5b78653"]
+motivo = "passagem de bicicletas por baixo da Avenida Professor Henrique da Silva Fontes: falta foto e profundidade"
+
+[[ignorar]]
+via = ["c80349e8"]
+motivo = "passarela do Santa Mônica: o dado diz que está abandonada"
+
+[[ignorar]]
+via = ["dd399ddd", "546c6e10"]
+motivo = "passarelas do trevo do CIC: o dado não traz as escadas, que não cabem antes das pistas, e uma cruza o elevado no mesmo nível"
