@@ -74,12 +74,14 @@ const now = await measure('dist-partes'), big = await measure('dist-teste')
 for (const [name, value] of Object.entries(big)) console.log(name.padEnd(14), 'hoje:', JSON.stringify(now[name]), '\n'.padEnd(15), '10 vezes:', JSON.stringify(value))
 assert.equal(big.quadrados, now.quadrados * 10)
 assert.ok(big.indispensavel < now.indispensavel * 1.15, 'a abertura baixa mais em uma cidade maior')
+// A travessia passa por onde a cidade de hoje já acabou: a memória se compara com o momento mais pesado dela.
+const most = Math.max(...Object.values(now).map((a) => a.memoriaMB ?? 0))
 for (const [name, a] of Object.entries(now)) if (a.triangulos) {
   const b = big[name]
   // A cidade inteira teria 47 mil caixas na versão leve.
   assert.ok(b.caixasLeves < 20000 && b.caixasVulto < 8000, `${name}: ${JSON.stringify(b)}`)
   assert.ok(b.triangulos < a.triangulos + 350000, `${name}: ${b.triangulos} triângulos, hoje ${a.triangulos}`)
-  assert.ok(b.memoriaMB < a.memoriaMB + 60, `${name}: ${b.memoriaMB} MB, hoje ${a.memoriaMB}`)
+  assert.ok(b.memoriaMB < most + 30, `${name}: ${b.memoriaMB} MB, hoje no máximo ${most}`)
 }
 assert.ok(big['de volta'].memoriaMB < big['-313 361'].memoriaMB + 15 && big['de volta'].geometrias <= big['-313 361'].geometrias + 10, 'atravessar a cidade deixou coisa para trás')
 await browser.close()
