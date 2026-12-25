@@ -280,6 +280,10 @@ Fora do escopo por enquanto: multiplayer, polícia, Lagoa, praias, monetização
   - A resposta à Dona Lurdes fica no jogo salvo, em `missoes.escolhas`, com o id `lurdes-1`: `mentira`, `atraso` ou `verdade`. Ainda não muda nada.
   - Pontos que mudaram em relação ao roteiro: o Instituto recuou para dentro do mapa, em [437,6; 8,9], o casal embarca uma quadra adiante de onde desce o Seu Ademar, em [-273,8; 1457,7], e desce na cabeceira da ponte, em [-1148,2; 773,4], porque do fim da Avenida Paulo Fontes ela não aparece.
   - `tests/estrada.ts` acha o caminho pelas ruas e dirige por ele: serve para conferir qualquer corrida nova.
+- **Capítulo 1, missão 4, "O nome errado": pronta para avaliação** (`src/missoes/valmor.ts`). Abre depois do turno do Tainha e acontece uma vez só: o caixote do Seu Nilo, a dívida do Caio com Seu Valmor e três respostas (pagar R$ 150, trabalhar, virar as costas).
+  - A resposta fica em `escolhas.valmor` (`pagar`, `trabalhar` ou `problema-dele`), para as missões 6 e do fim do jogo. Quem vira as costas não fica sabendo da família que o Caio ajudou.
+  - Os caixotes já estão na banca antes da missão e ficam onde foram largados depois dela. O que está nas mãos sai do passo da missão, não de um campo no jogo salvo: a versão do formato continua a 4.
+  - O Davi segura o caixote com os movimentos de sempre, só com os braços trocados (`src/postura.ts`).
 - Falta medir os quadros por segundo em aparelhos reais: os testes automáticos rodam sem placa de vídeo. O resumo com "Copiar medidas" já serve para isso.
 - Cores, janelas e alturas dos prédios que não aparecem nas fotos continuam provisórias.
 

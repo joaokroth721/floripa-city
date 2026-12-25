@@ -12,7 +12,7 @@ import { read } from './cidade.ts'
 /** Página de mentira: só o que as ações mexem. */
 const parts = new Map<string, any>()
 export const element = (id: string) => {
-  if (!parts.has(id)) parts.set(id, { id, hidden: false, textContent: '', focus() {}, addEventListener() {}, classList: { toggle() {}, add() {}, remove() {} } })
+  if (!parts.has(id)) parts.set(id, { id, hidden: false, textContent: '', focus() {}, addEventListener() {}, setAttribute(name: string, value: string) { this[name] = value }, classList: { toggle() {}, add() {}, remove() {} } })
   return parts.get(id)
 }
 // As peças do desenho não são usadas aqui, mas a página precisa existir para as ações.

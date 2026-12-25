@@ -1,0 +1,93 @@
+# Missão: O nome errado
+# Seu Nilo manda buscar um caixote, e o Davi descobre que o Caio deixou uma dívida. Todos são fictícios.
+# Nas conversas, quem = "Nome" é o que aparece no alto da caixa. Cada fala tem até 140 letras.
+
+# Nome no alto da caixa de conversa.
+nome_valmor = "Seu Valmor"
+
+# Nome do que se carrega; aparece só para quem escreve, na folha de textos.
+nome_caixote = "Caixote"
+
+# Botões de ação, junto dos caixotes e de onde eles ficam.
+pegar = "Pegar o caixote"
+largar = "Largar o caixote"
+
+# Objetivo no alto da tela, no dia seguinte ao sofá do Tainha.
+# {lugar}: onde ele está, como "no vão do Mercado"
+objetivo_nilo = "Fale com Seu Nilo, {lugar}"
+
+# Ao falar com ele.
+pedido = [
+  { quem = "Seu Nilo", fala = "Chegasse em boa hora, Serrano! Busca um caixote no Valmor, lá na outra ponta do vão." },
+  { quem = "Seu Nilo", fala = "Ele tem cara de vento sul, mas não morde." },
+]
+
+# Objetivo no alto da tela, depois do pedido.
+# {lugar}: "na outra ponta do vão do Mercado"
+objetivo_valmor = "Fale com Seu Valmor, {lugar}"
+
+# Ao falar com ele durante a missão, quando não é a vez dele.
+# Quem fala: Seu Nilo
+nilo_espera = ["Cadê o meu caixote? O Valmor tá lá na outra ponta do vão."]
+
+# Ao falar com ele antes da missão, ou depois de terminada.
+# Quem fala: Seu Valmor
+valmor_seco = ["Peixe eu tenho. Conversa, não."]
+
+# Ao falar com ele durante a missão, quando não é a vez dele.
+# Quem fala: Seu Valmor
+valmor_ocupado = ["O caixote não vai andar sozinho."]
+
+# A conversa com Seu Valmor. A última fala é a pergunta que se responde.
+conversa = [
+  { quem = "Seu Valmor", fala = "És novo por aqui? Tens família na ilha?" },
+  { quem = "Davi", fala = "Tenho. O Caio." },
+  { quem = "Seu Valmor", fala = "(larga o caixote) O Caio me levou cento e cinquenta reais e sumiu anteontem." },
+]
+
+# Botões de resposta. O valor é o de src/bag/valores.ts.
+resposta_pagar = "Eu pago a dívida dele, R$ 150."
+resposta_trabalhar = "Eu trabalho pra pagar."
+resposta_problema = "Isso é problema dele."
+
+# Embaixo da primeira resposta, apagada, quando o dinheiro não chega.
+falta = "Você não tem R$ 150."
+
+# O que ele diz depois de cada resposta, na mesma ordem.
+pagou = [
+  { quem = "Seu Valmor", fala = "(conta as notas devagar) Por esta eu não esperava." },
+  { quem = "Seu Valmor", fala = "Ele pediu esse dinheiro pra ajudar uma família. Nem parente dele era." },
+  { quem = "Seu Valmor", fala = "Estamos quites. O caixote do Nilo é esse aqui." },
+]
+trabalha = [{ quem = "Seu Valmor", fala = "Três caixotes, então. Daqui pro outro lado do vão, sem pressa. E a conta fecha." }]
+recusou = [{ quem = "Seu Valmor", fala = "(vira o rosto) Então não temos mais o que falar. O caixote do Nilo é esse aqui." }]
+
+# Objetivos no alto da tela, para quem escolheu trabalhar. O jogo põe a distância depois.
+objetivo_pegar = "Pegue um caixote do Seu Valmor"
+objetivo_ultimo = "Pegue o último caixote do Seu Valmor"
+objetivo_levar = "Leve o caixote para o outro lado do vão"
+objetivo_quites = "Fale com Seu Valmor"
+
+# Ao pegar o primeiro e o segundo caixote.
+# Quem fala: Seu Valmor
+primeiro = [{ quem = "Seu Valmor", fala = "Esse aí." }]
+segundo = [{ quem = "Seu Valmor", fala = "O outro também." }]
+
+# Ao falar com ele depois dos três caixotes.
+quites = [
+  { quem = "Seu Valmor", fala = "Não és mandrião. O teu irmão também não era. É isso que me dói." },
+  { quem = "Seu Valmor", fala = "Ele pediu esse dinheiro pra ajudar uma família. Nem parente dele era." },
+  { quem = "Seu Valmor", fala = "Estamos quites. O caixote do Nilo é esse aqui." },
+]
+
+# Objetivos no alto da tela, no fim da missão. O jogo põe a distância depois.
+objetivo_encomenda = "Pegue o caixote do Seu Nilo"
+objetivo_voltar = "Leve o caixote ao Seu Nilo"
+
+# Ao entregar o caixote.
+fim = [
+  { quem = "Seu Nilo", fala = "Aí sim! Que cara é essa? O Valmor te mordeu?" },
+  { quem = "Davi", fala = "Ele conhece o meu irmão. O Caio." },
+  { quem = "Seu Nilo", fala = "Tu és irmão do Caio? Tax tolo! Ele é o ajudante que me sumiu!" },
+  { quem = "Seu Nilo", fala = "Trabalhava direito, o rapaz. Largou o avental, largou o cachorro... quem é que larga um cachorro?" },
+]

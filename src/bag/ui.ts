@@ -8,7 +8,7 @@ export const TEXT = {
   empty: texto('mochila.vazia'),
   used: (used: number, all: number) => texto('mochila.lugares', { usados: used, total: all }),
   quest: texto('mochila.de_missao'),
-  reasons: { entrega: texto('mochila.motivo_entrega'), bonus: texto('mochila.motivo_bonus'), corrida: texto('mochila.motivo_corrida') } as Record<string, string>,
+  reasons: { entrega: texto('mochila.motivo_entrega'), bonus: texto('mochila.motivo_bonus'), corrida: texto('mochila.motivo_corrida'), divida: texto('mochila.motivo_divida') } as Record<string, string>,
   other: texto('mochila.motivo_outros'),
 }
 

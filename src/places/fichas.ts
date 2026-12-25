@@ -11,6 +11,15 @@ export const FICHAS = {
     spots: {
       vao: { at: [-271.4, 298.8], facing: 2.6, text: 'no vão do Mercado' },
       caixotes: { at: [-268.6, 296.85], facing: 0.55, text: 'junto aos caixotes do Mercado' },
+      // Na falha entre as mesas, ao lado da porta que dá na ala da peixaria.
+      valmor: { at: [-283, 309.6], facing: -2.55, text: 'na outra ponta do vão do Mercado' },
+      caixote1: { at: [-284.75, 311.75], facing: -2.6, text: 'na banca do Seu Valmor' },
+      caixote3: { at: [-284.1, 311.3], facing: -2.56, text: 'na banca do Seu Valmor' },
+      encomenda: { at: [-283.45, 310.8], facing: -2.62, text: 'na banca do Seu Valmor' },
+      // Do outro lado do vão, encostada na parede.
+      pilha1: { at: [-292, 298.6], facing: 0.55, text: 'do outro lado do vão' },
+      pilha2: { at: [-291.3, 298.15], facing: 0.6, text: 'do outro lado do vão' },
+      entregue: { at: [-270.2, 298.1], facing: 0.55, text: 'ao lado do Seu Nilo' },
     },
   },
   alfandega: {

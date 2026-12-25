@@ -1,8 +1,8 @@
 import { falasCom, fraseCom } from '../textos/index.ts'
 import type { Fala } from '../textos/compor.ts'
 import { type PlaceId, type Spot, spot } from '../places/index.ts'
-import { type Personagem, PERSONAGENS } from './personagens.ts'
-import type { Escolha, Passo, Roteiro, Valor } from './roteiro.ts'
+import { type Coisa, COISAS, type Quem, QUEM } from './personagens.ts'
+import type { Escolha, Opcao, Passo, Roteiro, Valor } from './roteiro.ts'
 
 // Executa os roteiros. Não sabe de tela, mochila nem dinheiro: avisa o que aconteceu e quem precisa reage.
 
@@ -11,8 +11,8 @@ import type { Escolha, Passo, Roteiro, Valor } from './roteiro.ts'
  * batidas: as contadas até aqui; repete: já terminou antes; aberta: não espera a missão de antes, para quem já a jogava quando ela não esperava.
  */
 export interface Run { readonly roteiro: Roteiro; state: 'livre' | 'andando' | 'feita'; step: number; left: number; batidas: number; best: number | null; repete: boolean; aberta: boolean }
-/** passo: o que acabou de ser cumprido; falta quando a missão falhou ou foi largada. left: segundos que restam no relógio; batidas: as que contam para o passo. */
-export interface News { passo?: Passo; left: number; batidas: number }
+/** passo: o que acabou de ser cumprido; falta quando a missão falhou ou foi largada. left: segundos que restam no relógio; batidas: as que contam para o passo; opcao: a resposta que o cumpriu. */
+export interface News { passo?: Passo; left: number; batidas: number; opcao?: Opcao }
 
 const waiting = ({ roteiro, step }: Run) => roteiro.passos[step]
 /** A que está andando. Com duas, vale a que não espera pela outra. */
@@ -27,9 +27,9 @@ const STOPPED = 1.5
 export class Missions {
   readonly runs: Run[]
   /** Quem faz parte de alguma missão, na ordem em que aparece. */
-  readonly contacts: Personagem[]
+  readonly contacts: Quem[]
   /** Com quem é a conversa mais recente; null se foi por telefone. */
-  speaker: Personagem | null = null
+  speaker: Quem | null = null
   /** O que se ouve dentro do carro, para a tela tirar e mostrar uma de cada vez. */
   readonly radio: Fala[] = []
   /** Quem dirige está no carro que o passo pede? Fora dele, cab diz onde há um. Quem cuida dos carros os mantém em dia. */
@@ -37,6 +37,8 @@ export class Missions {
   cab: Spot | null = null
   /** Respostas dadas, por id da escolha. */
   escolhas: Record<string, string> = {}
+  /** Há este dinheiro, em centavos? Quem cuida da carteira responde. */
+  afford = (_valor: number) => true
   /** A missão que espera uma resposta na conversa de agora. */
   private asking: Run | null = null
   private calm = 0
@@ -44,12 +46,12 @@ export class Missions {
 
   constructor(roteiros: Roteiro[]) {
     this.runs = roteiros.map((roteiro) => ({ roteiro, state: 'livre', step: 0, left: 0, batidas: 0, best: null, repete: false, aberta: false }))
-    this.contacts = [...new Set(roteiros.flatMap(({ passos }) => passos.flatMap((p) => [...p.com ? [p.com] : [], ...p.embarca ?? []])))].map((id) => PERSONAGENS[id])
+    this.contacts = [...new Set(roteiros.flatMap(({ passos }) => passos.flatMap((p) => [...p.com ? [p.com] : [], ...p.embarca ?? []])))].map((id) => QUEM[id])
   }
 
   /** Avisa a cada passo, falha ou desistência, depois que a missão já mudou. */
   listen(ear: (news: News) => void) { this.ears.push(ear) }
-  private tell({ left, batidas }: Run, passo?: Passo) { for (const ear of this.ears) ear({ passo, left, batidas }) }
+  private tell({ left, batidas }: Run, passo?: Passo, opcao?: Opcao) { for (const ear of this.ears) ear({ passo, left, batidas, opcao }) }
 
   get running(): Run | undefined { return current(this.runs) }
   /** A missão da tela: a que está andando; senão, a primeira por fazer; senão, a primeira que se repete. */
@@ -61,16 +63,40 @@ export class Missions {
   private open({ roteiro: { depois }, aberta }: Run) { return aberta || (this.runs.find((r) => r.roteiro.id === depois)?.state ?? 'feita') === 'feita' }
 
   /** Com quem falar ou aonde ir agora; null se o passo se cumpre em qualquer lugar. Fora do carro que o passo pede, é o carro. */
-  get target(): Personagem | Spot | null { return this.car && !this.aboard ? this.cab : this.step && where(this.step) }
+  get target(): Quem | Spot | null { return this.car && !this.aboard ? this.cab : this.step && where(this.step) }
 
   /** O carro de que este passo precisa; null se não precisa de nenhum. */
   get car() { return this.step?.carro ? this.now.roteiro.carro! : null }
   /** A tela deve ficar escura nas falas deste passo? */
   get dark() { return !!this.step?.escurece }
   /** Está na rua? Quem embarca só aparece enquanto espera o carro. */
-  present({ id }: Personagem) {
-    return !!this.step?.embarca?.includes(id) || !this.runs.some((r) => r.roteiro.passos.some((p) => p.embarca?.includes(id)))
+  present({ id }: Quem) {
+    const boards = (p: Passo | null) => !!p?.embarca?.some((quem) => quem === id)
+    return boards(this.step) || !this.runs.some((r) => r.roteiro.passos.some(boards))
   }
+
+  /** Este passo vale para as respostas dadas? */
+  private fits({ se }: Passo) { return !se || this.escolhas[se.escolha] === se.opcao }
+
+  /** O que se carrega nas missões e onde está agora: no lugar de uma coisa ou, com null, nas mãos. */
+  get loads(): [Coisa, Coisa | null][] {
+    return this.runs.flatMap(({ roteiro: { passos }, state, step }) => {
+      const all: [Coisa, Coisa | null][] = []
+      let held: [Coisa, Coisa | null] | null = null
+      passos.forEach((p, i) => {
+        const done = (state === 'feita' || (state === 'andando' && i < step)) && this.fits(p)
+        if (p.pega) {
+          const what = COISAS[p.com as Coisa['id']], load: [Coisa, Coisa | null] = [what, done ? null : what]
+          all.push(load)
+          if (done) held = load
+        }
+        if (p.larga && done && held) held[1] = COISAS[p.larga]
+      })
+      return all
+    })
+  }
+  /** O que está nas mãos de quem joga. */
+  get hands(): Coisa | null { return this.loads.find(([, where]) => !where)?.[0] ?? null }
 
   get objective(): string {
     if (this.car && !this.aboard) return fraseCom(this.car.objetivo, {})
@@ -154,7 +180,7 @@ export class Missions {
   }
 
   /** A missão em que é a vez desta pessoa, já andando ou para começar. */
-  private turn({ id }: Personagem): Run | undefined {
+  private turn({ id }: Quem): Run | undefined {
     const { running } = this
     if (running && waiting(running).com === id) return running
     if (running && !running.roteiro.espera) return
@@ -163,18 +189,20 @@ export class Missions {
   }
 
   /** O que ela diz fora da vez. */
-  private aside({ id, name }: Personagem): Fala[] | null {
+  private aside({ id, name }: Quem): Fala[] | null {
     const { running } = this, during = running?.roteiro.foraDaVez[id]?.durante
     if (during) return this.lines(running, during, name)
     const idle = this.runs.find((r) => r !== running && r.roteiro.foraDaVez[id]?.parada)
     return idle ? this.lines(idle, idle.roteiro.foraDaVez[id]!.parada!, name) : null
   }
 
-  /** Esta pessoa tem o que dizer agora? */
-  speaks(who: Personagem) { return !!(this.turn(who) ?? this.aside(who)) }
+  /** Esta pessoa tem o que dizer agora, ou esta coisa serve para alguma coisa? */
+  speaks(who: Quem) { return !!(this.awaits(who) || this.aside(who)) }
+  /** É a vez dela? */
+  awaits(who: Quem) { return !!this.turn(who) }
 
   /** Conversa com a pessoa e avança a missão quando for a vez dela. */
-  talk(who: Personagem): Fala[] {
+  talk(who: Quem): Fala[] {
     const run = this.turn(who)
     this.speaker = who
     this.asking = null
@@ -198,18 +226,22 @@ export class Missions {
   /** O que se pode responder no fim das falas de agora. */
   get choice(): Escolha['opcoes'] | null { return this.asking && waiting(this.asking).escolha!.opcoes }
 
+  /** Dá para escolher esta opção? */
+  able({ custa }: Opcao) { return !custa || this.afford(custa.valor) }
+
   /** Guarda a resposta e avança a missão. Devolve o que se ouve em troca. */
   answer(n: number): Fala[] {
     const run = this.asking!, { id, opcoes } = waiting(run).escolha!, { falas } = opcoes[n]
+    if (!this.able(opcoes[n])) throw new Error('Opção sem dinheiro para ela')
     this.escolhas[id] = opcoes[n].id
     const lines = falas ? this.lines(run, falas, this.speaker?.name ?? '') : []
     this.asking = null
-    this.advance(run)
+    this.advance(run, '', opcoes[n])
     return lines
   }
 
-  private advance(run: Run, quem = ''): Fala[] {
-    const { roteiro } = run, passo = waiting(run), last = run.step === roteiro.passos.length - 1
+  private advance(run: Run, quem = '', opcao?: Opcao): Fala[] {
+    const { roteiro } = run, passo = waiting(run), next = roteiro.passos.findIndex((p, i) => i > run.step && this.fits(p)), last = next < 0
     if (run.step === 0) {
       run.left = time(run)
       run.repete = run.state === 'feita'
@@ -218,10 +250,10 @@ export class Missions {
     if (record) run.best = used
     const falas = (last && !run.repete ? roteiro.primeira : undefined) ?? record ?? passo.falas, lines = falas ? this.lines(run, falas, quem) : []
     run.state = last ? 'feita' : 'andando'
-    run.step = last ? 0 : run.step + 1
+    run.step = last ? 0 : next
     const { relogio, batidas } = waiting(run)
     if (relogio) run.left = relogio.segundos
-    this.tell(run, passo)
+    this.tell(run, passo, opcao)
     if (!batidas) run.batidas = 0
     return lines
   }
@@ -234,5 +266,5 @@ export class Missions {
   }
 }
 
-const where = ({ com, ate }: Passo): Personagem | Spot | null => com ? PERSONAGENS[com] : ate ? (spot as (id: PlaceId, meet: string) => Spot)(ate.place, ate.meet) : null
+const where = ({ com, ate }: Passo): Quem | Spot | null => com ? QUEM[com] : ate ? (spot as (id: PlaceId, meet: string) => Spot)(ate.place, ate.meet) : null
 const clock = (seconds: number) => `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, '0')}`

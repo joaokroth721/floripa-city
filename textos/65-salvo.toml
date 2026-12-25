@@ -14,6 +14,7 @@ procurando_caio = "à procura do Caio"
 procurando_trabalho = "à procura de trabalho"
 no_turno = "turno do Tainha"
 no_sofa = "no sofá do Tainha"
+no_valmor = "favor para Seu Nilo"
 
 # Painel inicial: pergunta ao começar do zero com um jogo salvo.
 # {jogo}: data, missão e dinheiro do jogo salvo

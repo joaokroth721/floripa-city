@@ -1,5 +1,5 @@
 import { height } from '../relief.ts'
-import type { Personagem } from '../missoes/personagens.ts'
+import type { Quem } from '../missoes/personagens.ts'
 import type { Maker } from './index.ts'
 import type { Fala } from '../textos/compor.ts'
 import { fraseCom, texto } from '../textos/index.ts'
@@ -8,10 +8,13 @@ const byId = (id: string) => document.getElementById(id)!
 /** Botões de resposta; cada um tem o seu número no teclado. */
 const ANSWERS = ['answer-1', 'answer-2', 'answer-3']
 
+/** Até onde a mão alcança uma coisa, em metros. */
+const THING = 1.7
+
 /** Conversa com quem faz parte da missão, ou por telefone: enquanto há fala na tela, o resto dos controles espera. */
 export const talks: Maker = ({ player, input, mission, view, ambience }, { machine }) => {
   /** who: com quem; null ao telefone. */
-  let lines: Fala[] = [], who: Personagem | null = null, asking = false
+  let lines: Fala[] = [], who: Quem | null = null, asking = false, dark = false
 
   /** Mostra a próxima fala; no fim devolve os controles. */
   const next = () => {
@@ -30,14 +33,19 @@ export const talks: Maker = ({ player, input, mission, view, ambience }, { machi
     }
     ANSWERS.forEach((id, i) => {
       byId(id).hidden = !options[i]
-      if (options[i]) byId(`${id}-label`).textContent = fraseCom(options[i].texto, {})
+      if (!options[i]) return
+      const { texto: chave, custa } = options[i], able = mission.able(options[i])
+      byId(`${id}-label`).textContent = fraseCom(chave, {})
+      // Apagada, mas ainda na ordem do teclado: quem não vê a tela também precisa saber que ela existe, e por que não dá.
+      byId(id).setAttribute('aria-disabled', String(!able))
+      byId(`${id}-why`).textContent = able ? '' : fraseCom(custa!.falta, {})
     })
     input.loosen()
     // O foco fica na caixa: quem vinha passando as falas não responde sem querer.
     byId('talk').focus()
   }
   const answer = (n: number) => {
-    if (!asking || !mission.choice?.[n]) return
+    if (!asking || !mission.choice?.[n] || !mission.able(mission.choice[n])) return
     lines = mission.answer(n)
     next()
     if (!machine.is('conversando')) input.capture()
@@ -70,8 +78,13 @@ export const talks: Maker = ({ player, input, mission, view, ambience }, { machi
     if (!on) document.body.classList.remove('dark')
   }
 
-  const open = (to: Personagem | null) => {
+  const open = (to: Quem | null) => {
     who = to
+    dark = mission.dark
+    lines = to ? mission.talk(to) : mission.call()
+    // Largar um caixote não abre caixa nenhuma.
+    if (!lines.length) return
+    machine.change('a pé')
     machine.change('conversando')
   }
 
@@ -82,8 +95,7 @@ export const talks: Maker = ({ player, input, mission, view, ambience }, { machi
       buttons: { run: null, jump: null },
       camera: () => ({ eye: 1.55, full: 5.2 }),
       enter() {
-        document.body.classList.toggle('dark', mission.dark)
-        lines = who ? mission.talk(who) : mission.call()
+        document.body.classList.toggle('dark', dark)
         input.reset()
         if (who) player.heading = Math.atan2(who.at[0] - player.x, who.at[1] - player.y)
         else ambience.ring()
@@ -102,9 +114,12 @@ export const talks: Maker = ({ player, input, mission, view, ambience }, { machi
     }],
     offers() {
       const { phone } = mission, talk = mission.contacts.filter((c) => mission.speaks(c))
-        .map((c) => ({ text: texto('jogo.conversar'), at: c.at, reach: 2.6, priority: 10, floor: height(...c.at), act: () => open(c) }))
+        .map((c) => {
+          const due = mission.awaits(c)
+          return { text: c.botao ?? texto('jogo.conversar'), at: c.at, reach: c.botao ? THING : 2.6, priority: due ? 11 : 10, floor: height(...c.at), due, act: () => open(c) }
+        })
       if (!phone || phone === 'toca') return talk
-      return [{ text: fraseCom(phone, {}), at: [player.x, player.y], reach: 1, priority: 11, act: () => open(null) }, ...talk]
+      return [{ text: fraseCom(phone, {}), at: [player.x, player.y], reach: 1, priority: 12, act: () => open(null) }, ...talk]
     },
     update() { if (mission.phone === 'toca' && input.enabled && machine.is('a pé')) open(null) },
   }

@@ -13,6 +13,7 @@ import { onFoot } from './a-pe.ts'
 import { benches } from './banco.ts'
 import { bikes } from './bicicleta.ts'
 import { cars } from './carro.ts'
+import { carrying } from './carregar.ts'
 import { talks } from './conversa.ts'
 import { Machine, type State } from './estados.ts'
 import { Interactions, KEYS, type Offer, type Source } from './interacoes.ts'
@@ -41,7 +42,7 @@ export interface Action {
 export type Maker = (game: Game, actions: Actions) => Action
 
 /** Tudo o que se pode fazer. Ação nova: um arquivo nesta pasta e uma linha aqui. O primeiro traz o estado de repouso. */
-const ACTIONS: Maker[] = [onFoot, talks, cars, bikes, benches]
+const ACTIONS: Maker[] = [onFoot, talks, cars, bikes, benches, carrying]
 
 export class Actions {
   readonly interactions = new Interactions()

@@ -14,6 +14,8 @@ export interface Offer {
   priority?: number
   /** Altura do piso onde a coisa está. Quem está em outro andar não a alcança. Sem número, vale em qualquer altura. */
   floor?: number
+  /** É o que a missão espera agora: vale até com as mãos ocupadas. */
+  due?: boolean
   act(): void
 }
 
@@ -36,12 +38,12 @@ export class Interactions {
     return () => { this.sources.delete(source) }
   }
 
-  /** O que dá para fazer daqui, da melhor opção para a pior. */
-  around(me: Seeker): Offer[] {
+  /** O que dá para fazer daqui, da melhor opção para a pior. due: só o que a missão espera agora. */
+  around(me: Seeker, due = false): Offer[] {
     const best = new Map<string, { offer: Offer; away: number }>()
     for (const source of this.sources) for (const offer of source(me)) {
       const away = Math.hypot(offer.at[0] - me.x, offer.at[1] - me.y)
-      if (away > offer.reach || (offer.floor !== undefined && Math.abs(offer.floor - me.floor) > LEVEL)) continue
+      if (away > offer.reach || (due && !offer.due) || (offer.floor !== undefined && Math.abs(offer.floor - me.floor) > LEVEL)) continue
       const rival = best.get(offer.text)
       if (!rival || rank(offer, away) > rank(rival.offer, rival.away)) best.set(offer.text, { offer, away })
     }

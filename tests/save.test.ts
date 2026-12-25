@@ -20,6 +20,8 @@ import type { Point } from '../src/types.ts'
 import { Weather } from '../src/weather.ts'
 
 const { duda, nilo: NILO, zenaide, didi, marlene } = PERSONAGENS, CLIENTS = [zenaide, didi, marlene], TIME = ENTREGAS.relogio!.segundos
+/** Missões que vieram depois das amostras da chegada. */
+const DEPOIS = ROTEIROS.map((r) => r.id).filter((id) => !['chegada', 'entregas'].includes(id))
 
 const sample = (name: string) => readFileSync(new URL(`./salvos/${name}`, import.meta.url), 'utf8')
 const good = (raw: string): SaveFile => {
@@ -190,7 +192,7 @@ test('no meio da chegada, em cada passo, o jogo continua do mesmo ponto', () => 
     assert.equal(wallet.balance, VALORES.comeco)
     // Missão que veio depois entra no arquivo como não começada; o resto volta igual.
     const { missoes } = file.partes as any
-    assert.deepEqual({ ...session.file(), quando: 0 }, { ...file, quando: 0, partes: { ...file.partes, missoes: { ...missoes, andamento: { ...missoes.andamento, taxi: { estado: 'livre' } } } } })
+    assert.deepEqual({ ...session.file(), quando: 0 }, { ...file, quando: 0, partes: { ...file.partes, missoes: { ...missoes, andamento: { ...missoes.andamento, ...Object.fromEntries(DEPOIS.map((id) => [id, { estado: 'livre' }])) } } } })
     if (i < CHEGADA.passos.length) assert.deepEqual([mission.now.roteiro, mission.now.step], [CHEGADA, i])
     // Daqui até o fim, e a entrega abre.
     for (const p of CHEGADA.passos.slice(i)) {
@@ -222,7 +224,7 @@ test('jogo novo volta à chegada; a entrega continua aberta só para quem já jo
   for (const [antigo, aberta] of [[sample('v2.json'), true], [sample('v1.json'), true], [JSON.stringify({ ...blank(), partes: { missoes: { recordes: { entregas: 80 }, andamento: { chegada: { estado: 'feita' }, entregas: { estado: 'feita' } } } } }), false]] as const) withStorage(new Map([[KEY, antigo]]), () => {
     const mission = new Missions(ROTEIROS), session = new Session([missionPart(mission)], new Store())
     session.start()
-    assert.deepEqual(mission.runs.map((r) => r.state), ['livre', 'livre', 'livre'])
+    assert.deepEqual(mission.runs.map((r) => r.state), ROTEIROS.map(() => 'livre'))
     assert.ok(mission.runs[1].best)
     mission.call()
     mission.talk(NILO)
