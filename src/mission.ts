@@ -1,22 +1,23 @@
+import type { Modelo } from './pessoas/elenco.ts'
 import { type PlaceId, type Spot, spot, type SpotName } from './places/index.ts'
 
-/** place e meet: id do lugar e ponto de encontro; a posição e o rumo vêm da ficha. */
-export interface Contact extends Spot { id: string; name: string; look: number; place: PlaceId; meet: string }
+/** who: o corpo, entre os de src/pessoas; place e meet: id do lugar e ponto de encontro; a posição e o rumo vêm da ficha. */
+export interface Contact extends Spot { id: string; name: string; who: Modelo; place: PlaceId; meet: string }
 export interface Talk { who: string; lines: string[] }
 type State = 'livre' | 'entregando' | 'voltando' | 'feita'
 
 export const TIME = 240 // segundos até o gelo derreter
 
 /** Alguém que espera em um ponto de encontro de um lugar. */
-const waits = <K extends PlaceId>(id: string, name: string, look: number, place: K, meet: SpotName<K>): Contact =>
-  ({ id, name, look, place, meet, ...spot(place, meet) })
+const waits = <K extends PlaceId>(id: string, name: string, who: Modelo, place: K, meet: SpotName<K>): Contact =>
+  ({ id, name, who, place, meet, ...spot(place, meet) })
 
 /** Personagens fictícios da missão. */
-export const NILO = waits('nilo', 'Seu Nilo', 23, 'mercado', 'vao')
+export const NILO = waits('nilo', 'Seu Nilo', 'oto', 'mercado', 'vao')
 export const CLIENTS: Contact[] = [
-  waits('zenaide', 'Dona Zenaide', 14, 'alfandega', 'largo'),
-  waits('didi', 'Seu Didi', 35, 'figueira', 'banco'),
-  waits('marlene', 'Dona Marlene', 6, 'catedral', 'frente'),
+  waits('zenaide', 'Dona Zenaide', 'ruth', 'alfandega', 'largo'),
+  waits('didi', 'Seu Didi', 'ivo', 'figueira', 'banco'),
+  waits('marlene', 'Dona Marlene', 'nina', 'catedral', 'frente'),
 ]
 const THANKS: string[][] = [
   ['Ô, meu filho, chegou na hora! Estou aqui na renda desde cedo.', 'Agora vai até a figueira da Praça XV, que o Didi já está reclamando de fome.'],

@@ -1,15 +1,16 @@
 import * as THREE from 'three'
 import net from './map/malha.json'
-import { CarsView, type Drawn, PeopleView, Sight } from './actors.ts'
+import { CarsView, type Drawn, Sight } from './actors.ts'
 import { GOLDEN } from './daylight.ts'
 import type { Walls } from './collision.ts'
-import { Crowd, type Mover, type Person, type Scene } from './crowd.ts'
+import { Crowd, type Mover, type Scene } from './crowd.ts'
 import { drive, exitSpot, type Parked, pushFromCars } from './drive.ts'
 import { Bubbles } from './bubbles.ts'
-import { beside, type Edge } from './network.ts'
+import type { Edge } from './network.ts'
 import type { Place } from './places/index.ts'
-import { DetailedView, GENTE } from './pessoas/index.ts'
-import { ground, height, slope } from './relief.ts'
+import { cast, type Figure } from './pessoas/elenco.ts'
+import { PeopleView } from './pessoas/index.ts'
+import { height, slope } from './relief.ts'
 import type { Source } from './spots.ts'
 import { corner, SIZE } from './tiles.ts'
 import { Traffic } from './traffic.ts'
@@ -20,10 +21,6 @@ import { Parking } from './vagas.ts'
 export class Life {
   readonly group = new THREE.Group()
   readonly crowd: Crowd
-  /** Pedestres detalhados, em teste: um de cada modelo, só na rua do começo do jogo. */
-  readonly locals: Crowd
-  readonly detailed: DetailedView
-  private clock = 0
   readonly traffic: Traffic
   /** Carros parados que dá para dirigir, espalhados pela cidade. */
   readonly parking: Parking
@@ -38,9 +35,8 @@ export class Life {
   private wheels: Mover[] = []
   private bubbles = new Bubbles()
   private walls: Walls
-  private people: PeopleView
-  /** Quem anda e quem só atende atrás de um balcão. */
-  private drawn: Person[]
+  /** Quem anda pela rua e quem não sai do lugar. */
+  readonly people: PeopleView
   /** Listas fixas, para não montar outras a cada passo: todos os carros e quem o trânsito precisa respeitar. */
   readonly vehicles: Mover[]
   private me = { x: 0, y: 0, z: 0, length: undefined as number | undefined }
@@ -49,18 +45,15 @@ export class Life {
   /** O que a câmera vê neste quadro. */
   readonly sight = new Sight()
 
-  /** ready: a cidade em volta deste ponto já está montada; inside: os lugares, com os caminhos e a gente parada de dentro deles; street: linha da rua dos pedestres detalhados. */
+  /** ready: a cidade em volta deste ponto já está montada; inside: os lugares, com os caminhos e a gente parada de dentro deles. */
   constructor(walls: Walls, start: Point, light: boolean, still: Drawn[], ready: (x: number, y: number) => boolean,
-    inside: { places?: Place[]; paths: Edge[]; still: Pick<Person, 'x' | 'y' | 'heading' | 'look'>[] }, street: Point[]) {
+    inside: { places?: Place[]; paths: Edge[]; still: Figure[] } = { paths: [], still: [] }) {
     this.walls = walls
     this.crowd = new Crowd(net.paths as Edge[], walls, light ? 38 : 70, ...start, { roads: net.roads as Edge[], places: inside.places, indoor: inside.paths })
-    this.locals = new Crowd(beside(net.paths as Edge[], street, 9), walls, GENTE.length, ...start)
-    for (const p of this.locals.people) p.size = 0.97 + (p.size - 0.92) * 0.5
-    this.detailed = new DetailedView(GENTE.length, light, (model, pace) => { this.locals.people[model].pace = pace })
     this.traffic = new Traffic(net.roads as Edge[], light ? 16 : 26, ...start)
     this.vehicles = [...this.traffic.cars]
-    this.afoot = [...this.crowd.people, ...this.locals.people, this.me]
-    this.people = new PeopleView(this.drawn = [...this.crowd.people, ...inside.still.map((p) => ({ ...p, z: ground(p.x, p.y), speed: 0, phase: 0, size: 0.92 + (p.look % 5) * 0.03 }) as Person)], !light)
+    this.afoot = [...this.crowd.people, this.me]
+    this.people = new PeopleView([...cast(this.crowd.people), ...inside.still], light)
     this.parking = new Parking(net.roads as Edge[], light, walls, ready, (car, entered) => {
       if (entered) {
         this.vehicles.push(car)
@@ -71,7 +64,7 @@ export class Life {
       }
     })
     this.cars = new CarsView(this.traffic.cars, still, !light, this.parking.max)
-    this.group.add(this.people.group, this.detailed.group, this.cars.group)
+    this.group.add(this.people.group, this.cars.group)
   }
 
   get parked() { return this.parking.cars }
@@ -121,9 +114,7 @@ export class Life {
     scene.rain = this.rain
     scene.mine = mine
     scene.absent = !!mine
-    this.clock += dt
     this.crowd.update(dt, x, y, wheels, scene, z)
-    this.locals.update(dt, x, y, wheels, scene, z)
   }
 
   /** Um quadrado da cidade entrou (com os bancos dele) ou, com null, saiu: dali vêm os lugares de sentar, esperar e comprar. */
@@ -133,11 +124,10 @@ export class Life {
     this.crowd.feed(key, source, (x, y) => x >= west && x < west + SIZE && y >= south && y < south + SIZE)
   }
 
-  /** Só desenha; roda uma vez por quadro. */
-  draw(camera: THREE.PerspectiveCamera) {
+  /** Só desenha; roda uma vez por quadro. dt: segundos desde o anterior. */
+  draw(camera: THREE.PerspectiveCamera, dt = 0) {
     this.sight.aim(camera)
-    this.people.update(this.drawn, this.sight)
-    this.detailed.update(this.locals.people, this.sight, this.clock)
+    this.people.update(dt, this.sight)
     this.cars.update(this.sight, this.driving)
     this.bubbles.update(this.crowd.voices, camera)
   }

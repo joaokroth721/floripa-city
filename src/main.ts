@@ -25,11 +25,11 @@ import { ACTIONS, Hud } from './hud.ts'
 import { Input } from './input.ts'
 import { Life } from './life.ts'
 import { clock as asTime, Mission } from './mission.ts'
-import { PeopleView } from './actors.ts'
 import { Medidor } from './medidor.ts'
 import { Menu } from './menu.ts'
 import { DURATION, openingKeys, sample, TITLE, type Vec3 } from './path.ts'
 import { earshot, FICHAS, furnish, locate, roofs, spot, trunks } from './places/index.ts'
+import { standing } from './pessoas/elenco.ts'
 import { Davi } from './pessoas/index.ts'
 import { complaints, heaviest, LIMITS, SCENES, SEEN } from './peso.ts'
 import { Player } from './player.ts'
@@ -44,7 +44,7 @@ import { parkedFleet } from './yards.ts'
 import { createWorld } from './world.ts'
 import { Effects } from './effects.ts'
 import { Crates } from './oranges.ts'
-import { cathedralPaths } from './cathedral.ts'
+import { cathedralPaths, faithful } from './cathedral.ts'
 import { marketPaths, vendors } from './market.ts'
 import { createRain } from './rain.ts'
 import { shared, Surfaces } from './surfaces.ts'
@@ -84,7 +84,10 @@ const chart = new Chart(map, tileKeys, { has: hasTile, read: readTile, wish: (li
 const hud = new Hud(map, goal, chart)
 for (const key of essential(tileKeys, start)) chart.feed(key, readTile(key))
 const market = map.buildings.find((b) => b.n === FICHAS.mercado.name)!
-const life = new Life(walls, start, touch, parkedFleet(map), (x, y) => city.ready(x, y, 30), { places, paths: [...marketPaths(market), ...cathedralPaths(FICHAS.catedral.front)], still: vendors(market) }, map.route)
+const mission = new Mission()
+/** Quem faz parte da missão, no seu ponto de encontro. */
+const cast = mission.contacts.map((c) => standing(c.who, ...c.at, c.facing))
+const life = new Life(walls, start, touch, parkedFleet(map), (x, y) => city.ready(x, y, 30), { places, paths: [...marketPaths(market), ...cathedralPaths(FICHAS.catedral.front)], still: [...vendors(market), ...faithful(FICHAS.catedral.front), ...cast] })
 // Os bancos do começo do percurso são da base, não dos quadrados: entram com o quadrado em que estão.
 const own = benches(world.street.items)
 world.lived = (key, data, patch) => life.settle(key, data && { ...data, benches: [...benches(patch.items), ...own.filter((b) => tileAt(b.x, b.y) === key)] })
@@ -182,11 +185,6 @@ addEventListener('keydown', (e) => {
     skip()
   }
 })
-
-const mission = new Mission()
-const cast = mission.contacts.map((c) => ({ x: c.at[0], y: c.at[1], heading: c.facing, speed: 0, phase: 0, look: c.look, size: 1 }))
-const castView = new PeopleView(cast, !touch)
-world.scene.add(castView.group)
 
 /** Tudo o que se pode fazer na rua e o estado de quem joga: a pé, sentado, dirigindo (src/acoes). */
 const actions = new Actions({
@@ -518,6 +516,8 @@ function tick(dt: number) {
 
 /** O que só precisa acontecer uma vez por quadro, por mais passos que a física dê. */
 function show(dt: number) {
+  // Quem está falando com o Davi gesticula.
+  for (const c of cast) c.move = actions.machine.is('conversando') && Math.hypot(c.x - player.x, c.y - player.y) < 3 ? 'conversando' : 'parado'
   const left = Math.hypot(goal[0] - player.x, goal[1] - player.y)
   // Antes da missão, o primeiro destino é só um passeio até a Alfândega.
   const walking = !arrived && mission.state === 'livre'
@@ -566,9 +566,8 @@ function stream(now: number) {
   chart.step()
 }
 
-function draw() {
-  life.draw(camera)
-  castView.update(cast, life.sight)
+function draw(dt = 0) {
+  life.draw(camera, dt)
   // No carro, uma sombra atrasada tremeria debaixo dele.
   world.every = life.driving ? 1 : refresh
   world.prepare(camera.position, renderer.domElement.height)
@@ -606,7 +605,7 @@ renderer.setAnimationLoop((now) => {
   show(spent)
   editor()
   stream(now)
-  draw()
+  draw(spent)
   // Primeiro quadro pronto: sai a tela de carregamento e entram os botões.
   if (document.body.classList.contains('loading')) {
     document.body.classList.remove('loading')

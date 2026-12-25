@@ -3,6 +3,7 @@ import { bulbs, daylit, follows } from './glow.ts'
 import { arch, facing, Kit, opening, PAINT, slab } from './landmarks.ts'
 import { pierced } from './market.ts'
 import type { Edge } from './network.ts'
+import { type Figure, standing } from './pessoas/elenco.ts'
 import type { Ficha } from './places/ficha.ts'
 import type { Patch } from './street.ts'
 import type { Point } from './types.ts'
@@ -466,8 +467,8 @@ export function interior(): THREE.Group {
     kit.add(new THREE.CylinderGeometry(0.1, 0.1, h, 8).translate(-2.34 + k * 0.26, LOFT.y + 1.5 + h / 2, -9.9), 0xb9b4a8)
   }
 
-  // Bancos pretos de pontas curvas, com genuflexório, e alguns fiéis sentados.
-  for (const [i, z] of PEWS.entries()) for (const s of [-1, 1]) {
+  // Bancos pretos de pontas curvas, com genuflexório.
+  for (const z of PEWS) for (const s of [-1, 1]) {
     const w = PEW_OUT - PEW_IN, x = s * (PEW_IN + PEW_OUT) / 2
     kit.box(x - w / 2, x + w / 2, 0.43, 0.48, z - 0.22, z + 0.2, PEW)
     kit.add(new THREE.BoxGeometry(w, 0.5, 0.05).rotateX(0.14).translate(x, 0.74, z + 0.25), PEW)
@@ -477,14 +478,6 @@ export function interior(): THREE.Group {
       kit.box(x + e * (w / 2 - 0.03) - 0.035, x + e * (w / 2 - 0.03) + 0.035, 0, e ? 0.92 : 0.45, z - 0.24, z + 0.3, PEW)
       if (e) kit.add(new THREE.CylinderGeometry(0.13, 0.13, 0.08, 10).rotateZ(Math.PI / 2).translate(x + e * (w / 2 - 0.03), 0.92, z + 0.17), PEW)
     }
-    const luck = (i * 7 + (s > 0 ? 3 : 0)) % 9
-    if (luck > 3) continue
-    const px = s * (2 + luck * 1.45), shirt = [0x4f6f9a, 0x55504c, 0xb9573f, 0xd9cfb8][(i + luck) % 4], skin = [0xe0ad86, 0x8a5a3c, 0xc98f66][(i + luck) % 3]
-    kit.add(new THREE.CapsuleGeometry(0.17, 0.34, 3, 8).scale(1.1, 1, 0.75).translate(px, 0.8, z), shirt)
-    kit.add(new THREE.SphereGeometry(0.12, 9, 7).translate(px, 1.26, z - 0.02), skin)
-    kit.add(new THREE.SphereGeometry(0.132, 9, 6, 0, 7, 0, 1.75).rotateX(0.45).translate(px, 1.28, z), [0x2c1d18, 0x6b6460, 0x4a3022][(i + s + 1) % 3])
-    kit.box(px - 0.17, px + 0.17, 0.48, 0.62, z - 0.5, z, 0x33363f)
-    for (const e of [-0.1, 0.1]) kit.box(px + e - 0.06, px + e + 0.06, 0.02, 0.5, z - 0.52, z - 0.4, 0x33363f)
   }
 
   const solid = kit.mesh(), lamps = glow.mesh(), map = typeof document === 'undefined' ? null : artwork()
@@ -533,4 +526,14 @@ export function cathedralPaths(front: NonNullable<Ficha['front']>): Edge[] {
     const [p, q] = [spots[m], spots[n]]
     return { a: 2e6 + names.indexOf(m), b: 2e6 + names.indexOf(n), p: [at(...p), at((p[0] + q[0]) / 2, (p[1] + q[1]) / 2), at(...q)], w: 0.3 }
   })
+}
+
+/** Alguns fiéis sentados nos bancos, de frente para o altar. */
+export function faithful(front: NonNullable<Ficha['front']>): Figure[] {
+  const { at } = onMap(front), who = ['ruth', 'ivo', 'nina', 'oto', 'carla', 'jorge', 'elisa'] as const, [ax, ay] = at(0, -10), [bx, by] = at(0, -20), out: Figure[] = []
+  for (const [i, z] of PEWS.entries()) for (const s of [-1, 1]) {
+    const luck = (i * 7 + (s > 0 ? 3 : 0)) % 9
+    if (luck < 4) out.push(standing(who[out.length % who.length], ...at(s * (2 + luck * 1.45), z - 0.12), Math.atan2(bx - ax, by - ay), { seat: 0.48, move: 'sentado', far: 85 }))
+  }
+  return out
 }

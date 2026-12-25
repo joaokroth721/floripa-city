@@ -1,13 +1,11 @@
 import assert from 'node:assert/strict'
 import { readdirSync, readFileSync } from 'node:fs'
 import test from 'node:test'
-import { Walls } from '../src/collision.ts'
-import { Crowd } from '../src/crowd.ts'
-import { beside } from '../src/network.ts'
-import { Gait, moment, pace, read, type Body, type Stance } from '../src/pessoas/ler.ts'
-import type { MapData } from '../src/types.ts'
+import { cast, GENTE } from '../src/pessoas/elenco.ts'
+import { type Clip, Gait, Habit, moment, pace, read, SEAT, type Stance } from '../src/pessoas/ler.ts'
+import { type Profile, PROFILES } from '../src/routines.ts'
 
-const folder = new URL('../src/pessoas/', import.meta.url), json = (name: string) => JSON.parse(readFileSync(new URL(`../src/map/${name}.json`, import.meta.url), 'utf8'))
+const folder = new URL('../src/pessoas/', import.meta.url)
 const ids = readdirSync(folder).filter((f) => f.endsWith('.bin')).map((f) => f.slice(0, -4))
 const open = (id: string) => { const b = readFileSync(new URL(`${id}.bin`, folder)); return read(b.buffer.slice(b.byteOffset, b.byteOffset + b.length) as ArrayBuffer) }
 
@@ -20,8 +18,7 @@ function heights(b: ReturnType<typeof read>, frame: number) {
 }
 
 test('cada pessoa detalhada tem arquivos coerentes, tamanho de gente e pés no chão', () => {
-  const listed = readFileSync(new URL('index.ts', folder), 'utf8').match(/GENTE = \[(.*)\]/)![1].match(/\w+/g)!
-  assert.deepEqual([...listed, 'davi'].sort(), ids.sort())
+  assert.deepEqual([...GENTE, 'davi'].sort(), ids.sort())
   assert.match(readFileSync(new URL('LICENSE.txt', folder), 'utf8'), /MIT License[\s\S]*Microsoft/)
   for (const id of ids) {
     const b = open(id), sizes = b.levels.map((l) => l.length / 3), most = id === 'davi' ? [6600, 1700] : [3600, 1300, 400], { walk, idle } = b.clips
@@ -51,22 +48,31 @@ test('o passo acompanha o chão e o descanso só entra devagar', () => {
   }
 })
 
-test('os pedestres detalhados ficam na rua do começo e andam no ritmo do seu passo', () => {
-  const map: MapData = json('centro'), street = beside(json('malha').paths, map.route, 9)
-  const walls = new Walls(map.buildings.flatMap((b) => b.c ?? [b.p])), crowd = new Crowd(street, walls, 10, ...map.route[0]), walked = crowd.people.map(() => 0)
-  for (const p of crowd.people) p.pace = 1
-  for (let i = 0; i < 30 * 60; i++) {
-    const before = crowd.people.map((p) => [p.x, p.y])
-    crowd.update(1 / 30, ...map.route[10], [], { hour: 12.5 })
-    crowd.people.forEach((p, k) => { const d = Math.hypot(p.x - before[k][0], p.y - before[k][1]); if (d < 1) walked[k] += d })
+test('todo pedestre tem um corpo da sua rotina, e vizinhos de lista não se repetem', () => {
+  const people = cast(Object.keys(PROFILES).flatMap((profile) => Array.from({ length: 12 }, () => ({ profile: profile as Profile }))))
+  assert.ok(people.every((p) => GENTE.includes(p.who)))
+  people.forEach((p, i) => { if (i % 12) assert.notEqual(p.who, people[i - 1].who) })
+  // Quem é idoso na rotina tem corpo de gente mais velha.
+  assert.ok(people.filter((p) => p.profile === 'idoso').every((p) => ['ivo', 'ruth', 'oto'].includes(p.who)))
+})
+
+test('sentar, conversar e acenar entram e saem sem salto, e quem anda não gesticula', () => {
+  for (const id of GENTE) {
+    const b = open(id), habit = new Habit(), { sit, talk, wave } = b.clips, inside = (f: number, c: Clip) => f >= c.from && f <= c.from + c.frames - 1
+    const settle = (move: string, speed = 0) => { let m = habit.update(b, move, 0, speed, 0, 0.05); for (let i = 0; i < 20; i++) m = habit.update(b, move, i * speed * 0.05, speed, i * 0.05, 0.05); return m }
+    settle('parado')
+    assert.ok(inside(settle('sentado')[0], sit) && inside(settle('conversando')[0], talk!) && inside(settle('acenando')[0], wave!), id)
+    assert.equal(habit.update(b, 'parado', 0, 0, 1, 0)[2], 0, 'a troca começa de onde o corpo estava')
+    assert.ok(inside(settle('conversando', 1.2)[0], b.clips.walk))
+    // Sentado, o quadril fica perto da altura do assento.
+    const hip = heights(b, sit.from).filter((_, i) => b.bone[i * 3] === 0 && b.weight[i * 3] > 100)
+    const low = Math.min(...hip)
+    assert.ok(low > SEAT - 0.12 && low < SEAT + 0.13, `${id}: quadril a ${low.toFixed(2)} m`)
   }
-  for (const p of crowd.people) if (p.state !== 'fora') assert.ok(map.route.some(([x, y]) => Math.hypot(p.x - x, p.y - y) < 12), `longe da rua: ${p.x}, ${p.y}`)
-  assert.ok(crowd.people.every((p) => p.pace === 1))
-  assert.ok(walked.filter((d) => d > 20).length >= 8, `poucos andaram: ${walked.map(Math.round)}`)
 })
 
 test('o Davi passa de uma postura a outra sem salto', () => {
-  const b = open('davi'), gait = new Gait(b.clips as Required<Body['clips']>), n = b.bones * 12
+  const b = open('davi'), gait = new Gait(b.clips), n = b.bones * 12
   /** Altura e avanço da mão e do pé esquerdos no quadro misturado. */
   const spots = ([x, y, k]: number[]) => ['mão', 'pé'].flatMap((_, w) => {
     const bone = w ? 12 : 9, i = b.bone.findIndex((v, j) => j % 3 === 0 && v === bone) / 3, [px, py, pz] = b.position.subarray(i * 3, i * 3 + 3)

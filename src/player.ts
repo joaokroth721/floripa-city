@@ -2,12 +2,10 @@ import * as THREE from 'three'
 import type { Walls } from './collision.ts'
 import { type Passage, passages } from './passages.ts'
 import { ground, height } from './relief.ts'
-import type { Stance } from './pessoas/ler.ts'
+import { BACK, SEAT, type Stance } from './pessoas/ler.ts'
 import { type Point, within } from './types.ts'
 
 const RADIUS = 0.35
-/** Altura do assento em que o movimento de sentar foi feito, e quanto o corpo recua até o encosto. */
-const SEAT = 0.47, BACK = 0.15
 const WALK = 2.6, RUN = 6.5, JUMP = 4.6, GRAVITY = 13
 
 /** hand: freio de mão; horn: buzina. */
