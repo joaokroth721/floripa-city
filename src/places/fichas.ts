@@ -52,8 +52,8 @@ export const FICHAS = {
     name: 'Ponto de táxi', short: 'Ponto de táxi', at: [-183.2, 200.1],
     spots: {
       calcada: { at: [-171.8, 197.2], facing: 0.58, text: 'no ponto de táxi da Avenida Paulo Fontes' },
-      carona: { at: [-167.1, 192.1], facing: 0.58, text: 'no ponto de táxi da Avenida Paulo Fontes' },
-      rua: { at: [-180, 192], facing: -1, text: 'no ponto de táxi da Avenida Paulo Fontes' },
+      carona: { at: [-163.5, 190.2], facing: 0.58, text: 'no ponto de táxi da Avenida Paulo Fontes' },
+      rua: { at: [-174, 189.5], facing: -1, text: 'no ponto de táxi da Avenida Paulo Fontes' },
     },
   },
   // Onde alguém espera um táxi ou desce dele: parada é na calçada, e rua, onde o carro encosta.
