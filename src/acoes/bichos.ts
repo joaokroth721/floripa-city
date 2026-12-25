@@ -37,7 +37,7 @@ function pet(who: Bicho, { player, mission, life, walls, input, scene, light, am
     yield* life.crowd.people
     for (const f of life.still) if (f.far !== 0) yield { x: f.x, y: f.y, z: f.z ?? height(f.x, f.y) }
   }
-  const dog = new Andarilho(walls, others, (x, y, z) => life.push(x, y, z)), body = new Corpo(light), trail: Point[] = []
+  const dog = new Andarilho(walls, others, life.vehicles, (x, y, z) => life.push(x, y, z)), body = new Corpo(light), trail: Point[] = []
   scene.add(body.group)
   life.join(dog)
   /** placed: já está no lugar que a missão manda; shown: em cena. */

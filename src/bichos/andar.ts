@@ -1,5 +1,5 @@
 import type { Walls } from '../collision.ts'
-import { apart } from '../crowd.ts'
+import { apart, blocks, type Mover } from '../crowd.ts'
 import { type Passage, passages } from '../passages.ts'
 import { ground, height } from '../relief.ts'
 import type { Point } from '../types.ts'
@@ -17,14 +17,16 @@ export class Andarilho {
   private walls: Walls
   private others: () => Iterable<Vizinho>
   private push: (x: number, y: number, z: number) => Point
+  private cars: Mover[]
   private on: Passage | null = null
   /** Altura do que há debaixo das patas, como uma mureta. */
   private up = 0
   /** Segundos querendo andar sem sair do lugar. */
   stuck = 0
 
-  /** others: gente em volta; push: empurrão para fora dos carros. */
-  constructor(walls: Walls, others: () => Iterable<Vizinho>, push: (x: number, y: number, z: number) => Point) {
+  /** others: gente em volta; cars: tudo sobre rodas; push: empurrão para fora dos carros. */
+  constructor(walls: Walls, others: () => Iterable<Vizinho>, cars: Mover[], push: (x: number, y: number, z: number) => Point) {
+    this.cars = cars
     this.walls = walls
     this.others = others
     this.push = push
@@ -38,11 +40,29 @@ export class Andarilho {
 
   away([x, y]: Point) { return Math.hypot(x - this.x, y - this.y) }
 
+  /** Com um carro parado no meio, a quina dele por onde a volta é mais curta; sem nenhum, o próprio ponto. */
+  private round(to: Point): Point {
+    for (const c of this.cars) {
+      if (Math.abs(c.x - this.x) + Math.abs(c.y - this.y) > 14 || Math.abs(c.speed) > 1.5 || apart(c, this)) continue
+      const sin = Math.sin(c.heading), cos = Math.cos(c.heading), long = c.length / 2 + 0.4, wide = (c.width ?? 1.8) / 2 + 0.4
+      const own = (x: number, y: number): Point => [(x - c.x) * sin + (y - c.y) * cos, (x - c.x) * cos - (y - c.y) * sin], me = own(this.x, this.y), end = own(...to)
+      if ((Math.abs(end[0]) < long && Math.abs(end[1]) < wide) || !blocks(...me, ...end, long, wide)) continue
+      let best = Infinity, corner = end
+      for (const a of [long + 0.1, -long - 0.1]) for (const b of [wide + 0.1, -wide - 0.1]) {
+        const way = Math.hypot(a - me[0], b - me[1]) + Math.hypot(end[0] - a, end[1] - b)
+        if (way < best && Math.hypot(a - me[0], b - me[1]) > 0.25 && !blocks(...me, a, b, long, wide)) [best, corner] = [way, [a, b]]
+      }
+      return [c.x + sin * corner[0] + cos * corner[1], c.y + cos * corner[0] - sin * corner[1]]
+    }
+    return to
+  }
+
   /** Um passo rumo a um ponto, a no máximo top m/s, freando a stop metros dele. Devolve quanto falta. */
   go(dt: number, to: Point, top: number, stop = 0): number {
     const far = this.away(to), want = far <= stop ? 0 : Math.min(top, 0.3 + (far - stop) * 4)
     this.speed += Math.max(-16 * dt, Math.min(10 * dt, want - this.speed))
-    let dx = far > 0.01 ? (to[0] - this.x) / far : 0, dy = far > 0.01 ? (to[1] - this.y) / far : 0
+    const aim = this.round(to), near = this.away(aim)
+    let dx = near > 0.01 ? (aim[0] - this.x) / near : 0, dy = near > 0.01 ? (aim[1] - this.y) / near : 0
     const [ax, ay] = [dx, dy]
     for (const o of this.others()) {
       const ox = o.x - this.x, oy = o.y - this.y

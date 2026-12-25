@@ -78,7 +78,7 @@ export interface Voice { who: Person | null; text: string; left: number }
 const NOTHING: Scene = {}, target: Point = [0, 0], center: Point = [0, 0]
 
 /** A linha de quem anda até o destino passa por dentro da caixa de um carro? Visto dele: a = para a frente, b = para a direita. */
-function blocks(a: number, b: number, ta: number, tb: number, long: number, wide: number): boolean {
+export function blocks(a: number, b: number, ta: number, tb: number, long: number, wide: number): boolean {
   let from = 0, to = 1
   for (let k = 0; k < 2; k++) {
     const p = k ? b : a, d = (k ? tb : ta) - p, half = (k ? wide : long) - 0.02

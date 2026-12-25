@@ -10,7 +10,7 @@ import type { Maker } from './index.ts'
 const HOLD = { up: 0.92, out: 0.4 }
 
 /** As coisas das missões, no lugar delas ou nas mãos. Com as mãos ocupadas só se anda, e só se faz o que a missão espera. */
-export const carrying: Maker = ({ player, mission, walls, scene }, { machine }) => {
+export const carrying: Maker = ({ player, mission, walls, scene }, { machine, interactions }) => {
   const material = new THREE.MeshLambertMaterial({ vertexColors: true }), shapes = new Map<ModeloCoisa, THREE.BufferGeometry>()
   // O que nenhuma missão carrega, como um armário, fica sempre no seu lugar.
   const fixed = mission.contacts.filter((c): c is Coisa => 'modelo' in c && !!c.modelo && !mission.loads.some(([what]) => what === c)).map((c): [Coisa, Coisa] => [c, c])
@@ -58,6 +58,7 @@ export const carrying: Maker = ({ player, mission, walls, scene }, { machine }) 
       buttons: { run: null, jump: null },
       camera: () => ({ eye: 1.55, full: 5.2 }),
       step: (dt, intent) => machine.get('a pé')!.step(dt, { ...intent, run: false, jump: false }),
+      offers: () => interactions.around(player, true),
     }],
     update: sync,
   }

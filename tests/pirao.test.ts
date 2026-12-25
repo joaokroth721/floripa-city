@@ -6,6 +6,7 @@ import { Andarilho } from '../src/bichos/andar.ts'
 import { Corpo, type Gesto } from '../src/bichos/corpo.ts'
 import { corpo } from '../src/bichos/modelo.ts'
 import { Walls } from '../src/collision.ts'
+import { pushFromCars } from '../src/drive.ts'
 import { ROTEIROS } from '../src/missoes/index.ts'
 import { Missions } from '../src/missoes/motor.ts'
 import { BICHOS, COISAS, PERSONAGENS, QUEM } from '../src/missoes/personagens.ts'
@@ -18,6 +19,7 @@ import { Session } from '../src/save/session.ts'
 import { Store } from '../src/save/store.ts'
 import { texto } from '../src/textos/index.ts'
 import type { Point } from '../src/types.ts'
+import { park } from '../src/vagas.ts'
 import { wholeCity } from './cidade.ts'
 import { element, game, STILL } from './jogo.ts'
 import { city } from './rua.ts'
@@ -148,7 +150,7 @@ test('latido diz o lado de que vem, em relação à câmera', () => {
 
 test('desvia de gente parada, contorna o que está na frente e não atravessa parede', () => {
   const at: Point = [-250, 320], gente = [{ x: at[0], y: at[1] + 4, z: height(at[0], at[1] + 4) }], w = new Walls([[[[at[0] - 3, at[1] + 12], [at[0] + 3, at[1] + 12], [at[0] + 3, at[1] + 13], [at[0] - 3, at[1] + 13]]]])
-  const dog = new Andarilho(w, () => gente, () => [0, 0])
+  const dog = new Andarilho(w, () => gente, [], () => [0, 0])
   dog.put(at, 0)
   let perto = 9
   for (let i = 0; i < 90; i++) { dog.go(1 / 30, [at[0], at[1] + 8], 5.5); perto = Math.min(perto, Math.hypot(dog.x - gente[0].x, dog.y - gente[0].y)) }
@@ -158,10 +160,15 @@ test('desvia de gente parada, contorna o que está na frente e não atravessa pa
   // Um banco no caminho não o prende.
   const banco = new Walls([])
   banco.thing([[at[0] - 0.9, at[1] + 2], [at[0] + 0.9, at[1] + 2], [at[0] + 0.9, at[1] + 2.6], [at[0] - 0.9, at[1] + 2.6]], 0.47)
-  const outro = new Andarilho(banco, () => [], () => [0, 0])
+  const outro = new Andarilho(banco, () => [], [], () => [0, 0])
   outro.put(at, 0)
   for (let i = 0; i < 180; i++) outro.go(1 / 30, [at[0], at[1] + 6], 4)
   assert.ok(outro.away([at[0], at[1] + 6]) < 0.4)
+  // Um carro atravessado, que espera o bicho passar, também não: ele dá a volta.
+  const carro = park('popular', at[0], at[1] + 4, Math.PI / 2, 0), terceiro = new Andarilho(new Walls([]), () => [], [carro], (x, y, z) => pushFromCars(x, y, 0.35, [carro], z))
+  terceiro.put(at, 0)
+  for (let i = 0; i < 120; i++) terceiro.go(1 / 30, [at[0], at[1] + 8], 5)
+  assert.ok(terceiro.away([at[0], at[1] + 8]) < 0.4, `parou em ${terceiro.x}, ${terceiro.y}`)
 })
 
 test('depois da missão ele anda ao lado, some no carro e volta por fora da vista', () => {
