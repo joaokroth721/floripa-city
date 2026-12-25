@@ -50,7 +50,7 @@ function make(place: Place, street: Patch): Model | null {
   if (!full) return null
   const far = new THREE.Group(), meshes: THREE.Mesh[] = [], whole = (o: THREE.Object3D) => !!o.userData.whole
   full.traverse((o) => { if (o instanceof THREE.Mesh && !o.userData.indoor && !whole(o)) meshes.push(o) })
-  far.add(...meshes.map((m) => plain(m)))
+  if (meshes.length) far.add(...meshes.map((m) => plain(m)))
   far.position.copy(full.position)
   far.quaternion.copy(full.quaternion)
   far.visible = false
@@ -71,7 +71,7 @@ function make(place: Place, street: Patch): Model | null {
     for (const child of o.children) sort(child, into)
   }
   sort(full, shell)
-  full.add(...mid)
+  if (mid.length) full.add(...mid)
   return { place, full, far, mid, shell, rooms }
 }
 

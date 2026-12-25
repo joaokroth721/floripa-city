@@ -15,7 +15,7 @@ from shapely.geometry import LineString, Point, box
 from shapely.ops import linemerge, unary_union
 from shapely.strtree import STRtree
 
-from build_map import AREA, FLOOR, KX, KY, ORIGIN, WIDTHS, load, polygons
+from build_map import AREA, FLOOR, KX, KY, ORIGIN, WIDTHS, load, polygons, salt
 from regioes import MAP, run, save
 
 REGION = (-3200, -1620, 11000, 3420)  # x0, y0, x1, y1 em metros: do Estreito à Joaquina
@@ -89,9 +89,9 @@ def build_boxes(axis):
 
 
 def waters(region):
-    """Mar e lagoa: onde não há chão, a imagem do solo é transparente e o relevo fica no nível 0."""
-    return unary_union([shapely.make_valid(g).intersection(region) for _, p, g in load("water")
-                        if g.geom_type.endswith("Polygon") and p["class"] == "ocean"])
+    """O mar e a Lagoa da Conceição (salt, em build_map.py): onde a imagem do solo é transparente e o relevo fica em 0."""
+    return unary_union([shapely.make_valid(g).intersection(region) for n, p, g in load("water")
+                        if g.geom_type.endswith("Polygon") and salt(n, p)])
 
 
 def build_ground(water):
@@ -162,8 +162,7 @@ def main():
     axis = max(lines[BRIDGE], key=lambda l: l.length)
     decks = [max(getattr(m, "geoms", [m]), key=lambda l: l.length)
              for m in (linemerge(unary_union(lines[n])) if len(lines[n]) > 1 else lines[n][0] for n in DECKS)]
-    region = box(*REGION)
-    water = waters(region)
+    water = waters(box(*REGION))
     boxes = build_boxes(axis)
     size = build_ground(water)
     result = {

@@ -22,7 +22,7 @@ import shapely
 from shapely.geometry import LineString, MultiLineString, Point, Polygon
 from shapely.ops import unary_union
 
-from build_map import CUSTOMS, KX, KY, MARKET, ORIGIN, PALACE, SEASIDE, SHORE, THEATRE, cathedral_steps
+from build_map import CUSTOMS, GROUND, KX, KY, MARKET, ORIGIN, PALACE, SEASIDE, SHORE, THEATRE, cathedral_steps
 import build_opening
 from cut_map import finished
 from passagens import plans
@@ -212,6 +212,8 @@ def main():
     asphalt = unary_union([whole(p[0]) - unary_union([whole(h) for h in p[1:]]) for p in city["roads"]])
     asphalt = shapely.intersects(asphalt, cells) | shapely.intersects(lines([p["p"] for p in net["paths"]], 1), cells)
     steep = np.where(street, STREET, np.where(asphalt, LANE, HILL)) * CELL
+    # Na serra a estrada fica no limite por centenas de metros: a folga é para o arredondamento da grade.
+    steep[street & (xs[:-1, :-1] > 4900)] = (STREET - 0.0025) * CELL
     # O barranco entre a cabeceira e a avenida que passa embaixo dela.
     steep[(away < 90) & ~street] = CELL * 1.1
     # No continente é igual: a ponte passa por cima da Beira-Mar Continental a 60 m da cabeceira.
@@ -221,7 +223,7 @@ def main():
     padded = np.pad(steep, 1, constant_values=HILL * CELL)
     limits = np.minimum(padded[:-1, 1:-1], padded[1:, 1:-1]), np.minimum(padded[1:-1, :-1], padded[1:-1, 1:])
     # Os marcos ficam nivelados: o pé da escadaria da Catedral, o Palácio e o Teatro.
-    plateaus = [touched(shape, xs, ys) for shape in (cathedral_steps(), buildings[PALACE], buildings[THEATRE])]
+    plateaus = [touched(shape, xs, ys) for shape in (cathedral_steps(), buildings[PALACE], buildings[THEATRE], *shapely.get_parts(GROUND["plano"]))]
     worst = settle(height, limits, fixed, plateaus)
     if worst > 1:
         for axis, limit in ((1, limits[0]), (0, limits[1])):

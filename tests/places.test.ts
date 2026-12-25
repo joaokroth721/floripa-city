@@ -22,7 +22,7 @@ test('lugares: fichas e mapa combinam', () => {
 })
 
 test('lugares: valem o mesmo que antes das fichas', () => {
-  assert.deepEqual(places.filter((p) => p.map).map((p) => p.short), ['Mercado Público', 'Casa da Alfândega', 'Palácio Cruz e Sousa', 'Catedral', 'Teatro (TAC)', 'Ponte Hercílio Luz', 'Rodoviária', 'CentroSul', 'Assembleia', 'Beiramar Shopping'])
+  assert.deepEqual(places.filter((p) => p.map).map((p) => p.short), ['Mercado Público', 'Casa da Alfândega', 'Palácio Cruz e Sousa', 'Catedral', 'Teatro (TAC)', 'Ponte Hercílio Luz', 'Rodoviária', 'CentroSul', 'Assembleia', 'Beiramar Shopping', 'Igreja da Lagoa', 'Mirante da Lagoa'])
   assert.deepEqual(['mercado', 'alfandega', 'palacio', 'catedral', 'teatro', 'ponte', 'figueira', 'trajano', 'trapiche'].map((id) => signOf(of(id))), [20, 18.5, 19.5, 37, 20, null, null, null, null])
   assert.deepEqual(roofs(places), [of('mercado').building!.p[0], of('catedral').building!.p[0]])
   assert.deepEqual(trunks(places), [{ at: base.fig, r: 1.7 }])

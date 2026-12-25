@@ -49,6 +49,11 @@ export const FICHAS = {
   centrosul: { name: 'CentroSul', short: 'CentroSul', model: 'centrosul', map: true, plot: { p: [[[-291.3, -198.4], [-173.6, -305], [-126, -252.5], [-243.7, -145.9]]], h: 10 } },
   assembleia: { name: 'Assembleia Legislativa', short: 'Assembleia', model: 'assembleia', map: true, sign: 17, plot: { p: [[[216.8, -304.2], [156.3, -367], [199.4, -408.5], [259.9, -345.7]]], h: 12.5 } },
   shopping: { name: 'Beiramar Shopping', short: 'Beiramar Shopping', model: 'shopping', map: true, sign: 29, plot: { p: [[[480.7, 1611.5], [564.8, 1672.6], [517.7, 1737.3], [433.6, 1676.2]]], h: 21 } },
+  igrejaLagoa: {
+    name: 'Igreja de Nossa Senhora da Conceição', short: 'Igreja da Lagoa', model: 'igreja-lagoa', map: true, sign: 17,
+    plot: { p: [[[8129.2, 187.6], [8156.2, 208.1], [8149.1, 217.8], [8122, 197.3]]], h: 7.5 },
+  },
+  miranteLagoa: { name: 'Mirante do Morro da Lagoa', short: 'Mirante da Lagoa', at: [6776, -101], model: 'mirante', map: true, sign: false },
   // O endereço que o Caio mandou: uma porta fechada, onde nenhuma marquise do outro lado da rua tapa a conversa.
   trajano: {
     name: 'Rua Trajano', short: 'Rua Trajano', at: [-97.9, 289.5],

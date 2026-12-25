@@ -179,6 +179,19 @@ guarda = "grade"
 estimada = true
 
 [[passagem]]
+id = "ponte-da-lagoa"
+via = "cee941ee"
+nome = "Ponte da Lagoa"
+tipo = "carro"
+largura = 13.2
+calcada = 2
+perfil = [[0, 0], [60, 3.5], [110, 4.9], [140, 5], [182, 3.9], [250, 0]]
+suspensa = [30, 228]
+espessura = 1.1
+estimada = true
+nota = "A ponte nova, uma faixa por sentido. Altura estimada pela foto 02 de docs/referencias-street-view/21-centrinho-da-lagoa e pela passagem dos barcos."
+
+[[passagem]]
 id = "kleinubing-sul"
 via = "0e81035f"
 nome = "Elevado Vilson Pedro Kleinübing"
@@ -251,6 +264,22 @@ motivo = "garagem do Beiramar Shopping"
 [[ignorar]]
 via = ["dc2d99e7"]
 motivo = "acesso antigo à cabeceira continental, sem tipo no dado"
+
+[[ignorar]]
+via = ["77e41748", "fc5f7162"]
+motivo = "pontilhão da Admar Gonzaga no nível da rua, por cima de um riacho que o mapa não tem"
+
+[[ignorar]]
+via = ["0a781e6f", "d87998c6"]
+motivo = "Rua Capitão Vieira e Servidão Arlindo Manoel Vieira: o dado marca a ladeira inteira como ponte; são ruas no chão"
+
+[[ignorar]]
+via = ["0a4d547b"]
+motivo = "pontezinha de pedestres de 13 m sobre o canal do canteiro, no nível da calçada: o canal não está no mapa"
+
+[[ignorar]]
+via = ["3874a097", "e3bba8a4"]
+motivo = "entradas de terreno na Admar Gonzaga, por cima da valeta"
 
 [[ignorar]]
 via = ["04067168", "01683e72", "990244d2"]

@@ -12,6 +12,7 @@
 # residencial ou geral. Vale para o bairro ou só para a parte; sem ele, geral. Os blocos [[fachada]], no fim, valem antes.
 # Mudou só o kit: python tools/mapa.py --correcoes (não precisa baixar nada).
 #
+# ilha = true: só se chega por ponte. quintal = true: sem prédio de preenchimento; o que sobra é jardim, e a mata do dado entra.
 # lote_minimo = 6 deixa de fora os prédios inventados com menos de tantos metros de largura (sem ele, 3).
 #
 # sorteio = "antigo" é só do Centro: mantém árvores e prédios inventados exatamente como já estão no jogo.
@@ -186,6 +187,69 @@ contorno = [
   [3436, 907], [3413, 916], [3399, 933], [3394, 955], [3401, 978],
 ]
 
+# Rodovia Admar Gonzaga, do cruzamento com a Avenida Madre Benvenuta (ponto de encontro com a UFSC) até o Centrinho da
+# Lagoa: uma faixa estreita em volta da estrada.
+[[bairro]]
+nome = "morro-da-lagoa"
+titulo = "Morro da Lagoa"
+quintal = true
+
+[[bairro.parte]]
+nome = "itacorubi"
+kit = "residencial"
+contorno = [
+  [4880, 1667], [4902, 1664], [4921, 1654], [5331, 1310], [5476, 1182], [5510, 1143], [5565, 1026], [5743, 546], [5851, 430],
+  [5932, 265], [5950, 211], [5950, 44], [5925, 50], [5904, 68], [5849, 162], [5825, 230], [5759, 365], [5646, 490],
+  [5461, 984], [5416, 1081], [5260, 1223], [4880, 1528],
+]
+
+[[bairro.parte]]
+nome = "serra"
+kit = "residencial"
+contorno = [
+  [5853, 164], [5849, 195], [5865, 224], [5894, 237], [5924, 232], [5943, 215], [6024, 79], [6061, 55], [6125, 67],
+  [6243, 56], [6339, 83], [6364, 80], [6418, 60], [6472, 69], [6544, 115], [6585, 121], [6618, 117], [6750, 59],
+  [6792, 8], [6813, -34], [6831, -44], [6948, -33], [7059, 20], [7086, 19], [7127, 6], [7171, 43], [7246, 80],
+  [7280, 86], [7326, 76], [7395, 124], [7420, 131], [7456, 131], [7495, 118], [7521, 94], [7645, -87], [7651, -122],
+  [7641, -145], [7621, -161], [7593, -168], [7568, -162], [7550, -145], [7447, 6], [7425, 15], [7410, 8], [7294, -123],
+  [7270, -132], [7245, -131], [7201, -101], [7182, -100], [7120, -158], [7055, -200], [7005, -212], [6974, -205], [6950, -185],
+  [6933, -150], [6916, -142], [6845, -148], [6783, -188], [6744, -194], [6711, -178], [6693, -146], [6692, -117], [6708, -66],
+  [6704, -48], [6683, -22], [6604, 12], [6575, 15], [6533, -16], [6501, -31], [6419, -45], [6387, -42], [6337, -24],
+  [6256, -48], [6130, -37], [6073, -49], [6038, -47], [6000, -32], [5948, 8],
+]
+
+# Centrinho: Avenida Afonso Delambert Neto, terminal, praça Bento Silvério, igreja no alto e a orla da lagoa.
+[[bairro]]
+nome = "lagoa"
+titulo = "Lagoa da Conceição"
+quintal = true
+
+[[bairro.parte]]
+nome = "centrinho"
+kit = "residencial"
+contorno = [
+  [7560, -60], [7540, -165], [7640, -350], [7740, -460], [7880, -490], [7970, -560], [8070, -700], [8130, -720], [8300, -690],
+  [8370, -620], [8480, -590], [8570, -590], [8640, -620], [8720, -580], [8720, -400], [8640, -240], [8570, -60], [8570, 60],
+  [8600, 200], [8590, 270], [8490, 280], [8340, 240], [8210, 290], [8080, 290], [7985, 150], [7900, 120], [7700, 40],
+]
+
+# Do outro lado do canal, a que se chega pela ponte: a Avenida das Rendeiras até o pé das dunas. O contorno
+# segue pela água até o outro lado, para a ponte caber inteira.
+[[bairro]]
+nome = "rendeiras"
+titulo = "Avenida das Rendeiras"
+ilha = true
+quintal = true
+
+[[bairro.parte]]
+nome = "avenida-das-rendeiras"
+kit = "residencial"
+contorno = [
+  [8490, -560], [8620, -615], [8700, -665], [8820, -725], [9010, -770], [9360, -805], [9430, -820], [9680, -885], [9950, -945],
+  [10150, -960], [10420, -970], [10560, -940], [10720, -930], [10740, -1130], [10690, -1270], [10400, -1250], [9940, -1200],
+  [9700, -1090], [9340, -1010], [9000, -985], [8760, -940], [8700, -940], [8570, -930], [8570, -780], [8430, -650], [8340, -600], [8340, -530],
+]
+
 # Kits de fachada por rua (todos os prédios com o meio a até tantos metros dela: ate; sem ele, 35), contorno ou círculo.
 # Vale o primeiro bloco que servir; depois, o kit do bairro. tools/fachadas.toml e tools/correcoes.toml passam por cima.
 [[fachada]]
@@ -213,6 +277,10 @@ sem_rua = [
   [[-2016, 622], [-1912, 622], [-1912, 700], [-2016, 700]],
   [[-1965, 505], [-1896, 505], [-1896, 595], [-1965, 595]],
 ]
+# Rodovia no dado, mas de uma faixa por sentido: a serra, a Avenida Afonso Delambert Neto e a das Rendeiras.
+pista_simples = [[5640, 700], [5640, -1500], [11300, -1500], [11300, 700]]
+# Praia da lagoa: a faixa de areia até uns metros da água.
+areia = [[9600, -880], [9600, -950], [9800, -992], [9984, -1026], [10418, -1047], [10560, -1030], [10625, -1000], [10700, -900], [10600, -880]]
 # Ao sul da Avenida Paulo Fontes fica o aterro, que é aberto de verdade.
 aterro = [
   [[-900, 505], [-590, 378], [-300, 243], [-150, 172], [-60, 100], [60, -20], [60, -400], [-900, -400]],
@@ -252,4 +320,25 @@ vazio = [
   [[2610, 1905], [2660, 1905], [2745, 1690], [2690, 1640], [2640, 1740], [2600, 1870]],
   [[2812, 350], [2838, 392], [2850, 388], [2872, 365], [2835, 325], [2812, 345]],
   [[4380, 1385], [4440, 1340], [4540, 1330], [4600, 1440], [4500, 1440], [4400, 1420]],
+]
+# Terreno nivelado, sem árvore: o adro da Igreja da Lagoa e o piso do Mirante do Morro.
+plano = [
+  [[8118, 196], [8128, 182], [8161, 207], [8151, 222]],
+  [[6766, -98], [6770, -111], [6782, -111], [6787, -102], [6784, -92], [6772, -92]],
+]
+# Vista do mirante para a lagoa: nada de árvore de preenchimento na frente.
+vista = [[6766, -98], [6860, -40], [6990, -30], [6990, -140], [6780, -125]]
+# O mesmo que a orla, na Lagoa da Conceição.
+orla_lagoa = [
+  # Do canto norte do Centrinho à ponte, e do lado da água da Avenida das Rendeiras.
+  [
+    [8720, 300], [8530, 300], [8520, 140], [8490, 80], [8462, 40], [8455, -20], [8478, -110], [8520, -210], [8556, -310], [8590, -400],
+    [8615, -480], [8620, -505], [8505, -505], [8480, -512], [8420, -530], [8372, -533], [8330, -540], [8330, -556], [8290, -578],
+    [8240, -590], [8255, -640], [8260, -760], [8330, -760], [8400, -640], [8620, -640], [8760, -560],
+  ],
+  [
+    [8480, -540], [8480, -640], [8560, -690], [8605, -697], [8686, -746], [8800, -804], [9005, -848], [9100, -858], [9356, -884], [9410, -894],
+    [9560, -929], [9657, -956], [9800, -990], [9936, -1016], [9984, -1024], [10150, -1034], [10418, -1045], [10520, -1036],
+    [10640, -1002], [10760, -1000], [10760, -900], [10400, -900], [8700, -600],
+  ],
 ]

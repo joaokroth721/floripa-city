@@ -5,6 +5,7 @@ import { floodlit } from './glow.ts'
 import { body, furniture, interior as nave } from './cathedral.ts'
 import { clutter, interior, shell } from './market.ts'
 import { assembly, busStation, conventions, mall } from './marcos-aterro.ts'
+import { lagoonChurch, lookout } from './lagoa.ts'
 import { footing, height } from './relief.ts'
 import { outward, Solid } from './solid.ts'
 import { belfry, events, library, rectory, trinity } from './ufsc.ts'
@@ -723,6 +724,8 @@ const MODELS: Record<string, (place: Place, street: Patch) => THREE.Object3D> = 
   centrosul: (place) => fitted(place, conventions),
   assembleia: (place) => fitted(place, assembly),
   shopping: (place) => fitted(place, mall),
+  'igreja-lagoa': (place) => fitted(place, lagoonChurch),
+  mirante: lookout,
   reitoria: (place) => fronted(place, rectory),
   trindade: (place, street) => belfry(fronted(place, trinity), street),
   eventos: (place) => fronted(place, events),

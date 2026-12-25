@@ -116,3 +116,8 @@ telhado = "laje"
 janelas = ["liso", "brise"]
 sem_loja = true
 nota = "CIC: concreto aparente (foto 62/02); altura estimada"
+
+[[predio]]
+id = "228ebc2b-33b7-49b3-92cc-291089effecd"
+remover = true
+nota = "guarita de 29 m² no canteiro do trevo da Madre Benvenuta, rente à pista: fechava a volta da Lagoa para o Santa Mônica"
