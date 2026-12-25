@@ -23,6 +23,8 @@ export class Andarilho {
   private up = 0
   /** Segundos querendo andar sem sair do lugar. */
   stuck = 0
+  /** Segundos em que ainda se espreme entre carros parados um atrás do outro, sem volta possível. */
+  private slip = 0
 
   /** others: gente em volta; cars: tudo sobre rodas; push: empurrão para fora dos carros. */
   constructor(walls: Walls, others: () => Iterable<Vizinho>, cars: Mover[], push: (x: number, y: number, z: number) => Point) {
@@ -34,7 +36,7 @@ export class Andarilho {
 
   /** Aparece parado neste ponto. z: nível de onde se procura o piso. */
   put([x, y]: Point, heading: number, z?: number) {
-    Object.assign(this, { x, y, heading, z: ground(x, y, z), speed: 0, up: 0, stuck: 0, climb: 0 })
+    Object.assign(this, { x, y, heading, z: ground(x, y, z), speed: 0, up: 0, stuck: 0, slip: 0, climb: 0 })
     this.on = passages.on(x, y, this.z)
   }
 
@@ -42,6 +44,7 @@ export class Andarilho {
 
   /** Com um carro parado no meio, a quina dele por onde a volta é mais curta; sem nenhum, o próprio ponto. */
   private round(to: Point): Point {
+    if (this.slip > 0) return to
     for (const c of this.cars) {
       if (Math.abs(c.x - this.x) + Math.abs(c.y - this.y) > 14 || Math.abs(c.speed) > 1.5 || apart(c, this)) continue
       const sin = Math.sin(c.heading), cos = Math.cos(c.heading), long = c.length / 2 + 0.4, wide = (c.width ?? 1.8) / 2 + 0.4
@@ -78,10 +81,11 @@ export class Andarilho {
     }
     const l = Math.hypot(dx, dy) || 1, step = this.speed * dt, before: Point = [this.x, this.y]
     this.shift((dx / l) * step, (dy / l) * step)
-    const [px, py] = this.push(this.x, this.y, this.z)
+    const [px, py] = this.slip > 0 ? [0, 0] : this.push(this.x, this.y, this.z)
     if (px || py) this.shift(px, py)
     const mx = this.x - before[0], my = this.y - before[1], moved = Math.hypot(mx, my), floor = this.z
     this.stuck = want > 0.5 && moved < step * 0.35 ? this.stuck + dt : Math.max(0, this.stuck - dt * 0.5)
+    this.slip = this.stuck > 2 ? 1.5 : this.slip - dt
     if (moved > 0.15 * dt) this.face(dt, Math.atan2(mx, my), 11)
 
     // O terreno se segue à risca; em degrau e mureta o corpo sobe aos poucos.

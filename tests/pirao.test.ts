@@ -165,10 +165,13 @@ test('desvia de gente parada, contorna o que está na frente e não atravessa pa
   for (let i = 0; i < 180; i++) outro.go(1 / 30, [at[0], at[1] + 6], 4)
   assert.ok(outro.away([at[0], at[1] + 6]) < 0.4)
   // Um carro atravessado, que espera o bicho passar, também não: ele dá a volta.
-  const carro = park('popular', at[0], at[1] + 4, Math.PI / 2, 0), terceiro = new Andarilho(new Walls([]), () => [], [carro], (x, y, z) => pushFromCars(x, y, 0.35, [carro], z))
-  terceiro.put(at, 0)
-  for (let i = 0; i < 120; i++) terceiro.go(1 / 30, [at[0], at[1] + 8], 5)
-  assert.ok(terceiro.away([at[0], at[1] + 8]) < 0.4, `parou em ${terceiro.x}, ${terceiro.y}`)
+  // Nem uma fila deles, sem espaço para dar a volta.
+  for (const fila of [[0], [-13.2, -8.8, -4.4, 0, 4.4, 8.8, 13.2]]) {
+    const carros = fila.map((x) => park('popular', at[0] + x, at[1] + 4, Math.PI / 2, 0)), terceiro = new Andarilho(new Walls([]), () => [], carros, (x, y, z) => pushFromCars(x, y, 0.35, carros, z))
+    terceiro.put(at, 0)
+    for (let i = 0; i < 300; i++) terceiro.go(1 / 30, [at[0], at[1] + 8], 5)
+    assert.ok(terceiro.away([at[0], at[1] + 8]) < 0.4, `${fila.length}: parou em ${terceiro.x}, ${terceiro.y}`)
+  }
 })
 
 test('depois da missão ele anda ao lado, some no carro e volta por fora da vista', () => {

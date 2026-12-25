@@ -12,6 +12,12 @@ await jogar('pirao', async (t) => {
     const { mission, player, life } = window.__game, { at: [x, y] } = mission.contacts.find((c) => c.id === 'pirao')
     return { x, y, gap: Math.hypot(x - player.x, y - player.y), visto: life.sight.to(x, player.floor + 0.4, -y, 0.8) < 1e9 }
   })
+  /** Sem trânsito: quem corre aqui só sabe seguir o rastro, e um carro parado em cima dele não tem volta. */
+  const calm = () => t.page.evaluate(() => {
+    const { traffic } = window.__game.life
+    traffic.update = () => {}
+    traffic.cars.forEach((c, i) => { c.x = 9e4 + i * 50 })
+  })
   /** Corre atrás dele, por onde ele passou, até o passo mudar ou por tantos segundos de jogo. Devolve o tempo e a maior distância. */
   const chase = async (limit = 120) => {
     const passo = (await t.state()).passo
@@ -44,6 +50,7 @@ await jogar('pirao', async (t) => {
 
   if (t.pc) {
     await t.open(salvo('cheiro'))
+    await calm()
     await t.goal('Fale com Seu Nilo, no vão do Mercado')
     await t.front(1.7, -0.5)
     await t.page.waitForTimeout(3500)
@@ -59,6 +66,7 @@ await jogar('pirao', async (t) => {
     const antes = await dog()
     assert.ok(antes.gap > 4 && antes.gap < 16, JSON.stringify(antes))
     await t.open()
+    await calm()
     assert.match(await t.page.textContent('#saved'), /atrás do Pirão/)
     const depois = await dog()
     assert.ok((await t.state()).passo === 'largo' && depois.gap < 16, JSON.stringify([antes, depois]))
@@ -139,9 +147,10 @@ await jogar('pirao', async (t) => {
     }
     input.read = read
   })
-  await t.page.waitForTimeout(3000)
+  // Ele vem atrás, senta ao lado e aparece na tela.
+  for (let i = 0; i < 30 && ((await dog()).gap > 2 || i < 3); i++) await t.page.waitForTimeout(1000)
   const lado = await dog()
-  assert.ok(lado.gap < 2.5 && lado.visto, JSON.stringify(lado))
+  assert.ok(lado.gap <= 2 && lado.visto, JSON.stringify(lado))
   await t.shot('8-ao-lado')
   if (t.pc) return
   await t.act('Fazer carinho')

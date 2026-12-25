@@ -97,7 +97,7 @@ function pet(who: Bicho, { player, mission, life, walls, input, scene, light, am
       at = 0
     }
     const on = (s: number): Point => { const t = Math.max(0, Math.min(1, s / long)); return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t] }
-    if (dog.stuck > 3) dog.put(on(at), dog.heading, dog.z)
+    if (dog.stuck > 5) dog.put(on(at), dog.heading, dog.z)
     const there = leg === path.length - 1 && dog.away(end) < 0.6
     if (there) mission.led = true
     waiting = gap > LOST || (waiting && gap > FOUND) || (gap > LAG && player.speed < 0.5 && !life.driving)
