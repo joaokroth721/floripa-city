@@ -49,7 +49,7 @@ Na fase 2, a ponte e a cidade ao fundo são versões simplificadas.
 | 4. Vida | Pedestres e uma primeira missão curta | há algo para fazer por 5 minutos |
 | 5. Expansão | Praça XV, Catedral, Felipe Schmidt; depois carros e Beira-Mar | decidir após a fase 4 |
 
-Fora do escopo por enquanto: multiplayer, polícia, Lagoa, praias, monetização.
+Fora do escopo por enquanto: multiplayer, polícia, praias, monetização.
 
 ### Andamento
 
@@ -72,10 +72,18 @@ Fora do escopo por enquanto: multiplayer, polícia, Lagoa, praias, monetização
   - A Rua Almirante Lamego passa por baixo da cabeceira da ponte, em corte, e está aberta para carros (veja **Andares e passagens**).
   - Parte dos prédios (2.264 de 4.745), as palmeiras da orla oeste e muitas árvores são preenchimento.
   - Teatro: refeito pelas fotos. A frente é a ponta sul, na Rua dos Ilhéus, com pórtico, escada, sacada, portas verdes e platibanda de balaústres; as laterais são brancas. Medidas aproximadas.
-- **Para completar o Centro, nesta ordem:**
-  1. Bocaiúva e Beiramar Shopping
-  2. Trompowsky e Presidente Coutinho
-  3. Tribunais e Prainha; Rodoviária e Parque Náutico; CentroSul (antes, rever `SHORE`, `sea()` e os viadutos)
+- **Centro completo e as três pontes: pronto para avaliação.** São 490 hectares desenhados, em quatro bairros de `tools/regioes.toml`.
+  - `bocaiuva`: Bocaiúva, Trompowsky, Presidente Coutinho, Mauro Ramos norte e a Beira-Mar até o Beiramar Shopping.
+  - `aterro`: Rodoviária, Parque Náutico, CentroSul, Passarela do Samba, tribunais, Assembleia, Prainha e Menino Deus.
+  - `estreito`: a cabeceira continental, entre a Via Expressa e a Beira-Mar Continental. `ilha = true` diz que só se chega por ponte.
+  - **Pontes:** Hercílio Luz, Pedro Ivo Campos (sentido ilha) e Colombo Salles (sentido continente) se atravessam a pé, de bicicleta e de carro, com trânsito.
+    As duas de concreto são passagens comuns (`tools/passagens.toml`); a Hercílio Luz segue com desenho próprio (`src/deck.ts`).
+  - Os elevados agora descem até a rua dos dois lados. Contorno novo de `[terreno].aterro` e `[terreno].orla`, em listas; `sem_rua` interrompe a rua que o relevo de 20 m não consegue separar.
+  - Marcos novos, só com ficha (`plot`): Rodoviária, CentroSul, Assembleia e Beiramar Shopping (`src/marcos-aterro.ts`).
+  - Onde não há rua por perto, a placa no alto diz o bairro (`zones`, do `titulo` de cada um).
+  - **Estimado:** altura das pontes de concreto (17 m no vão), nível da cabeceira continental, volumes e alturas dos quatro marcos, e quase todos os prédios do Estreito (6 de 900 têm altura no dado).
+  - Fora por enquanto: a passarela embaixo da Pedro Ivo e o Túnel Antonieta de Barros, que espera o Saco dos Limões.
+- **Em construção:** Beira-Mar Norte até a Trindade e a UFSC; depois Morro da Lagoa, Centrinho e Avenida das Rendeiras.
 - **Marcos e pisos refeitos com as fotos de `docs/referencias-street-view`.** As fotos são só referência visual: nenhuma vira textura do jogo, e letreiros de lojas não são copiados.
   - Mercado: torres com mirante escuro, andar de janelas sobre a boca larga com pilar, ameias, cobertura de ripas, mesas com toalha e bandeirinhas. Alfândega: óculos e portas com moldura de pedra, sete janelas com sacada, pilastras e vasos.
   - Catedral: creme e branca, arco e relógio entre as torres, campanários de oito lados, no alto de uma escadaria em leque que se sobe a pé. Palácio: balaustrada com estátuas, esquadrias de madeira e ornamentos brancos.
@@ -129,11 +137,10 @@ Fora do escopo por enquanto: multiplayer, polícia, Lagoa, praias, monetização
   - `tools/passagens.py` faz as contas (seções, muros, pilares) em `src/map/passagens.json`, e `tools/cut_map.py` reparte pelos quadrados. A malha de carros e pedestres leva a altura de cada ponto, então o trânsito acerta o nível mesmo longe, onde a cidade não está montada.
   - Carro (`z` e `tilt`), bicicleta (`floor`), pedestre e quem joga (`player.floor`, `player.on`) levam o próprio nível. Em `src/acoes`, cada oferta diz o seu em `floor`: do viaduto não se entra no carro que está embaixo. Bicicleta passa em tudo, menos escada acima; carro não entra em passagem de pedestre.
   - No jogo: `src/passages.ts` é a física, sem Three.js, e `src/overpass.ts` é o desenho, de perto e de longe.
-  - Feitos: Elevado Carl Hoepcke, as duas pistas do Elevado Francisco Dias Velho, a passarela da Avenida Gustavo Richard, as quatro pontezinhas do lago da Praça Getúlio Vargas, a Rua Almirante Lamego em corte e a escada dela até a cabeceira da ponte. Os elevados saem da área desenhada e fecham antes do fim, como a ponte.
+  - Feitos: pontes Pedro Ivo Campos e Colombo Salles, Elevado Carl Hoepcke, as duas pistas do Elevado Francisco Dias Velho, a passarela da Avenida Gustavo Richard, as quatro pontezinhas do lago da Praça Getúlio Vargas, a Rua Almirante Lamego em corte e a escada dela até a cabeceira da ponte.
   - A Ponte Hercílio Luz usa a mesma física, com as medidas de `src/deck.ts`. O vão central, as torres e o resto do desenho são os mesmos; só o muro de pedra da cabeceira encurtou de 20 para 4 m, com um apoio do outro lado da rua, para a Almirante Lamego passar.
   - **Estimado, a conferir por foto ou visita:** todas as alturas (o dado aberto não traz nenhuma; 6,2 m de piso, para 5 m livres embaixo), larguras, inclinação das rampas, posição dos pilares, guarda-corpos e as duas escadas da passarela. As fotos de `docs/referencias-street-view` não mostram os elevados. O nível da Almirante Lamego segue a tendência do modelo de relevo.
   - Fora: a ponte sem tipo nem acesso no dado sobre a Paulo Fontes, perto da Rodoviária (w37705611); o acesso de 4 m da Câmara Municipal; e rampas de garagem particular. Não há túnel de rua na área: túnel tem física, desenho e luz, mas só teste de unidade. O Antonieta de Barros entra quando o mapa chegar lá.
-  - Na área jogável nenhuma rua com trânsito passa por baixo dos elevados: as da Gustavo Richard e da Paulo Fontes ficam logo depois da borda. Trânsito embaixo só sob a Ponte Hercílio Luz.
 - **Cidade em pedaços: pronta para avaliação.** A cidade é dividida em 58 quadrados de 240 m (`src/tiles.ts`, `src/city.ts`).
   - Só os quadrados até 320 m de quem joga (200 m no celular) ficam completos. São montados aos poucos entre os quadros e soltos, com a memória, quando ficam longe.
   - O resto aparece em versão leve, com a mesma cor, altura e fachada (`src/longe.ts`). Na abertura, o caminho do voo é montado com antecedência.
