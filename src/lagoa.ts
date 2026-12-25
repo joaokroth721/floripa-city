@@ -76,7 +76,7 @@ export function lookout({ at }: Place, street: Patch): THREE.Object3D {
   for (let i = 0; i < n; i++) {
     const a = on(i), b = on(i + 1)
     for (let k = 0; k < 4; k++) {
-      const p = on(i, 1 + k * 2.05), q = on(i + 1, 1 + k * 2.05), u = on(i + 1, 3 + k * 2.05), v = on(i, 3 + k * 2.05)
+      const p = on(i, 1 + k * 2.05), q = on(i + 1, 1 + k * 2.05), u = on(i + 1, 3.05 + k * 2.05), v = on(i, 3.05 + k * 2.05)
       floor.face([[...p, 0.12], [...v, 0.12], [...u, 0.12], [...q, 0.12]], (i + k) % 2 ? 0xa39787 : 0x978b7c)
     }
     const z0 = height(...a), z1 = height(...b), dir: Point = [(b[0] - a[0]) / Math.hypot(b[0] - a[0], b[1] - a[1]), (b[1] - a[1]) / Math.hypot(b[0] - a[0], b[1] - a[1])]

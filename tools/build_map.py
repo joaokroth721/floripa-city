@@ -39,6 +39,7 @@ CORE = REGIONS[0].parts["nucleo"]
 # Tudo o que é desenhado em detalhe.
 AREA = unary_union([part for region in REGIONS for part in region.parts.values()])
 SHORE, SEASIDE = GROUND["aterro"], unary_union([GROUND["orla"], GROUND["orla_lagoa"]])
+VACANT = GROUND.get("vazio", Polygon())
 # Ponte Hercílio Luz: só o encontro (ABUTMENT em src/deck.ts) encosta no chão; embaixo dela não se constrói nada.
 BRIDGE = LineString([(-1964.5, 598.5), (-1167.2, 767.9)])
 RAMP = LineString([BRIDGE.interpolate(BRIDGE.length - 4), BRIDGE.interpolate(BRIDGE.length)]).buffer(4.8, cap_style="flat")
@@ -67,6 +68,14 @@ PLACES = {
     "Capela de Nossa Senhora da Conceição da Lagoa": "Igreja N. Sra. da Conceição", "Praça Bento Silvério": "Praça Bento Silvério",
     "Terminal Lagoa da Conceição": "Terminal da Lagoa", "Mirante da Lagoa da Conceição": "Mirante do Morro da Lagoa",
     "Centro Cultural Bento Silvério": "Centro Cultural Bento Silvério", "Terminal Lacustre Professora Ruth Bastos de Oliveira": "Terminal Lacustre",
+    # Beira-Mar Norte, Trindade, UFSC e Santa Mônica.
+    "Centro Integrado de Cultura Professor Henrique da Silva Fontes": "CIC", "Praça Governador Celso Ramos": "Praça Celso Ramos",
+    "Casa d'Agronômica": "Casa d'Agronômica", "Terminal de Integração da Trindade (TITRI)": "Terminal da Trindade",
+    "Praça Santos Dumont": "Praça Santos Dumont", "Praça da Cidadania": "Praça da Cidadania", "Reitoria I": "Reitoria da UFSC",
+    "Biblioteca Universitária": "Biblioteca Universitária", "Restaurante universitário": "RU",
+    "Centro de Cultura e Eventos": "Centro de Cultura e Eventos", "Santíssima Trindade": "Igreja da Trindade",
+    "Hospital Universitário Polydoro Ernani de São Thiago": "Hospital Universitário", "Colégio de Aplicação": "Colégio de Aplicação",
+    "Bosque do CFH": "Bosque do CFH", "Villa Romana Shopping": "Villa Romana", "Universidade do Estado de Santa Catarina": "UDESC",
 }
 
 
@@ -151,6 +160,11 @@ def wild(large=False):
     """Mato e capim dentro da cidade; as matas grandes do morro ficam de fora, menos onde o bairro é de quintais e mata."""
     return [shapely.make_valid(g) for _, p, g in load("land") if p["class"] in ("wood", "scrub", "grassland")
             and g.geom_type.endswith("Polygon") and (large or g.area < 60000)]
+
+
+def marsh(area):
+    """Mangue: ali não se inventa prédio, e o chão é mato com árvores baixas."""
+    return unary_union([shapely.make_valid(g).intersection(area) for _, p, g in load("land") if p["class"] == "wetland" and g.intersects(area)])
 
 
 def ring(coords):
@@ -282,7 +296,7 @@ OPEN = {"park", "pedestrian", "plaza", "pitch", "recreation_ground", "garden", "
         "college", "hospital", "military", "religious", "residential", "track", "dog_park", "flowerbed", "grass"}
 
 
-def infill(area, buildings, lots_seed=5):
+def infill(area, buildings, lots_seed=5, slim=3):
     """Inventa prédios onde a quadra tem frente para a rua e os dados não trazem nada.
 
     São preenchimento: seguem a rua mais próxima e a altura da vizinhança, não prédios reais.
@@ -301,7 +315,7 @@ def infill(area, buildings, lots_seed=5):
     for kind in ("land_use", "infrastructure"):
         spare += [shapely.make_valid(g) for _, p, g in load(kind)
                   if (p["class"] in OPEN or p["subtype"] == "park") and g.geom_type.endswith("Polygon") and g.intersects(area)]
-    spare += [g for g in wild() if g.intersects(area)]
+    spare += [g for g in wild() if g.intersects(area)] + [marsh(area), VACANT]
     spare += [g.buffer(1.8) for _, p, g in load("land") if p["class"] == "tree" and g.within(area)]
     # Em volta (e no vão) dos marcos não se inventa nada.
     spare += [Polygon(b["geom"].exterior).buffer(10) for b in buildings if b["name"] in LANDMARKS]
@@ -335,7 +349,7 @@ def infill(area, buildings, lots_seed=5):
                 for lot in polygons(cell.intersection(flat), 28):
                     lot = shapely.affinity.rotate(lot, angle, origin=center).simplify(0.2)
                     # Só importa o que se vê da rua; lascas finas ficam de fora.
-                    if lot.geom_type != "Polygon" or lot.buffer(-1.5).is_empty or street_gap(lot, fronts, tree) > 24:
+                    if lot.geom_type != "Polygon" or lot.buffer(-slim / 2).is_empty or street_gap(lot, fronts, tree) > 24:
                         continue
                     around = [known[k]["height"] for k in near.query(lot.buffer(45), "intersects")]
                     typical = statistics.median_low(around) if around else 2 * FLOOR + 0.6
@@ -394,9 +408,9 @@ def street_gap(lot, fronts, tree):
     return lot.distance(fronts[tree.nearest(lot)])
 
 
-def city(area, garden=False):
+def city(area, garden=False, slim=3):
     buildings = build_buildings(area)
-    return buildings if garden else buildings + infill(area, buildings)
+    return buildings if garden else buildings + infill(area, buildings, slim=slim)
 
 
 def reach(area, regions):
@@ -464,7 +478,7 @@ def build(region):
                        "depois de tirar o mar e os bairros de cima; reveja o contorno ou divida em dois bairros")
     area = parts[0]
     seafront = seaside(area)
-    everything = city(area, region.garden)
+    everything = city(area, region.garden, region.slim)
     canopies = [b for b in everything if b["name"].startswith(CANOPIES)]
     buildings = [b for b in everything if b not in canopies]
     # Viadutos e passarelas: o que está desenhado embaixo deles sai do caminho.
@@ -472,7 +486,10 @@ def build(region):
     decks = unary_union([p.strip() for p in above.values()])
     shapely.prepare(decks)
     # Na rua refeita, o contorno de casa que o dado põe em cima da pista é aparado; as outras ficam inteiras.
-    lane = unary_union([p.line.buffer(WIDTHS[p.props["class"]] / 2) for p in above.values() if p.entry.get("apoio")])
+    lane = unary_union([p.line.buffer(WIDTHS[p.props["class"]] / 2) for p in above.values() if p.entry.get("apoio")]
+                       # Onde os muros vão até a beira da estrada, a casa que o dado põe na pista cortaria a rua ao meio.
+                       + [g.buffer(WIDTHS[p["class"]] / 2 + 0.6) for _, p, g in load("segment") if region.garden and g.intersects(area)
+                          and p["class"] in WIDTHS and p["class"] not in ("service", "pedestrian")])
     for b in buildings:
         if lane.intersects(b["geom"]):
             b["geom"] = max(polygons(b["geom"].difference(lane), 0) or [Point(b["geom"].centroid).buffer(0.1)], key=lambda p: p.area)
@@ -541,7 +558,7 @@ def build(region):
     green = [g for _, p, g in load("land_use") if (p["subtype"] in ("park", "horticulture") or p["class"] in ("grass", "pitch")) and g.intersects(area)
              and g.area < 60000 and g.geom_type.endswith("Polygon")]
     woods = [g.intersection(area) if region.garden else g for g in wild(region.garden) if g.intersects(area)]
-    green += woods + ([area] if region.garden else [])
+    green += woods + [marsh(area), VACANT] + ([area] if region.garden else [])
     garden = palace_garden()
     green.append(garden)
     # O que sobra do aterro vira gramado.
@@ -591,6 +608,11 @@ def build(region):
         yard = green.difference(unary_union([lawn, seafront, solid.buffer(3), roads.buffer(3.5)]))
         shapely.prepare(yard)
         trees += [spot for spot in grid(area, 15, (7, 5, 3, 11, 9), old) if yard.contains(spot)]
+
+    swamp = marsh(area).difference(unary_union([solid.buffer(3), paved.buffer(1.2), roads.buffer(4), water.buffer(1)]))
+    if not swamp.is_empty:
+        shapely.prepare(swamp)
+        trees += [spot for spot in grid(swamp, 13, (7, 5, 3, 11, 9), False) if swamp.contains(spot)]
 
     # A Hercílio Luz é arborizada: árvores no canteiro entre as duas pistas, de preenchimento.
     avenue = unary_union([g for n, p, g in load("segment") if n == "Avenida Hercílio Luz" and p["class"] in WIDTHS and g.intersects(area)])

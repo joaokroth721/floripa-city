@@ -212,6 +212,8 @@ def main():
     asphalt = unary_union([whole(p[0]) - unary_union([whole(h) for h in p[1:]]) for p in city["roads"]])
     asphalt = shapely.intersects(asphalt, cells) | shapely.intersects(lines([p["p"] for p in net["paths"]], 1), cells)
     steep = np.where(street, STREET, np.where(asphalt, LANE, HILL)) * CELL
+    # Na serra a estrada fica no limite por centenas de metros: a folga é para o arredondamento da grade.
+    steep[street & (xs[:-1, :-1] > 4900)] = (STREET - 0.0025) * CELL
     # O barranco entre a cabeceira e a avenida que passa embaixo dela.
     steep[(away < 90) & ~street] = CELL * 1.1
     # No continente é igual: a ponte passa por cima da Beira-Mar Continental a 60 m da cabeceira.

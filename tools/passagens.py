@@ -385,7 +385,8 @@ def build(items, land):
     for passage in ready:
         plan, entry = passage.plan, passage.plan.entry
         others = [p for p in ready if p is not passage]
-        busy = unary_union([shape for i, shape in lanes if i != plan.props["id"]])
+        # A alça que passa por baixo dela mesma também é pista: onde a própria via está no chão não se põe pilar.
+        busy = unary_union([shape for i, shape in lanes if i != plan.props["id"]] + [part.buffer(plan.width / 2) for part in grounded(plan)])
         flags = passage.flags(land)
         data = {
             "id": plan.id, "n": plan.name, "k": entry["tipo"], "w": plan.width,

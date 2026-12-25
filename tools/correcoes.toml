@@ -94,3 +94,30 @@ altura = 10.5
 [[predio]]
 marco = "Teatro Álvaro de Carvalho"
 altura = 11.0
+
+[[predio]]
+id = "8db80b1e-15df-4952-a256-a4d058b9f9cf"
+remover = true
+nota = "marquise da igreja da Trindade, que já vem no modelo de src/ufsc.ts (foto 19/03)"
+
+[[predio]]
+id = "3147c20d-da55-4d9b-9c93-181f2fbad1ff"
+cor = "#e6dfd0"
+telhado = "laje"
+janelas = ["liso", "faixa"]
+terreo = ["lojaModerna", "liso"]
+nota = "Villa Romana: parede cega de shopping, em vez de apartamento; vãos estimados"
+
+[[predio]]
+id = "b9141162-9b3c-471b-9da6-ed3d97a64364"
+altura = 9
+cor = "#a8a297"
+telhado = "laje"
+janelas = ["liso", "brise"]
+sem_loja = true
+nota = "CIC: concreto aparente (foto 62/02); altura estimada"
+
+[[predio]]
+id = "228ebc2b-33b7-49b3-92cc-291089effecd"
+remover = true
+nota = "guarita de 29 m² no canteiro do trevo da Madre Benvenuta, rente à pista: fechava a volta da Lagoa para o Santa Mônica"
