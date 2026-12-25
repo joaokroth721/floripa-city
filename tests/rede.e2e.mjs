@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict'
 import { mkdirSync, readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
-import { holdable, photo } from './foto.mjs'
+import { holdable, photo, ouvir } from './foto.mjs'
 import { servir } from './servidor.mjs'
 import { tiles } from './cidade.ts'
 const { chromium, devices } = createRequire(import.meta.url)('playwright')
@@ -102,6 +102,7 @@ for (const [name, options] of Object.entries({ pc: { viewport: { width: 960, hei
   const page = await open(server)
   await playing(page)
   await page.click('#direct')
+  await ouvir(page)
   // Espera tudo o que não está preso: um quadrado que chegasse no meio da caminhada mudaria o que falta.
   await page.waitForFunction((near) => near.every((k) => window.__game.carga.has(`quadra/${k}`)), await page.evaluate(() => window.__game.carga.list('quadra').filter((k) => {
     const [i, j] = k.split('_').map(Number)
@@ -205,6 +206,7 @@ for (const [name, options] of Object.entries({ pc: { viewport: { width: 960, hei
   const server = await servir({ pasta: 'dist-partes', trouble: (path) => /quadra|leve/.test(path) ? { wait: 900 } : undefined }), page = await open(server)
   await playing(page)
   await page.click('#direct')
+  await ouvir(page)
   const run = await page.evaluate(async () => {
     const g = window.__game, track = [], waits = []
     g.renderer.setAnimationLoop(null)
@@ -267,6 +269,7 @@ for (const [name, options] of Object.entries({ pc: { viewport: { width: 960, hei
   await playing(page)
   gone = true
   await page.click('#direct')
+  await ouvir(page)
   await page.evaluate(() => Object.assign(window.__game.player, { x: 60, y: 420 }))
   await page.waitForFunction(() => /versão nova/.test(document.getElementById('net').textContent), null, { timeout: 60000 })
   const frame = await page.evaluate(() => window.__game.renderer.info.render.frame)

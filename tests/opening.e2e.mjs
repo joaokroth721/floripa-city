@@ -33,6 +33,11 @@ const handoff = await page.evaluate(() => new Promise((done) => {
   look()
 }))
 assert.ok(handoff < 7, `câmera a ${handoff} m na passagem`)
+// O áudio do Caio abre assim que há controle, e uma tecla basta.
+await page.waitForSelector('#talk:not([hidden])')
+assert.equal(await page.textContent('#talk-who'), 'Caio (áudio)')
+await page.keyboard.press('KeyE')
+assert.ok(await page.isHidden('#talk'))
 const before = await page.evaluate(() => window.__game.player.y)
 await page.keyboard.down('KeyW')
 await page.waitForFunction((y) => Math.abs(window.__game.player.y - y) > 1, before)
@@ -44,6 +49,20 @@ await page.click('#play')
 await page.keyboard.press('Space')
 assert.equal(await stage(page), 'playing')
 assert.ok(await page.isHidden('#skip'))
+// O espaço que pulou a abertura, ainda apertado, não passa o áudio junto.
+await page.waitForSelector('#talk:not([hidden])')
+await page.keyboard.down('Space')
+await page.keyboard.up('Space')
+assert.ok(await page.isHidden('#talk'), 'um toque passa a fala')
+await page.close()
+
+page = await open()
+await page.click('#play')
+await page.keyboard.down('Space')
+await page.waitForSelector('#talk:not([hidden])')
+await page.keyboard.down('Space') // repetição de tecla presa
+await page.keyboard.up('Space')
+assert.ok(await page.isVisible('#talk'))
 await page.close()
 
 page = await open({ reducedMotion: 'reduce' })

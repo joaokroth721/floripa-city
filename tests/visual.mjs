@@ -3,6 +3,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { pathToFileURL } from 'node:url'
+import { ouvir } from './foto.mjs'
 import { jogo } from './servidor.mjs'
 const { chromium } = createRequire(import.meta.url)('playwright')
 
@@ -55,6 +56,7 @@ await page.addInitScript((quality) => localStorage.setItem('floripa-city:opcoes'
 await page.goto(file === 'dist' ? jogo : pathToFileURL(file).href)
 await page.waitForFunction(() => window.__game?.renderer.info.render.frame > 1)
 await page.click('#direct')
+await ouvir(page)
 for (const [view, pose] of Object.entries(views)) {
   if (only && !only.split(',').includes(view)) continue
   const frame = await page.evaluate(([x, y, deg, pitch, hour]) => {

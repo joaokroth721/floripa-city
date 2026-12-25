@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict'
 import { mkdirSync } from 'node:fs'
 import { createRequire } from 'node:module'
-import { holdable, photo } from './foto.mjs'
+import { holdable, photo, ouvir } from './foto.mjs'
 const { chromium, devices } = createRequire(import.meta.url)('playwright')
 
 mkdirSync('test-output/luz', { recursive: true })
@@ -33,6 +33,7 @@ async function run(name, options, quality) {
     await page.click('#skip')
     await page.waitForFunction(() => window.__game.stage() === 'playing' && window.__game.lights.mesh.visible)
     assert.equal(await page.evaluate(() => window.__game.time.hour), 21.5)
+    await ouvir(page)
     await shot('1-noite')
 
     // Começo de novo, só com o fim de tarde na tela; depois, com os quadros parados, percorre o dia inteiro à mão.
@@ -40,7 +41,9 @@ async function run(name, options, quality) {
     await page.reload()
     await page.waitForFunction(() => window.__game?.renderer.info.render.frame > 1)
     // Com jogo guardado, Direto perguntaria antes de substituí-lo; em file:// este navegador às vezes esquece o que foi guardado.
-    await page.click(await page.isVisible('#continue') ? '#continue' : '#direct')
+    const saved = await page.isVisible('#continue')
+    await page.click(saved ? '#continue' : '#direct')
+    if (!saved) await ouvir(page)
     await page.waitForFunction((n) => window.__game.stage() === 'playing' && window.__game.renderer.info.render.frame > n + 6, await page.evaluate(() => window.__game.renderer.info.render.frame))
     await page.evaluate(() => window.__hold())
     const day = await page.evaluate(() => {

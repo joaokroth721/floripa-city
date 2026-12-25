@@ -4,6 +4,7 @@ import type { StateName } from '../src/acoes/estados.ts'
 import { Machine, type State } from '../src/acoes/estados.ts'
 import { CRUISE, FAST, LIMIT, pedal, STANDS } from '../src/bikes.ts'
 import type { Bike } from '../src/bikes.ts'
+import { PERSONAGENS } from '../src/missoes/personagens.ts'
 import { element, game, STILL } from './jogo.ts'
 
 const NAMES: StateName[] = ['a pé', 'conversando', 'sentado', 'dirigindo', 'pedalando']
@@ -13,7 +14,8 @@ type Play = ReturnType<typeof game>
 function put(g: Play, name: StateName) {
   const { player, actions, bench, car, machine } = g
   if (name === 'a pé') return
-  const nilo = actions.game.mission.contacts[0]
+  const { nilo } = PERSONAGENS
+  if (name === 'conversando') actions.game.mission.call() // o áudio do começo já foi ouvido
   const [text, x, y] = ({
     conversando: ['Conversar', nilo.at[0] + 1, nilo.at[1]], sentado: ['Sentar', bench.x, bench.y - 0.8],
     dirigindo: ['Entrar no carro', car.x + 1.5, car.y], pedalando: ['Pedalar', STANDS[2].at[0], STANDS[2].at[1] - 0.6],

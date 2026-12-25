@@ -19,9 +19,6 @@ fim_do_mapa = "Por enquanto o mapa vai até aqui."
 # Ao derrubar os caixotes no vão do Mercado.
 laranjas = "Ih, as laranjas!"
 
-# Ao chegar à Casa da Alfândega no primeiro passeio.
-chegou_alfandega = "Casa da Alfândega! Agora fale com Seu Nilo, no vão do Mercado."
-
 # Aviso fixo no alto da tela, quando saiu uma versão nova do jogo com a página aberta.
 versao_nova = "Saiu uma versão nova do jogo. Recarregue a página para continuar."
 

@@ -8,7 +8,7 @@ import { createServer } from 'node:http'
 import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { holdable, photo } from './foto.mjs'
+import { holdable, photo, ouvir } from './foto.mjs'
 const { chromium, devices } = createRequire(import.meta.url)('playwright')
 
 const root = new URL('..', import.meta.url).pathname
@@ -145,8 +145,10 @@ const street = async (scope, press = 'click') => {
   await scope.waitForFunction(() => window.__game?.renderer.info.render.frame > 2)
   // Depois de recarregar há um jogo guardado: Direto perguntaria antes de substituí-lo.
   const saved = scope.locator('#continue')
-  await (await saved.isVisible() ? saved : scope.locator('#direct'))[press]()
+  const again = await saved.isVisible()
+  await (again ? saved : scope.locator('#direct'))[press]()
   await scope.waitForFunction(() => window.__game.stage() === 'playing')
+  if (!again) await ouvir(scope)
 }
 const START = [-313, 361], OPEN = [-390, 190]
 

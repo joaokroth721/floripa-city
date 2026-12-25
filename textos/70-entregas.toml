@@ -60,7 +60,15 @@ derreteu = "O gelo derreteu! Fale com Seu Nilo para tentar de novo."
 # Objetivo no alto da tela, depois da última entrega.
 objetivo_voltar = "Volte ao Seu Nilo, no Mercado"
 
-# No fim da missão, quando foi o melhor tempo (a primeira vez sempre é).
+# No fim da missão, na primeira vez.
+# {tempo}: tempo gasto, como 1:39
+fim_primeira = [
+  { quem = "Seu Nilo", fala = "Tudo entregue em {tempo}! E essa jaqueta, com o sol que está? És de onde?" },
+  { quem = "Davi", fala = "De Lages. Meu nome é..." },
+  { quem = "Seu Nilo", fala = "Nome eu esqueço. Vais ser o Serrano." },
+]
+
+# No fim da missão, quando se repete e foi o melhor tempo.
 # Quem fala: Seu Nilo
 # {tempo}: tempo gasto, como 1:39
 fim_recorde = [

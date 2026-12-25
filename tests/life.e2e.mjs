@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict'
 import { mkdirSync } from 'node:fs'
 import { createRequire } from 'node:module'
-import { holdable, photo } from './foto.mjs'
+import { holdable, photo, ouvir } from './foto.mjs'
 import { jogo } from './servidor.mjs'
 const { chromium } = createRequire(import.meta.url)('playwright')
 
@@ -20,6 +20,7 @@ await page.addInitScript(() => { Element.prototype.requestPointerLock = undefine
 await page.goto(jogo)
 await page.waitForFunction(() => window.__game?.renderer.info.render.frame > 1)
 await page.click('#direct')
+await ouvir(page)
 await page.waitForTimeout(2500)
 await page.waitForFunction(() => window.__game.life.parked.length)
 await shot('1-rua')

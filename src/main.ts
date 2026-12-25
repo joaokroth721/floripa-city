@@ -66,7 +66,7 @@ renderer.toneMapping = THREE.ACESFilmicToneMapping
 renderer.toneMappingExposure = 1.05
 const camera = new THREE.PerspectiveCamera(62, 1, 0.3, 9000)
 
-const start = map.route[0], next = map.route[3], goal = map.route[map.route.length - 1]
+const start = map.route[0], next = map.route[3]
 const deck = new Deck(opening.bridge as Point[], opening.bend as Point[])
 // As paredes dos outros prédios entram e saem com os quadrados da cidade.
 const walls = new Walls([...map.buildings.flatMap((b) => b.c ?? [b.p]), trunks(places).map(({ at, r }) => ring(at, r))])
@@ -83,7 +83,7 @@ const player = new Player(start[0], start[1], walls, map.limit)
 const davi = new Davi(player)
 const input = new Input(view)
 const chart = new Chart(map, tileKeys, { has: hasTile, read: readTile, wish: (list) => wishTiles('mapa', list) }, start, touch ? KEEP.touch : KEEP.desk, [outline(bridge)])
-const hud = new Hud(map, goal, chart)
+const hud = new Hud(map, chart)
 for (const key of essential(tileKeys, start)) chart.feed(key, readTile(key))
 const market = map.buildings.find((b) => b.n === FICHAS.mercado.name)!
 const mission = new Missions(ROTEIROS)
@@ -97,7 +97,7 @@ world.street.struck = (x, y) => life.crowd.event('tombo', x, y)
 const ambience = new Ambience()
 input.yaw = player.heading = Math.atan2(next[0] - start[0], next[1] - start[1])
 world.scene.add(player.body, life.group)
-world.beacon.position.set(goal[0], height(...goal), -goal[1])
+world.beacon.visible = false
 const surfaces = new Surfaces(world.scene, touch), effects = new Effects(renderer), rain = createRain(touch ? 1400 : 2600), weather = new Weather(), time = new DayClock()
 const pile = spot('mercado', 'caixotes'), crates = new Crates(pile.at, pile.facing, walls, ground)
 world.scene.add(rain.mesh, crates.group, crates.oranges.mesh)
@@ -116,7 +116,7 @@ let stale = true
 const wait = new Wait(city)
 /** Câmera: distância até quem joga, a que o estado pede e a altura do olhar. */
 let distance = 5.2, span = 5.2, eyes = 1.55
-let arrived = false, elapsed = 0, streetTimer = 0
+let streetTimer = 0
 
 function resize() {
   renderer.setSize(innerWidth, innerHeight, false)
@@ -220,20 +220,18 @@ function home() {
   world.street.reset()
 }
 
-/** Volta ao Mercado, com o percurso zerado. */
+/** Volta ao Mercado. O que corria contra o relógio recomeça. */
 function restart() {
   home()
-  arrived = false
-  elapsed = 0
   mission.cancel()
-  setGoal(goal)
   veil()
 }
 
-function setGoal(at: Point) {
+/** O ponto da missão no mapa e no chão; null apaga os dois. */
+function setGoal(at: Point | null) {
   hud.goal = at
-  world.beacon.position.set(at[0], height(...at), -at[1])
-  world.beacon.visible = true
+  world.beacon.visible = !!at
+  if (at) world.beacon.position.set(at[0], height(...at), -at[1])
 }
 
 const suns: THREE.DirectionalLight[] = []
@@ -371,8 +369,7 @@ const session = new Session([
   missionPart(mission),
   bagPart(bag, wallet),
   timePart(weather, { hour: () => time.hour, set: (hour) => time.jump(hour), reset: () => time.begin() }),
-  worldPart(() => ({ passeio: arrived, marcador: hud.marker }), ({ passeio, marcador }) => {
-    arrived = passeio
+  worldPart(() => ({ marcador: hud.marker }), ({ marcador }) => {
     hud.marker = marcador && within(map.limit, ...marcador) ? marcador : null
   }),
 ], store, () => stage === 'playing')
@@ -505,28 +502,18 @@ function tick(dt: number) {
   const away = stage === 'playing' ? 0 : Math.max(0, DURATION - flight) * 12
   ambience.update(dt, !now.afoot ? 0 : Math.hypot(player.x - from[0], player.y - from[1]), player.grounded, intent.run,
     away + earshot(places, 'feira', player.x, player.y))
-  if (input.enabled && !arrived) elapsed += dt
 
-  const failed = stage === 'playing' && now.controls ? mission.update(dt) : null
-  if (failed) hud.toast(failed, 5)
-  const left = Math.hypot(goal[0] - player.x, goal[1] - player.y)
-  if (!arrived && left < 2.5) {
-    arrived = true
-    if (mission.untouched) hud.toast(texto('avisos.chegou_alfandega'), 7)
-  }
+  const news = stage === 'playing' && now.controls ? mission.update(dt) ?? mission.reach(player.x, player.y) : null
+  if (news) hud.toast(news, 5)
 }
 
 /** O que só precisa acontecer uma vez por quadro, por mais passos que a física dê. */
 function show(dt: number) {
   // Quem está falando com o Davi gesticula.
-  for (const c of cast) c.move = actions.machine.is('conversando') && Math.hypot(c.x - player.x, c.y - player.y) < 3 ? 'conversando' : 'parado'
-  const left = Math.hypot(goal[0] - player.x, goal[1] - player.y)
-  // Antes da missão, o primeiro destino é só um passeio até a Alfândega.
-  const walking = !arrived && mission.untouched
-  const target = walking ? goal : mission.target.at
-  if (hud.goal !== target) setGoal(target)
-  hud.objective(walking ? texto('jogo.primeiro_destino', { lugar: FICHAS.alfandega.short, metros: Math.round(left) })
-    : texto('jogo.objetivo', { objetivo: mission.objective, metros: Math.round(Math.hypot(target[0] - player.x, target[1] - player.y)) }))
+  cast.forEach((c, i) => { c.move = actions.machine.is('conversando') && mission.contacts[i] === mission.speaker ? 'conversando' : 'parado' })
+  const at = mission.target?.at ?? null
+  if (hud.goal !== at) setGoal(at)
+  hud.objective(at ? texto('jogo.objetivo', { objetivo: mission.objective, metros: Math.round(Math.hypot(at[0] - player.x, at[1] - player.y)) }) : mission.objective)
   const { text, hurry } = mission.countdown
   hud.countdown(text, hurry)
   if ((streetTimer -= dt) <= 0) {
@@ -534,7 +521,7 @@ function show(dt: number) {
     hud.street(player.x, player.y, player.on ? player.on.n : places.find((p) => (p.id === 'mercado' || p.id === 'catedral') && within(p.building!.p[0], player.x, player.y))?.short ?? '', passages.over(player.x, player.y, player.floor))
   }
   hud.pin(player.x, player.y)
-  hud.minimap(player.x, player.y, input.yaw, player.heading, true, life.parked)
+  hud.minimap(player.x, player.y, input.yaw, player.heading, life.parked)
   placeCamera(dt)
   wait.show(stage)
   session.step(dt)
@@ -626,4 +613,4 @@ document.addEventListener('visibilitychange', () => {
 })
 
 // Usado pelos testes automáticos.
-Object.assign(window, { __game: { carga: carga(), wait, actions, davi, editor, bag, wallet, session, store, passages, height, ground: floorAt, city, landmarks: world.landmarks, places, stream, deck, street: world.street, weather, time, lights: world.lights, effects, surfaces, crates, mission, governor, tick, show, draw, life, ambience, player, input, walls, map, renderer, camera, scene: world.scene, hud, bigmap, menu, medidor, peso: { LIMITS, SCENES, SEEN, complaints, heaviest }, tileKeys, suns, isDone: () => arrived, stage: () => stage, flight: () => flight } })
+Object.assign(window, { __game: { carga: carga(), wait, actions, davi, editor, bag, wallet, session, store, passages, height, ground: floorAt, city, landmarks: world.landmarks, places, stream, deck, street: world.street, weather, time, lights: world.lights, effects, surfaces, crates, mission, governor, tick, show, draw, life, ambience, player, input, walls, map, renderer, camera, scene: world.scene, hud, bigmap, menu, medidor, peso: { LIMITS, SCENES, SEEN, complaints, heaviest }, tileKeys, suns, stage: () => stage, flight: () => flight } })

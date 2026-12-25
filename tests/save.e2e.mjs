@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict'
 import { mkdirSync, readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
-import { holdable, photo } from './foto.mjs'
+import { chegar, holdable, ouvir, photo } from './foto.mjs'
 const { chromium, devices } = createRequire(import.meta.url)('playwright')
 
 const url = new URL('../dist/index.html', import.meta.url).href
@@ -42,7 +42,8 @@ async function session(name, options, run, setup) {
       shot: (step) => photo(page, `test-output/save/${name}-${step}.png`),
       state: () => page.evaluate(() => {
         const { mission, player, stage, weather, hud, bag, wallet } = window.__game
-        return { estado: mission.now.state, alvo: mission.target.id, resta: mission.now.left, recorde: mission.now.best, x: player.x, y: player.y, rumo: player.heading, fase: stage(), tempo: weather.state(), marcador: hud.marker, peixes: bag.count('tainha'), saldo: wallet.balance }
+        const entregas = mission.runs.find((r) => r.roteiro.id === 'entregas')
+        return { estado: entregas.state, alvo: mission.target?.id, resta: entregas.left, recorde: entregas.best, x: player.x, y: player.y, rumo: player.heading, fase: stage(), tempo: weather.state(), marcador: hud.marker, peixes: bag.count('tainha'), saldo: wallet.balance }
       }),
       kept: (key = KEY) => page.evaluate((k) => localStorage.getItem(k), key),
       playing: () => page.waitForFunction(() => window.__game.stage() === 'playing'),
@@ -92,16 +93,17 @@ async function whole(k) {
   assert.equal(await k.visible('#continue'), false, 'sem jogo salvo não há o que continuar')
   await k.press('#direct')
   await k.playing()
-  assert.equal(await k.visible('#money'), false)
+  await chegar(k.page)
+  assert.match(await k.page.textContent('#money'), /R\$.40,00/)
   await k.talk('nilo')
-  assert.deepEqual([(await k.state()).peixes, (await k.state()).saldo], [3, 0])
+  assert.deepEqual([(await k.state()).peixes, (await k.state()).saldo], [3, 4000])
   // O aviso some sozinho; em máquina lenta, antes de a conversa acabar.
   await k.page.evaluate(() => {
     window.__gains = ''
     new MutationObserver(() => { window.__gains += document.querySelector('#gain').textContent }).observe(document.querySelector('#gain'), { childList: true })
   })
   await k.talk('zenaide')
-  assert.deepEqual([(await k.state()).peixes, (await k.state()).saldo], [2, 1200])
+  assert.deepEqual([(await k.state()).peixes, (await k.state()).saldo], [2, 5200])
   assert.match(await k.page.evaluate(() => window.__gains), /12,00.*Entrega/)
   await k.page.evaluate(() => window.__game.wallet.changed({ valor: 1200, motivo: 'entrega' })) // de novo, para a foto
   await k.shot('0-ganho')
@@ -123,7 +125,7 @@ async function whole(k) {
   await k.open()
   await k.shot('1-continuar')
   await k.fits()
-  assert.match(await k.page.textContent('#saved'), /Jogo salvo em .*entrega em andamento, R\$.12,00/)
+  assert.match(await k.page.textContent('#saved'), /Jogo salvo em .*entrega em andamento, R\$.52,00/)
   // Jogar pergunta antes, e voltar atrás não muda nada.
   await k.press('#play')
   assert.ok(await k.visible('#start-ask'))
@@ -137,7 +139,7 @@ async function whole(k) {
   const after = await k.state()
   console.log(`  continuar levou ${took.toFixed(0)} ms`)
   assert.deepEqual([after.estado, after.alvo], ['andando', 'didi'])
-  assert.deepEqual([after.peixes, after.saldo], [2, 1200])
+  assert.deepEqual([after.peixes, after.saldo], [2, 5200])
   assert.ok(before.resta - after.resta < 3 && before.resta >= after.resta - 0.01, `gelo: ${before.resta} -> ${after.resta}`)
   assert.ok(Math.hypot(after.x - before.x, after.y - before.y) < 1, 'mesmo lugar')
   assert.ok(Math.abs(Math.sin(after.rumo - before.rumo)) < 0.05, 'mesmo rumo')
@@ -152,7 +154,7 @@ async function whole(k) {
   assert.equal(end.estado, 'feita')
   assert.ok(end.recorde > 0)
   assert.equal(end.peixes, 0)
-  assert.ok(end.saldo > 3600, `saldo ${end.saldo}`)
+  assert.ok(end.saldo > 7600, `saldo ${end.saldo}`)
 
   // Mochila: por tecla no PC, pelo botão no celular; a mesma tecla fecha.
   if (k.keys) await k.page.keyboard.press('KeyI')
@@ -215,7 +217,8 @@ async function carry(k) {
   await k.press('#save-erase')
   await k.press('#save-yes')
   const gone = await k.state()
-  assert.deepEqual([gone.estado, gone.recorde, gone.marcador, gone.peixes, gone.saldo], ['livre', null, null, 0, 0])
+  assert.deepEqual([gone.estado, gone.recorde, gone.marcador, gone.peixes, gone.saldo], ['livre', null, null, 0, 4000])
+  await ouvir(k.page) // o jogo começou de novo, do áudio
   assert.equal(await k.kept(SPARE), null)
 }
 
@@ -278,6 +281,7 @@ const runs = {
   estados: () => session('estados', { viewport: { width: 640, height: 360 } }, async (k) => {
     await k.open()
     await k.press('#direct')
+    await ouvir(k.page)
     for (const [name, near, way] of [
       ['dirigindo', 5, 'carro'], ['pedalando', 3, 'bicicleta'], ['sentado', 3, 'banco'], ['pedalando na ponte', 1, 'ponte'], ['no elevado', 0.5, 'elevado'],
       ['na Catedral', 0.5, [20, 0]], ['na ala do Mercado', 0.5, 'mercado'], ['conversando', 1, 'nilo'],
@@ -311,7 +315,7 @@ const runs = {
           take('Sentar', b.x + out[0] * 0.8, b.y + out[1] * 0.8)
           tick(1 / 30)
         } else if (way === 'nilo') {
-          const c = mission.contacts[0]
+          const c = mission.contacts.find((p) => p.id === 'nilo')
           take('Conversar', c.at[0] + Math.sin(c.facing) * 1.5, c.at[1] + Math.cos(c.facing) * 1.5)
         } else if (way === 'elevado') {
           player.stand(-671.7, 121)
@@ -395,6 +399,7 @@ const runs = {
     await k.fits()
     await k.press('#direct')
     await k.playing()
+    await chegar(k.page)
     await k.talk('nilo')
     assert.equal((await k.state()).estado, 'andando')
     await k.panel('salvo')
@@ -408,6 +413,7 @@ const runs = {
     await k.open()
     await k.press('#direct')
     await k.playing()
+    await ouvir(k.page)
     await k.panel('salvo')
     await k.press('#save-paste')
     await k.page.fill('#save-text', text)

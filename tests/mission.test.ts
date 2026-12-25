@@ -9,7 +9,7 @@ import { wholeCity } from './cidade.ts'
 
 const { nilo: NILO, zenaide, didi, marlene } = PERSONAGENS, CLIENTS = [zenaide, didi, marlene], TIME = ENTREGAS.relogio!.segundos
 
-const map = wholeCity()
+const map = wholeCity(), START = map.route[0] as [number, number]
 
 test('missão completa: três entregas e a volta, com recorde', () => {
   const m = new Missions([ENTREGAS])
@@ -60,6 +60,9 @@ test('personagens em lugar livre, alcançáveis a pé e dentro do tempo', () => 
     }
     return Infinity
   }
+  for (const [quem, { at }] of Object.entries(PERSONAGENS)) assert.ok(Number.isFinite(seconds(START, at)), `${quem}: não se chega do começo do jogo`)
+  const andando = seconds(START, PERSONAGENS.duda.at)
+  assert.ok(andando < 75, `até a Rua Trajano, correndo, ${andando.toFixed(0)} s`)
   const total = seconds(NILO.at, CLIENTS[0].at) + seconds(CLIENTS[0].at, CLIENTS[1].at) + seconds(CLIENTS[1].at, CLIENTS[2].at)
   assert.ok(total < TIME * 0.6, `correndo leva ${total.toFixed(0)} s`)
   assert.ok(Number.isFinite(seconds(CLIENTS[2].at, NILO.at)))

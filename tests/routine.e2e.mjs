@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { mkdirSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { jogo } from './servidor.mjs'
-import { holdable, photo } from './foto.mjs'
+import { holdable, photo, ouvir } from './foto.mjs'
 const { chromium } = createRequire(import.meta.url)('playwright')
 
 mkdirSync('test-output/routine', { recursive: true })
@@ -18,6 +18,7 @@ await page.addInitScript(() => { Element.prototype.requestPointerLock = undefine
 await page.goto(jogo)
 await page.waitForFunction(() => window.__game?.renderer.info.render.frame > 1)
 await page.click('#direct')
+await ouvir(page)
 await page.waitForFunction(() => window.__game.stage() === 'playing')
 
 /** Leva quem joga até um lugar, com a cidade pronta em volta, e deixa a vida correr por alguns segundos sem desenhar. */

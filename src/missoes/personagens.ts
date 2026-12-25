@@ -12,6 +12,7 @@ const waits = <K extends PlaceId>(name: string, who: Modelo, place: K, meet: Spo
 
 /** Quem tem nome e conversa. Todos são fictícios. A chave é o id, que não muda mais; a mesma pessoa pode estar em várias missões. */
 const FICHAS = {
+  duda: waits(texto('chegada.nome_duda'), 'lia', 'trajano', 'porta'),
   nilo: waits(texto('entregas.nome_nilo'), 'oto', 'mercado', 'vao'),
   zenaide: waits(texto('entregas.nome_zenaide'), 'ruth', 'alfandega', 'largo'),
   didi: waits(texto('entregas.nome_didi'), 'ivo', 'figueira', 'banco'),

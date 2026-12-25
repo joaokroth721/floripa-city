@@ -1,8 +1,8 @@
-// Missão das entregas no navegador, no PC e no celular. Uso: npm run build && node tests/mission.e2e.mjs
+// Missão das entregas, depois da chegada (que tem o roteiro dela em chegada.e2e.mjs), no navegador, no PC e no celular. Uso: npm run build && node tests/mission.e2e.mjs
 import assert from 'node:assert/strict'
 import { mkdirSync } from 'node:fs'
 import { createRequire } from 'node:module'
-import { holdable, photo } from './foto.mjs'
+import { chegar, holdable, photo } from './foto.mjs'
 import { jogo } from './servidor.mjs'
 const { chromium, devices } = createRequire(import.meta.url)('playwright')
 
@@ -20,7 +20,8 @@ for (const [name, options] of [['pc', { viewport: { width: 480, height: 270 } }]
   await page.goto(jogo)
   await page.waitForFunction(() => window.__game?.renderer.info.render.frame > 1)
   await page.click('#direct')
-  const people = await page.evaluate(() => window.__game.mission.contacts.map((c) => c.id))
+  await chegar(page)
+  const people = await page.evaluate(() => window.__game.mission.contacts.map((c) => c.id).filter((id) => id !== 'duda'))
   for (const [i, who] of [...people, people[0]].entries()) {
     await page.evaluate((id) => {
       const { mission, player, input } = window.__game, c = mission.contacts.find((p) => p.id === id)
@@ -34,6 +35,16 @@ for (const [name, options] of [['pc', { viewport: { width: 480, height: 270 } }]
     await page.waitForTimeout(400)
     await shot(`${i}-${who}`)
     assert.equal(await page.evaluate(() => window.__game.input.enabled), false, 'anda durante a conversa')
+    if (i === people.length) {
+      // Na primeira vez, o apelido: três falas, de duas pessoas.
+      const falas = []
+      for (let n = 0; n < 5 && await page.isVisible('#talk'); n++) {
+        falas.push(await page.textContent('#talk-who') + ': ' + await page.textContent('#talk-text'))
+        if (n === 2) await shot('apelido')
+        await (name === 'pc' ? page.keyboard.press('KeyE') : page.tap('#talk-next'))
+      }
+      assert.match(falas.join(' / '), /^Seu Nilo: Tudo entregue em \d:\d\d!.* \/ Davi: De Lages.* \/ Seu Nilo: .*Vais ser o Serrano\.$/)
+    }
     for (let n = 0; n < 5 && await page.isVisible('#talk'); n++) await (name === 'pc' ? page.keyboard.press('KeyE') : page.tap('#talk-next'))
     assert.ok(await page.evaluate(() => window.__game.input.enabled && !window.__game.menu.isOpen), 'controles não voltaram')
     if (i === 0) {

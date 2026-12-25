@@ -1,6 +1,7 @@
 import { type Dict, isDict } from '../save/format.ts'
 import type { Part } from '../save/session.ts'
 import { type Item, ITENS } from './itens.ts'
+import { VALORES } from './valores.ts'
 
 // Mochila e dinheiro: só regras, sem tela, para poder ser testado.
 
@@ -117,10 +118,10 @@ export function bagPart(bag: Bag, wallet: Wallet): Part<any> {
       for (const [id, count] of saved.itens) bag.add(id, count)
       wallet.set(saved.dinheiro, saved.historico)
     },
-    fresh() {
+    fresh(_, novo) {
       outros = {}
       bag.clear()
-      wallet.set(0, [])
+      wallet.set(novo ? VALORES.comeco : 0, [])
     },
   }
 }

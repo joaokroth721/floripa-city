@@ -1,0 +1,65 @@
+# Missão: Ninguém na chegada
+# Davi chega à ilha, e o Caio não está no endereço que mandou. É a primeira missão. Todos são fictícios.
+# Nas conversas, quem = "Nome" é o que aparece no alto da caixa. Cada fala tem até 140 letras.
+
+# Nome da moça da Rua Trajano, no alto da caixa de conversa.
+nome_duda = "Duda"
+
+# Assim que a pessoa ganha o controle, no começo do jogo. É um áudio de celular, só com legenda.
+audio = [
+  { quem = "Caio (áudio)", fala = "Vem, piá, que aqui tem lugar pra ti! Sala 3 da Rua Trajano, não tem erro. Chegando, eu te pago um pastel." },
+]
+
+# Objetivo no alto da tela, enquanto o áudio está na tela.
+objetivo_audio = "Ouça o áudio do Caio"
+
+# Objetivo no alto da tela, a caminho do endereço.
+# {lugar}: "na Rua Trajano"
+objetivo_ir = "Vá até o endereço do Caio, {lugar}"
+
+# Aviso passageiro, ao chegar ao endereço.
+chegou = "Rua Trajano, sala 3. Tem uma moça na porta."
+
+# Objetivo no alto da tela, já no endereço.
+objetivo_falar = "Fale com a moça na porta"
+
+# Ao falar com a Duda. "Acabou de vagar" e "vazio faz tempo" não combinam de propósito: é uma pista, e nada no jogo chama a atenção para ela.
+conversa = [
+  { quem = "Duda", fala = "Oi! Veio ver a sala? Acabou de vagar." },
+  { quem = "Davi", fala = "Eu procuro o Caio. Ele me passou este endereço." },
+  { quem = "Duda", fala = "Caio? Nunca ouvi falar. Aqui está vazio faz tempo." },
+  { quem = "Duda", fala = "Olha, eu trabalho com aluguel. Se precisares de um canto, me procura. Sou a Duda." },
+]
+
+# Ao falar com a Duda quando não é a vez dela.
+# Quem fala: Duda
+duda_ocupada = ["Só um minutinho, estou terminando uma mensagem."]
+
+# Objetivo no alto da tela e botão de ação, depois da conversa com a Duda.
+objetivo_ligar = "Ligue para o Caio"
+ligar = "Ligar para o Caio"
+
+# O telefonema. Ninguém atende.
+telefonema = [
+  { quem = "Telefone", fala = "O número chamado está desligado ou fora da área de cobertura." },
+  { quem = "Davi", fala = "Quarenta reais e nenhum pastel. Bah. Começamos bem." },
+]
+
+# Objetivo no alto da tela, depois do telefonema. Chegando ao Mercado, a missão termina.
+objetivo_voltar = "Volte ao Mercado e procure trabalho"
+
+# Ao falar com ele durante esta missão, antes das entregas.
+# Quem fala: Seu Nilo
+nilo_ocupado = ["O gelo tá derretendo e tu aí me olhando, não tem?"]
+
+# Ao falar com ela durante esta missão, no Largo da Alfândega.
+# Quem fala: Dona Zenaide
+zenaide_na_renda = ["Senta, estimado. Olhar não cobro."]
+
+# Ao falar com ele durante esta missão, na Velha Figueira.
+# Quem fala: Seu Didi
+didi_no_domino = ["Sabes jogar? Não? Então só respeita."]
+
+# Ao falar com ela durante esta missão, em frente à Catedral.
+# Quem fala: Dona Marlene
+marlene_pergunta = ["Tás comendo direito?"]

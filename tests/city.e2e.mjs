@@ -2,6 +2,7 @@
 // Uso: npm run build && node tests/city.e2e.mjs
 import assert from 'node:assert/strict'
 import { createRequire } from 'node:module'
+import { ouvir } from './foto.mjs'
 import { jogo } from './servidor.mjs'
 const { chromium } = createRequire(import.meta.url)('playwright')
 
@@ -17,6 +18,7 @@ for (const [name, options] of Object.entries({ pc: { viewport: { width: 640, hei
   await page.goto(jogo)
   await page.waitForFunction(() => window.__game?.renderer.info.render.frame > 1)
   await page.click('#direct')
+  await ouvir(page)
   // Com os quadrados baixados, quem aparece em um lugar já encontra paredes, antes mesmo do primeiro quadro.
   const visits = await page.evaluate(async () => {
     const g = window.__game, out = []

@@ -43,8 +43,13 @@ Cada missão é um roteiro: um arquivo de dados em `src/missoes/`, executado por
 1. **Falas e objetivos:** um arquivo em `textos/`, como `71-recado.toml` (ver acima). As frases podem usar `{lugar}`, `{minutos}`, `{tempo}` e `{melhor}`; o jogo põe os valores.
 2. **Pessoas:** quem ainda não existe ganha uma linha em `src/missoes/personagens.ts`, com nome, corpo, lugar e ponto de encontro. O ponto fica em `spots`, em `src/places/fichas.ts`. A mesma pessoa pode estar em várias missões.
 3. **Itens e dinheiro:** item novo em `src/bag/itens.ts`, com `quest: true`; valor em `src/bag/valores.ts`; o texto de um motivo novo, em `src/bag/ui.ts`.
-4. **Roteiro:** copie `src/missoes/entregas.ts` com o nome do id, como `recado.ts`, e troque os passos. Os campos estão explicados em `src/missoes/roteiro.ts`. Falar com a pessoa do primeiro passo começa a missão; a do último termina.
-5. **Pôr no jogo:** uma linha em `src/missoes/index.ts`. A ordem da lista é a ordem em que o objetivo aparece na tela; só uma missão anda de cada vez.
+4. **Roteiro:** copie `src/missoes/entregas.ts` com o nome do id, como `recado.ts`, e troque os passos. Os campos estão explicados em `src/missoes/roteiro.ts`. Cumprir o primeiro passo começa a missão; o último termina. Cada passo é uma destas coisas:
+   - `com: 'nilo'`: conversar com alguém.
+   - `ate: { place, meet, raio }`: chegar perto de um ponto de `src/places/fichas.ts`. O alvo aparece no mapa e no chão; `aviso` é o que se lê ao chegar.
+   - `telefone`: áudio ou ligação, sem ninguém na frente. `'toca'` começa sozinho; a chave de um texto é o botão que a pessoa aperta. Não há voz gravada, só a legenda.
+   - Conversa entre várias pessoas: cada fala diz quem fala: `{ quem = "Duda", fala = "Oi!" }`. Exemplo completo: `src/missoes/chegada.ts` e `textos/68-chegada.toml`.
+   - Missão que acontece uma vez só: sem `repetir`. Que abre depois de outra: `depois: 'chegada'`. Falas só da primeira vez que termina: `primeira`.
+5. **Pôr no jogo:** uma linha em `src/missoes/index.ts`. A ordem da lista é a ordem em que o objetivo aparece na tela; só uma missão anda de cada vez. Com `espera`, a missão fica no meio enquanto outra anda, e volta depois.
 6. `npm run build` recusa id ou texto errado, e `npm test` confere o resto, dizendo o arquivo e o passo.
 
 O id da missão e os dos passos não mudam depois de publicados: os jogos salvos apontam para eles.

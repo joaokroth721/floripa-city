@@ -218,7 +218,7 @@ Fora do escopo por enquanto: multiplayer, polícia, Lagoa, praias, monetização
 - **Interações, estados e veículos: prontos para avaliação** (`src/acoes`, `src/frota.ts`).
   - **Criar uma interação:** um arquivo em `src/acoes` e uma linha em `ACTIONS`, no `index.ts` da pasta. `main.ts` não muda.
     `offers` devolve o que a coisa oferece: texto do botão, lugar, alcance, prioridade, altura do piso e o que acontece.
-    O jogo mostra até três opções (E, Q e R, ou botões na tela). Prioridades em uso: conversar 10, carro 5, bicicleta 4, sentar 0.
+    O jogo mostra até três opções (E, Q e R, ou botões na tela). Prioridades em uso: ligar 11, conversar 10, carro 5, bicicleta 4, sentar 0.
   - Peça da rua em que se senta: basta `seat` na ficha dela, em `src/street.ts`.
   - **Criar um estado** (barco, nado): o nome em `StateName` (`src/acoes/estados.ts`) e uma ficha em `states`, com para onde se pode ir, câmera,
     botões de toque, corpo visível, passo da física e saída. O estado que leva a ele precisa citá-lo em `to`.
@@ -233,7 +233,6 @@ Fora do escopo por enquanto: multiplayer, polícia, Lagoa, praias, monetização
   - Corpo de um modelo da Rocketbox com a cabeça de outro, encaixada osso por osso. Anda, corre, pula, senta e pedala com joelhos e cotovelos.
   - `player.stance` diz o que o corpo faz, e `Gait` (`src/pessoas/ler.ts`) escolhe os quadros. Postura nova: um movimento em `clips` (`tools/pessoas.mjs`), um nome em `Stance` e uma linha em `Gait`.
   - A postura na bicicleta é calculada em `riding`, na ferramenta, com as medidas de `src/bikes.ts`: mudou a bicicleta, `npm run pessoas -- davi`.
-  - As falas da missão ainda não citam o nome nem a história dele.
 - **Gente da cidade com corpo de verdade: pronta para avaliação** (`src/pessoas`). Pedestres, vendedores do Mercado, fiéis da Catedral e quem faz parte da missão; os bonecos simples saíram.
   - Quinze modelos da [Microsoft Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox) (licença MIT, em `src/pessoas/LICENSE.txt`). A roupa muda de cor de uma pessoa para outra; pele e cabelo, não.
   - Andam no ritmo do chão, sentam, conversam, acenam e olham em volta, conforme o `move` da rotina. Correr e levar susto ainda usam o passo apressado.
@@ -267,7 +266,12 @@ Fora do escopo por enquanto: multiplayer, polícia, Lagoa, praias, monetização
   - Dinheiro em centavos inteiros: `wallet.move(valor, motivo)`, negativo para gasto. O texto de cada motivo fica em `src/bag/ui.ts`.
   - Os valores ficam todos em `src/bag/valores.ts`: R$ 12,00 por entrega e R$ 0,10 por segundo de gelo que sobrar.
   - O motor das missões só avisa o que aconteceu (`listen`); `src/bag/missoes.ts` é quem mexe na mochila e no dinheiro. Se o gelo derreter, os peixes saem e o que já foi pago fica.
-- **Missões como roteiro: pronto para avaliação** (`src/missoes`). A entrega do peixe virou um arquivo de dados, igual para quem joga. Como criar outra está no [README](../README.md#missões).
+- **Missões como roteiro: pronto para avaliação** (`src/missoes`). Cada missão é um arquivo de dados. Como criar outra está no [README](../README.md#missões).
+- **Capítulo 1, missões 1 e 2: prontas para avaliação.** O jogo começa com "Ninguém na chegada" (`src/missoes/chegada.ts`): áudio do Caio, Rua Trajano, Duda, ligação e volta ao Mercado. Só então abrem as entregas do Seu Nilo, que na primeira vez terminam com o apelido "Serrano".
+  - O primeiro destino passou da Casa da Alfândega para a Rua Trajano. Jogo novo começa com R$ 40,00 (`src/bag/valores.ts`).
+  - Quem já jogava as entregas continua com elas abertas (`abertas`, no jogo salvo da versão 4) e vê a chegada como primeira missão por fazer.
+  - "Voltar ao Mercado" larga só a missão que corre contra o relógio; as outras seguem no mesmo passo.
+  - Faltam: escolhas de resposta, um uso para o contato da Duda e a missão 3.
 - Falta medir os quadros por segundo em aparelhos reais: os testes automáticos rodam sem placa de vídeo. O resumo com "Copiar medidas" já serve para isso.
 - Cores, janelas e alturas dos prédios que não aparecem nas fotos continuam provisórias.
 

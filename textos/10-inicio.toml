@@ -14,7 +14,7 @@
 titulo = "Floripa City"
 
 # Resumo para buscadores e para a galeria. Não aparece dentro do jogo.
-resumo = "Jogo 3D de mundo aberto no Centro de Florianópolis, em versão inicial. Abre com um voo ao entardecer pela Ponte Hercílio Luz. Depois a pessoa caminha em terceira pessoa pelo calçadão da Rua Conselheiro Mafra, do Mercado Público à Casa da Alfândega, com teclado e mouse ou toque. Há uma missão de entregas contra o relógio, pedestres, trânsito e carros estacionados para dirigir, do pôr do sol à noite com a cidade acesa e ao dia seguinte. De vez em quando chove, e a rua molhada reflete o casario."
+resumo = "Jogo 3D de mundo aberto no Centro de Florianópolis, em versão inicial. Abre com um voo ao entardecer pela Ponte Hercílio Luz. Depois a pessoa caminha em terceira pessoa pelo Centro, com teclado e mouse ou toque, na pele de Davi, que chega da serra e não encontra quem o esperava. Há duas missões, uma delas de entregas contra o relógio, pedestres, trânsito e carros estacionados para dirigir, do pôr do sol à noite com a cidade acesa e ao dia seguinte. De vez em quando chove, e a rua molhada reflete o casario."
 
 # Painel inicial, embaixo do nome do jogo.
 convite = "Passeie pelo Centro e ajude Seu Nilo nas entregas do Mercado Público."

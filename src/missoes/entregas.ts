@@ -6,6 +6,7 @@ const paga = { valor: VALORES.entrega, motivo: 'entrega' }
 /** Entregas do Seu Nilo: três clientes, com o gelo derretendo, e a volta ao Mercado. */
 export const ENTREGAS: Roteiro = {
   id: 'entregas',
+  depois: 'chegada',
   relogio: { segundos: 240, alerta: 45, texto: 'entregas.relogio', acabou: 'entregas.derreteu' },
   passos: [
     { id: 'pedido', com: 'nilo', objetivo: 'entregas.objetivo_falar', falas: 'entregas.pedido', entram: { tainha: 3 } },
@@ -20,6 +21,7 @@ export const ENTREGAS: Roteiro = {
     didi: { parada: 'entregas.cliente_espera', durante: 'entregas.cliente_atendido' },
     marlene: { parada: 'entregas.cliente_espera', durante: 'entregas.cliente_atendida' },
   },
+  primeira: 'entregas.fim_primeira',
   recorde: 'entregas.fim_recorde',
   repetir: 'entregas.objetivo_livre',
 }
