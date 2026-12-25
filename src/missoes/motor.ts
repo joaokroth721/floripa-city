@@ -158,7 +158,7 @@ export class Missions {
   reach(x: number, y: number, speed = 0): string | null {
     if (this.speaker && Math.hypot(this.speaker.at[0] - x, this.speaker.at[1] - y) > AWAY) this.speaker = null
     const { step, target } = this
-    if (!step?.ate || Math.hypot(target!.at[0] - x, target!.at[1] - y) > step.ate.raio) return null
+    if (!step?.ate || !target || Math.hypot(target.at[0] - x, target.at[1] - y) > step.ate.raio) return null
     if (step.carro && (!this.aboard || (step.carro === 'para' && Math.abs(speed) > STOPPED))) return null
     this.radio.push(...this.advance(this.now))
     return step.aviso ? fraseCom(step.aviso, {}) : null

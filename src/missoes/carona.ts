@@ -25,14 +25,15 @@ export const CARONA: Roteiro = {
     {
       id: 'encerramento', fora: ['duda'], objetivo: 'carona.objetivo_ponte', falas: 'carona.celular', salvo: 'carona.salvo_fim',
       cena: {
-        // Sobe sobre a orla, vira para o mar e segue por cima dele até os prédios saírem da frente da ponte.
+        // Sobe de olho no carro, vira para o mar e segue por cima dele até os prédios saírem da frente da ponte.
         voo: [
-          { t: 3.5, eye: [-758, 1350, 16], look: [-880, 1480, 12] },
-          { t: 9, eye: [-960, 1425, 48], look: [-1330, 790, 40] },
-          { t: 19, eye: [-1030, 1410, 45], look: [-1330, 760, 42] },
+          { t: 3.5, eye: [-744, 1304, 13], look: [-752, 1335, 3] },
+          { t: 6.5, eye: [-800, 1365, 30], look: [-860, 1400, 20] },
+          { t: 11, eye: [-970, 1425, 48], look: [-1180, 1100, 42] },
+          { t: 20, eye: [-1030, 1410, 45], look: [-1240, 1000, 42] },
         ],
-        legenda: 8,
-        title: { from: 12.5, to: 18, texto: 'carona.titulo', linha: 'carona.continua' },
+        legenda: 9,
+        title: { from: 13.5, to: 19, texto: 'carona.titulo', linha: 'carona.continua' },
       },
     },
   ],
