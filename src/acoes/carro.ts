@@ -96,6 +96,7 @@ export const cars: Maker = ({ player, life, input, street, ambience, mission, ro
         ambience.knock(street.strike(car, dt), street.sound)
         const bump = life.drive(dt, intent.y, intent.x, !!intent.hand, wet)
         if (bump > 1.5) ambience.knock(bump)
+        if (bump > 3) life.crowd.event(ficha === FROTA.taxi ? 'taxi' : 'batida', car.x, car.y)
         const failed = mission.bump(bump)
         if (failed) toast(failed, 5)
         // Passagem de pedestre já barra no para-choque; nas outras, o limite é o fim delas, e não o da área desenhada.

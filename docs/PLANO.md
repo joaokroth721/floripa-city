@@ -246,6 +246,8 @@ Fora do escopo por enquanto: multiplayer, polícia, Lagoa, praias, monetização
   - Os caminhos saem da malha (`src/ways.ts`), que liga na carga as calçadas soltas de cada quadra, sempre em esquinas e nunca cortando avenida.
   - **Criar uma rotina:** uma linha em `ACTIVITIES`, em `src/routines.ts` (onde se faz, quanto dura, movimentos, pressa, horário), e o peso dela em `likes`, nos perfis de `PROFILES`. Lugar de outro tipo: mais um `SpotKind` e um `yield` em `drafts`, em `src/spots.ts`.
   - **Criar uma fala:** uma frase de até 60 letras em `textos/75-pedestres.toml`, na situação certa. As regras estão no começo do arquivo.
+  - Além do que a pessoa está fazendo, há falas para a hora, a chuva que começa e para, os lugares de `TALKED` (`src/speech.ts`), quem joga correndo, sentado, de bicicleta, batendo o carro ou o táxi. Quem é turista não diz as listas `_ilha`, com manezês; quem mora aqui não diz as `_turista`. Nenhuma frase volta antes de outras oito.
+  - Do banco de falas (`docs/FALAS.md`, em outra branch) faltam as do Pirão, que ainda não existe, e as conversas ouvidas, que pedem dois pedestres falando um com o outro.
   - Cada pessoa traz `move` (andar, correr, parado, sentado, conversando, acenando, susto, olhando) e `seat`, a altura do assento (0 em pé); `Habit`, em `src/pessoas/ler.ts`, escolhe o movimento do corpo.
   - **Ligar o relógio:** escrever `life.hour`, de 0 a 24. Sem isso vale 17,5 (fim de tarde). A chuva vem de `life.rain`.
   - **Assustar ou chamar a atenção:** `life.crowd.event('tombo', x, y)`; a buzina vai em `life.rolling.horn`.

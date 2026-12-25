@@ -1,15 +1,25 @@
 # Falas dos pedestres
-# Aparecem em um balão sobre a cabeça de quem está a menos de 14 metros. O jogo roda a lista de cada situação, sem repetir a última.
+# Aparecem em um balão sobre a cabeça de quem está a menos de 14 metros. O jogo sorteia uma frase da situação, sem repetir as últimas oito.
 # Para criar uma fala, acrescente uma frase na situação certa. Até 60 letras, sem repetir outra do arquivo. Sem palavrão, marca, política
-# ou piada com o jeito de ninguém.
+# ou piada com o jeito de ninguém. A frase serve para homem e para mulher.
+# Quem fala: a lista sem final é de qualquer um; _ilha, só de quem mora aqui, com manezês; _turista, só de quem está de visita.
+# "Bah", "guri", "piá" e "tchê" não são daqui.
 
 # Quando um carro passa perto demais.
 carro = [
-  "Ô, meu querido, olha a rua!",
   "Ai, meu coração!",
+]
+carro_ilha = [
+  "Ô, meu querido, olha a rua!",
   "Calçada é de gente, istepô!",
   "Tá com pressa? Saísse mais cedo!",
   "Quase que eu viro tainha na telha!",
+  "Tax tolo, ô istepô?!",
+  "Tirasse a carteira onde, no bilhete?",
+  "Quase me levasse a sacola!",
+]
+carro_turista = [
+  "Moço, eu tô de férias!",
 ]
 
 # Quando buzinam.
@@ -17,14 +27,57 @@ buzina = [
   "Já vai, já vai!",
   "Buzina não abre caminho, não!",
   "Que susto, homem de Deus!",
+  "Buzina mais, que resolve!",
+  "Passa por cima, então!",
+]
+buzina_ilha = [
+  "Já vou, já vou! Que intizicado!",
+]
+
+# Quando quem joga bate o carro perto da pessoa.
+batida = [
+  "Todo mundo bem aí?",
+]
+batida_ilha = [
+  "Dazumbanho, hein, motorista!",
+  "Ó-lhó-lhó, o estrago!",
+]
+
+# O mesmo, com um táxi.
+taxi = [
+  "Isso aí é o carro do Tainha? Ih, rapaz...",
+  "Nesse táxi eu não entro, não.",
+]
+
+# Quando quem joga passa de bicicleta rente à pessoa, ou toca o sino.
+bicicleta = [
+  "Olha a bicicleta!",
+  "Pedala, mas olha pra frente!",
+]
+bicicleta_ilha = [
+  "Quase me levasse na garupa!",
+]
+
+# Quando quem joga passa correndo bem perto.
+correndo = [
+  "Calma, que a cidade não foge!",
+]
+correndo_ilha = [
+  "Devagar, ô abobado!",
+  "Vais tirar o pai da forca?",
+  "Ó-lhó-lhó, que pressa!",
 ]
 
 # Quando quem joga esbarra na pessoa.
 esbarrao = [
-  "Ô, calma, que o pirão não foge!",
   "Opa! Machucou?",
-  "Vai tirar o pai da forca?",
+  "Olha por onde anda, meu filho.",
+]
+esbarrao_ilha = [
+  "Ô, calma, que o pirão não foge!",
   "Segue, segue toda a vida... mas olha pra frente!",
+  "Ô, istepô! Não me visse?",
+  "Tax tolo?",
 ]
 
 # Quando algo da rua cai com barulho.
@@ -44,10 +97,109 @@ laranjas = [
 
 # Quando começa a chover.
 chuva = [
+  "Corre que lá vem água!",
+]
+chuva_ilha = [
   "Ih, a roupa no varal!",
   "Eu sabia: o vento sul não mente.",
-  "Corre que lá vem água!",
   "Sombrinha? Ficou em casa, né.",
+  "Ó-lhó-lhó, olha a chuva!",
+  "Deixei a roupa no varal, não tem?",
+  "Corre, criatura, que vai molhar!",
+  "Sabia. Meu joelho avisou dijahoje.",
+]
+
+# Quando a chuva para.
+estiagem = [
+  "Parou. Aproveita, que já volta.",
+]
+estiagem_ilha = [
+  "Agora que comprei o guarda-chuva, não tem?",
+]
+
+# Quando quem joga está sentado em um banco perto da pessoa.
+sentado = [
+  "Isso, descansa. A pressa não paga.",
+]
+sentado_ilha = [
+  "Levanta daí, mandrião!",
+]
+
+# O mesmo, perto da Velha Figueira.
+didi_ilha = [
+  "Esse banco é do Didi. Depois não diz que não avisei.",
+  "Aí é lugar de dominó, meu querido.",
+]
+
+# De manhã.
+manha = [
+  "Bom dia! Já tem café por aí?",
+  "Cedo assim, e já tem fila.",
+]
+manha_ilha = [
+  "Dia, querido!",
+]
+
+# De tarde.
+tarde = [
+  "Que tarde mais linda, né?",
+  "Já é essa hora? Passou voando.",
+]
+
+# De noite.
+noite = [
+  "Boa noite! Vai com cuidado.",
+  "De noite o Centro é outro.",
+]
+noite_ilha = [
+  "Já era hora de eu tar em casa, não tem?",
+]
+
+# Perto do Mercado Público.
+mercado = [
+  "Dá pra sentir o cheiro do peixe daqui.",
+]
+mercado_ilha = [
+  "No vão do Mercado se sabe de tudo primeiro.",
+]
+
+# Perto da Catedral.
+catedral = [
+  "Essa escada só cresce quando a gente sobe.",
+  "Daqui de cima se vê a praça toda.",
+]
+
+# Perto da Velha Figueira.
+figueira_ilha = [
+  "Uma volta na figueira, e tu voltas pra ilha.",
+  "Três voltas na figueira? Aí tu casas.",
+]
+figueira_turista = [
+  "É verdade que tem que dar a volta na árvore?",
+]
+
+# Na cabeceira da Ponte Hercílio Luz.
+ponte = [
+  "Essa ponte acesa, de noite, é uma beleza.",
+]
+ponte_ilha = [
+  "Dizque o Cabeça corre essa ponte todo dia.",
+]
+ponte_turista = [
+  "Moço, essa ponte aí dá pra subir?",
+]
+
+# Passando por quem joga.
+passando_ilha = [
+  "Tudo bom, estimado?",
+  "E aí, raça!",
+  "Vou ali em dois toques e já volto.",
+  "Dijahoje passei aqui e não tinha ninguém.",
+  "Hoje o conduto lá em casa é peixe.",
+  "Comi tanto que me empanzinei.",
+]
+passando_turista = [
+  "Moço, sabe onde tem caldo de cana?",
 ]
 
 # Indo para o trabalho.
@@ -57,9 +209,11 @@ trabalho = [
 ]
 
 # Passeando.
-passeio = [
-  "Que tarde mais linda, né?",
+passeio_ilha = [
   "Vou ali e já volto, toda a vida.",
+]
+passeio_turista = [
+  "“Toda vida” é quantos quarteirões?",
 ]
 
 # Olhando uma vitrine.
@@ -85,10 +239,15 @@ onibus = [
 # Conversando com alguém.
 conversa = [
   "E aí eu disse: mas é claro, né!",
+]
+conversa_ilha = [
   "Não me digas! Foi mesmo?",
   "Tás tolo? Domingo tem berbigão!",
   "Mofas com a pomba na balaia!",
   "Dizque o mar amanhã tá liso.",
+]
+conversa_turista = [
+  "O garçom falou, falou, e eu disse que sim.",
 ]
 
 # Descansando em pé.
