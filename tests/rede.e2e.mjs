@@ -102,6 +102,11 @@ for (const [name, options] of Object.entries({ pc: { viewport: { width: 960, hei
   const page = await open(server)
   await playing(page)
   await page.click('#direct')
+  // Espera tudo o que não está preso: um quadrado que chegasse no meio da caminhada mudaria o que falta.
+  await page.waitForFunction((near) => near.every((k) => window.__game.carga.has(`quadra/${k}`)), await page.evaluate(() => window.__game.carga.list('quadra').filter((k) => {
+    const [i, j] = k.split('_').map(Number)
+    return Math.hypot(Math.max(i * 240 + 318.6, 0, -318.6 - i * 240 - 240), Math.max(j * 240 - 364.9, 0, 364.9 - j * 240 - 240)) < 160
+  })), { timeout: 60000 })
   /** Ruas que saem do que já chegou: cada uma começa a uns 60 m do que falta, com um ponto por metro. */
   const roads = await page.evaluate(() => {
     const g = window.__game, { city } = g
