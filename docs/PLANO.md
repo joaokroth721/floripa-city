@@ -178,7 +178,7 @@ Fora do escopo por enquanto: multiplayer, polícia, Lagoa, praias, monetização
   - Padrão: passar o tempo. Quem joga pela primeira vez vê o pôr do sol durante toda a primeira entrega e só depois a cidade se acende; com a hora parada, quase ninguém descobriria a noite.
   - O arco do sol é o de Florianópolis no verão, com um desvio de 9 graus em volta da hora da abertura, para passar pelo pôr do sol que o jogo já tinha.
   - À noite: janelas e lojas acesas, postes, faróis, marcos e Ponte Hercílio Luz iluminados, reflexo na baía e no chão molhado, estrelas, lua cheia, grilos e cigarras.
-  - Os postes são um conjunto só, de preenchimento. Nas ruas residenciais, 560 de concreto com fiação, que também iluminam (`tools/objetos.py`); nas avenidas, no centro antigo e nos calçadões, mais uns 460 sem fio (`src/postes.ts`), nunca a menos de 25 m de um com fio.
+  - Os postes são um conjunto só, de preenchimento. Nas ruas residenciais, 560 de concreto com fiação, que também iluminam (`tools/objetos.py`); nas avenidas, no centro antigo e nos calçadões, mais uns 500 sem fio (`src/postes.ts`), nunca a menos de 25 m de um com fio.
     Os sem fio tombam, e apagam. Os de fiação são de concreto grosso: param o carro e não caem.
   - Objeto que acende: `light` na ficha (altura, avanço e alcance) e o vidro pintado com `BULB`. O mapa de luz e o halo saem sozinhos, e apagam quando a peça tomba.
   - Dentro do Mercado e da Catedral as lâmpadas ficam acesas; o que muda com a hora é a claridade que entra, os vitrais e as janelas.

@@ -14,7 +14,7 @@ for (const [device, options] of Object.entries({ pc: { viewport: { width: 640, h
   await holdable(page)
   page.on('pageerror', (e) => errors.push(e.message))
   page.on('console', (m) => m.type() === 'error' && errors.push(m.text()))
-  await page.addInitScript(() => localStorage.setItem('floripa-city:opcoes', JSON.stringify({ quality: matchMedia('(pointer: coarse)').matches ? 'media' : 'alta', weather: 'sol', fps: true })))
+  await page.addInitScript(() => localStorage.setItem('floripa-city:opcoes', JSON.stringify({ quality: matchMedia('(pointer: coarse)').matches ? 'media' : 'alta', weather: 'sol', time: 'noite', fps: true })))
   await page.goto(new URL('../dist/index.html', import.meta.url).href)
   await page.waitForFunction(() => window.__game?.renderer.info.render.frame > 1)
   await page.evaluate(() => window.__game.renderer.setAnimationLoop(null))
@@ -48,6 +48,8 @@ for (const [device, options] of Object.entries({ pc: { viewport: { width: 640, h
       for (let i = 0; i < 6; i++) { g.tick(0.05); Object.assign(g.input, { yaw, pitch: 0.05 }) }
       // Gente e carros andam ao acaso: ficam fora da conta.
       g.life.group.visible = false
+      // À noite há um pouco mais a desenhar: é a hora que vale.
+      g.time.jump(21.5)
       g.show(0.05); g.show(0.05)
       for (const sun of g.suns) sun.shadow.needsUpdate = true
       g.draw()

@@ -20,7 +20,7 @@ from correcoes import SURVEY, apply_fixes, middle, read_fixes
 from objetos import furnish, string
 from regioes import MAP, SIZE, MapError, cell_of, changed, read_regions, run, save, tile_of
 
-REACH = 25  # metros: igual a WIRED em src/postes.ts
+WIRED, LIT = 25, 16  # metros de um poste com fio, ou de um do mapa, até outro; como em src/postes.ts
 LAYERS = ("water", "green", "parking", "sand", "roads", "paved", "cobble", "blocks", "largo", "mosaic", "cycle")
 SPOTS = ("bays", "zebras", "stops", "buses", "taxis", "tents", "trees", "royal", "globes", "shade")
 
@@ -141,10 +141,11 @@ def cut(cities, passages=()):
             blank(tile_of(x, y))["trees"] += [round(x), round(y)]
     # Cada quadrado sabe dos postes com luz logo depois da divisa, para não pôr outro ao lado (src/postes.ts).
     for city in cities:
-        for x, y, *_ in city.get("objetos", {}).get("posteFiacao", []):
-            for k in {tile_of(x + i, y + j) for i in (-REACH, 0, REACH) for j in (-REACH, 0, REACH)} - {tile_of(x, y)}:
-                if k in tiles:
-                    tiles[k].setdefault("nearby", []).append([x, y])
+        for spots, reach in ((city.get("objetos", {}).get("posteFiacao", []), WIRED), (city["globes"] + city["orla"]["lamps"], LIT)):
+            for x, y, *_ in spots:
+                for k in {tile_of(x + i, y + j) for i in (-reach, 0, reach) for j in (-reach, 0, reach)} - {tile_of(x, y)}:
+                    if k in tiles:
+                        tiles[k].setdefault("nearby", []).append([x, y, reach])
     for k, found in passagens.pieces(passages).items():
         tile(k)["passages"] = found
         blank(k)["decks"] = [[p["w"], p["t"], [[round((a + c) / 2, 1), round((b + d) / 2, 1), z] for a, b, c, d, z in p["s"]], p["f"], p["piers"]] for p in found]
