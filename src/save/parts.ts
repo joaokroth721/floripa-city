@@ -1,4 +1,5 @@
-import { CLIENTS, type Mission, TIME } from '../mission.ts'
+import type { Missions, Run } from '../missoes/motor.ts'
+import { fraseCom } from '../textos/index.ts'
 import type { Weather } from '../weather.ts'
 import { type Dict, isDict, isNumber, round } from './format.ts'
 import type { Part } from './session.ts'
@@ -25,57 +26,51 @@ export const playerPart = (where: () => Stand, put: (at: Stand) => void, home: (
   fresh: home,
 })
 
-const STATES = ['livre', 'entregando', 'voltando', 'feita'] as const
-/** proximo: id de quem espera a entrega. resta: segundos de gelo. */
-interface Progress { estado: Mission['state']; proximo?: string; resta?: number }
-/** Por id de missão. outras: missões que esta versão não conhece, guardadas como vieram. */
-interface Missions { recorde: number | null; entregas: Progress; outras: { recordes: Dict; andamento: Dict } }
-const without = (raw: unknown, id: string): Dict => isDict(raw) ? Object.fromEntries(Object.entries(raw).filter(([key]) => key !== id)) : {}
+type Progress = Omit<Run, 'roteiro'>
+/** runs: na ordem das missões do jogo. outras: missões que esta versão não conhece, guardadas como vieram. resumo: em que pé está, para o menu. */
+interface Missoes { runs: Progress[]; outras: { recordes: Dict; andamento: Dict }; resumo: string }
 
-export function missionPart(mission: Mission): Part<any> {
-  let outras: Missions['outras'] = { recordes: {}, andamento: {} }
+/** No arquivo, por id de missão: o melhor tempo em recordes; em andamento, o estado e, no meio dela, o passo que espera e os segundos que restam. */
+export function missionPart(missions: Missions): Part<any> {
+  const known = new Set(missions.runs.map((r) => r.roteiro.id))
+  const others = (raw: unknown): Dict => isDict(raw) ? Object.fromEntries(Object.entries(raw).filter(([id]) => !known.has(id))) : {}
+  let outras: Missoes['outras'] = { recordes: {}, andamento: {} }
+
+  function read({ roteiro: { id, passos, relogio } }: Run, recordes: Dict, andamento: Dict): Progress {
+    const top = relogio?.segundos ?? 0, best = recordes[id], now = andamento[id]
+    const out: Progress = { state: 'livre', step: 0, left: 0, best: isNumber(best) && best > 0 && best <= top ? best : null }
+    if (!isDict(now)) return out
+    if (now.estado === 'feita') return { ...out, state: 'feita' }
+    const step = passos.findIndex((p) => p.id === now.passo), left = isNumber(now.resta) ? Math.min(top, now.resta) : 0
+    // Sem relógio, ou em um passo que não existe mais, a missão volta ao começo em vez de travar.
+    return now.estado === 'andando' && step > 0 && (left > 0 || !relogio) ? { ...out, state: 'andando', step, left } : out
+  }
+
   return {
     id: 'missoes',
     write() {
-      const { state, step, left, best } = mission
-      const now: Progress = state === 'entregando' ? { estado: state, proximo: CLIENTS[step].id, resta: round(left) }
-        : state === 'voltando' ? { estado: state, resta: round(left) } : { estado: state }
-      return {
-        recordes: { ...outras.recordes, ...best === null ? {} : { entregas: round(best) } },
-        andamento: { ...outras.andamento, entregas: now },
+      const recordes = { ...outras.recordes }, andamento = { ...outras.andamento }
+      for (const { roteiro: { id, passos, relogio }, state, step, left, best } of missions.runs) {
+        if (best !== null) recordes[id] = round(best)
+        andamento[id] = { estado: state, ...state === 'andando' ? { passo: passos[step].id, ...relogio ? { resta: round(left) } : {} } : {} }
       }
+      return { recordes, andamento }
     },
-    check(raw): Missions | null {
+    check(raw): Missoes | null {
       if (!isDict(raw)) return null
-      const best = isDict(raw.recordes) ? raw.recordes.entregas : null
-      const now = isDict(raw.andamento) && isDict(raw.andamento.entregas) ? raw.andamento.entregas : {}
-      const out: Missions = {
-        recorde: isNumber(best) && best > 0 && best <= TIME ? best : null,
-        entregas: { estado: 'livre' },
-        outras: { recordes: without(raw.recordes, 'entregas'), andamento: without(raw.andamento, 'entregas') },
-      }
-      const estado = STATES.find((s) => s === now.estado) ?? 'livre'
-      if (estado === 'livre' || estado === 'feita') out.entregas = { estado }
-      else {
-        const resta = isNumber(now.resta) && now.resta > 0 ? Math.min(TIME, now.resta) : null
-        // Sem relógio, ou com um cliente que não existe mais, a missão volta ao começo em vez de travar.
-        if (resta && (estado === 'voltando' || CLIENTS.some((c) => c.id === now.proximo))) out.entregas = { estado, resta, proximo: now.proximo as string }
-      }
-      return out
+      const { recordes, andamento } = raw, runs = missions.runs.map((r) => read(r, isDict(recordes) ? recordes : {}, isDict(andamento) ? andamento : {}))
+      const at = runs.findIndex((r) => r.state === 'andando'), salvo = missions.runs[at]?.roteiro.passos[runs[at].step].salvo
+      return { runs, outras: { recordes: others(recordes), andamento: others(andamento) }, resumo: salvo ? fraseCom(salvo, {}) : '' }
     },
-    apply(saved: Missions) {
-      const { recorde, entregas: { estado, proximo, resta } } = saved
+    apply(saved: Missoes) {
       outras = saved.outras
-      mission.best = recorde
-      mission.state = estado
-      mission.left = resta ?? TIME
-      mission.step = estado === 'entregando' ? CLIENTS.findIndex((c) => c.id === proximo) : estado === 'voltando' ? CLIENTS.length : 0
+      missions.runs.forEach((run, i) => Object.assign(run, saved.runs[i]))
     },
     // O recorde é de quem joga: dura entre um jogo e outro.
-    fresh(saved: Missions | null) {
+    fresh(saved: Missoes | null) {
       outras = { recordes: saved?.outras.recordes ?? {}, andamento: {} }
-      mission.cancel()
-      mission.best = saved?.recorde ?? null
+      missions.cancel()
+      missions.runs.forEach((run, i) => { run.best = saved?.runs[i].best ?? null })
     },
   }
 }

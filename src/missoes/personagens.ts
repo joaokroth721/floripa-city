@@ -1,0 +1,21 @@
+import type { Modelo } from '../pessoas/elenco.ts'
+import { type PlaceId, type Spot, spot, type SpotName } from '../places/index.ts'
+import { texto } from '../textos/index.ts'
+
+/** who: o corpo, entre os de src/pessoas; place e meet: id do lugar e ponto de encontro; a posição e o rumo vêm da ficha. */
+interface Ficha extends Spot { name: string; who: Modelo; place: PlaceId; meet: string }
+export interface Personagem extends Ficha { id: PersonagemId }
+
+/** Alguém que espera em um ponto de encontro de um lugar. */
+const waits = <K extends PlaceId>(name: string, who: Modelo, place: K, meet: SpotName<K>): Ficha =>
+  ({ name, who, place, meet, ...spot(place, meet) })
+
+/** Quem tem nome e conversa. Todos são fictícios. A chave é o id, que não muda mais; a mesma pessoa pode estar em várias missões. */
+const FICHAS = {
+  nilo: waits(texto('entregas.nome_nilo'), 'oto', 'mercado', 'vao'),
+  zenaide: waits(texto('entregas.nome_zenaide'), 'ruth', 'alfandega', 'largo'),
+  didi: waits(texto('entregas.nome_didi'), 'ivo', 'figueira', 'banco'),
+  marlene: waits(texto('entregas.nome_marlene'), 'nina', 'catedral', 'frente'),
+}
+export type PersonagemId = keyof typeof FICHAS
+export const PERSONAGENS = Object.fromEntries(Object.entries(FICHAS).map(([id, ficha]) => [id, { id, ...ficha }])) as Record<PersonagemId, Personagem>

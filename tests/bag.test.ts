@@ -1,15 +1,19 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { Bag, bagPart, HISTORY, RICH, SLOTS, Wallet } from '../src/bag/bag.ts'
-import { due, reward, square } from '../src/bag/entregas.ts'
+import { due, reward, square } from '../src/bag/missoes.ts'
 import { type Item, ITENS } from '../src/bag/itens.ts'
 import { reais, TEXT } from '../src/bag/ui.ts'
 import { bonus, VALORES } from '../src/bag/valores.ts'
-import { CLIENTS, Mission, NILO, TIME } from '../src/mission.ts'
+import { ENTREGAS } from '../src/missoes/entregas.ts'
+import { Missions } from '../src/missoes/motor.ts'
+import { PERSONAGENS } from '../src/missoes/personagens.ts'
+
+const { nilo: NILO, zenaide, didi, marlene } = PERSONAGENS, CLIENTS = [zenaide, didi, marlene], TIME = ENTREGAS.relogio!.segundos
 
 const item = (stack: number, quest = false): Item => ({ name: 'x', about: 'x', art: '', stack, quest })
 const make = () => {
-  const mission = new Mission(), bag = new Bag(), wallet = new Wallet()
+  const mission = new Missions([ENTREGAS]), bag = new Bag(), wallet = new Wallet()
   reward(mission, bag, wallet)
   return { mission, bag, wallet }
 }
@@ -66,7 +70,7 @@ test('entrega: três peixes entram, cada um sai e rende, e o gelo que sobra vira
 })
 
 test('falhar ou recomeçar tira os peixes e mantém o que já foi pago', () => {
-  for (const end of [(m: Mission) => { m.update(TIME) }, (m: Mission) => m.cancel()]) {
+  for (const end of [(m: Missions) => { m.update(TIME) }, (m: Missions) => m.cancel()]) {
     const { mission, bag, wallet } = make()
     mission.talk(NILO)
     mission.talk(CLIENTS[0])
@@ -95,10 +99,9 @@ test('missão e mochila em desacordo no arquivo se acertam', () => {
   for (const had of [0, 1, 3, 9]) {
     const { mission, bag } = make()
     if (had) bag.add('tainha', had)
-    mission.state = 'entregando'
-    mission.step = 1
+    Object.assign(mission.now, { state: 'andando', step: 2 })
     square(mission, bag)
-    assert.deepEqual([due(mission), bag.count('tainha')], [2, 2])
+    assert.deepEqual([due(mission, 'tainha'), bag.count('tainha')], [2, 2])
   }
 })
 

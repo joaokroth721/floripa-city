@@ -1,13 +1,18 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { Walls } from '../src/collision.ts'
-import { CLIENTS, Mission, NILO, TIME } from '../src/mission.ts'
+import { ENTREGAS } from '../src/missoes/entregas.ts'
+import { Missions } from '../src/missoes/motor.ts'
+import { PERSONAGENS } from '../src/missoes/personagens.ts'
+import { texto } from '../src/textos/index.ts'
 import { wholeCity } from './cidade.ts'
+
+const { nilo: NILO, zenaide, didi, marlene } = PERSONAGENS, CLIENTS = [zenaide, didi, marlene], TIME = ENTREGAS.relogio!.segundos
 
 const map = wholeCity()
 
 test('missão completa: três entregas e a volta, com recorde', () => {
-  const m = new Mission()
+  const m = new Missions([ENTREGAS])
   assert.equal(m.target, NILO)
   m.talk(NILO)
   for (const c of CLIENTS) {
@@ -15,27 +20,27 @@ test('missão completa: três entregas e a volta, com recorde', () => {
     m.update(30)
     m.talk(c)
   }
-  assert.equal(m.state, 'voltando')
+  assert.equal(m.now.roteiro.passos[m.now.step].id, 'volta')
   assert.equal(m.update(999), null, 'o relógio para depois da última entrega')
   m.talk(NILO)
-  assert.equal(m.state, 'feita')
-  assert.equal(m.best, 90)
+  assert.equal(m.now.state, 'feita')
+  assert.equal(m.now.best, 90)
   m.talk(NILO)
-  assert.ok(m.running && m.left === TIME && m.step === 0, 'dá para repetir')
+  assert.ok(m.running && m.now.left === TIME && m.target === zenaide, 'dá para repetir')
 })
 
 test('entregar fora de ordem não conta e o gelo derrete', () => {
-  const m = new Mission()
+  const m = new Missions([ENTREGAS])
   m.talk(NILO)
   m.talk(CLIENTS[2])
-  assert.equal(m.step, 0)
-  assert.equal(m.update(TIME + 1), 'falhou')
-  assert.equal(m.state, 'livre')
+  assert.equal(m.target, zenaide)
+  assert.equal(m.update(TIME + 1), texto('entregas.derreteu'))
+  assert.equal(m.now.state, 'livre')
 })
 
 test('personagens em lugar livre, alcançáveis a pé e dentro do tempo', () => {
   const walls = new Walls(map.buildings.flatMap((b) => b.c ?? [b.p]))
-  for (const c of [NILO, ...CLIENTS]) assert.ok(walls.clearance(...c.at, 1.5) > 0.9, `${c.name}: ${walls.clearance(...c.at, 1.5)}`)
+  for (const c of Object.values(PERSONAGENS)) assert.ok(walls.clearance(...c.at, 1.5) > 0.9, `${c.name}: ${walls.clearance(...c.at, 1.5)}`)
   // Busca em grade de 1 m, com a folga do corpo.
   const seconds = (a: [number, number], b: [number, number]) => {
     const start = [Math.round(a[0]), Math.round(a[1])], seen = new Set([start.join()])
