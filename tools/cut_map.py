@@ -86,6 +86,23 @@ def mend(pieces, key):
     return list(polygons(whole.intersection(cell_of(key))))
 
 
+def thinned(line, flags, slack=0.6):
+    """Eixo de uma passagem visto de longe: trechos retos seguidos, com a mesma marca, viram um só."""
+    points, marks, at = line[:1], [], 0  # um quadrado pode ter só os pilares dela
+    while at < len(line) - 1:
+        end = at + 1
+        while end < len(line) - 1 and flags[end] == flags[at]:
+            a, b = line[at], line[end + 1]
+            far = max(math.dist(p, [u + (v - u) * k / (end + 1 - at) for u, v in zip(a, b)]) for k, p in enumerate(line[at + 1:end + 1], 1))
+            if far > slack:
+                break
+            end += 1
+        points.append(line[end])
+        marks.append(flags[at])
+        at = end
+    return points, marks
+
+
 def cut(cities, passages=()):
     """O conteúdo de cada quadrado e a versão leve dele."""
     tiles, far = {}, {}
@@ -152,7 +169,7 @@ def cut(cities, passages=()):
                         tiles[k].setdefault("nearby", []).append([x, y, reach])
     for k, found in passagens.pieces(passages).items():
         tile(k)["passages"] = found
-        blank(k)["decks"] = [[p["w"], p["t"], [[round((a + c) / 2, 1), round((b + d) / 2, 1), z] for a, b, c, d, z in p["s"]], p["f"], p["piers"]] for p in found]
+        blank(k)["decks"] = [[p["w"], p["t"], *thinned([[round((a + c) / 2, 1), round((b + d) / 2, 1), z] for a, b, c, d, z in p["s"]], p["f"]), p["piers"]] for p in found]
     for data in tiles.values():
         data["rim"] = list({json.dumps(r): r for r in data["rim"]}.values())
     return tiles, far
