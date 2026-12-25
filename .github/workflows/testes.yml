@@ -1,7 +1,9 @@
 name: Testes
 
+# Em uma proposta (pull request) roda uma vez só; no ramo principal, depois de juntar.
 on:
   push:
+    branches: [claude/kind-mendel-c42qv0]
   pull_request:
 
 permissions:
