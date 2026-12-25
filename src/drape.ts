@@ -149,6 +149,12 @@ export function outside(skip: (x: number, y: number) => boolean): { position: nu
       const n = first + j * cols + i, up = flat * cols
       index.push(n, n + flat, n + up, n + up, n + flat, n + up + flat)
     }
+    const joined = new Set<number>()
+    if (grid === near) for (let j = 0; j + 2 < rows; j += 2) for (let i = 0; i + 2 < cols; i += 2) {
+      const n = j * cols + i, [a, b, c, d] = [h[n], h[n + 2], h[n + 2 * cols], h[n + 2 * cols + 2]], even = (k: number, v: number) => Math.abs(h[n + k] - v) < 1e-4
+      if (even(1, (a + b) / 2) && even(cols, (a + c) / 2) && even(cols + 1, (b + c) / 2) && even(cols + 2, (b + d) / 2) && even(2 * cols + 1, (c + d) / 2)
+        && ![0, 1, cols, cols + 1].some((k) => skip(x + (i + (k % cols) + 0.5) * cell, y + (j + (k >= cols ? 1 : 0) + 0.5) * cell))) joined.add((j >> 1) * cols + (i >> 1))
+    }
     for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) {
       const px = x + i * cell, py = y + j * cell
       position.push(px, h[j * cols + i], -py)
@@ -157,6 +163,11 @@ export function outside(skip: (x: number, y: number) => boolean): { position: nu
       if (grid === far ? px >= x0 && px < x1 && py >= y0 && py < y1 : skip(px + cell / 2, py + cell / 2)) continue
       if (plain.has(Math.floor(j / flat) * cols + Math.floor(i / flat))) continue
       const n = first + j * cols + i
+      // Longe das ruas a grade fina repete o plano da aberta (tools/build_relief.py): quatro células viram uma.
+      if (grid === near && joined.has((j >> 1) * cols + (i >> 1))) {
+        if (!(i & 1) && !(j & 1)) index.push(n, n + 2, n + 2 * cols, n + 2 * cols, n + 2, n + 2 * cols + 2)
+        continue
+      }
       index.push(n, n + 1, n + cols, n + cols, n + 1, n + cols + 1)
     }
   }

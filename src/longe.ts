@@ -26,7 +26,7 @@ interface Block { tiles: Map<string, Parts>; sheets: Sheet[]; hidden: Set<string
 const FULL = 0, LIGHT = 1, SHAPE = 2
 const PLACE = ['', 'leve', 'vulto'], SPAN = [1, LEAN, SHADE]
 /** Até onde vai a versão leve e até onde vai o vulto, em metros. */
-export const RANGE = { touch: [0, 900, 4000], desk: [0, 1300, 6000] }
+export const RANGE = { touch: [0, 650, 3400], desk: [0, 1300, 6000] }
 
 class Pile {
   private at: number[] = []; private tint: number[] = []; private look: number[] = []

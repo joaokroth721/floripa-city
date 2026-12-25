@@ -239,6 +239,20 @@ def main():
     fine = height[(b - y0) // CELL:(d - y0) // CELL + 1, (a - x0) // CELL:(c - x0) // CELL + 1].copy()
     for edge in (fine[0], fine[-1], fine[:, 0], fine[:, -1]):
         edge[1::2] = (edge[:-1:2] + edge[2::2]) / 2
+    # Longe das ruas basta um nó a cada 40 m: os do meio ficam exatamente no plano dos outros, e o jogo desenha a célula grande.
+    ys_, xs_ = np.arange(b, d + 1, CELL), np.arange(a, c + 1, CELL)
+    close = area.buffer(140)
+    shapely.prepare(close)
+    big = shapely.box(*(v.ravel() for v in (lambda x, y: (x, y, x + COARSE, y + COARSE))(*np.meshgrid(xs_[:-1:2], ys_[:-1:2]))))
+    loose = ~shapely.intersects(close, big).reshape(len(ys_) // 2, len(xs_) // 2)
+    even = np.round(fine[::2, ::2] * 5) / 5  # em passos de 20 cm, para a média ser exata em decímetros
+    corner = np.zeros(even.shape, bool)
+    corner[:-1, :-1] |= loose; corner[1:, :-1] |= loose; corner[:-1, 1:] |= loose; corner[1:, 1:] |= loose
+    fine[::2, ::2] = np.where(corner, even, fine[::2, ::2])
+    for j, i in np.argwhere(loose):
+        q = fine[2 * j:2 * j + 3, 2 * i:2 * i + 3]
+        q[0, 1], q[2, 1], q[1, 0], q[1, 2] = (q[0, 0] + q[0, 2]) / 2, (q[2, 0] + q[2, 2]) / 2, (q[0, 0] + q[2, 0]) / 2, (q[0, 2] + q[2, 2]) / 2
+        q[1, 1] = (q[0, 2] + q[2, 0]) / 2  # na diagonal em que o jogo dobra a célula
     rows = lambda grid: [[round(float(v) * 10) for v in line] for line in grid]
     result = {"fino": {"cell": CELL, "x": a, "y": b, "h": rows(fine)},
               "longe": {"cell": COARSE, "x": x0, "y": y0, "h": rows(height[::2, ::2])}}

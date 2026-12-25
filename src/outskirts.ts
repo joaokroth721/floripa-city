@@ -280,7 +280,7 @@ function settle(image: CanvasImageSource, area: Point[], known: Box[], light: bo
   c.setTransform(1 / scale, 0, 0, -1 / scale, -X0 / scale, Y1 / scale)
   c.clearRect(X0, Y0, X1 - X0, Y1 - Y0)
   c.fillRect(-3200, -1300, 5400, 3400)
-  c.lineWidth = light ? 1000 : 1600
+  c.lineWidth = light ? 500 : 900
   c.lineJoin = 'round'
   c.strokeStyle = '#f00'
   c.stroke()
