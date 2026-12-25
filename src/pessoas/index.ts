@@ -60,9 +60,15 @@ function motionTexture({ motion, bones, frames }: Body): THREE.DataTexture {
 
 interface Model { body: Body; levels: Slots[]; shadow: Slots | null; depth: THREE.Material }
 
+/** Conteúdo de um arquivo. Embutido no HTML ele já está na mão: páginas publicadas proíbem fetch até disso. */
+async function bytes(url: string): Promise<ArrayBuffer> {
+  const [, inside] = url.match(/^data:[^,]*;base64,(.*)$/s) ?? []
+  return inside === undefined ? (await fetch(url)).arrayBuffer() : Uint8Array.from(atob(inside), (c) => c.charCodeAt(0)).buffer
+}
+
 /** tinted: a roupa muda de cor de uma pessoa para outra. */
 async function load(id: string, count: number, shadow: boolean, tinted: boolean): Promise<Model> {
-  const [file, map] = await Promise.all([fetch(FILES[`./${id}.bin`]).then((r) => r.arrayBuffer()), new THREE.TextureLoader().loadAsync(SHEETS[`./${id}.webp`])])
+  const [file, map] = await Promise.all([bytes(FILES[`./${id}.bin`]), new THREE.TextureLoader().loadAsync(SHEETS[`./${id}.webp`])])
   const body = read(file), motion = motionTexture(body)
   map.colorSpace = THREE.SRGBColorSpace
   map.anisotropy = 4
