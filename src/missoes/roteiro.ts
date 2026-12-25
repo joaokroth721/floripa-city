@@ -1,5 +1,6 @@
 import type { ItemId } from '../bag/itens.ts'
 import type { Kind } from '../frota.ts'
+import type { Key } from '../path.ts'
 import type { PlaceId, SpotName } from '../places/index.ts'
 import type { FalasCom, FraseCom } from '../textos/index.ts'
 import type { Gesto } from '../bichos/corpo.ts'
@@ -24,7 +25,13 @@ export interface Opcao { id: string; texto: FraseCom<never>; falas?: Falas; cust
 /** Pergunta no fim das falas do passo. A resposta fica no jogo salvo, pelo id da escolha e o da opção: os dois não mudam mais. */
 export interface Escolha { id: string; opcoes: Opcao[] }
 
-/** Um passo. O que se faz nele é um destes campos, e só um: com, ate ou telefone. */
+/**
+ * Uma cena sem controles, que dá para pular. voo: por onde a câmera passa depois de sair de trás de quem joga, em segundos e metros (src/path.ts);
+ * no último ponto a cena acaba. legenda: o segundo em que entram as falas do passo. title: o título e a linha de baixo, de from a to.
+ */
+export interface Cena { voo: Key[]; legenda: number; title: { from: number; to: number; texto: FraseCom<never>; linha: FraseCom<never> } }
+
+/** Um passo. O que se faz nele é um destes campos, e só um: com, ate, telefone ou cena. */
 export interface Passo {
   /** Não muda mais: os jogos salvos apontam para ele. */
   id: string
@@ -44,12 +51,12 @@ export interface Passo {
   faz?: Gesto
   /** Pelos primeiros segundos não há objetivo nem alvo na tela, e só se pode fazer o que o passo pede. */
   silencio?: number
-  /** Quem não está na rua enquanto este passo espera. */
-  fora?: PersonagemId[]
   /** Só com ate: vale ao volante do carro do roteiro, parando no ponto ou só passando por ele. As falas viram legenda, sem interromper a direção. */
   carro?: 'para' | 'passa'
   /** Quem espera no próprio ponto de encontro até este passo ser cumprido, e então some para dentro do carro. */
   embarca?: PersonagemId[]
+  /** Quem saiu do próprio ponto de encontro enquanto este passo espera. Se acabou de falar com quem joga, só some quando ele se afasta. */
+  fora?: PersonagemId[]
   /** Falha volta a este passo anterior, e não ao começo da missão. Jogo salvo aqui também continua de lá. */
   recomeca?: string
   /** Só deste passo: anda enquanto ele espera. */
@@ -58,9 +65,12 @@ export interface Passo {
   batidas?: { falas: Falas; limite?: { vezes: number; aviso: FraseCom<never> } }
   /** Áudio ou ligação, sem ninguém na frente. 'toca' começa sozinho assim que quem joga está a pé; um texto é o botão que ele aperta. */
   telefone?: 'toca' | FraseCom<never>
+  /** Assistir a uma cena. As falas viram legenda. */
+  cena?: Cena
   /** No alto da tela, enquanto o passo não é cumprido. */
   objetivo: FraseCom<'lugar'>
   falas?: Falas
+  /** Em um passo com carro, as respostas são botões ao volante, que aparecem com a última legenda. Lá responder não é preciso: o passo se cumpre ao chegar. */
   escolha?: Escolha
   /** A tela fica escura enquanto as falas passam. */
   escurece?: true
@@ -68,6 +78,8 @@ export interface Passo {
   aviso?: FraseCom<never>
   /** O relógio da missão anda enquanto este passo espera. */
   corre?: true
+  /** As conversas opcionais da missão podem acontecer enquanto este passo espera. */
+  opcionais?: true
   /** Mochila, ao cumprir o passo. Só itens de missão. */
   entram?: Itens
   saem?: Itens
@@ -88,8 +100,9 @@ export interface Roteiro {
   espera?: true
   /** Um só para a missão toda, nos passos com corre. */
   relogio?: Relogio
-  /** O carro dos passos com carro; qualquer um do tipo serve. O que se lê fora dele, o botão que traz outro e o aviso de que ele vem. */
-  carro?: { tipo: Kind; objetivo: FraseCom<never>; chamar: FraseCom<never>; aviso: FraseCom<never> }
+  /** O carro dos passos com carro; qualquer um do tipo serve, ou dos tipos, e o que vem sozinho é do primeiro. vaga: onde ele espera enquanto alguém embarca; sem ela, perto de quem joga.
+   * O que se lê fora dele, o botão que traz outro e o aviso de que ele vem. */
+  carro?: { tipo: Kind | Kind[]; vaga?: Omit<Ponto, 'raio'>; objetivo: FraseCom<never>; chamar: FraseCom<never>; aviso: FraseCom<never> }
   /** O bicho desta missão. acompanha: depois dela, ele anda com quem joga. */
   bicho?: BichoId
   acompanha?: true
@@ -97,6 +110,8 @@ export interface Roteiro {
   passos: Passo[]
   /** O que se ouve de cada um, ou se lê em uma coisa, fora da vez dele: com a missão parada ou durante. {lugar} é o do passo atual. */
   foraDaVez: Partial<Record<QuemId, { parada?: Falas; durante?: Falas }>>
+  /** Conversas que se podem fazer ou pular, nos passos com opcionais: uma vez só cada uma, antes de qualquer outra com a mesma pessoa. As feitas ficam no jogo salvo. */
+  opcionais?: Partial<Record<PersonagemId, Falas>>
   /** Falas do último passo na primeira vez que a missão termina, no lugar das outras. */
   primeira?: Falas
   /** Guarda o melhor tempo. São as falas do último passo quando ele é batido. */

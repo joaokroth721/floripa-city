@@ -120,7 +120,8 @@ export const talks: Maker = ({ player, input, mission, view, ambience }, { machi
           return { text: c.botao ?? texto('jogo.conversar'), at: c.at, reach: 'modelo' in c || 'alto' in c ? THING : 2.6, priority: due ? 11 : 'who' in c ? 10 : 9, floor: height(...c.at), due, act: () => open(c) }
         })
       if (!phone || phone === 'toca') return talk
-      return [{ text: fraseCom(phone, {}), at: [player.x, player.y], reach: 1, priority: 12, act: () => open(null) }, ...talk]
+      // Enquanto há de quem se despedir, a ligação, que se faz em qualquer lugar, dá a vez.
+      return [{ text: fraseCom(phone, {}), at: [player.x, player.y], reach: 1, priority: mission.extras.length ? 4 : 12, act: () => open(null) }, ...talk]
     },
     update() { if (mission.phone === 'toca' && input.enabled && machine.is('a pé')) open(null) },
   }
