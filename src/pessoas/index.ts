@@ -65,7 +65,7 @@ async function load(id: string, count: number, shadow: boolean): Promise<Model> 
   const depth = moving(new THREE.MeshDepthMaterial({ side: THREE.DoubleSide }), motion, false)
   return {
     body, depth, levels: body.levels.map((_, level) => new Slots(shape(level), material, count, { aStep: 3 })),
-    shadow: shadow ? new Slots(shape(body.levels.length - 1), new THREE.MeshBasicMaterial(), count, { aStep: 3 }, depth) : null,
+    shadow: shadow ? new Slots(shape(body.levels.length - 1), depth, count, { aStep: 3 }, depth) : null,
   }
 }
 
