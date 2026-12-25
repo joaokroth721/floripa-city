@@ -34,7 +34,7 @@ def network(classes, area, keep, above):
     above: passagens que saem da área desenhada; o trecho de fora é cortado, em vez de sumir."""
     lines = []
     for name, props, line in load("segment"):
-        if props["subtype"] != "road" or props["class"] not in classes or not line.intersects(area) or "Ponte" in name and props["id"] not in above:
+        if props["subtype"] != "road" or props["class"] not in classes or not line.intersects(area) or "Ponte" in name and name != "Nova Ponte da Lagoa" and props["id"] not in above:
             continue
         if keep == "drive" and denied(props, None):
             continue
@@ -87,7 +87,7 @@ def main():
         # Mão única anda no meio; mão dupla, à direita do eixo.
         both = forward and backward
         # Avenida larga de mão única tem duas faixas.
-        offsets = [DRIVE[kind] / 4] if both else [-5.7, -1.9, 1.9, 5.7] if "Ponte" in ((props["names"] or {}).get("primary") or "") else [-2.7, 2.7] if DRIVE[kind] >= 11 else [0]
+        offsets = [DRIVE[kind] / 4] if both else [-5.7, -1.9, 1.9, 5.7] if kind != "secondary" and "Ponte" in ((props["names"] or {}).get("primary") or "") else [-2.7, 2.7] if DRIVE[kind] >= 11 else [0]
         line = LineString(points)
         for offset in offsets:
             lanes = [line.parallel_offset(offset, side) for side in ("left", "right")] if offset else [line]

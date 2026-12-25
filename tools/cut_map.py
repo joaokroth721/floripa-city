@@ -158,6 +158,20 @@ def cut(cities, passages=()):
     return tiles, far
 
 
+def grounds(cities, regions):
+    """Terra firme do mapa: a principal, da maior para a menor as que só se alcançam por ponte (ilha = true)."""
+    lands = []
+    for apart in (False, True):
+        whole = shapely.unary_union([Polygon(c["area"][0], c["area"][1:]).buffer(0) for c, r in zip(cities, regions) if r.apart == apart])
+        whole = whole.buffer(0.4, join_style="mitre").buffer(-0.4, join_style="mitre")
+        parts = sorted((Polygon(rings[0], rings[1:]) for rings in polygons(whole)), key=lambda p: -p.area)
+        parts = [p for n, p in enumerate(parts) if n == 0 or p.area > 500]
+        if not apart and len(parts) > 1:
+            raise MapError("há bairro que não encosta em nenhum outro: ninguém chegaria lá; reveja o contorno em tools/regioes.toml")
+        lands += parts
+    return lands
+
+
 def tied(lands):
     """Um contorno só para terras separadas pela água, costuradas por um fio de 10 cm: é fino demais para alguém andar nele."""
     whole = lands[0]
@@ -178,15 +192,7 @@ def base_of(cities, regions):
         from build_map import reach  # só aqui: build_map traz junto muito mais
         for k in ("coast", "canopies", "bays", "buses", "taxis", "tents"):
             base[k] = [v for city in cities for v in city[k]]
-        # Terra firme de cada ilha do mapa: a principal e as que só se alcançam por ponte (ilha = true).
-        lands = []
-        for group in ([n for n, r in enumerate(regions) if not r.apart], [n for n, r in enumerate(regions) if r.apart]):
-            whole = shapely.unary_union([Polygon(cities[n]["area"][0], cities[n]["area"][1:]).buffer(0) for n in group])
-            whole = whole.buffer(0.4, join_style="mitre").buffer(-0.4, join_style="mitre")
-            parts = sorted(polygons(whole), key=lambda r: -Polygon(r[0]).area)
-            if len(parts) > 1 and Polygon(parts[1][0]).area > 500:
-                raise MapError("há bairro que não encosta em nenhum outro: ninguém chegaria lá; reveja o contorno em tools/regioes.toml")
-            lands += [Polygon(rings[0], rings[1:]) for rings in parts[:1]]
+        lands = grounds(cities, regions)
         drawn = shapely.unary_union([r.shape for r in regions])
         base["area"] = next(polygons(tied(lands)))
         base["limit"] = next(polygons(tied([Polygon(reach(land, drawn)) for land in lands])))[0]

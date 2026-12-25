@@ -178,6 +178,19 @@ espessura = 0.16
 guarda = "grade"
 estimada = true
 
+[[passagem]]
+id = "ponte-da-lagoa"
+via = "cee941ee"
+nome = "Ponte da Lagoa"
+tipo = "carro"
+largura = 11.5
+calcada = 1.6
+perfil = [[0, 0], [60, 3.6], [110, 5.2], [150, 5.4], [200, 4.6], [290, 0]]
+suspensa = [30, 255]
+espessura = 1.1
+estimada = true
+nota = "A ponte nova, uma faixa por sentido. Altura estimada pela foto 02 de docs/referencias-street-view/21-centrinho-da-lagoa e pela passagem dos barcos."
+
 [[ignorar]]
 via = ["992d7faa", "6f62ffc1", "7d3375e9"]
 motivo = "Ponte Hercílio Luz: src/deck.ts"
@@ -205,3 +218,19 @@ motivo = "garagem do Beiramar Shopping"
 [[ignorar]]
 via = ["dc2d99e7"]
 motivo = "acesso antigo à cabeceira continental, sem tipo no dado"
+
+[[ignorar]]
+via = ["77e41748", "fc5f7162"]
+motivo = "pontilhão da Admar Gonzaga no nível da rua, por cima de um riacho que o mapa não tem"
+
+[[ignorar]]
+via = ["0a781e6f", "d87998c6"]
+motivo = "Rua Capitão Vieira e Servidão Arlindo Manoel Vieira: o dado marca a ladeira inteira como ponte; são ruas no chão"
+
+[[ignorar]]
+via = ["0a4d547b"]
+motivo = "pontezinha de pedestres de 13 m sobre o canal do canteiro, no nível da calçada: o canal não está no mapa"
+
+[[ignorar]]
+via = ["3874a097", "e3bba8a4"]
+motivo = "entradas de terreno na Admar Gonzaga, por cima da valeta"

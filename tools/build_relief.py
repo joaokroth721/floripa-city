@@ -23,7 +23,7 @@ from PIL import Image
 from shapely.geometry import LineString, MultiLineString, Point, Polygon
 from shapely.ops import unary_union
 
-from build_map import CUSTOMS, KX, KY, MARKET, ORIGIN, PALACE, SEASIDE, SHORE, THEATRE, cathedral_steps
+from build_map import CUSTOMS, GROUND, KX, KY, MARKET, ORIGIN, PALACE, SEASIDE, SHORE, THEATRE, WIDTHS, cathedral_steps, load
 from cut_map import finished
 from passagens import plans
 from regioes import MAP, run, save
@@ -33,6 +33,7 @@ CELL, COARSE = 20, 40  # metros; CELL divide os quadrados de 240 m de src/tiles.
 LEVEL = 2  # altitude real do nível 0 do jogo
 # Subida máxima por eixo: até 12% na diagonal nas ruas e calçadões, 20% nos acessos e caminhos; fora deles, barranco.
 STREET, LANE, HILL = 0.085, 0.14, 0.5
+CLIMB, STRIDE = 0.082, 10  # ladeira da estrada de serra e metros entre as medidas ao longo dela
 MARGIN = 160
 # x, y, raio e altura no jogo: a copa fechada da Praça XV e do jardim do Palácio esconde o chão do modelo.
 ANCHORS = [(40, 195, 60, 1.6), (18, 269, 45, 3.6), (45, 345, 45, 7.6), (-15, 325, 40, 6.4), (60, 420, 45, 10.5),
@@ -137,6 +138,30 @@ def settle(height, limits, fixed, plateaus, passes=3000, street=STREET * CELL):
     return worst
 
 
+def climb(height, xs, ys, name, area):
+    """Estrada de serra: o modelo de 30 m mistura as pernas das curvas fechadas e a pista sobe e desce sem motivo.
+    A altura ao longo da estrada é alisada, com ladeira de até CLIMB, e posta nos nós rentes a ela; o terreno em volta
+    se ajusta depois, em settle."""
+    x0, y0 = xs[0, 0], ys[0, 0]
+    lines = [g for n, p, g in load("segment") if n == name and g.intersects(area) and p["class"] in WIDTHS]
+    for line in shapely.get_parts(shapely.line_merge(unary_union(lines))):
+        if line.length < 200:
+            continue
+        spots = np.array([line.interpolate(s).coords[0][:2] for s in np.arange(0, line.length, STRIDE)])
+        level = height[np.rint((spots[:, 1] - y0) / CELL).astype(int), np.rint((spots[:, 0] - x0) / CELL).astype(int)]
+        level = np.convolve(np.pad(level, 9, mode="edge"), np.ones(19) / 19, "valid")
+        for _ in range(4000):
+            over = np.diff(level)
+            over = np.sign(over) * np.clip(np.abs(over) - CLIMB * STRIDE, 0, None)
+            if np.abs(over).max() < 0.005:
+                break
+            level[:-1] += over / 3
+            level[1:] -= over / 3
+        near = shapely.distance(shapely.points(xs, ys), line) < 17
+        height[near] = [level[min(len(level) - 1, round(line.project(Point(x, y)) / STRIDE))] for x, y in zip(xs[near], ys[near])]
+    return unary_union(lines)
+
+
 def main():
     read = lambda name: json.loads((MAP / f"{name}.json").read_text())
     cities, far, net = finished()[0], read("abertura"), read("malha")
@@ -155,6 +180,7 @@ def main():
     for x, y, reach, level in ANCHORS:
         pull = np.exp(-0.5 * (np.hypot(xs - x, ys - y) / reach) ** 2 * 2)
         height += (level - height) * np.clip(pull * 1.15, 0, 1)
+    pass_road = climb(height, xs, ys, "Rodovia Admar Gonzaga", GROUND["pista_simples"])
     mainland, island = far["bend"][0], far["bridge"][1]
 
     # Água: a imagem do solo é transparente no mar.
@@ -207,6 +233,8 @@ def main():
     asphalt = unary_union([whole(p[0]) - unary_union([whole(h) for h in p[1:]]) for p in city["roads"]])
     asphalt = shapely.intersects(asphalt, cells) | shapely.intersects(lines([p["p"] for p in net["paths"]], 1), cells)
     steep = np.where(street, STREET, np.where(asphalt, LANE, HILL)) * CELL
+    # Entre duas pernas da serra, barranco a pique: sem ele uma puxa a altura da outra.
+    steep[(shapely.distance(pass_road, cells) < 70) & ~street & ~asphalt] = CELL * 1.2
     # O barranco entre a cabeceira e a avenida que passa embaixo dela.
     steep[(away < 90) & ~street] = CELL * 1.1
     # No continente é igual: a ponte passa por cima da Beira-Mar Continental a 60 m da cabeceira.
