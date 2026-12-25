@@ -216,10 +216,11 @@ for (const [name, options] of [['pc', { viewport: { width: 960, height: 540 } }]
       await page.evaluate((font) => {
         document.body.style.fontFamily = font
         const { hud } = window.__game
-        for (const quem of ['Duda']) { hud.read = 0; hud.captions(0, [{ quem, fala: 'Para um minutinho? Gosto de olhar a ponte antes de sair do Centro.' }]) }
+        hud.read = 0
+        hud.captions(0, [{ quem: 'Duda', fala: 'E no armário, só tinha o recibo? Nada escrito?' }])
         hud.read = 60
       }, font)
-      const { cobre, fora, vistos } = await boxes(['where', 'corner', 'caption', 'action', 'action-2', 'action-3', 'run', 'jump', 'speed'])
+      const { cobre, fora, vistos } = await boxes(['where', 'radar', 'pause', 'bag', 'caption', 'action', 'action-2', 'action-3', 'run', 'jump', 'speed'])
       await shot(`1-pergunta-${width}${font && '-larga'}`)
       assert.deepEqual([cobre, fora, vistos.includes('caption') && vistos.includes('action-3')], [[], [], true], `${width} ${font}`)
     }
