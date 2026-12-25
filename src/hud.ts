@@ -45,11 +45,11 @@ export class Hud {
     this.mini.width = this.mini.height = 264
   }
 
-  /** known: nome já sabido, para não procurar a rua mais próxima. */
-  street(x: number, y: number, known = '') {
+  /** known: nome já sabido, para não procurar a rua mais próxima. above: viadutos que estão por cima, e não são a rua em que se está. */
+  street(x: number, y: number, known = '', above: string[] = []) {
     if (known) return write('street', known)
     let best = 28, name = 'Centro'
-    for (const s of this.map.streets) for (const line of s.l) for (let i = 1; i < line.length; i++) {
+    for (const s of this.map.streets) if (!above.includes(s.n)) for (const line of s.l) for (let i = 1; i < line.length; i++) {
       const [cx, cy] = closest([...line[i - 1], ...line[i]], x, y)
       const d = Math.hypot(x - cx, y - cy)
       if (d < best) [best, name] = [d, s.n]

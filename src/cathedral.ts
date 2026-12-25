@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { chunks } from './chunks.ts'
+import { bulbs, daylit, follows } from './glow.ts'
 import { arch, facing, Kit, opening, PAINT, slab } from './landmarks.ts'
 import { pierced } from './market.ts'
 import type { Edge } from './network.ts'
@@ -192,7 +192,7 @@ function limewash(): THREE.Material {
     shader.fragmentShader = `varying vec3 vRoom;\n${shader.fragmentShader}`.replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
       reflectedLight.directDiffuse = vec3(0.0);
       reflectedLight.indirectDiffuse *= 0.5;
-      totalEmissiveRadiance += diffuseColor.rgb * mix(vec3(0.34, 0.31, 0.26), vec3(0.42, 0.42, 0.43), smoothstep(4.0, 10.0, vRoom.y));`)
+      totalEmissiveRadiance += diffuseColor.rgb * L_ROOM * mix(tom(0.34, 0.31, 0.26), tom(0.42, 0.42, 0.43), smoothstep(4.0, 10.0, vRoom.y));`)
   }
   return m
 }
@@ -204,8 +204,10 @@ const vault = (x: number, z: number) => {
 }
 
 export function interior(): THREE.Group {
-  const kit = new Kit(), glow = new Kit(), art = new Art(), group = new THREE.Group()
+  const kit = new Kit(), glow = new Kit(), art = new Art(), panes = new Art(), panel = new Kit(), group = new THREE.Group()
   group.userData.room = true
+  // Quem está aqui dentro vê tudo; de fora, pela porta, só o que é grande.
+  group.userData.inside = [new THREE.Box3(new THREE.Vector3(-20, -3, -60), new THREE.Vector3(20, 25, -0.5))]
   const place = (x: number, z: number, turn = 0) => new THREE.Matrix4().makeRotationY(turn).setPosition(x, 0, z)
 
   // Paredes de dentro, da porta ao arco.
@@ -290,7 +292,7 @@ export function interior(): THREE.Group {
   for (const s of [-1, 1]) {
     wall(kit, s * CHOIR.x, CHOIR.z0, s * CHOIR.x, CHOIR.z1, 0, 5.6, [-s, 0], CREAM)
     kit.box(s * CHOIR.x - 0.22, s * CHOIR.x + 0.22, 5.3, 5.6, CHOIR.z1, CHOIR.z0, WHITE)
-    for (const z of [-31.2, -34]) { kit.box(s * CHOIR.x - 0.08, s * CHOIR.x + 0.08, 2.7, 5.1, z - 0.62, z + 0.62, WHITE); glow.box(s * CHOIR.x - 0.1, s * CHOIR.x + 0.1, 2.8, 5, z - 0.5, z + 0.5, 0xdfeaf2) }
+    for (const z of [-31.2, -34]) { kit.box(s * CHOIR.x - 0.08, s * CHOIR.x + 0.08, 2.7, 5.1, z - 0.62, z + 0.62, WHITE); panel.box(s * CHOIR.x - 0.1, s * CHOIR.x + 0.1, 2.8, 5, z - 0.5, z + 0.5, 0xdfeaf2) }
     // Cadeiral escuro ao longo da parede.
     kit.box(s * 3.35 - 0.3, s * 3.35 + 0.3, CHOIR.up, 0.78, -35, -30.6, PEW)
     kit.box(s * 3.85 - 0.08, s * 3.85 + 0.08, CHOIR.up, 1.75, -35, -30.6, PEW)
@@ -405,7 +407,7 @@ export function interior(): THREE.Group {
     const here = at.clone().multiply(new THREE.Matrix4().makeTranslation(0, base, 0))
     kit.add(slab(arch(w + 0.4, h + 0.2), 0.12).translate(0, -0.1, 0), WHITE, here)
     kit.add(new THREE.BoxGeometry(w + 0.6, 0.14, 0.24).translate(0, -0.14, 0.1), WHITE, here)
-    art.shape(here.clone().multiply(new THREE.Matrix4().makeTranslation(0, 0, 0.13)), arch(w, h), [-w / 2, 0, w / 2, h], region)
+    panes.shape(here.clone().multiply(new THREE.Matrix4().makeTranslation(0, 0, 0.13)), arch(w, h), [-w / 2, 0, w / 2, h], region)
   }
   for (const s of [-1, 1]) {
     const end = place(s * ax, MID, -s * Math.PI / 2), shift = (x: number) => end.clone().multiply(new THREE.Matrix4().makeTranslation(x, 0, 0))
@@ -487,9 +489,13 @@ export function interior(): THREE.Group {
 
   const solid = kit.mesh(), lamps = glow.mesh(), map = typeof document === 'undefined' ? null : artwork()
   solid.material = limewash()
-  lamps.material = new THREE.MeshBasicMaterial({ vertexColors: true })
-  const light = spill.mesh(new THREE.MeshBasicMaterial({ map, transparent: true, opacity: 0.16, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }))
-  group.add(chunks(solid, 16), lamps, art.mesh(new THREE.MeshBasicMaterial({ map, color: 0xe6e6e6 })), light)
+  lamps.material = bulbs(0xffffff, true)
+  // Pinturas e tapete seguem as lâmpadas; os vitrais, a luz de fora.
+  const painted = (a: Art, how: string) => a.mesh(follows(new THREE.MeshBasicMaterial({ map, color: 0xe6e6e6 }), how))
+  const light = spill.mesh(follows(new THREE.MeshBasicMaterial({ map, transparent: true, opacity: 0.16, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }), 'L_PANES * (1.0 - L_RAIN) * (1.0 - L_LAMPS)'))
+  const windows = panel.mesh()
+  windows.material = daylit()
+  group.add(solid, lamps, windows, painted(art, 'L_ROOM'), painted(panes, 'max(L_PANES, 0.12)'), light)
   group.traverse((o) => {
     o.userData.indoor = true
     o.castShadow = o.receiveShadow = false
@@ -509,6 +515,10 @@ export function furniture(front: NonNullable<Ficha['front']>, street: Patch) {
   for (const z of PEWS) for (const s of [-1, 1]) street.block(...at(s * (PEW_IN + PEW_OUT) / 2, z + 0.05), dir, PEW_OUT - PEW_IN, 0.6, 1)
   for (const [x, z, w, d, top] of SOLIDS) street.block(...at(x, z), dir, w * 2, d * 2, top)
   for (const s of [-1, 1]) street.block(...at(s * 3.5, -32.8), dir, 0.9, 4.4, 0.9)
+  // Quem entra também é iluminado pelas lâmpadas.
+  for (const [x, z] of [[0, -13], [0, -24], [-9, -20], [9, -20], [0, -34]]) street.light(...at(x, z), 5.5, 15, 0.42, true)
+  // O que sobra dos refletores clareia o largo.
+  for (const [x, z] of [[0, 9], [-17, 10], [17, 10], [0, 27]]) street.light(...at(x, z), 6, 24, 0.4, true)
   for (const x of COLUMNS) street.post(...at(x, LOFT.z + 0.35), 0.27)
   // Colunas do alpendre.
   for (let i = 0; i < 4; i++) street.post(...at(-5.53 + (11.06 * i) / 3, -0.53), 0.5)

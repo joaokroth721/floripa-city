@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import type { Walls } from './collision.ts'
-import type { Deck } from './deck.ts'
+import { type Passage, passages } from './passages.ts'
 import { ground, height } from './relief.ts'
 import type { Stance } from './pessoas/ler.ts'
 import { type Point, within } from './types.ts'
@@ -24,11 +24,12 @@ export class Player {
   /** Pés em alguma coisa: chão, banco ou mesa. */
   grounded = true
   speed = 0
-  /** Altura do piso: terreno, degrau da escadaria ou tabuleiro da ponte. */
+  /** Altura do piso: terreno, degrau da escadaria ou passagem. */
   floor = 0
+  /** Viaduto, passarela ou rua em corte em que se está. */
+  on: Passage | null = null
   /** Quanto o piso está acima do terreno. */
   private lift = 0
-  aloft = false
   /** Para onde a câmera olha: o que é "para a frente" quando se anda. */
   view = 0
   private climb = 0
@@ -36,10 +37,9 @@ export class Player {
   y!: number
   private walls!: Walls
   private limit!: Point[]
-  private deck?: Deck
 
-  constructor(x: number, y: number, walls: Walls, limit: Point[], deck?: Deck) {
-    Object.assign(this, { x, y, walls, limit, deck })
+  constructor(x: number, y: number, walls: Walls, limit: Point[]) {
+    Object.assign(this, { x, y, walls, limit })
     this.floor = ground(x, y)
     this.walk()
   }
@@ -62,26 +62,18 @@ export class Player {
     const before: Point = [this.x, this.y]
     const step = this.speed * dt
     const dx = Math.sin(this.heading) * step, dy = Math.cos(this.heading) * step
-    let outside = false
-    if (this.aloft) {
-      const held = this.deck!.hold(this.x + dx, this.y + dy)
-      ;[this.x, this.y] = held.at
-      outside = held.end
-    } else {
-      ;[this.x, this.y] = this.walls.move(this.x, this.y, dx, dy, RADIUS, this.height)
-      outside = !within(this.limit, this.x, this.y)
-      if (outside) [this.x, this.y] = before
-      this.aloft = !!this.deck?.enters(before, [this.x, this.y])
-    }
-    const floor = this.aloft ? this.deck!.floor(this.x, this.y) : null
-    this.aloft = floor !== null
-    // O terreno se segue à risca; nos degraus o corpo sobe aos poucos, sem tranco.
-    const land = height(this.x, this.y)
-    this.lift = this.aloft ? 0 : this.lift + (ground(this.x, this.y, this.floor) - land - this.lift) * Math.min(1, dt * 16)
-    this.floor = floor ?? land + this.lift
+    this.shove(dx, dy)
+    // Em cima de uma passagem o limite é o fim dela: a ponte e os elevados saem da área desenhada.
+    const outside = this.on ? passages.closed(this.on, this.x, this.y) : !within(this.limit, this.x, this.y)
+    if (outside) [this.x, this.y] = before
+    // O terreno e as passagens se seguem à risca; nos degraus o corpo sobe aos poucos, sem tranco.
+    const land = height(this.x, this.y), next = ground(this.x, this.y, this.floor)
+    this.on = passages.on(this.x, this.y, next)
+    this.lift = this.on ? 0 : this.lift + (next - land - this.lift) * Math.min(1, dt * 16)
+    this.floor = this.on ? next : land + this.lift
 
     if (jump && this.grounded) this.climb = JUMP
-    const rest = this.aloft ? 0 : this.walls.support(this.x, this.y, this.height)
+    const rest = this.on ? 0 : this.walls.support(this.x, this.y, this.height)
     this.climb -= GRAVITY * dt
     this.height = Math.max(rest, this.height + this.climb * dt)
     this.grounded = this.height === rest && this.climb <= 0
@@ -92,6 +84,16 @@ export class Player {
     return outside
   }
 
+  /** Nível do piso para as paredes: em uma passagem só valem os muros dela. */
+  get level() { return this.on ? this.floor : undefined }
+  /** Altura dos pés para o que está pousado no chão: um banco embaixo do viaduto não segura quem está em cima. */
+  get above() { return this.height + (this.on ? Math.max(0, this.floor - height(this.x, this.y)) : 0) }
+  /** Bem acima do chão, longe do que há na rua. */
+  get aloft() { return this.above - this.height > 1 }
+
+  /** Desloca o corpo, deslizando nas paredes do nível em que está. */
+  shove(dx: number, dy: number) { [this.x, this.y] = this.walls.move(this.x, this.y, dx, dy, RADIUS, this.above, this.level) }
+
   /** Põe quem joga em pé neste ponto, parado. up: altura do que há debaixo dos pés, como um assento. */
   stand(x: number, y: number, up = 0) {
     this.ride(x, y, this.heading)
@@ -99,10 +101,11 @@ export class Player {
     this.walk()
   }
 
-  /** Vai junto com um carro ou um assento: outra coisa decide o lugar. */
-  ride(x: number, y: number, heading: number) {
-    Object.assign(this, { x, y, heading, height: 0, climb: 0, speed: 0, lift: 0, aloft: false, grounded: true })
-    this.floor = ground(x, y, this.floor)
+  /** Vai junto com um carro ou um assento: outra coisa decide o lugar. z: nível de onde se procura o piso. */
+  ride(x: number, y: number, heading: number, z = this.floor) {
+    Object.assign(this, { x, y, heading, height: 0, climb: 0, speed: 0, lift: 0, grounded: true })
+    this.floor = ground(x, y, z)
+    this.on = passages.on(x, y, this.floor)
   }
 
   /** Sentado em um assento desta altura. */

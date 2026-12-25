@@ -9,28 +9,25 @@ import { Crowd } from '../src/crowd.ts'
 import { CLIENTS, NILO } from '../src/mission.ts'
 import type { Edge } from '../src/network.ts'
 import { locate, spot } from '../src/places/index.ts'
+import { putObjects } from '../src/objetos/ruas.ts'
 import { createProps } from '../src/props.ts'
 import { createSeafront } from '../src/seafront.ts'
-import { Contact } from '../src/solid.ts'
 import { Street } from '../src/street.ts'
-import { createGrove, createTrees } from '../src/trees.ts'
 import type { MapData, Point } from '../src/types.ts'
 import { read, wholeCity } from './cidade.ts'
-import { createStreetLife } from '../src/streetlife.ts'
 import { createYards, parkedWalls } from '../src/yards.ts'
 
 const map: MapData = wholeCity(), net: { paths: Edge[] } = read('malha.json')
 
 /** A cidade inteira, sem tela. */
 function city() {
-  const street = new Street(), scene = new THREE.Scene(), contact = new Contact()
+  const street = new Street(), scene = new THREE.Scene()
   for (const place of locate(map)) landmark(place, street)
-  createTrees(map.trees, map.route, scene, contact, street)
-  createGrove(map.shade, scene, contact, street)
-  createStreetLife(map, scene, contact, street)
-  createProps(map, scene, contact, street)
-  createSeafront(map, scene, contact, street)
-  createYards(map, scene, street)
+  putObjects(map, street)
+  createProps(map, street)
+  createSeafront(map, scene, street)
+  // Os pátios vêm em etapas.
+  for (const _ of createYards(map, scene, street)) { /* até o fim */ }
   const walls = new Walls([...parkedWalls(map), ...map.buildings.flatMap((b) => b.c ?? [b.p])])
   street.settle(walls, () => 0.09)
   return { street, walls }

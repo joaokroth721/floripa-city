@@ -95,7 +95,7 @@ export class DetailedView {
       const all = [...model.levels, model.shadow]
       for (const s of all) s?.begin()
       for (let i = m; i < people.length; i += GENTE.length) {
-        const p = people[i], floor = ground(p.x, p.y), away = sight.to(p.x, floor + 0.9, -p.y, 2.6)
+        const p = people[i], floor = p.z ?? ground(p.x, p.y), away = sight.to(p.x, floor + 0.9, -p.y, 2.6)
         if (away > last) continue
         const step = moment(model.body, p.phase / STRIDE, p.speed, clock + i * 1.7)
         const put = (s: Slots) => s.extra[0].setXYZ(s.add(p.x, floor + 0.09, -p.y, p.heading, p.size), ...step)

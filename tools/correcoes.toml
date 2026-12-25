@@ -1,8 +1,9 @@
-# Correções feitas à mão, por cima do que as ferramentas geram. Nenhum comando grava neste arquivo.
+# Correções feitas à mão, por cima do que as ferramentas geram. O editor do jogo (README.md) acrescenta blocos no fim;
+# nenhum comando muda nem apaga o que já está escrito.
 #
 # As fachadas já levantadas pelas fotos estão em fachadas.toml; o que estiver aqui vale por cima, campo a campo.
 #
-# Depois de editar:           python tools/mapa.py --correcoes      (1 segundo, não precisa baixar nada)
+# Depois de editar:           python tools/mapa.py --correcoes      (poucos segundos, não precisa baixar nada)
 # Para achar um prédio:       python tools/mapa.py --procurar -300,250
 #              ou por GPS:    python tools/mapa.py --procurar -27.5975,-48.5527 --gps
 #
@@ -26,9 +27,10 @@
 #   elementos = ["curva"]      peças com volume, nas paredes que dão para a rua; uma ou mais de:
 #                              curva (esquina arredondada), pilotis (térreo recuado atrás de colunas), balanco (térreo
 #                              recuado, sem colunas), arcos (térreo recuado sob arcos), cunhais (pedras brancas nos
-#                              cantos), balaustrada (no lugar da platibanda), aletas (pilares inclinados), torre (igreja)
+#                              cantos), balaustrada (no lugar da platibanda), aletas (pilares inclinados), torre (igreja); [] tira todas
 #   sem_loja = true            térreo de casa, escola ou escritório, sem vitrine nem toldo
 #   remover = true             sozinho: tira o prédio
+# Duas correções do mesmo prédio somam; onde as duas dizem o mesmo campo, vale a de baixo.
 # Vãos: liso, portaArco, portaReta, enrolar, vitrine, lojaModerna, guilhotina, veneziana, arco, sacada, deco,
 #       aluminio, persiana, faixa, moldura, esquadria, janelinha, varanda, varandaVidro, cortina, brise;
 #       de térreo: aco, portaria, garagem.
@@ -59,6 +61,15 @@
 #   acrescentar = [x, y]            põe um novo; tipo: arvore comum (padrão), alta, imperial ou palmeira;
 #                                   poste globo (padrão) ou orla; o banco é sempre o da orla
 #   rumo = 90                       para onde olha o banco ou o braço do poste da orla, em graus a partir do norte
+#
+# OUTROS OBJETOS: [[objeto]], com os mesmos em, para, remover, acrescentar e rumo (para onde olha a frente). São os postos por
+# regra em tools/objetos.py (placa, semaforo, posteFiacao, lixeiraCasa, orelhao, bicicletario) e também banco, vaso, lixeira e banca.
+#   [[objeto]]
+#   acrescentar = [-300, 571]
+#   tipo = "placa"                  obrigatório com acrescentar
+#   rumo = 125                      na placa, a direção da primeira rua
+#   ruas = ["Rua Tenente Silveira", "Rua Padre Miguelinho"]      só na placa
+# Os fios se refazem sozinhos entre os postes de fiação, depois das correções.
 #
 # nota = "..." é livre em qualquer correção: diga de onde veio a informação.
 

@@ -3,6 +3,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import opening from './map/abertura.json'
 import groundUrl from './map/solo.webp'
 import { chunks } from './chunks.ts'
+import { LIGHT } from './daylight.ts'
 import { type Bay, bayTexture, layer } from './facades.ts'
 import { outside } from './drape.ts'
 import { height } from './relief.ts'
@@ -31,6 +32,7 @@ function land(map: THREE.Texture, area: Point[]): THREE.Object3D {
   material.onBeforeCompile = (shader) => {
     shader.vertexShader = `varying vec3 vAt;\n${shader.vertexShader}`.replace('#include <begin_vertex>', '#include <begin_vertex>\nvAt = position;')
     shader.fragmentShader = `varying vec3 vAt;
+      ${LIGHT}
       float speck(vec2 p) { p = fract(p * vec2(0.1031, 0.1030)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }
       float grain(vec2 p) {
         vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
@@ -59,7 +61,9 @@ function land(map: THREE.Texture, area: Point[]): THREE.Object3D {
       c = mix(c, forest, wood);
       c = mix(c, vec3(0.78, 0.66, 0.45), sand);
       c = mix(c, vec3(0.135, 0.13, 0.135) * (0.92 + 0.16 * wide), road);
-      diffuseColor.rgb = c;`)
+      diffuseColor.rgb = c;`).replace('#include <emissivemap_fragment>', `
+      // Ruas ao longe: a claridade dos postes, em manchas.
+      totalEmissiveRadiance += L_LAMP * road * L_LAMPS * (0.05 + 0.28 * smoothstep(0.45, 0.8, grain(vAt.xz / 13.0)));`)
   }
   const mesh = new THREE.Mesh(g, material)
   mesh.renderOrder = 5
@@ -100,6 +104,7 @@ function makeWall(light: boolean): THREE.Material {
       vAt = (instanceMatrix * vec4(position, 1.0)).xyz; vOut = normalize(mat3(instanceMatrix) * (normal / (size * size)));`)
     shader.fragmentShader = `uniform mediump sampler2DArray uBays;
       flat varying vec4 vLook; flat varying vec2 vSize; varying vec2 vBay; varying float vRoof, vHigh; varying vec3 vAt, vOut;
+      ${LIGHT}
       float luck(vec2 p) { p = fract(p * vec2(0.1031, 0.1030)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }
       ${shader.fragmentShader}`
       .replace('#include <color_fragment>', `
@@ -117,13 +122,13 @@ function makeWall(light: boolean): THREE.Material {
       .replace('#include <emissivemap_fragment>', `
         float glass = clamp(1.0 - bay.a * 2.0, 0.0, 1.0) * (1.0 - vRoof);
         vec3 ray = normalize(vAt - cameraPosition), bounce = reflect(ray, vOut);
-        vec3 sky = mix(vec3(0.95, 0.60, 0.36), vec3(0.24, 0.42, 0.60), smoothstep(0.05, 0.6, abs(bounce.y)));
-        sky += vec3(2.6, 1.4, 0.6) * pow(max(dot(bounce, normalize(vec3(-0.845, 0.16, 0.51))), 0.0), 24.0);
+        vec3 sky = mix(L_GLASS_LOW * tom(1.12, 1.09, 1.0), L_GLASS_HIGH * tom(1.2, 1.05, 1.0), smoothstep(0.05, 0.6, abs(bounce.y)));
+        sky += L_GLITTER * pow(max(dot(bounce, L_SHINE), 0.0), 24.0);
         totalEmissiveRadiance += glass * sky * (0.12 + 0.6 * pow(1.0 - abs(dot(ray, vOut)), 3.0));
         // Uma ou outra janela já acesa; de longe vira a média, para não piscar.
         float crisp = 1.0 - smoothstep(0.35, 1.1, max(fwidth(vBay.x), fwidth(vBay.y)));
-        float lit = mix(0.07, step(0.93, luck(floor(vBay) + floor(vLook.z * 800.0))), crisp);
-        totalEmissiveRadiance += glass * lit * vec3(1.0, 0.62, 0.27) * 0.85;`)
+        float lit = mix(L_FAR, step(1.0 - L_FAR, luck(floor(vBay) + floor(vLook.z * 800.0))), crisp);
+        totalEmissiveRadiance += glass * lit * L_WINDOW * 0.85 * (1.0 + 0.5 * L_LAMPS);`)
   }
   return material
 }
@@ -221,11 +226,11 @@ class Skyline {
   }
 }
 
-/** Copa de uma ou três bolas de folhas, clara em cima e escura embaixo. */
-export function crownShape(lumps: 1 | 3): THREE.BufferGeometry {
+/** Copa de uma ou três bolas de folhas, clara em cima e escura embaixo. far: só oito faces, para quem está a centenas de metros. */
+export function crownShape(lumps: 1 | 3, far = false): THREE.BufferGeometry {
   const color: number[] = [], v = new THREE.Vector3()
   const parts = [[0, 0.1, 0, lumps === 1 ? 1 : 0.78], [0.55, -0.12, 0.25, 0.58], [-0.45, -0.05, -0.42, 0.62]].slice(0, lumps).map(([x, y, z, r]) => {
-    const g = new THREE.IcosahedronGeometry(1, 0), p = g.getAttribute('position')
+    const g = far ? new THREE.OctahedronGeometry(1.08, 0) : new THREE.IcosahedronGeometry(1, 0), p = g.getAttribute('position')
     // Normais de esfera: a copa parece redonda mesmo com poucas faces.
     g.setAttribute('normal', p.clone())
     for (let i = 0; i < p.count; i++) {
@@ -294,7 +299,10 @@ export function createOutskirts(area: Point[], light: boolean, ready: () => void
     const close = trees.filter(({ at: { elements: e } }) => e[12] > -1250 && e[12] < 0 && -e[14] > 0 && -e[14] < 900)
     const rest = new Set(close), wood = plant(trees.filter((t) => !rest.has(t)), crownShape(1), leaves)
     wood.traverse((o) => { o.userData.flat = true })
-    group.add(plant(close, crownShape(3), leaves), wood, ...skyline.build(homes, 31))
+    const crowns = plant(close, crownShape(3), leaves), single = crownShape(1), least = crownShape(1, true)
+    // Para quem está na rua, src/scenery.ts troca as copas de três bolas pela de uma e encurta o alcance das duas.
+    for (const o of [...crowns.children, ...wood.children] as THREE.InstancedMesh[]) o.userData.crown = { full: o.geometry, single, least }
+    group.add(crowns, wood, ...skyline.build(homes, 31))
     ready()
   })
   map.colorSpace = THREE.SRGBColorSpace

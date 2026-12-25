@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { BULB, paintMaterial } from './glow.ts'
 import { once } from './shared.ts'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { chunks } from './chunks.ts'
@@ -23,8 +24,7 @@ export function footprint([x, y, a]: number[], length: number, width: number): P
 
 /** Paredes dos carros, ônibus e colunas parados. */
 export function parkedWalls(map: MapData): Point[][][] {
-  return [...map.bays.filter((b) => b[3]).map((b) => [footprint(b, 3.9, 1.7)]), ...map.buses.map((b) => [footprint(b, 10.4, 2.4)]),
-    ...map.taxis.map((t) => [footprint(t, 3.9, 1.7)]), ...map.tents.map((t) => [footprint(t, 2.4, 2.2)])]
+  return [...map.bays.filter((b) => b[3]).map((b) => [footprint(b, 3.9, 1.7)]), ...map.buses.map((b) => [footprint(b, 10.4, 2.4)]), ...map.taxis.map((t) => [footprint(t, 3.9, 1.7)])]
 }
 
 /** Carros e ônibus parados nos pátios; quem desenha é CarsView. */
@@ -51,11 +51,13 @@ function canopy(s: Solid, small: Solid, ring: Point[], h: number, street: Patch)
       small.cone(x, y, 0.16, h, 0.16, 0.16, 8, STEEL)
       street.post(x, y, 0.17)
       small.box(x, y, into, 2.4, 0.14, h - 0.35, h - 0.1, STEEL)
+      // Calha de luz presa na viga.
+      if (k % 2 === 0) {
+        small.box(x + into[0] * 1.6, y + into[1] * 1.6, dir, 2.4, 0.16, h - 0.14, h - 0.06, BULB)
+        street.light(x + into[0] * 1.6, y + into[1] * 1.6, h - 0.1, 11, 0.8)
+      }
       if (length > 20 && k % 2 === 0) {
-        const bx = x + into[0] * 1.5, by = y + into[1] * 1.5
-        small.box(bx, by, dir, 2.2, 0.45, 0.58, 0.66, 0x0b5d7a)
-        street.block(bx, by, dir, 2.2, 0.45, 0.57)
-        for (const e of [-0.9, 0.9]) small.box(bx + dir[0] * e, by + dir[1] * e, dir, 0.08, 0.4, 0.16, 0.58, STEEL)
+        street.stand('bancoTerminal', x + into[0] * 1.5, y + into[1] * 1.5, dir)
       }
     }
   })
@@ -80,7 +82,7 @@ const plate = (rings: Point[][], y: number, color: number, down = false) => {
   return g
 }
 
-/** Pátios: vagas, terminais, faixas de pedestres, pontos e meio-fio. */
+/** Pátios: vagas, terminais, faixas de pedestres e meio-fio. */
 export function* createYards(map: MapData, scene: THREE.Object3D, street: Patch): Generator<void, THREE.Group[]> {
   const paint = new Solid(), frame = new Solid(), small = new Solid()
   const line = (x: number, y: number, dir: Point, w: number, d: number, color = WHITE) => {
@@ -99,15 +101,6 @@ export function* createYards(map: MapData, scene: THREE.Object3D, street: Patch)
       line(x + r[0] * t, y + r[1] * t, f, 3, 0.5)
     }
   }
-  for (const [x, y, a] of map.stops) {
-    const [f, r] = axes(a)
-    street.block(x - f[0] * 0.65, y - f[1] * 0.65, r, 3.6, 0.1)
-    street.block(x - f[0] * 0.3, y - f[1] * 0.3, r, 2.6, 0.4, 0.42)
-    small.box(x, y, r, 3.8, 1.5, 2.45, 2.55, 0x0b5d7a)
-    small.box(x - f[0] * 0.65, y - f[1] * 0.65, r, 3.5, 0.06, 0.35, 2.2, 0x9fb7bf)
-    for (const k of [-1.7, 1.7]) small.box(x + r[0] * k - f[0] * 0.65, y + r[1] * k - f[1] * 0.65, r, 0.09, 0.09, 0, 2.45, STEEL)
-    small.box(x - f[0] * 0.3, y - f[1] * 0.3, r, 2.6, 0.4, 0.42, 0.5, 0x8a6242)
-  }
 
   // Meio-fio ao longo do asfalto.
   for (const rings of [...map.roads, ...map.parking]) for (const ring of rings) ring.forEach((a, i) => {
@@ -123,7 +116,7 @@ export function* createYards(map: MapData, scene: THREE.Object3D, street: Patch)
     roofs.push(plate(p, h + 0.55, ROOF), plate(p, h, 0xc9cfce, true), plate(p, 0.16, FLOOR))
   }
 
-  const material = once('pintura', () => new THREE.MeshLambertMaterial({ vertexColors: true }))
+  const material = once('pintura', paintMaterial)
   const add = (geometry: THREE.BufferGeometry, size: number, far: number, shadow: boolean) => {
     const mesh = new THREE.Mesh(drape(geometry), material)
     mesh.castShadow = shadow
@@ -134,7 +127,7 @@ export function* createYards(map: MapData, scene: THREE.Object3D, street: Patch)
   }
   if (roofs.length) add(mergeGeometries([frame.geometry(), ...roofs]), 200, 0, true)
   yield
-  const lines = add(paint.geometry(), 110, 240, false)
+  const lines = add(paint.geometry(), Infinity, 240, false)
   yield
-  return [lines, add(small.geometry(), 90, 260, true)]
+  return [lines, add(small.geometry(), 120, 260, true)]
 }

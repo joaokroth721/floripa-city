@@ -1,15 +1,16 @@
 import type { Point } from './types.ts'
 
-export interface Edge { a: number; b: number; p: Point[]; v?: number; o?: number; f?: number; r?: number; w?: number }
+/** h: altura de cada ponto em uma passagem (src/passages.ts); null onde se anda no próprio chão. */
+export interface Edge { a: number; b: number; p: Point[]; h?: (number | null)[]; v?: number; o?: number; f?: number; r?: number; w?: number }
 /** Um trecho percorrido em um sentido. */
-export interface Leg { points: Point[]; length: number; from: number; to: number; edge: Edge; id: number }
+export interface Leg { points: Point[]; heights?: (number | null)[]; length: number; from: number; to: number; edge: Edge; id: number }
 
 export function legs(edges: Edge[]): Leg[] {
   return edges.flatMap((edge, i) => {
     const length = edge.p.slice(1).reduce((sum, p, k) => sum + Math.hypot(p[0] - edge.p[k][0], p[1] - edge.p[k][1]), 0)
     const both: Leg[] = []
-    if (edge.f !== 0) both.push({ points: edge.p, length, from: edge.a, to: edge.b, edge, id: i })
-    if (edge.r !== 0) both.push({ points: [...edge.p].reverse(), length, from: edge.b, to: edge.a, edge, id: i })
+    if (edge.f !== 0) both.push({ points: edge.p, heights: edge.h, length, from: edge.a, to: edge.b, edge, id: i })
+    if (edge.r !== 0) both.push({ points: [...edge.p].reverse(), heights: edge.h && [...edge.h].reverse(), length, from: edge.b, to: edge.a, edge, id: i })
     return both
   })
 }
@@ -26,6 +27,21 @@ export function along(leg: Leg, distance: number, right: number): Point {
     rest -= step
   }
   return leg.points[0]
+}
+
+/** Altura a uma distância do começo do trecho, ou null se ali é o próprio chão. */
+export function rise({ points, heights, length }: Pick<Leg, 'points' | 'heights' | 'length'>, distance: number): number | null {
+  if (!heights) return null
+  let rest = Math.max(0, Math.min(length, distance))
+  for (let i = 1; i < points.length; i++) {
+    const step = Math.hypot(points[i][0] - points[i - 1][0], points[i][1] - points[i - 1][1])
+    if (rest <= step || i === points.length - 1) {
+      const a = heights[i - 1], b = heights[i]
+      return a === null || b === null ? null : a + ((b - a) * Math.min(1, rest / step))
+    }
+    rest -= step
+  }
+  return heights[0]
 }
 
 export class Network {

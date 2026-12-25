@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { height } from './relief.ts'
+import { ground } from './relief.ts'
 import type { Point } from './types.ts'
 
 /** Quantos pedaços de marca existem ao mesmo tempo e quanto cada um dura, em segundos. */
@@ -27,8 +27,8 @@ export class Marks {
     this.mesh.visible = false
   }
 
-  /** A roda name passou por aqui arrastando com força dark (0 a 1); 0 levanta o risco. */
-  drag(name: string, x: number, y: number, dark: number) {
+  /** A roda name passou por aqui arrastando com força dark (0 a 1); 0 levanta o risco. z: nível do carro. */
+  drag(name: string, x: number, y: number, dark: number, z?: number) {
     const from = this.trail.get(name)
     if (!dark) return void this.trail.delete(name)
     if (!from) return void this.trail.set(name, [x, y])
@@ -40,7 +40,7 @@ export class Marks {
     this.next = (i + 1) % COUNT
     this.age[i] = 0
     this.dark[i] = dark
-    ;[[from[0] + nx, from[1] + ny], [from[0] - nx, from[1] - ny], [x - nx, y - ny], [x + nx, y + ny]].forEach(([a, b], k) => this.position.setXYZ(i * 4 + k, a, height(a, b) + 0.125, -b))
+    ;[[from[0] + nx, from[1] + ny], [from[0] - nx, from[1] - ny], [x - nx, y - ny], [x + nx, y + ny]].forEach(([a, b], k) => this.position.setXYZ(i * 4 + k, a, ground(a, b, z) + 0.125, -b))
     this.position.needsUpdate = true
   }
 

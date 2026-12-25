@@ -54,13 +54,13 @@ test('o passo acompanha o chão e o descanso só entra devagar', () => {
 test('os pedestres detalhados ficam na rua do começo e andam no ritmo do seu passo', () => {
   const map: MapData = json('centro'), street = beside(json('malha').paths, map.route, 9)
   const walls = new Walls(map.buildings.flatMap((b) => b.c ?? [b.p])), crowd = new Crowd(street, walls, 10, ...map.route[0]), walked = crowd.people.map(() => 0)
-  crowd.people.forEach((p, i) => { p.pace = crowd.paces[i] = 1 })
+  for (const p of crowd.people) p.pace = 1
   for (let i = 0; i < 30 * 60; i++) {
     const before = crowd.people.map((p) => [p.x, p.y])
-    crowd.update(1 / 30, ...map.route[10], [])
-    crowd.people.forEach((p, k) => { walked[k] += Math.hypot(p.x - before[k][0], p.y - before[k][1]) })
+    crowd.update(1 / 30, ...map.route[10], [], { hour: 12.5 })
+    crowd.people.forEach((p, k) => { const d = Math.hypot(p.x - before[k][0], p.y - before[k][1]); if (d < 1) walked[k] += d })
   }
-  for (const p of crowd.people) assert.ok(map.route.some(([x, y]) => Math.hypot(p.x - x, p.y - y) < 12), `longe da rua: ${p.x}, ${p.y}`)
+  for (const p of crowd.people) if (p.state !== 'fora') assert.ok(map.route.some(([x, y]) => Math.hypot(p.x - x, p.y - y) < 12), `longe da rua: ${p.x}, ${p.y}`)
   assert.ok(crowd.people.every((p) => p.pace === 1))
   assert.ok(walked.filter((d) => d > 20).length >= 8, `poucos andaram: ${walked.map(Math.round)}`)
 })
