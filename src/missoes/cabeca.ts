@@ -15,7 +15,7 @@ export const CABECA: Roteiro = {
         // O meio do tabuleiro, com a curva do continente: os pontos saem de Deck.at, em src/deck.ts.
         caminho: [[-1170.1, 767.2], [-1881.8, 600.3], [-1902.6, 597.1], [-1916.9, 596.5], [-1938.7, 597.4]], folga: 3.4,
         // Sai na frente e cansa: quem corre sem parar o alcança perto do fim.
-        ritmo: [7.2, 5.5],
+        ritmo: [7.2, 5.6],
         contagem: 'cabeca.contagem', tempo: 'cabeca.tempo', ja: 'cabeca.ja', queimou: 'cabeca.queimou', so_a_pe: 'cabeca.so_a_pe',
         largada: 'cabeca.largada', perdeu: 'cabeca.perdeu', denovo: 'cabeca.denovo',
       },

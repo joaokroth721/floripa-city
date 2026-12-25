@@ -34,7 +34,7 @@ function disputa(player: Player, frear = 0, dt = 1 / 30) {
   const race = new Race(runner(), corrida.ritmo, corrida.folga + 1.5)
   let t = 0, news = null as ReturnType<Race['step']>, perto = Infinity
   for (; news !== 'venceu' && news !== 'perdeu'; t += dt) {
-    const [s] = track.local(player.x, player.y), [x, y] = track.at(s + 8, 1.2)
+    const [s] = track.local(player.x, player.y), [x, y] = track.at(s + 8, 0.6)
     player.update(dt, race.count > 0 || t < COUNT + frear ? STILL : FRENTE, Math.atan2(x - player.x, y - player.y))
     news = race.step(dt, player, [])
     perto = Math.min(perto, gap(player, race.rival.at))
@@ -42,7 +42,7 @@ function disputa(player: Player, frear = 0, dt = 1 / 30) {
   }
   return { news, race, perto }
 }
-const naLargada = () => { const p = new Player(...track.at(-0.3, -lane), walls, []); p.ride(p.x, p.y, track.heading(0)); return p }
+const naLargada = () => { const p = new Player(...track.at(-0.3, lane + 1.3), walls, []); p.ride(p.x, p.y, track.heading(0)); return p }
 
 test('o caminho da corrida cabe na ponte, de ponta a ponta, e volta sem salto', () => {
   assert.ok(track.length > 780 && track.length < deck.local(...deck.stop)[0], `${track.length} m`)
@@ -179,7 +179,7 @@ test('no jogo: conversa, largada, carro não vale, correr de novo e o Cabeça vo
   for (let i = 0; i < 9 && g.machine.is('conversando'); i++) g.actions.use(0)
   tick(0.1)
   assert.match(mission.countdown.text, /Largada em 3/)
-  assert.ok(Math.abs(track.local(player.x, player.y)[0] + 0.3) < 0.01 && gap(player, [f.x, f.y]) > 2)
+  assert.ok(Math.abs(track.local(player.x, player.y)[0] + 0.3) < 0.01 && gap(player, [f.x, f.y]) > 1)
   // Não dá para puxar conversa com quem está correndo.
   assert.ok(!mission.speaks(cabeca))
   g.input.yaw = track.heading(0)

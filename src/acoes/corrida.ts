@@ -8,6 +8,8 @@ import { fraseCom } from '../textos/index.ts'
 
 /** Depois da corrida: segundos de descanso, volta trotando a esta velocidade, e a esta distância já volta sem ninguém ver, em metros. */
 const REST = 10, JOG = 5, UNSEEN = 300
+/** Entre os dois na largada, em metros: perto o bastante para se verem na tela de um celular em pé. */
+const APART = 1.3
 /** Até onde do fim da corrida ainda se oferece outra, em metros. */
 const AGAIN = 60
 
@@ -35,7 +37,7 @@ export const races: Maker = ({ player, input, life, mission, toast, veil, figure
   }
   /** Quem joga vai para o lado do adversário, atrás da linha. */
   const line = () => {
-    const { track, lane } = rival!, [x, y] = track.at(-0.3, -lane)
+    const { track, lane } = rival!, [x, y] = track.at(-0.3, lane + (lane < 0 ? APART : -APART))
     player.ride(x, y, track.heading(0), ground(x, y))
     input.yaw = player.heading
   }

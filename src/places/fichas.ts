@@ -39,7 +39,7 @@ export const FICHAS = {
     spots: {
       cabeceira: { at: [-1148.2, 773.4], facing: -1.8, text: 'na cabeceira da Ponte Hercílio Luz' },
       // Já no tabuleiro, do lado esquerdo de quem vai para o continente.
-      largada: { at: [-1169.8, 766], facing: 1.34, text: 'na cabeceira da Ponte Hercílio Luz' },
+      largada: { at: [-1169.9, 766.5], facing: 1.34, text: 'na cabeceira da Ponte Hercílio Luz' },
       continente: { at: [-1938.7, 597.4], facing: -1.53, text: 'na cabeceira do continente', floor: 30 },
     },
   },
