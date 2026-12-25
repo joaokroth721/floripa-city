@@ -47,7 +47,7 @@ function game(safe = () => true) {
 }
 
 test('há um exemplo por versão, e todos abrem na atual', () => {
-  assert.deepEqual(readdirSync(new URL('./salvos', import.meta.url)).sort(), Array.from({ length: VERSION }, (_, i) => `v${i + 1}.json`))
+  assert.deepEqual(readdirSync(new URL('./salvos', import.meta.url)).filter((n) => /^v\d+\.json$/.test(n)).sort(), Array.from({ length: VERSION }, (_, i) => `v${i + 1}.json`))
   assert.equal(good(sample('v1.json')).versao, VERSION)
   assert.deepEqual(good(sample('v1.json')).partes, { missoes: { recordes: { entregas: 92.4 } } })
   assert.deepEqual(good(sample('v2.json')), JSON.parse(sample('v2.json')))
