@@ -284,6 +284,13 @@ Fora do escopo por enquanto: multiplayer, polícia, Lagoa, praias, monetização
   - A resposta fica em `escolhas.valmor` (`pagar`, `trabalhar` ou `problema-dele`), para as missões 6 e do fim do jogo. Quem vira as costas não fica sabendo da família que o Caio ajudou.
   - Os caixotes já estão na banca antes da missão e ficam onde foram largados depois dela. O que está nas mãos sai do passo da missão, não de um campo no jogo salvo: a versão do formato continua a 4.
   - O Davi segura o caixote com os movimentos de sempre, só com os braços trocados (`src/postura.ts`).
+- **Capítulo 1, missão 5, "Cadê o Pirão?": pronta para avaliação** (`src/missoes/pirao.ts`). Abre depois da 4 e acontece uma vez só: o cachorro do Caio leva o Davi ao Largo, à Figueira, à porta da Rua Trajano e a um armário trancado no Mercado, cerca de 700 m. Depois ele acompanha o Davi.
+  - O modelo é próprio, feito por código em `src/bichos/modelo.ts`, sem arquivo nem licença de fora. `corpo.ts` faz as posturas, `andar.ts` anda pela rua e `src/acoes/bichos.ts` decide o que fazer.
+  - Ele corre a 5,7 m/s (o Davi, a 6,5), vai mais devagar a partir de 11 m e, a mais de 35 m, para e late: som do lado certo e legenda com a direção. O lugar dele não vai no jogo salvo: ao continuar, ele está no trecho do caminho mais perto de quem joga.
+  - Na porta da Trajano são até 25 s sem objetivo nem alvo; depois o objetivo volta, para ninguém ficar sem saída. A Duda sai da rua durante esse trecho.
+  - Solto, some quando o Davi entra em um carro ou fica a mais de 45 m sem vê-lo, e volta por trás da câmera.
+  - Pontos que mudaram em relação ao roteiro: a porta é a da Duda, em [-97,9; 289,5]; o armário foi para a falha entre as mesas do vão, em [-254,4; 293,9], porque em [-250; 287] há mesas; Seu Valmor fica em [-283; 309,6], pelo mesmo motivo.
+  - Por fazer: a chave da Marlene (missão 6). Até lá o armário fica trancado.
 - Falta medir os quadros por segundo em aparelhos reais: os testes automáticos rodam sem placa de vídeo. O resumo com "Copiar medidas" já serve para isso.
 - Cores, janelas e alturas dos prédios que não aparecem nas fotos continuam provisórias.
 

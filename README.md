@@ -42,12 +42,14 @@ Cada missão é um roteiro: um arquivo de dados em `src/missoes/`, executado por
 
 1. **Falas e objetivos:** um arquivo em `textos/`, como `71-recado.toml` (ver acima). As frases podem usar `{lugar}`, `{minutos}`, `{tempo}` e `{melhor}`; o jogo põe os valores.
 2. **Pessoas:** quem ainda não existe ganha uma linha em `src/missoes/personagens.ts`, com nome, corpo, lugar e ponto de encontro. O ponto fica em `spots`, em `src/places/fichas.ts`. A mesma pessoa pode estar em várias missões.
-   Coisas em que se mexe (porta, caixote) ficam em `COISA`, no mesmo arquivo, com o texto do botão; se tiverem desenho, ele fica em `src/coisas.ts`. A missão lida com elas como com as pessoas.
+   Coisas em que se mexe (porta, armário, caixote) ficam em `COISA`, no mesmo arquivo, com o texto do botão; se tiverem desenho, ele fica em `src/coisas.ts`. A missão lida com elas como com as pessoas.
 3. **Itens e dinheiro:** item novo em `src/bag/itens.ts`, com `quest: true`; valor em `src/bag/valores.ts`; o texto de um motivo novo, em `src/bag/ui.ts`.
 4. **Roteiro:** copie `src/missoes/entregas.ts` com o nome do id, como `recado.ts`, e troque os passos. Os campos estão explicados em `src/missoes/roteiro.ts`. Cumprir o primeiro passo começa a missão; o último termina. Cada passo é uma destas coisas:
    - `com: 'nilo'`: conversar com alguém. Com o id de uma coisa, é mexer nela, e as falas podem faltar.
    - Carregar: `com: 'caixote1', pega: true` põe a coisa nas mãos; `larga: 'pilha1'`, em um passo depois, diz onde ela fica. Sem prazo: de mãos ocupadas só se anda, e só se faz o que o passo pede.
    - `ate: { place, meet, raio }`: chegar perto de um ponto de `src/places/fichas.ts`. O alvo aparece no mapa e no chão; `aviso` é o que se lê ao chegar.
+   - Seguir um bicho: `bicho: 'pirao'` no roteiro e, no passo de `ate`, `guia: [[x, y], ...]`, os pontos por onde ele passa. Ele corre na frente, espera, late para quem ficou longe, e o passo se cumpre quando os dois chegam. `faz` diz o que o bicho faz enquanto outro passo espera; `acompanha`, no roteiro, o deixa andando com quem joga depois. Exemplo: `src/missoes/pirao.ts`; `tests/pirao.test.ts` confere a folga do caminho.
+   - `silencio: 25`: por esse tempo não há objetivo nem alvo na tela, e só se pode fazer o que o passo pede. `fora: ['duda']` tira alguém da rua durante o passo.
    - `telefone`: áudio ou ligação, sem ninguém na frente. `'toca'` começa sozinho; a chave de um texto é o botão que a pessoa aperta. Não há voz gravada, só a legenda.
    - `ate` com `carro: 'para'`: chegar dirigindo o carro do roteiro e parar no ponto; com `carro: 'passa'`, basta passar. As falas viram legenda. O tipo do carro e os textos de quem está fora dele ficam em `carro`, no roteiro. `embarca` são as pessoas que esperam ali e somem ao entrar.
    - Mudança de destino: dois passos seguidos, o primeiro com `carro: 'passa'` e um raio grande.
