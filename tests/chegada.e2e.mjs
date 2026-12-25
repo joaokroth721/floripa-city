@@ -87,11 +87,11 @@ for (const [name, options] of [['pc', { viewport: { width: 960, height: 540 } }]
   await again(/à procura do Caio, R\$.40,00/)
 
   // Chega, fala com a moça e liga dali mesmo.
-  await go(-91, 301, 0.5)
+  await go(-79, 325, 0.6)
   await page.waitForFunction(() => /Tem uma moça/.test(document.getElementById('toast').textContent))
   await again(/à procura do Caio/)
   assert.match(await goal(), /^Fale com a moça na porta/)
-  await go(-87.6, 306.8, 0.65)
+  await go(-75.1, 335, 2.12)
   await page.waitForTimeout(1500)
   await act('Conversar')
   const talk = await hear({ 0: '3-duda', 1: '3-davi' })
