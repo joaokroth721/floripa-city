@@ -4,6 +4,7 @@ Usam cidades de mentira; os que conferem o mapa do jogo só leem. Os que geram b
 """
 import copy
 import json
+import math
 import sys
 import tempfile
 import unittest
@@ -17,6 +18,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import correcoes
 import cut_map
 import mapa
+import objetos
 import passagens
 import regioes
 from regioes import MapError
@@ -202,6 +204,22 @@ class Corrections(unittest.TestCase):
         self.assertEqual((city["trees"], city["shade"], city["globes"]), ([[110.0, 55.0]], [[200.0, 60.0]], [[205.0, 60.0]]))
         self.assertEqual(city["orla"], {"lamps": [[210.0, 60.0, 3.14]], "benches": [[52.0, 50.0, 1.57]], "palms": []})
 
+    def test_objetos_por_regra_aceitam_correcao(self):
+        plain = {**TOWN, "objetos": {"posteFiacao": [[100.0, 99.0, 0.0], [130.0, 99.0, 0.0]], "placa": [[50.0, 99.0, 1.0, "Rua A", "Rua B"]]}}
+        city = fixed('[[objeto]]\nem = [130, 99.5]\npara = [120, 99]\n[[objeto]]\nem = [50, 99]\npara = [51, 99]\nrumo = 90\n'
+                     '[[objeto]]\nacrescentar = [200, 99]\ntipo = "banco"\nrumo = 180\n[[objeto]]\nacrescentar = [210, 99]\ntipo = "placa"\nruas = ["Rua C"]', plain)
+        self.assertEqual(city["objetos"], {"posteFiacao": [[100.0, 99.0, 0.0], [120.0, 99.0, 0.0]], "banco": [[200.0, 99.0, 3.14]],
+                                           "placa": [[51.0, 99.0, 1.57, "Rua A", "Rua B"], [210.0, 99.0, 0, "Rua C"]]})
+        self.assertEqual(plain["objetos"]["posteFiacao"][1], [130.0, 99.0, 0.0])
+        for text, expected in {'acrescentar = [200, 99]': "falta o tipo", 'acrescentar = [200, 99]\ntipo = "placa"': "ruas = ", 'acrescentar = [200, 99]\ntipo = "disco"': "tipo deve ser um de"}.items():
+            with self.assertRaisesRegex(MapError, expected):
+                fixed("[[objeto]]\n" + text, plain)
+
+    def test_objetos_sao_os_do_catalogo(self):
+        source = (regioes.ROOT / "src" / "objetos" / "catalogo.ts").read_text()
+        for name in correcoes.KINDS["objeto"]:
+            self.assertIn(f"\n  {name}: {{", source)
+
     def test_erros_dizem_todos_os_alvos_que_faltam(self):
         with self.assertRaises(MapError) as e:
             fixed('[[predio]]\nid = "zz"\naltura = 5\n[[predio]]\nponto = [45, 25]\naltura = 5\n[[arvore]]\nem = [110, 50]\nremover = true')
@@ -297,6 +315,45 @@ class Cutting(unittest.TestCase):
         self.assertTrue(cut_map.same(a, b))
         b["roads"][0][0][0][1] += 0.01
         self.assertFalse(cut_map.same(a, b))
+
+
+class Objects(unittest.TestCase):
+    """Uma cidade de mentira com duas ruas que se cruzam, faixas e casas."""
+
+    @classmethod
+    def setUpClass(cls):
+        roads = [[[[0.0, 96.0], [480.0, 96.0], [480.0, 106.0], [0.0, 106.0]]], [[[296.0, 0.0], [304.0, 0.0], [304.0, 96.0], [296.0, 96.0]]]]
+        city = town(buildings=[(i, (20 + i * 20, 110, 12, 10)) for i in range(20)], roads=roads)
+        city["streets"] = [{"n": "Rua Comprida", "l": [[[0, 101], [480, 101]]]}, {"n": "Rua Curta", "l": [[[300, 101], [300, 0]]]}]
+        city |= {"zebras": [[285.0, 101.0, 1.57, 10]], "fig": [-900, 0], "stops": [[60.0, 93.5, 0.0]]}
+        cls.city, cls.made = city, objetos.string(objetos.furnish(city))["objetos"]
+
+    def test_cada_objeto_no_lugar_dele(self):
+        made, roads = self.made, unary_union([Polygon(r[0]) for r in self.city["roads"]])
+        self.assertEqual({k: len(v) for k, v in made.items() if k in ("semaforo", "placa", "orelhao")}, {"semaforo": 1, "placa": 1, "orelhao": 1})
+        self.assertEqual(made["placa"][0][3:], ["Rua Comprida", "Rua Curta"])
+        self.assertGreater(len(made["posteFiacao"]), 12)
+        self.assertGreater(len(made["fios"]), 8)
+        walls = unary_union([Polygon(b["p"][0]) for b in self.city["buildings"]])
+        for name, spots in made.items():
+            if name == "fios":
+                continue
+            for x, y, *_ in spots:
+                self.assertGreater(roads.distance(Point(x, y)), 0.15, name)
+                self.assertGreater(walls.distance(Point(x, y)), 0.25 if name == "lixeiraCasa" else 0.85, name)
+        # O poste olha para a rua, e o fio sai com a rua à direita.
+        for x, y, a in made["posteFiacao"]:
+            self.assertTrue(roads.contains(Point(x + 2 * math.sin(a), y + 2 * math.cos(a))))
+        for x, y, u, v in made["fios"]:
+            n = math.dist((x, y), (u, v))
+            self.assertTrue(roads.contains(Point((x + u) / 2 + (v - y) / n * 2, (y + v) / 2 - (u - x) / n * 2)))
+
+    def test_dependem_so_do_que_ha_em_volta(self):
+        # Uma casa a menos no começo da rua não mexe no que está no fim dela.
+        other = {**self.city, "buildings": self.city["buildings"][1:]}
+        again = objetos.furnish(other)["objetos"]
+        for name in ("semaforo", "placa", "posteFiacao", "orelhao"):
+            self.assertEqual([s for s in again[name] if s[0] > 120], [s for s in self.made[name] if s[0] > 120], name)
 
 
 class Regions(unittest.TestCase):

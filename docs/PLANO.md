@@ -82,7 +82,7 @@ Fora do escopo por enquanto: multiplayer, polícia, Lagoa, praias, monetização
   - Pisos: paralelepípedo em volta do Mercado e da Alfândega, pedra portuguesa com ondas nos calçadões e na Praça XV, blocos na orla.
   - Rua: tendas e ônibus azuis, táxis brancos e vermelhos, palmeiras-imperiais, postes de globo, muretas da Praça XV, Trapiche de postes azuis com o catamarã.
   - Aproximado: medidas dos marcos, posição exata de tendas, táxis, palmeiras e postes, e a escadaria da Catedral (2,4 m). O braço oeste do transepto não está no mapa aberto.
-  - Falta usar: fiação e postes de luz das ruas residenciais, muros e jardins dos prédios da Bocaiúva, Almirante Lamego e Esteves Júnior.
+  - Falta usar: muros e jardins dos prédios da Bocaiúva, Almirante Lamego e Esteves Júnior.
 - **Fachadas pelas fotos de rua: pronto para avaliação.** O mapa não cresceu; mudou a arquitetura do que já existia.
   - As fotos do KartaView têm posição e direção: o contorno dos prédios foi projetado em 351 delas, e 498 prédios foram identificados. Cor, andares, telhado, janelas, térreo e marquise de cada um estão em `tools/fachadas.toml`, com o número da foto.
   - Mais 368 prédios inventados, encostados em torres, viraram embasamento de 1 ou 2 andares: antes tapavam as torres de verdade.
@@ -91,7 +91,7 @@ Fora do escopo por enquanto: multiplayer, polícia, Lagoa, praias, monetização
   - Aproximado: cores a olho (clareadas, porque a luz do jogo satura), andares de torre com erro de uns 2 e 303 das 498 identificações são prováveis, e não certas.
   - Peças com volume: esquina curva, pilotis, térreo em balanço, arcos, cunhais, balaustrada, pilares inclinados, torre de igreja, toldo e marquise coloridos (69 prédios anotados pelas fotos), mais ar-condicionado, brises, cornijas, caixas-d'água e antenas em todos. O térreo recuado é só visual: a parede de colisão continua no contorno do prédio.
   - Vão do Mercado refeito pelas fotos de dentro: cobertura em guarda-chuva invertido sobre colunas azul-escuras, aduelas brancas, portas verdes, lojas acesas, mesas de madeira e aquecedores.
-  - Falta usar: fiação, muros e jardins na frente dos edifícios, paredes cegas com mural e os outros interiores (Palácio, Teatro, Museu da Escola).
+  - Falta usar: muros e jardins na frente dos edifícios, paredes cegas com mural e os outros interiores (Palácio, Teatro, Museu da Escola).
 - **Alas do Mercado por dentro: prontas para avaliação** (`src/market.ts`). Entra-se a pé pelas pontas, pela rua e pelo vão: doze portas abertas.
   - Cada ala tem um corredor de 5 m com 36 bancas (peixe, frutas, grãos, frios, bares, cestaria e algumas fechadas), telha aparente, tesouras verdes, lanternim e gaivotas penduradas. Há quem atenda atrás dos balcões e fregueses andando.
   - Nomes e números das bancas são inventados; a posição de portas, passagens e bancas é aproximada. Nas bancas não se entra.
@@ -152,13 +152,35 @@ Fora do escopo por enquanto: multiplayer, polícia, Lagoa, praias, monetização
   - Missões apontam para o id e um ponto de encontro (`spots`), por exemplo `spot('mercado', 'vao')`.
   - Prédio marcado com nome em `tools/build_map.py` precisa de ficha com modelo; `tests/places.test.ts` confere.
   - Limite conhecido: os modelos ainda são todos construídos na carga (de 10 a 60 ms cada nesta máquina). Com dezenas de marcos, passar a construir só os que estiverem perto.
+- **Biblioteca de objetos: pronta para avaliação** (`src/objetos`). Tudo o que há na calçada vem de um catálogo: uma ficha por objeto, com desenho, corpo, tombo, som, sombra, versão simples, lâmpada e assento.
+  - Para criar um objeto, escrever uma ficha em `src/objetos/catalogo.ts` e o desenho dela em `src/objetos/modelos.ts`. Os campos estão explicados em `src/objetos/ficha.ts`, e `tests/objetos.test.ts` confere se a ficha está completa.
+  - Para pôr na rua: `street.stand('orelhao', x, y, direção)`, ou `street.line('mureta', a, b)` para o que vai de um ponto a outro. O relevo, as paredes, a sombra e a troca pela versão simples saem sozinhos.
+  - No mapa, vai em `objetos`, pelo nome: por regra em `tools/objetos.py`, ou à mão com `[[objeto]]` em `tools/correcoes.toml` (o tipo novo entra em `KINDS`, em `tools/correcoes.py`).
+  - Cada tipo é um desenho só por quadrado, mais um para a versão simples. Todas as árvores perto de quem joga têm agora a copa completa e projetam sombra; antes, só as do começo do percurso.
+  - Novos, por regra: 245 placas com o nome das ruas, 94 semáforos, 560 postes com fiação, 372 lixeiras de casa, 36 orelhões e 13 bicicletários. São preenchimento: a posição real precisa de foto ou visita.
+  - A regra respeita asfalto, faixas, ciclovia, percurso e missões, e deixa pelo menos 95 cm até a parede (75 cm nos postes). Não há fiação a menos de 330 m da figueira, nem em avenida, praça ou calçadão.
+  - Os semáforos ficam no amarelo, sem piscar, e brilham à noite: o trânsito ainda não os vê.
+- **Limites de peso: pronto para avaliação** (`src/peso.ts`). Cada quadrado tem um teto de triângulos, vértices, desenhos, memória e trabalho de montagem, um para PC e outro para celular.
+  - `tests/peso.e2e.mjs` monta todos os quadrados e acusa os que passam. Conta trabalho, não tempo: o resultado é igual em qualquer máquina. Roda no GitHub a cada mudança; com `tabela` no fim do comando, lista todos.
+  - **Aviso de peso:** a frase diz o quadrado, a medida, o quanto passou e o que mais pesa nele. Por exemplo: "Quadrado -5_3, no PC: triângulos acima do teto, 220 mil para 175 mil (26% a mais). O que mais pesa: árvore 81%, piso 4%".
+  - O que fazer, nesta ordem: dar uma versão simples ao objeto que mais pesa, ou trazer mais para perto a troca (`swap`) e o sumiço (`far`); tirar peças; dividir em mais etapas, se o aviso for de "uma etapa só". Subir o teto é a última saída, e só com medida em aparelho real.
+  - Sobram uns 18%. Os mais pesados são o Parque da Luz (-5_3, árvores) e os quadrados cheios de prédios a leste e a norte da Praça XV.
+  - O mesmo teste desenha sete lugares conhecidos (`SCENES`) e confere triângulos e desenhos da cena inteira, sombras incluídas, sem gente nem carros.
+  - **Detalhe por distância nos marcos e interiores** (`src/miudezas.ts`): peças de até 35 cm somem a 75 m, as de até 90 cm a 170 m; além de 240 m o marco troca pela versão do meio.
+    É automático para o que é feito com `Kit`. As sombras dos marcos vêm da versão do meio.
+  - Nas bancas do Mercado, a mercadoria é desenhada peça por peça a até 24 m; adiante, em manchas das mesmas cores. Quem está fora só vê o miolo miúdo bem perto das portas.
+    Interior novo precisa dizer em `userData.inside` as caixas em que se está dentro; lá, a vista de fora vai até 200 m.
+  - Nos prédios, cornijas somem a 170 m e cunhais, balaústres, molduras e aparelhos de ar, a 75 m, sem projetar sombra. A mata distante, fora do voo, tem copa de oito faces.
+  - Para medir em aparelho real: Opções, "Mostrar quadros por segundo". Aparecem o ritmo, os quadros lentos, o quadrado, os triângulos e a memória, e "Copiar medidas" leva tudo, com o nome do aparelho e da placa.
 - **Dia e noite: pronto para avaliação.** Amanhecer, dia, fim de tarde e noite, com sol ou chuva.
   - Um dia dura 24 minutos e começa no pôr do sol da abertura, em passo desigual: cerca de 6 minutos de fim de tarde, 1,5 de crepúsculo, 6 de noite, 2,5 de amanhecer e 8 de dia.
   - Opção "Hora do dia": passar o tempo, sempre fim de tarde, sempre dia ou sempre noite. A abertura é sempre no fim de tarde; com hora fixa, o céu corre até ela em poucos segundos.
   - Padrão: passar o tempo. Quem joga pela primeira vez vê o pôr do sol durante toda a primeira entrega e só depois a cidade se acende; com a hora parada, quase ninguém descobriria a noite.
   - O arco do sol é o de Florianópolis no verão, com um desvio de 9 graus em volta da hora da abertura, para passar pelo pôr do sol que o jogo já tinha.
   - À noite: janelas e lojas acesas, postes, faróis, marcos e Ponte Hercílio Luz iluminados, reflexo na baía e no chão molhado, estrelas, lua cheia, grilos e cigarras.
-  - Os postes de rua (cerca de 900, `src/postes.ts`) são preenchimento: saem da malha de ruas, a cada 30 m, fora de asfalto, porta, faixa e árvore. São corpos como os outros: tombam, e apagam.
+  - Os postes são um conjunto só, de preenchimento. Nas ruas residenciais, 560 de concreto com fiação, que também iluminam (`tools/objetos.py`); nas avenidas, no centro antigo e nos calçadões, mais uns 500 sem fio (`src/postes.ts`), nunca a menos de 25 m de um com fio.
+    Os sem fio tombam, e apagam. Os de fiação são de concreto grosso: param o carro e não caem.
+  - Objeto que acende: `light` na ficha (altura, avanço e alcance) e o vidro pintado com `BULB`. O mapa de luz e o halo saem sozinhos, e apagam quando a peça tomba.
   - Dentro do Mercado e da Catedral as lâmpadas ficam acesas; o que muda com a hora é a claridade que entra, os vitrais e as janelas.
   - Quem precisa da hora lê `time.hour` em `src/main.ts` ou `life.hour`, de 0 a 24.
 - **Interações, estados e veículos: prontos para avaliação** (`src/acoes`, `src/frota.ts`).
@@ -201,7 +223,7 @@ Fora do escopo por enquanto: multiplayer, polícia, Lagoa, praias, monetização
   - Dinheiro em centavos inteiros: `wallet.move(valor, motivo)`, negativo para gasto. O texto de cada motivo fica em `src/bag/ui.ts`.
   - Os valores ficam todos em `src/bag/valores.ts`: R$ 12,00 por entrega e R$ 0,10 por segundo de gelo que sobrar.
   - A missão só avisa o que aconteceu (`mission.listen`); `src/bag/entregas.ts` é quem mexe na mochila e no dinheiro. Se o gelo derreter, os peixes saem e o que já foi pago fica.
-- Falta medir os quadros por segundo em aparelhos reais: os testes automáticos rodam sem placa de vídeo.
+- Falta medir os quadros por segundo em aparelhos reais: os testes automáticos rodam sem placa de vídeo. O resumo com "Copiar medidas" já serve para isso.
 - Cores, janelas e alturas dos prédios que não aparecem nas fotos continuam provisórias.
 
 ## Técnica

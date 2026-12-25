@@ -1,5 +1,4 @@
 import * as THREE from 'three'
-import { chunks } from './chunks.ts'
 import { bulbs, daylit, follows } from './glow.ts'
 import { arch, facing, Kit, opening, PAINT, slab } from './landmarks.ts'
 import { pierced } from './market.ts'
@@ -207,6 +206,8 @@ const vault = (x: number, z: number) => {
 export function interior(): THREE.Group {
   const kit = new Kit(), glow = new Kit(), art = new Art(), panes = new Art(), panel = new Kit(), group = new THREE.Group()
   group.userData.room = true
+  // Quem está aqui dentro vê tudo; de fora, pela porta, só o que é grande.
+  group.userData.inside = [new THREE.Box3(new THREE.Vector3(-20, -3, -60), new THREE.Vector3(20, 25, -0.5))]
   const place = (x: number, z: number, turn = 0) => new THREE.Matrix4().makeRotationY(turn).setPosition(x, 0, z)
 
   // Paredes de dentro, da porta ao arco.
@@ -494,7 +495,7 @@ export function interior(): THREE.Group {
   const light = spill.mesh(follows(new THREE.MeshBasicMaterial({ map, transparent: true, opacity: 0.16, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }), 'L_PANES * (1.0 - L_RAIN) * (1.0 - L_LAMPS)'))
   const windows = panel.mesh()
   windows.material = daylit()
-  group.add(chunks(solid, 16), lamps, windows, painted(art, 'L_ROOM'), painted(panes, 'max(L_PANES, 0.12)'), light)
+  group.add(solid, lamps, windows, painted(art, 'L_ROOM'), painted(panes, 'max(L_PANES, 0.12)'), light)
   group.traverse((o) => {
     o.userData.indoor = true
     o.castShadow = o.receiveShadow = false

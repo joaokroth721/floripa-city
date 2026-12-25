@@ -127,7 +127,7 @@ export function createWorld(map: MapData, places: Place[], light: boolean, walls
   const scenery = createScenery(scene, map.area[0], light, () => drawn.set(NaN, 0, 0))
 
   // O que nunca sai de cena: marcos, a costa, o trapiche e o mobiliário do começo do percurso.
-  const contact = new Contact(), street = new Street(), none = { tents: [], royal: [], globes: [], beds: [], cycle: [], orla: { lamps: [], benches: [], palms: [] } }
+  const contact = new Contact(), street = new Street(), none = { cycle: [] }
   const landmarks = new Landmarks(places, street)
   scene.add(landmarks.group, ...places.flatMap((place) => skirt(place) ?? []))
   for (const b of map.buildings) for (const [ring] of b.c ?? [b.p]) contact.outline(ring)
@@ -135,7 +135,9 @@ export function createWorld(map: MapData, places: Place[], light: boolean, walls
   scene.add(flat(map.pier, 0.13, new THREE.MeshLambertMaterial({ color: 0xc4a08c })))
   const around = tileKeys.filter((key) => map.route.some(([x, y]) => distance(key, x, y) < 12)).map(readTile)
   const start = { ...map, trees: around.flatMap((t) => t.trees), roads: around.flatMap((t) => t.roads), buildings: [...map.buildings, ...around.flatMap((t) => t.buildings)] }
-  const small = [createProps(start, scene, contact, street), createStreetLife({ ...map, ...none }, scene, contact, street), createSeafront({ ...map, ...none }, scene, contact, street)]
+  const small = [createStreetLife({ ...map, ...none }, scene)]
+  createProps(start, street)
+  createSeafront(map, scene, street)
   const shade = new THREE.Mesh(drape(contact.geometry()), once('contato', contactMaterial))
   shade.renderOrder = 1
   scene.add(chunks(shade, 200), street.group)
@@ -216,21 +218,23 @@ export function createWorld(map: MapData, places: Place[], light: boolean, walls
         used = false
       }
       scenery.distant.visible = distant
-      this.far = mood > 0 ? 9000 : fog.far * (light ? 1.02 : 1.4)
+      // De dentro de um lugar só se vê a rua pelas portas.
+      this.far = mood > 0 ? 9000 : landmarks.indoors(camera) ? 200 : fog.far * (light ? 1.02 : 1.4)
       scenery.update(camera, time, fog.near, fog.far, mood > 0)
     },
     prepare(camera, tall) {
       lights.show(lit('LAMPS'), tall)
       // De longe, no voo, basta refazer a sombra quando o sol anda.
       const close = camera.distanceTo(sun.target.position) < 250
-      if ((close && ++frame % this.every === 0) || !drawn.equals(sun.position)) {
+      // Dentro de um lugar o sol não entra: a sombra da rua, vista pelas portas, pode esperar.
+      if ((close && ++frame % (landmarks.indoors(camera) ? 8 : this.every) === 0) || !drawn.equals(sun.position)) {
         sun.shadow.needsUpdate = true
         drawn.copy(sun.position)
       }
       fade(small, camera, this.reach)
       street.view(camera, this.reach)
       city.view(camera, this.reach)
-      landmarks.view(camera)
+      landmarks.view(camera, this.reach)
     },
   }
   return world
