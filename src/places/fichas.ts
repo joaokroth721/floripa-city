@@ -50,7 +50,11 @@ export const FICHAS = {
   // Ao lado da fila de táxis.
   pontotaxi: {
     name: 'Ponto de táxi', short: 'Ponto de táxi', at: [-183.2, 200.1],
-    spots: { calcada: { at: [-171.8, 197.2], facing: 0.58, text: 'no ponto de táxi da Avenida Paulo Fontes' } },
+    spots: {
+      calcada: { at: [-171.8, 197.2], facing: 0.58, text: 'no ponto de táxi da Avenida Paulo Fontes' },
+      carona: { at: [-167.1, 192.1], facing: 0.58, text: 'no ponto de táxi da Avenida Paulo Fontes' },
+      rua: { at: [-180, 192], facing: -1, text: 'no ponto de táxi da Avenida Paulo Fontes' },
+    },
   },
   // Onde alguém espera um táxi ou desce dele: parada é na calçada, e rua, onde o carro encosta.
   tolentino: {
@@ -75,6 +79,8 @@ export const FICHAS = {
       parada: { at: [-272.2, 1453.2], facing: -0.33, text: 'na Avenida Beira-Mar Norte' },
       parada2: { at: [-271.2, 1453.5], facing: -0.5, text: 'na Avenida Beira-Mar Norte' },
       rua2: { at: [-273.8, 1457.7], facing: -0.33, text: 'na Avenida Beira-Mar Norte' },
+      // Depois da curva, vindo do Centro: mais adiante, os prédios tapam a ponte até para a câmera no alto.
+      vista: { at: [-749, 1315.7], facing: -1.9, text: 'na Avenida Beira-Mar Norte' },
     },
   },
   // Até onde o mapa deixa ir de carro na frente do Instituto Estadual de Educação.

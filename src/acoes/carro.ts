@@ -29,14 +29,16 @@ export const cars: Maker = ({ player, life, input, street, ambience, mission, ro
     mission.retry()
   }
   const errand = (dt: number) => {
-    const ficha = mission.car && FROTA[mission.car.tipo], { driving } = life
-    mission.aboard = !!ficha && driving?.ficha === ficha
-    if (!ficha) cab = null
+    const { car, vaga } = mission, { driving } = life, kinds = car ? [car.tipo].flat() : [], fits = (c: Parked | null) => kinds.some((kind) => FROTA[kind] === c?.ficha)
+    // Longe demais da vaga, o carro espera perto de quem joga.
+    const there = vaga && Math.hypot(vaga.at[0] - player.x, vaga.at[1] - player.y) < 150, [x, y] = there ? vaga.at : [player.x, player.y]
+    mission.aboard = fits(driving)
+    if (!car) cab = null
     else if (mission.aboard) cab = driving
     else if ((!cab || !life.parked.includes(cab)) && (wait -= dt) <= 0) {
       wait = 0.5
       cab = null
-      replace(life.parked.find((c) => c.ficha === ficha && Math.hypot(c.x - player.x, c.y - player.y) < 60) ?? life.parking.bring(mission.car!.tipo, player.x, player.y))
+      replace(life.parked.find((c) => fits(c) && Math.hypot(c.x - x, c.y - y) < (there ? 20 : 60)) ?? life.parking.bring(kinds[0], x, y))
     }
     if (!cab) mission.cab = null
     else if (mission.cab?.at[0] !== cab.x || mission.cab.at[1] !== cab.y) mission.cab = { at: [cab.x, cab.y], facing: cab.heading, text: '' }
@@ -116,7 +118,8 @@ export const cars: Maker = ({ player, life, input, street, ambience, mission, ro
         // Quem ouve a buzina sai da frente antes.
         life.rolling = { x: car.x, y: car.y, z: car.z, heading: car.heading, length: car.length, width: car.width, horn: !!intent.horn, speed: car.speed + (intent.horn ? 14 : 0) }
       },
-      offers: () => [{ text: texto('jogo.descer'), at: [player.x, player.y], reach: 1, act: () => { machine.change('a pé') } }],
+      offers: () => [{ text: texto('jogo.descer'), at: [player.x, player.y], reach: 1, act: () => { machine.change('a pé') } },
+        ...mission.replies.map((o, n) => ({ text: fraseCom(o.texto, {}), at: [player.x, player.y] as Point, reach: 1, act: () => mission.reply(n) }))],
     }],
     offers: (me) => [...life.parked.map((c) => ({
       text: c.ficha.enter, at: beside(c, me), reach: 2.6, priority: 5, floor: c.z,
@@ -128,7 +131,7 @@ export const cars: Maker = ({ player, life, input, street, ambience, mission, ro
       // Perdido, preso ou longe: sempre dá para continuar.
       text: fraseCom(mission.car.chamar, {}), at: [player.x, player.y] as Point, reach: 1, priority: -1,
       act() {
-        const { tipo, aviso } = mission.car!, car = life.parking.bring(tipo, player.x, player.y)
+        const { tipo, aviso } = mission.car!, car = life.parking.bring([tipo].flat()[0], player.x, player.y)
         replace(car)
         toast(car ? fraseCom(aviso, {}) : texto('avisos.sem_vaga'), 4)
       },

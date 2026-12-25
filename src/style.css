@@ -37,6 +37,8 @@ body { font: 16px/1.45 "Trebuchet MS", "Segoe UI", system-ui, sans-serif; color:
 @media (max-width: 340px) { #caption, .is-touch #caption { font-size: 14px; line-height: 1.2; } #where { font-size: 14px; } #where strong { font-size: 18px; } }
 .bubble { position: absolute; left: 0; top: 0; margin: 0; max-width: min(240px, 60vw); width: max-content; padding: 5px 12px 6px; border-radius: 14px; background: #fffffff0; color: #17323d; font-size: 15px; line-height: 1.25; font-weight: 700; text-align: center; text-shadow: none; }
 .bubble::after { content: ""; position: absolute; left: 50%; top: 100%; margin-left: -6px; border: solid transparent; border-width: 7px 6px 0; border-top-color: #fffffff0; }
+/* Em uma cena, sem os botões, no meio e acima do botão de pular. */
+@media (min-width: 601px) { body:not(.playing) #caption { left: 50%; top: auto; bottom: 108px; width: min(440px, 90vw); transform: translateX(-50%); } }
 body:not(.playing) .bubble, .talking .bubble, .talking #caption { display: none; }
 #credits { position: absolute; right: 10px; bottom: 6px; margin: 0; font-size: 13px; text-align: right; }
 #credits a { color: inherit; pointer-events: auto; }
@@ -64,6 +66,7 @@ body:not(.playing) #where, body:not(.playing) #corner { opacity: 0; visibility: 
 #title.on { opacity: 1; transform: none; }
 #title b { font-size: clamp(50px, 13vw, 150px); line-height: 1; letter-spacing: -.02em; }
 #title span { font-size: clamp(18px, 2.6vw, 30px); margin-top: 10px; }
+#title.long b { font-size: clamp(34px, 6vw, 76px); line-height: 1.1; }
 #skip { position: fixed; right: 20px; bottom: 44px; background: #2a1a3088; }
 #skip[hidden] { display: none; }
 #veil { position: fixed; inset: 0; background: #f3c9a0; opacity: 0; pointer-events: none; transition: opacity .6s; }

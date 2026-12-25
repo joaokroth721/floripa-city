@@ -101,10 +101,11 @@ export const talks: Maker = ({ player, input, mission, view, ambience }, { machi
       offers: () => asking ? [] : [{ text: texto('jogo.continuar_conversa'), at: [player.x, player.y], reach: 1, act: next }],
     }],
     offers() {
-      const { phone } = mission, talk = mission.contacts.filter((c) => mission.speaks(c))
+      const { phone } = mission, talk = mission.contacts.filter((c) => mission.speaks(c) && mission.present(c))
         .map((c) => ({ text: texto('jogo.conversar'), at: c.at, reach: 2.6, priority: 10, floor: height(...c.at), act: () => open(c) }))
       if (!phone || phone === 'toca') return talk
-      return [{ text: fraseCom(phone, {}), at: [player.x, player.y], reach: 1, priority: 11, act: () => open(null) }, ...talk]
+      // Enquanto há de quem se despedir, a ligação, que se faz em qualquer lugar, dá a vez.
+      return [{ text: fraseCom(phone, {}), at: [player.x, player.y], reach: 1, priority: mission.extras.length ? 4 : 11, act: () => open(null) }, ...talk]
     },
     update() { if (mission.phone === 'toca' && input.enabled && machine.is('a pé')) open(null) },
   }

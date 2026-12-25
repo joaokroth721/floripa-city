@@ -1,12 +1,15 @@
 /** Caminho da câmera na abertura. Sem Three.js, para poder ser testado sozinho. */
 export type Vec3 = [number, number, number] // leste, norte, altura
-export interface Key { t: number; eye: Vec3; look: Vec3 }
+export interface Shot { eye: Vec3; look: Vec3 }
+export interface Key extends Shot { t: number }
+/** Um voo da câmera, com um título no meio. keys: por onde ela passa; now é a câmera do jogo naquele instante. */
+export interface Film { keys(now: Shot): Key[]; duration: number; title: { from: number; to: number } }
 
 export const TITLE = { from: 9.2, to: 14.2 }
 export const DURATION = 25
 
 /** Da água, por cima da ponte, sobre o Centro e até a câmera do jogo. */
-export function openingKeys(end: { eye: Vec3; look: Vec3 }): Key[] {
+export function openingKeys(end: Shot): Key[] {
   return [
     { t: 0, eye: [-1335, 1180, 3.5], look: [-1605, 690, 36] },
     { t: 5, eye: [-1420, 1010, 7], look: [-1600, 670, 40] },
@@ -18,9 +21,10 @@ export function openingKeys(end: { eye: Vec3; look: Vec3 }): Key[] {
     { t: DURATION, ...end },
   ]
 }
+export const OPENING: Film = { keys: openingKeys, duration: DURATION, title: TITLE }
 
 /** Curva suave pelos pontos, começando e terminando parada. */
-export function sample(keys: Key[], time: number): { eye: Vec3; look: Vec3 } {
+export function sample(keys: Key[], time: number): Shot {
   const t = Math.max(keys[0].t, Math.min(keys[keys.length - 1].t, time))
   let i = 0
   while (i < keys.length - 2 && t > keys[i + 1].t) i++
