@@ -16,6 +16,7 @@ import { footing } from '../src/relief.ts'
 import { type Box, distance, essential, group, LEAN, SHADE, SIZE } from '../src/tiles.ts'
 import { CUT, type Passage, TUNNEL } from '../src/passages.ts'
 import type { Building, Fix, Point } from '../src/types.ts'
+import { textos } from './textos/gerar.ts'
 
 export interface Light { boxes: number[]; trees: number[]; looks?: Record<string, Fix>; feet?: number[]; decks?: [w: number, t: number, line: number[][], flags: number[], piers: number[][]][] }
 type Tile = { buildings: Building[]; passages?: Passage[] } & Record<string, unknown>
@@ -193,5 +194,5 @@ export function dados(options: { partes?: boolean; city?: () => City } = {}): Pl
       },
     },
   }
-  return [supply, page]
+  return [textos(), supply, page]
 }

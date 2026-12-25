@@ -4,6 +4,7 @@ import { passages } from '../passages.ts'
 import { stairs } from '../stairs.ts'
 import { type Point, within } from '../types.ts'
 import type { Maker } from './index.ts'
+import { texto } from '../textos/index.ts'
 
 /** Ponto do eixo do carro mais perto de quem chega: um ônibus se alcança de qualquer porta. */
 const beside = (c: Parked, me: { x: number; y: number }): Point => {
@@ -32,7 +33,7 @@ export const cars: Maker = ({ player, life, input, street, ambience, road, weath
     states: [{
       name: 'dirigindo', to: ['a pé'],
       controls: true, visible: false, afoot: false, girth: 1.1,
-      buttons: { run: ['Buzina', 'buzina'], jump: ['Freio', 'freio'] },
+      buttons: { run: [texto('jogo.buzina'), 'buzina'], jump: [texto('jogo.freio'), 'freio'] },
       camera: () => {
         const { ficha: { camera }, speed } = life.driving!
         return { eye: camera.eye, full: camera.full + Math.abs(speed) * 0.06 }
@@ -59,7 +60,7 @@ export const cars: Maker = ({ player, life, input, street, ambience, road, weath
         if (!car) return true
         const moving = Math.abs(car.speed) > 3, spot = life.leave()
         if (!spot && !forced) {
-          toast(moving ? 'Pare o carro para descer.' : 'Não há espaço para descer aqui.', 2)
+          toast(moving ? texto('avisos.carro_andando') : texto('avisos.sem_espaco'), 2)
           return false
         }
         car.speed = car.side = car.skid = 0
@@ -79,7 +80,7 @@ export const cars: Maker = ({ player, life, input, street, ambience, road, weath
           ;[car.x, car.y, car.z] = before
           car.speed *= -0.2
           car.side = 0
-          toast(way?.id === 'ponte' ? 'A ponte é só para quem está a pé.' : way ? 'Aqui só passa quem está a pé.' : 'Por enquanto o mapa vai até aqui.', 2)
+          toast(way?.id === 'ponte' ? texto('avisos.ponte_a_pe') : way ? texto('avisos.passarela_a_pe') : texto('avisos.fim_do_mapa'), 2)
         }
         player.ride(car.x, car.y, car.heading, car.z)
         input.follow(car.heading, Math.abs(car.speed) > 1 ? dt * 2.6 : 0)
@@ -90,7 +91,7 @@ export const cars: Maker = ({ player, life, input, street, ambience, road, weath
         // Quem ouve a buzina sai da frente antes.
         life.rolling = { x: car.x, y: car.y, z: car.z, heading: car.heading, length: car.length, width: car.width, horn: !!intent.horn, speed: car.speed + (intent.horn ? 14 : 0) }
       },
-      offers: () => [{ text: 'Descer', at: [player.x, player.y], reach: 1, act: () => { machine.change('a pé') } }],
+      offers: () => [{ text: texto('jogo.descer'), at: [player.x, player.y], reach: 1, act: () => { machine.change('a pé') } }],
     }],
     offers: (me) => life.parked.map((c) => ({
       text: c.ficha.enter, at: beside(c, me), reach: 2.6, priority: 5, floor: c.z,

@@ -2,17 +2,17 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<title>Floripa City</title>
-<meta name="claude:search" content="Jogo 3D de mundo aberto no Centro de Florianópolis, em versão inicial. Abre com um voo ao entardecer pela Ponte Hercílio Luz. Depois a pessoa caminha em terceira pessoa pelo calçadão da Rua Conselheiro Mafra, do Mercado Público à Casa da Alfândega, com teclado e mouse ou toque. Há uma missão de entregas contra o relógio, pedestres, trânsito e carros estacionados para dirigir, do pôr do sol à noite com a cidade acesa e ao dia seguinte. De vez em quando chove, e a rua molhada reflete o casario.">
+<title>{{inicio.titulo}}</title>
+<meta name="claude:search" content="{{inicio.resumo}}">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
 </head>
 <body class="loading">
-<canvas id="view" aria-label="Vista do jogo" tabindex="-1"></canvas>
+<canvas id="view" aria-label="{{acessibilidade.cena}}" tabindex="-1"></canvas>
 <div id="hud">
-  <div id="where"><strong id="street">Rua Conselheiro Mafra</strong><span id="goal"></span><b id="countdown" hidden></b><span id="money" hidden><b id="balance"></b> <em id="gain" role="status"></em></span><span id="pin" hidden></span><span id="fps" hidden></span><div id="medidor" hidden><p id="medidor-texto"></p><button id="copy-stats" type="button">Copiar medidas</button></div></div>
+  <div id="where"><strong id="street">{{jogo.rua_inicial}}</strong><span id="goal"></span><b id="countdown" hidden></b><span id="money" hidden><b id="balance"></b> <em id="gain" role="status"></em></span><span id="pin" hidden></span><span id="fps" hidden></span><div id="medidor" hidden><p id="medidor-texto"></p><button id="copy-stats" type="button">{{medidor.copiar}}</button></div></div>
   <div id="corner">
-    <button id="radar" type="button" aria-label="Abrir mapa"><canvas id="minimap"></canvas></button>
-    <button id="pause" type="button" aria-label="Pausar"><i></i></button>
+    <button id="radar" type="button" aria-label="{{acessibilidade.abrir_mapa}}"><canvas id="minimap"></canvas></button>
+    <button id="pause" type="button" aria-label="{{acessibilidade.pausar}}"><i></i></button>
     <button id="bag" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6V4.5a3 3 0 0 1 6 0V6M5 11a5 5 0 0 1 5-5h4a5 5 0 0 1 5 5v8a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2ZM8.5 14h7v3.5h-7Z"/></svg><b id="bag-count" hidden></b></button>
   </div>
   <p id="toast" role="status"></p>
@@ -40,161 +40,161 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
   -->
   <p id="net" role="status" hidden></p>
-  <p id="credits">Mapa © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">colaboradores do OpenStreetMap</a>, <a href="https://docs.overturemaps.org/attribution/" target="_blank" rel="noopener">Overture Maps</a>, Google e Microsoft. Relevo: Copernicus DEM. Pessoas: <a href="https://github.com/microsoft/Microsoft-Rocketbox" target="_blank" rel="noopener">Microsoft Rocketbox</a> (MIT)</p>
+  <p id="credits">{{jogo.creditos}}</p>
 </div>
-<div id="drive"><output id="speed" hidden></output><button id="action" type="button" hidden><kbd>E</kbd><span id="action-label"></span></button><button id="action-2" class="other" type="button" hidden><kbd>Q</kbd><span id="action-2-label"></span></button><button id="action-3" class="other" type="button" hidden><kbd>R</kbd><span id="action-3-label"></span></button></div>
-<div id="talk" role="dialog" aria-labelledby="talk-who" aria-describedby="talk-text" hidden><strong id="talk-who"></strong><p id="talk-text"></p><button id="talk-next" type="button">Continuar</button></div>
+<div id="drive"><output id="speed" hidden></output><button id="action" type="button" hidden><kbd>{{jogo.tecla_acao}}</kbd><span id="action-label"></span></button><button id="action-2" class="other" type="button" hidden><kbd>{{jogo.tecla_acao_2}}</kbd><span id="action-2-label"></span></button><button id="action-3" class="other" type="button" hidden><kbd>{{jogo.tecla_acao_3}}</kbd><span id="action-3-label"></span></button></div>
+<div id="talk" role="dialog" aria-labelledby="talk-who" aria-describedby="talk-text" hidden><strong id="talk-who"></strong><p id="talk-text"></p><button id="talk-next" type="button">{{jogo.continuar_conversa}}</button></div>
 <div id="stick"><i></i></div>
-<div id="buttons"><button id="run" type="button">Correr</button><button id="jump" type="button">Pular</button></div>
-<div id="title" aria-hidden="true"><b>Floripa City</b><span>Centro de Florianópolis</span></div>
-<button id="skip" type="button" hidden>Pular abertura</button>
+<div id="buttons"><button id="run" type="button">{{jogo.correr}}</button><button id="jump" type="button">{{jogo.pular}}</button></div>
+<div id="title" aria-hidden="true"><b>{{inicio.titulo}}</b><span>{{inicio.subtitulo}}</span></div>
+<button id="skip" type="button" hidden>{{inicio.pular_abertura}}</button>
 <div id="veil"></div>
 <section id="start">
-  <h1>Floripa City</h1>
-  <p>Passeie pelo Centro e ajude Seu Nilo nas entregas do Mercado Público.</p>
+  <h1>{{inicio.titulo}}</h1>
+  <p>{{inicio.convite}}</p>
   <dl class="keys">
-    <div><dt>W A S D</dt><dd>andar</dd></div>
-    <div><dt>Mouse</dt><dd>olhar</dd></div>
-    <div><dt>Shift</dt><dd>correr</dd></div>
-    <div><dt>Espaço</dt><dd>pular</dd></div>
-    <div><dt>E</dt><dd>conversar, entrar, sentar</dd></div>
-    <div><dt>M</dt><dd>mapa</dd></div>
-    <div><dt>I</dt><dd>mochila</dd></div>
-    <div><dt>Esc</dt><dd>pausar</dd></div>
+    <div><dt>{{dicas.tecla_andar}}</dt><dd>{{dicas.andar}}</dd></div>
+    <div><dt>{{dicas.tecla_olhar}}</dt><dd>{{dicas.olhar}}</dd></div>
+    <div><dt>{{dicas.tecla_correr}}</dt><dd>{{dicas.correr}}</dd></div>
+    <div><dt>{{dicas.tecla_pular}}</dt><dd>{{dicas.pular_curta}}</dd></div>
+    <div><dt>{{dicas.tecla_acao}}</dt><dd>{{dicas.acao_curta}}</dd></div>
+    <div><dt>{{dicas.tecla_mapa}}</dt><dd>{{dicas.mapa_curta}}</dd></div>
+    <div><dt>{{dicas.tecla_mochila}}</dt><dd>{{dicas.mochila_curta}}</dd></div>
+    <div><dt>{{dicas.tecla_pausar}}</dt><dd>{{dicas.pausar}}</dd></div>
   </dl>
-  <p class="touch">Lado esquerdo da tela para andar, lado direito para olhar.</p>
-  <div id="load"><progress id="load-bar" aria-label="Carregando o jogo"></progress><p id="load-note" role="status">Abrindo…</p><button id="load-again" type="button" hidden>Tentar agora</button></div>
+  <p class="touch">{{dicas.toque}}</p>
+  <div id="load"><progress id="load-bar" aria-label="{{acessibilidade.carregando}}"></progress><p id="load-note" role="status">{{carregando.abrindo}}</p><button id="load-again" type="button" hidden>{{carregando.tentar_agora}}</button></div>
   <p id="saved" hidden></p>
   <div id="start-ask" role="group" aria-labelledby="start-ask-text" hidden>
     <p id="start-ask-text"></p>
-    <div class="row"><button id="start-new" type="button">Começar do zero</button><button id="start-keep" type="button">Voltar</button></div>
+    <div class="row"><button id="start-new" type="button">{{inicio.do_zero}}</button><button id="start-keep" type="button">{{inicio.desistir}}</button></div>
   </div>
-  <div class="row" id="start-row"><button id="continue" type="button" hidden>Continuar</button><button id="play" type="button">Jogar</button><button id="direct" type="button">Ir direto para a rua</button><button id="start-options" type="button">Opções</button></div>
+  <div class="row" id="start-row"><button id="continue" type="button" hidden>{{inicio.continuar}}</button><button id="play" type="button">{{inicio.jogar}}</button><button id="direct" type="button">{{inicio.direto}}</button><button id="start-options" type="button">{{menu.opcoes}}</button></div>
 </section>
 <dialog id="menu">
   <section data-name="pausa" hidden>
-    <h2 id="h-pausa">Pausa</h2>
+    <h2 id="h-pausa">{{menu.pausa}}</h2>
     <div class="list">
-      <button id="resume" class="main" type="button" data-first>Continuar</button>
-      <button type="button" data-open="mapa">Mapa</button>
-      <button type="button" data-open="mochila">Mochila</button>
-      <button type="button" data-open="opcoes">Opções</button>
-      <button type="button" data-open="controles">Controles</button>
-      <button type="button" data-open="salvo">Jogo salvo</button>
-      <button id="restart" type="button">Recomeçar percurso</button>
-      <button id="replay" type="button">Rever abertura</button>
+      <button id="resume" class="main" type="button" data-first>{{menu.continuar}}</button>
+      <button type="button" data-open="mapa">{{menu.mapa}}</button>
+      <button type="button" data-open="mochila">{{menu.mochila}}</button>
+      <button type="button" data-open="opcoes">{{menu.opcoes}}</button>
+      <button type="button" data-open="controles">{{menu.controles}}</button>
+      <button type="button" data-open="salvo">{{menu.jogo_salvo}}</button>
+      <button id="restart" type="button">{{menu.recomecar}}</button>
+      <button id="replay" type="button">{{menu.rever_abertura}}</button>
     </div>
   </section>
   <section data-name="opcoes" hidden>
-    <h2 id="h-opcoes">Opções</h2>
-    <label class="line" for="volume">Volume <output id="volume-value" for="volume"></output></label>
+    <h2 id="h-opcoes">{{menu.opcoes}}</h2>
+    <label class="line" for="volume">{{menu.volume}} <output id="volume-value" for="volume"></output></label>
     <input id="volume" type="range" min="0" max="1" step="0.05" data-first>
-    <label class="line" for="sensitivity">Sensibilidade da câmera <output id="sensitivity-value" for="sensitivity"></output></label>
+    <label class="line" for="sensitivity">{{menu.sensibilidade}} <output id="sensitivity-value" for="sensitivity"></output></label>
     <input id="sensitivity" type="range" min="0.3" max="2.5" step="0.1">
     <fieldset>
-      <legend>Qualidade gráfica</legend>
+      <legend>{{menu.qualidade}}</legend>
       <div class="choice">
-        <label><input type="radio" name="quality" value="auto"><span>Automática</span></label>
-        <label><input type="radio" name="quality" value="baixa"><span>Baixa</span></label>
-        <label><input type="radio" name="quality" value="media"><span>Média</span></label>
-        <label><input type="radio" name="quality" value="alta"><span>Alta</span></label>
+        <label><input type="radio" name="quality" value="auto"><span>{{menu.qualidade_auto}}</span></label>
+        <label><input type="radio" name="quality" value="baixa"><span>{{menu.qualidade_baixa}}</span></label>
+        <label><input type="radio" name="quality" value="media"><span>{{menu.qualidade_media}}</span></label>
+        <label><input type="radio" name="quality" value="alta"><span>{{menu.qualidade_alta}}</span></label>
       </div>
-      <p>A automática se ajusta ao ritmo do seu aparelho.</p>
+      <p>{{menu.qualidade_dica}}</p>
     </fieldset>
     <fieldset>
-      <legend>Hora do dia</legend>
+      <legend>{{menu.hora}}</legend>
       <div class="choice pair">
-        <label><input type="radio" name="time" value="passa"><span>Passar o tempo</span></label>
-        <label><input type="radio" name="time" value="tarde"><span>Sempre fim de tarde</span></label>
-        <label><input type="radio" name="time" value="dia"><span>Sempre dia</span></label>
-        <label><input type="radio" name="time" value="noite"><span>Sempre noite</span></label>
+        <label><input type="radio" name="time" value="passa"><span>{{menu.hora_passa}}</span></label>
+        <label><input type="radio" name="time" value="tarde"><span>{{menu.hora_tarde}}</span></label>
+        <label><input type="radio" name="time" value="dia"><span>{{menu.hora_dia}}</span></label>
+        <label><input type="radio" name="time" value="noite"><span>{{menu.hora_noite}}</span></label>
       </div>
-      <p>Um dia inteiro dura 24 minutos e começa no pôr do sol.</p>
+      <p>{{menu.hora_dica}}</p>
     </fieldset>
     <fieldset>
-      <legend>Tempo</legend>
+      <legend>{{menu.tempo}}</legend>
       <div class="choice even">
-        <label><input type="radio" name="weather" value="variavel"><span>Variável</span></label>
-        <label><input type="radio" name="weather" value="sol"><span>Sol</span></label>
-        <label><input type="radio" name="weather" value="chuva"><span>Chuva</span></label>
+        <label><input type="radio" name="weather" value="variavel"><span>{{menu.tempo_variavel}}</span></label>
+        <label><input type="radio" name="weather" value="sol"><span>{{menu.tempo_sol}}</span></label>
+        <label><input type="radio" name="weather" value="chuva"><span>{{menu.tempo_chuva}}</span></label>
       </div>
-      <p>No variável, a chuva vem e passa.</p>
+      <p>{{menu.tempo_dica}}</p>
     </fieldset>
-    <label class="line">Inverter o eixo vertical <input id="opt-invertY" type="checkbox"></label>
-    <label class="line">Mostrar o minimapa <input id="opt-minimap" type="checkbox"></label>
-    <label class="line">Mostrar quadros por segundo <input id="opt-fps" type="checkbox"></label>
-    <button id="copy-options" type="button" hidden>Copiar medidas</button>
-    <button type="button" class="main" data-back>Voltar</button>
+    <label class="line">{{menu.inverter}} <input id="opt-invertY" type="checkbox"></label>
+    <label class="line">{{menu.mostrar_minimapa}} <input id="opt-minimap" type="checkbox"></label>
+    <label class="line">{{menu.mostrar_quadros}} <input id="opt-fps" type="checkbox"></label>
+    <button id="copy-options" type="button" hidden>{{medidor.copiar}}</button>
+    <button type="button" class="main" data-back>{{menu.voltar}}</button>
   </section>
   <section data-name="controles" hidden>
-    <h2 id="h-controles">Controles</h2>
+    <h2 id="h-controles">{{menu.controles}}</h2>
     <dl class="guide for-keys">
-      <div><dt>W A S D ou setas</dt><dd>andar</dd></div>
-      <div><dt>Mouse</dt><dd>olhar</dd></div>
-      <div><dt>Shift</dt><dd>correr</dd></div>
-      <div><dt>Espaço</dt><dd>pular; no carro e na bicicleta, freio</dd></div>
-      <div><dt>H</dt><dd>buzina e campainha</dd></div>
-      <div><dt>E</dt><dd>conversar, entrar, sentar ou sair</dd></div>
-      <div><dt>Q e R</dt><dd>outras opções, quando houver</dd></div>
-      <div><dt>M</dt><dd>abrir o mapa</dd></div>
-      <div><dt>I</dt><dd>abrir a mochila</dd></div>
-      <div><dt>Esc ou P</dt><dd>pausar</dd></div>
+      <div><dt>{{dicas.tecla_andar_ou}}</dt><dd>{{dicas.andar}}</dd></div>
+      <div><dt>{{dicas.tecla_olhar}}</dt><dd>{{dicas.olhar}}</dd></div>
+      <div><dt>{{dicas.tecla_correr}}</dt><dd>{{dicas.correr}}</dd></div>
+      <div><dt>{{dicas.tecla_pular}}</dt><dd>{{dicas.pular}}</dd></div>
+      <div><dt>{{dicas.tecla_buzina}}</dt><dd>{{dicas.buzina}}</dd></div>
+      <div><dt>{{dicas.tecla_acao}}</dt><dd>{{dicas.acao}}</dd></div>
+      <div><dt>{{dicas.tecla_outras}}</dt><dd>{{dicas.outras}}</dd></div>
+      <div><dt>{{dicas.tecla_mapa}}</dt><dd>{{dicas.mapa}}</dd></div>
+      <div><dt>{{dicas.tecla_mochila}}</dt><dd>{{dicas.mochila}}</dd></div>
+      <div><dt>{{dicas.tecla_pausar_ou}}</dt><dd>{{dicas.pausar}}</dd></div>
     </dl>
-    <p class="for-keys">Clique na cena para prender o mouse. Se o navegador não deixar, segure o botão e arraste.</p>
+    <p class="for-keys">{{dicas.prender_mouse}}</p>
     <dl class="guide for-touch">
-      <div><dt>Lado esquerdo</dt><dd>andar</dd></div>
-      <div><dt>Lado direito</dt><dd>olhar</dd></div>
-      <div><dt>Correr</dt><dd>liga e desliga a corrida</dd></div>
-      <div><dt>Pular</dt><dd>pular; no carro vira freio de mão</dd></div>
-      <div><dt>Conversar, Entrar, Sentar</dt><dd>aparecem perto de alguém, de um carro parado ou de um banco</dd></div>
-      <div><dt>Minimapa</dt><dd>abrir o mapa</dd></div>
-      <div><dt>Mochila, abaixo da pausa</dt><dd>ver itens e dinheiro</dd></div>
+      <div><dt>{{dicas.lado_esquerdo}}</dt><dd>{{dicas.andar}}</dd></div>
+      <div><dt>{{dicas.lado_direito}}</dt><dd>{{dicas.olhar}}</dd></div>
+      <div><dt>{{jogo.correr}}</dt><dd>{{dicas.liga_corrida}}</dd></div>
+      <div><dt>{{jogo.pular}}</dt><dd>{{dicas.pular_freio}}</dd></div>
+      <div><dt>{{dicas.botao_acao}}</dt><dd>{{dicas.quando_aparece}}</dd></div>
+      <div><dt>{{dicas.minimapa}}</dt><dd>{{dicas.mapa}}</dd></div>
+      <div><dt>{{dicas.botao_mochila}}</dt><dd>{{dicas.ver_mochila}}</dd></div>
     </dl>
-    <button type="button" class="main" data-back data-first>Voltar</button>
+    <button type="button" class="main" data-back data-first>{{menu.voltar}}</button>
   </section>
   <section data-name="mochila" hidden>
-    <h2 id="h-mochila">Mochila</h2>
-    <p class="total"><span>Dinheiro</span> <strong id="bag-balance"></strong></p>
+    <h2 id="h-mochila">{{menu.mochila}}</h2>
+    <p class="total"><span>{{mochila.dinheiro}}</span> <strong id="bag-balance"></strong></p>
     <ul id="bag-list"></ul>
     <p id="bag-room"></p>
-    <div id="bag-earned"><h3>Últimos ganhos e gastos</h3><ul id="bag-history"></ul></div>
-    <button type="button" class="main" data-back data-first>Voltar</button>
+    <div id="bag-earned"><h3>{{mochila.ultimos}}</h3><ul id="bag-history"></ul></div>
+    <button type="button" class="main" data-back data-first>{{menu.voltar}}</button>
   </section>
   <section data-name="salvo" hidden>
-    <h2 id="h-salvo">Jogo salvo</h2>
+    <h2 id="h-salvo">{{menu.jogo_salvo}}</h2>
     <p id="save-state"></p>
     <div class="list">
-      <button id="save-copy" type="button" data-first>Copiar jogo salvo</button>
-      <textarea id="save-out" rows="4" readonly hidden aria-label="Texto do jogo salvo"></textarea>
-      <button id="save-paste" type="button">Colar jogo salvo</button>
+      <button id="save-copy" type="button" data-first>{{salvo.copiar}}</button>
+      <textarea id="save-out" rows="4" readonly hidden aria-label="{{acessibilidade.texto_salvo}}"></textarea>
+      <button id="save-paste" type="button">{{salvo.colar}}</button>
       <div id="save-in" hidden>
-        <label for="save-text">Cole aqui o texto copiado do outro aparelho</label>
+        <label for="save-text">{{salvo.cole_aqui}}</label>
         <textarea id="save-text" rows="4" autocomplete="off" autocapitalize="off" spellcheck="false"></textarea>
-        <button id="save-check" type="button">Conferir</button>
+        <button id="save-check" type="button">{{salvo.conferir}}</button>
       </div>
-      <button id="save-erase" type="button">Apagar jogo salvo</button>
+      <button id="save-erase" type="button">{{salvo.apagar}}</button>
     </div>
     <div id="save-ask" role="group" aria-labelledby="save-ask-text" hidden>
       <p id="save-ask-text"></p>
-      <div class="pair"><button id="save-yes" type="button"></button><button id="save-no" type="button">Cancelar</button></div>
+      <div class="pair"><button id="save-yes" type="button"></button><button id="save-no" type="button">{{salvo.cancelar}}</button></div>
     </div>
     <p id="save-note" role="status"></p>
-    <button type="button" class="main" data-back>Voltar</button>
+    <button type="button" class="main" data-back>{{menu.voltar}}</button>
   </section>
   <section data-name="mapa" hidden>
-    <header><h2 id="h-mapa">Mapa</h2><button type="button" class="main" data-back>Fechar</button></header>
+    <header><h2 id="h-mapa">{{menu.mapa}}</h2><button type="button" class="main" data-back>{{mapa.fechar}}</button></header>
     <div class="sheet">
-      <canvas id="bigmap" tabindex="0" role="application" aria-label="Mapa do Centro. Setas movem, mais e menos mudam o zoom, Enter marca o ponto do meio." data-first></canvas>
+      <canvas id="bigmap" tabindex="0" role="application" aria-label="{{acessibilidade.mapa}}" data-first></canvas>
       <div class="tools">
-        <button id="map-in" type="button" aria-label="Aproximar">+</button>
-        <button id="map-out" type="button" aria-label="Afastar">−</button>
-        <button id="map-me" type="button" aria-label="Centralizar em você"><i></i></button>
+        <button id="map-in" type="button" aria-label="{{acessibilidade.aproximar}}">+</button>
+        <button id="map-out" type="button" aria-label="{{acessibilidade.afastar}}">−</button>
+        <button id="map-me" type="button" aria-label="{{acessibilidade.centralizar}}"><i></i></button>
       </div>
     </div>
     <footer>
       <p id="map-status" role="status"></p>
-      <button id="map-remove" type="button" aria-label="Remover marcador" hidden>Remover</button>
-      <small>© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>, <a href="https://docs.overturemaps.org/attribution/" target="_blank" rel="noopener">Overture Maps</a></small>
+      <button id="map-remove" type="button" aria-label="{{acessibilidade.remover_marcador}}" hidden>{{mapa.remover}}</button>
+      <small>{{mapa.creditos}}</small>
     </footer>
   </section>
 </dialog>

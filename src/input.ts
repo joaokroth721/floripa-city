@@ -1,4 +1,5 @@
 import type { Intent } from './player.ts'
+import { texto } from './textos/index.ts'
 
 const STICK = 48
 
@@ -22,7 +23,7 @@ export class Input {
   private look = { id: -1, x: 0, y: 0 }
   private runLock = false
   private jumpAsked = false
-  private buttons: Buttons = { run: ['Correr', 'correr'], jump: ['Pular', 'pular'] }
+  private buttons: Buttons = { run: [texto('jogo.correr'), 'correr'], jump: [texto('jogo.pular'), 'pular'] }
   private pressed = new Set<Role>()
 
   constructor(private view: HTMLCanvasElement) {

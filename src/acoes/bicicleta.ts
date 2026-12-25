@@ -6,6 +6,7 @@ import { height, slope } from '../relief.ts'
 import { stairs } from '../stairs.ts'
 import type { Point } from '../types.ts'
 import type { Maker } from './index.ts'
+import { texto } from '../textos/index.ts'
 
 /** Longe daqui, bicicleta largada volta sozinha para o paraciclo; menos a última usada. */
 const LOST = 260
@@ -50,7 +51,7 @@ export const bikes: Maker = ({ player, input, life, walls, street, ambience, roa
     states: [{
       name: 'pedalando', to: ['a pé'],
       controls: true, visible: true, afoot: false, girth: 0.5,
-      buttons: { run: ['Rápido', 'correr'], jump: ['Sino', 'buzina'] },
+      buttons: { run: [texto('jogo.rapido'), 'correr'], jump: [texto('jogo.sino'), 'buzina'] },
       camera: () => ({ eye: 1.75, full: 5.8 }),
       speed: () => ridden!.speed,
       restrain(top, at) {
@@ -67,7 +68,7 @@ export const bikes: Maker = ({ player, input, life, walls, street, ambience, roa
       leave(forced) {
         const bike = ridden!
         if (!forced && Math.abs(bike.speed) > 3.5) {
-          toast('Freie para descer.', 2)
+          toast(texto('avisos.bicicleta_andando'), 2)
           return false
         }
         bike.speed = bike.lean = player.speed = 0
@@ -96,7 +97,7 @@ export const bikes: Maker = ({ player, input, life, walls, street, ambience, roa
           ;[player.x, player.y] = before
           player.floor = floor
         }
-        if (outside) toast('Por enquanto o mapa vai até aqui.', 2)
+        if (outside) toast(texto('avisos.fim_do_mapa'), 2)
 
         const ahead = (player.x - before[0]) * Math.sin(bike.heading) + (player.y - before[1]) * Math.cos(bike.heading), want = bike.speed * dt
         if (Math.abs(want) > 1e-3 && ahead / want < 0.75) {
@@ -124,10 +125,10 @@ export const bikes: Maker = ({ player, input, life, walls, street, ambience, roa
         rang = !!intent.horn
         life.rolling = { x: bike.x, y: bike.y, z: bike.floor, heading: bike.heading, speed: bike.speed + (rang ? 9 : 0), length: 1.7, width: 0.6, horn: rang }
       },
-      offers: () => [{ text: 'Descer', at: [player.x, player.y], reach: 1, act: () => { machine.change('a pé') } }],
+      offers: () => [{ text: texto('jogo.descer'), at: [player.x, player.y], reach: 1, act: () => { machine.change('a pé') } }],
     }],
     offers: () => all.map((bike) => ({
-      text: 'Pedalar', at: [bike.x, bike.y], reach: 1.7, priority: 4, floor: bike.floor,
+      text: texto('jogo.pedalar'), at: [bike.x, bike.y], reach: 1.7, priority: 4, floor: bike.floor,
       act() {
         last = bike
         machine.change('pedalando')

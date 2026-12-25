@@ -1,5 +1,6 @@
 import type * as THREE from 'three'
 import { ficha } from './objetos/catalogo.ts'
+import { texto } from './textos/index.ts'
 
 /**
  * Quanto pesa um quadrado da cidade, e o teto de cada medida. Só se conta trabalho, nunca tempo: o resultado é o mesmo em
@@ -58,7 +59,7 @@ const NAMES: Record<Measure, [string, string]> = {
   triangulos: ['triângulos', ''], vertices: ['vértices', ''], desenhos: ['desenhos', ''], memoria: ['memória', ' KB'], montagem: ['trabalho de montagem', ''], etapa: ['trabalho em uma etapa só', ''],
 }
 export const none = (): Weight => ({ triangulos: 0, vertices: 0, desenhos: 0, memoria: 0, montagem: 0, etapa: 0 })
-export const number = (n: number) => n >= 10000 ? `${Math.round(n / 1000).toLocaleString('pt-BR')} mil` : Math.round(n).toLocaleString('pt-BR')
+export const number = (n: number) => n >= 10000 ? texto('medidor.milhares', { n: Math.round(n / 1000).toLocaleString('pt-BR') }) : Math.round(n).toLocaleString('pt-BR')
 
 /** Nome da parte a que uma malha pertence. */
 function partOf(mesh: THREE.Object3D): string {

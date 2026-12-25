@@ -8,6 +8,7 @@ import { middle } from '../src/places/index.ts'
 import type { Point } from '../src/types.ts'
 import { WINDOWS } from '../src/vitrines.ts'
 import { read, tiles } from './cidade.ts'
+import { falas } from '../src/textos/index.ts'
 
 const source = (path: string) => readFileSync(new URL(path, import.meta.url), 'utf8')
 const number = (name: string) => KITS.findIndex((k) => k.name === name)
@@ -60,8 +61,7 @@ test('prédio comprido tem frente e lateral; quadrado, só frente', () => {
 })
 
 test('cada letreiro tem a sua vitrine, na mesma ordem', () => {
-  const signs = source('../src/buildings.ts').match(/^const SIGNS = \[(.*)\]$/m)![1].match(/[\p{L}]+/gu)!
-  const plain = signs.map((s) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase())
+  const plain = falas('letreiros.lojas').map((s) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase())
   assert.deepEqual(plain, Object.keys(WINDOWS))
   assert.deepEqual(BAYS.slice(BAYS.indexOf('padaria')), Object.keys(WINDOWS))
 })

@@ -391,7 +391,7 @@ async function copy(on, page, name) {
 const python = ['python3', 'python'].find((p) => spawnSync(p, ['-c', 'import tomllib, shapely']).status === 0)
 function copyOfProject() {
   const folder = mkdtempSync(join(tmpdir(), 'editor-'))
-  for (const path of ['tools', 'src', 'index.html', 'package.json', 'vite.config.ts', 'tsconfig.json']) cpSync(join(root, path), join(folder, path), { recursive: true })
+  for (const path of ['tools', 'src', 'textos', 'index.html', 'package.json', 'vite.config.ts', 'tsconfig.json']) cpSync(join(root, path), join(folder, path), { recursive: true })
   symlinkSync(join(root, 'node_modules'), join(folder, 'node_modules'))
   return folder
 }

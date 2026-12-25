@@ -1,6 +1,7 @@
 import { closest } from './collision.ts'
 import { type Chart, SCALE } from './chart.ts'
 import type { MapData, Point } from './types.ts'
+import { texto } from './textos/index.ts'
 
 const byId = <T extends HTMLElement>(id: string) => document.getElementById(id) as T
 
@@ -48,7 +49,7 @@ export class Hud {
   /** known: nome já sabido, para não procurar a rua mais próxima. above: viadutos que estão por cima, e não são a rua em que se está. */
   street(x: number, y: number, known = '', above: string[] = []) {
     if (known) return write('street', known)
-    let best = 28, name = 'Centro'
+    let best = 28, name = texto('jogo.sem_rua')
     for (const s of this.map.streets) if (!above.includes(s.n)) for (const line of s.l) for (let i = 1; i < line.length; i++) {
       const [cx, cy] = closest([...line[i - 1], ...line[i]], x, y)
       const d = Math.hypot(x - cx, y - cy)
@@ -64,7 +65,7 @@ export class Hud {
       hide(id, !options[i])
     })
     hide('speed', speed === null)
-    if (speed !== null) write('speed', `${Math.round(Math.abs(speed) * 3.6)} km/h`)
+    if (speed !== null) write('speed', texto('jogo.velocidade', { velocidade: Math.round(Math.abs(speed) * 3.6) }))
   }
 
   /** Tempo restante da missão, já formatado; vazio esconde. */
@@ -80,7 +81,7 @@ export class Hud {
   pin(x: number, y: number) {
     const m = this.marker
     hide('pin', !m)
-    if (m) write('pin', `Marcador a ${Math.round(Math.hypot(m[0] - x, m[1] - y))} m`)
+    if (m) write('pin', texto('jogo.marcador', { metros: Math.round(Math.hypot(m[0] - x, m[1] - y)) }))
   }
 
   toast(text: string, seconds = 4) {

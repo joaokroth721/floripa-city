@@ -2,30 +2,31 @@ import { reais } from '../bag/ui.ts'
 import { pack, type Reading, type SaveFile, unpack } from './format.ts'
 import { Session } from './session.ts'
 import type { Store } from './store.ts'
+import { texto } from '../textos/index.ts'
 
-/** Todos os textos do jogo salvo que aparecem na tela. */
+/** Textos do jogo salvo; as frases estão em textos/65-salvo.toml. */
 export const TEXT = {
-  when: (date: string) => `Jogo salvo em ${date}`,
-  undated: 'Jogo salvo',
-  states: { entregando: 'entrega em andamento', voltando: 'falta avisar Seu Nilo' } as Record<string, string>,
-  ask: (what: string) => `Começar do zero e substituir o jogo guardado? ${what}. O recorde continua.`,
-  broken: 'O jogo salvo está estragado e não pôde ser lido. Jogar começa um novo.',
-  newer: 'O jogo salvo é de uma versão mais nova do jogo e não abre aqui. Jogar começa um novo.',
-  noStore: 'Este navegador não guarda o progresso. No jogo, a pausa tem “Copiar jogo salvo”.',
-  lost: 'O progresso não está sendo guardado neste navegador.',
-  auto: 'O jogo se guarda sozinho neste navegador, a cada poucos segundos e ao pausar.',
-  copied: 'Copiado. Cole o texto no outro aparelho, em “Colar jogo salvo”.',
-  copyByHand: 'O navegador não deixou copiar sozinho. Selecione o texto acima e copie.',
-  wrong: { vazio: 'Cole o texto no campo antes de conferir.', estragado: 'Este texto não é um jogo salvo, ou está incompleto.', 'mais-nova': 'Este jogo foi salvo por uma versão mais nova. Atualize a página e tente de novo.' },
-  replace: (what: string) => `${what}. Ele substitui o jogo de agora.`,
-  replaceYes: 'Usar este jogo',
-  erase: 'Apagar posição, missão, mochila, dinheiro e recorde, e começar do zero? Não dá para desfazer.',
-  eraseYes: 'Apagar tudo',
-  coming: 'Trazendo o lugar em que você parou…',
-  resumed: 'Jogo retomado.',
-  moved: 'O mapa mudou aqui. Você está no ponto livre mais próximo.',
-  partly: 'Parte do jogo salvo não pôde ser lida. O resto voltou.',
-  erased: 'Jogo apagado. Começando do zero.',
+  when: (date: string) => texto('salvo.quando', { data: date }),
+  undated: texto('salvo.sem_data'),
+  states: { entregando: texto('salvo.entregando'), voltando: texto('salvo.voltando') } as Record<string, string>,
+  ask: (what: string) => texto('salvo.substituir_ao_comecar', { jogo: what }),
+  broken: texto('salvo.estragado'),
+  newer: texto('salvo.mais_novo'),
+  noStore: texto('salvo.nao_guarda'),
+  lost: texto('salvo.sem_guardar'),
+  auto: texto('salvo.automatico'),
+  copied: texto('salvo.copiado'),
+  copyByHand: texto('salvo.copie_a_mao'),
+  wrong: { vazio: texto('salvo.colado_vazio'), estragado: texto('salvo.colado_estragado'), 'mais-nova': texto('salvo.colado_mais_novo') },
+  replace: (what: string) => texto('salvo.substituir', { jogo: what }),
+  replaceYes: texto('salvo.substituir_sim'),
+  erase: texto('salvo.apagar_pergunta'),
+  eraseYes: texto('salvo.apagar_sim'),
+  coming: texto('salvo.trazendo'),
+  resumed: texto('salvo.retomado'),
+  moved: texto('salvo.mapa_mudou'),
+  partly: texto('salvo.em_parte'),
+  erased: texto('salvo.apagado'),
 }
 
 export interface Hooks {

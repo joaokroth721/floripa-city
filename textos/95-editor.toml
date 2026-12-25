@@ -1,0 +1,299 @@
+# Editor de correções
+# Ferramenta de quem corrige o mapa: abre com #editor no endereço, Ctrl + Alt + E ou cinco toques no título de Controles. Quem só joga não vê.
+
+# Nome do painel, para o leitor de tela.
+nome = "Editor de correções"
+
+# Alto do painel: título e botões.
+titulo = "Editor"
+recolher = "Recolher"
+mostrar = "Mostrar"
+sair = "Sair"
+
+# Embaixo do título, no celular e no PC.
+dica_toque = "Arraste à direita para olhar e à esquerda para andar. Toque no que quer corrigir."
+dica_mouse = "Arraste na cena para olhar e ande com WASD. Clique no que quer corrigir."
+
+# Ao tentar abrir o editor de dentro do carro, sentado ou no menu.
+abre_a_pe = "O editor abre quando você estiver a pé, na rua."
+
+# O que se pode pôr na rua. O jogo também usa estes nomes em minúsculas, no meio das frases.
+arvore = "Árvore"
+poste = "Poste"
+banco = "Banco"
+predio = "Prédio"
+predio_novo = "Prédio novo"
+
+# Tipos de árvore, poste e banco, na lista Tipo.
+arvore_comum = "Comum, de rua"
+arvore_alta = "Alta, de praça"
+arvore_palmeira = "Palmeira da orla"
+arvore_imperial = "Palmeira-imperial"
+poste_globo = "De globos, do Centro"
+poste_orla = "Alto, da orla"
+banco_orla = "Da orla"
+
+# Botão ao lado de "Na mira".
+escolher = "Escolher"
+por_aqui = "Pôr aqui"
+
+# Linha "Na mira", conforme o que está no meio da tela.
+# {alvo}: o que é, como "prédio de 2 andares, 7,0 m, telha"
+mira = "Na mira: {alvo}"
+mira_ocupada = "Na mira: {alvo}. Aponte para o chão."
+
+# A mesma linha, quando não há o que escolher.
+mira_fixa = "Na mira: peça que o jogo põe sozinho. Não dá para corrigir aqui."
+mira_nada = "Na mira: nada para corrigir"
+mira_chao = "Na mira: o chão, livre"
+aponte_chao = "Aponte para o chão."
+longe = "Longe demais. Chegue mais perto."
+
+# O que está na mira: um marco.
+# {nome}: do lugar
+# {altura}: como 12,5 m
+resumo_marco = "{nome}, {altura} de altura"
+
+# O que está na mira: um prédio.
+# {predio}: "prédio" ou "prédio novo"
+# {andares}: quantos
+# {altura}: como 12,5 m
+# {telhado}: telha, platibanda ou laje
+resumo_predio = { conta = "andares", um = "{predio} de {andares} andar, {altura}, {telhado}", outros = "{predio} de {andares} andares, {altura}, {telhado}" }
+
+# O que está na mira: árvore ou poste.
+# {peca}: árvore ou poste
+# {tipo}: em minúsculas
+resumo_peca = "{peca}, {tipo}"
+
+# Altura, dentro das frases.
+# {n}: com uma casa, como 12,5
+metros = "{n} m"
+
+# Começo do painel, sem nada escolhido.
+acrescentar = "Acrescentar"
+rascunho_vazio = "O que você corrigir fica guardado neste navegador, como rascunho, até você copiar."
+
+# Título da lista de correções.
+# {correcoes}: quantas
+rascunho = { um = "Rascunho: {correcoes} correção", outros = "Rascunho: {correcoes} correções" }
+
+# Lista de correções: um prédio.
+predio_removido = "Prédio removido"
+
+# Lista de correções: o que mudou em um prédio.
+# {predio}: "Prédio" ou o nome do marco
+# {lista}: as palavras do próximo bloco, com vírgulas
+mudancas = "{predio}: {lista}"
+
+# As palavras dessa lista.
+mudou_cor = "cor"
+mudou_andares = "andares"
+mudou_altura = "altura"
+mudou_telhado = "telhado"
+mudou_janelas = "janelas"
+mudou_terreo = "térreo"
+mudou_marquise = "marquise"
+mudou_detalhes = "detalhes"
+mudou_loja = "loja"
+
+# Lista de correções: uma peça.
+# {peca}: Árvore, Poste ou Banco
+peca_nova = "{peca}: nova peça"
+peca_removida = "{peca}: remover"
+peca_girada = "{peca}: girar"
+peca_movida = "{peca}: mudar de lugar"
+
+# Botões da lista de correções.
+tirar = "Tirar"
+apagar_rascunho = "Apagar o rascunho"
+
+# O botão Tirar, para o leitor de tela.
+# {correcao}: a linha da lista
+tirar_lido = "Tirar do rascunho: {correcao}"
+
+# Pé do painel, botões.
+desfazer = "Desfazer"
+refazer = "Refazer"
+copiar = "Copiar"
+gravar = "Gravar"
+
+# O botão Copiar, com correções.
+# {correcoes}: quantas
+copiar_n = "Copiar ({correcoes})"
+
+# O botão Copiar, para o leitor de tela.
+# {correcoes}: quantas
+copiar_lido = { um = "Copiar {correcoes} correção", outros = "Copiar {correcoes} correções" }
+
+# Ao pôr ou mudar algo de lugar: título.
+# {peca}: árvore, poste, banco ou prédio
+acrescentar_peca = "Acrescentar {peca}"
+mudar_peca = "Mudar {peca} de lugar"
+
+# Ao pôr ou mudar algo de lugar: no celular, no PC e o botão que desiste.
+toque_no_chao = "Toque no chão, no lugar certo."
+clique_no_chao = "Clique no chão, no lugar certo."
+cancelar = "Cancelar"
+
+# Campos e botões de uma peça ou de um prédio.
+tipo = "Tipo"
+altura = "Altura"
+largura = "Largura"
+fundo = "Fundo"
+frente = "Frente"
+andares = "Andares"
+telhado = "Telhado"
+janelas = "Janelas de cima"
+terreo = "Térreo"
+tem_loja = "Tem loja no térreo"
+marquise = "Marquise sobre a calçada"
+detalhes = "Detalhes com volume"
+olha_para = "Olha para"
+braco_para = "Braço para"
+mudar_de_lugar = "Mudar de lugar"
+voltar_original = "Voltar ao original"
+pronto = "Pronto"
+
+# Botão que tira da cena.
+# {peca}: árvore, poste, banco ou prédio
+remover_peca = "Remover {peca}"
+
+# Unidades, para o leitor de tela.
+unidade_metros = "metros"
+unidade_graus = "graus a partir do norte"
+
+# Campo de número, para o leitor de tela.
+# {campo}: nome do campo
+# {unidade}: metros ou graus
+campo_em = "{campo}, em {unidade}"
+
+# Botões − e + do campo, para o leitor de tela.
+# {campo}: nome do campo
+campo_menos = "{campo}: menos"
+campo_mais = "{campo}: mais"
+
+# As duas listas de portas e janelas, para o leitor de tela.
+# {parte}: Janelas de cima ou Térreo
+primeiro_vao = "{parte}, primeiro vão"
+segundo_vao = "{parte}, segundo vão"
+
+# Embaixo do nome do prédio: de onde ele veio.
+inventado = "Inventado: não está no dado aberto."
+altura_informada = "Do dado aberto, com altura informada."
+altura_estimada = "Do dado aberto, com altura estimada."
+predio_seu = "Acrescentado por você. A seta no chão mostra a frente."
+marco = "O desenho dos marcos é do jogo: só a altura pode mudar."
+da_ficha = "Este prédio vem da ficha do lugar, em src/places/fichas.ts: não dá para corrigir aqui."
+
+# Embaixo do nome da peça.
+# {tipo}: um dos tipos
+peca_sua = "{tipo}. Peça acrescentada por você."
+peca_do_mapa = "{tipo}. Peça do mapa."
+
+# Explicações embaixo dos campos do prédio.
+dica_telha = "Telha só aparece em prédio de quatro cantos."
+dica_terreo = "Portas e vitrines só aparecem nas paredes que dão para a rua."
+dica_detalhes = "Aparecem nas paredes que dão para a rua."
+
+# Telhados.
+telha = "Telha"
+platibanda = "Platibanda"
+laje = "Laje"
+
+# Cores.
+cor = "Cor"
+cor_branco = "Branco"
+cor_creme = "Creme"
+cor_amarelo_claro = "Amarelo claro"
+cor_amarelo = "Amarelo"
+cor_pessego = "Pêssego"
+cor_rosa = "Rosa"
+cor_terracota = "Terracota"
+cor_verde_agua = "Verde-água"
+cor_verde = "Verde"
+cor_azul_claro = "Azul claro"
+cor_azul = "Azul"
+cor_areia = "Areia"
+cor_cinza_claro = "Cinza claro"
+cor_cinza = "Cinza"
+outra = "Outra"
+outra_cor = "Outra cor"
+
+# Portas e janelas.
+vao_liso = "Parede lisa"
+vao_portaarco = "Porta em arco"
+vao_portareta = "Porta reta"
+vao_enrolar = "Porta de enrolar"
+vao_vitrine = "Vitrine"
+vao_lojamoderna = "Loja moderna"
+vao_guilhotina = "Janela de guilhotina"
+vao_veneziana = "Janela com veneziana"
+vao_arco = "Janela em arco"
+vao_sacada = "Porta com sacada"
+vao_deco = "Janela art déco"
+vao_aluminio = "Janela de alumínio"
+vao_persiana = "Janela com persiana"
+vao_faixa = "Janela em faixa"
+vao_moldura = "Janela com moldura"
+vao_esquadria = "Janela larga"
+vao_janelinha = "Janela pequena"
+vao_varanda = "Varanda"
+vao_varandavidro = "Varanda de vidro"
+vao_cortina = "Fachada de vidro"
+vao_brise = "Brises"
+vao_aco = "Porta de aço"
+vao_portaria = "Portaria"
+vao_garagem = "Garagem"
+
+# Detalhes com volume.
+detalhe_curva = "Esquina arredondada"
+detalhe_pilotis = "Térreo recuado, com colunas"
+detalhe_balanco = "Térreo recuado, sem colunas"
+detalhe_arcos = "Térreo recuado, com arcos"
+detalhe_cunhais = "Pedras brancas nos cantos"
+detalhe_balaustrada = "Balaústres no alto"
+detalhe_aletas = "Pilares inclinados"
+detalhe_torre = "Torre de igreja"
+
+# Pé do painel, avisos: quando não dá.
+peca_fixa = "Esta peça é do começo do percurso: o jogo a põe sozinho e ela não está no mapa que se corrige."
+predio_coberto = "Outros prédios cobrem este por inteiro no mapa: não dá para dizer qual é."
+desca_da_ponte = "Desça da ponte para pôr coisas no chão."
+aponte_livre = "Aponte para o chão, em um lugar livre."
+dentro_do_contorno = "Você está dentro do contorno do prédio. Aponte mais longe."
+ja_existe_peca = "Já existe uma peça igual neste ponto."
+predio_fora = "O prédio ficaria fora da área desenhada."
+predio_sobre_predio = "Aí já existe outro prédio. Remova-o antes ou escolha outro lugar."
+predio_no_percurso = "O prédio fecharia o percurso do começo do jogo."
+peca_fora = "Aí fica fora da área desenhada."
+peca_no_predio = "Aí fica dentro de um prédio."
+sem_alvo = "Não achei o alvo desta correção."
+
+# Pé do painel, avisos: o que aconteceu.
+removido = "Pronto, saiu da cena. Desfazer traz de volta."
+rascunho_apagado = "Rascunho apagado. Desfazer traz de volta."
+nao_guarda = "Este navegador não guarda o rascunho. Copie as correções antes de fechar a página."
+
+# Pé do painel, ao abrir: correções do rascunho que não valem mais.
+# {correcoes}: quantas
+sairam = { um = "{correcoes} correção do rascunho anterior já está no mapa ou perdeu o alvo, e saiu da lista.", outros = "{correcoes} correções do rascunho anterior já estão no mapa ou perderam o alvo, e saíram da lista." }
+
+# Depois de Copiar: título e nome do campo com o texto.
+texto_titulo = "Texto das correções"
+texto_lido = "Correções para colar"
+
+# Depois de Copiar: aviso.
+# {correcoes}: quantas
+copiado = { um = "{correcoes} correção copiada. Cole no fim do arquivo tools/correcoes.toml, ou mande o texto para quem cuida do mapa.", outros = "{correcoes} correções copiadas. Cole no fim do arquivo tools/correcoes.toml, ou mande o texto para quem cuida do mapa." }
+
+# Depois de Copiar, quando o navegador não deixa.
+copie_a_mao = "O navegador não deixou copiar. O texto está selecionado: copie com Ctrl + C ou segurando o dedo."
+
+# Botão Gravar, só com npm run dev.
+gravando = "Gravando e refazendo o mapa…"
+gravado_sem_mapa = "As correções estão gravadas, mas o mapa ainda não foi refeito. Rode o comando abaixo e recarregue a página."
+sem_servidor = "Não consegui falar com o npm run dev. O rascunho continua guardado aqui."
+
+# Aviso passageiro no jogo, ao sair com correções no rascunho.
+fechado = "Editor fechado. O rascunho ficou guardado."

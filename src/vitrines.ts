@@ -2,7 +2,7 @@ import type { Sheet } from './facades.ts'
 
 /**
  * Vitrines por ramo de comércio, na mesma grade de 100 x 100 de facades.ts. Vitrine nova: um desenho aqui, o nome no
- * fim de BAYS (src/facades.ts) e de BAYS (tools/correcoes.py) e a palavra no fim dos letreiros (src/buildings.ts).
+ * fim de BAYS (src/facades.ts) e de BAYS (tools/correcoes.py) e a palavra no fim de lojas (textos/80-letreiros.toml).
  * Cada uma custa uma camada da textura: 1,3 MB no PC e 0,33 MB no celular.
  */
 

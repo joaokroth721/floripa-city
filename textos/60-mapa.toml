@@ -1,0 +1,16 @@
+# Mapa grande
+
+# Botão que fecha o mapa.
+fechar = "Fechar"
+
+# Rodapé do mapa, quando não há marcador. Com marcador, aparece "Marcador a ... m", em 30-jogo.toml.
+como_marcar = "Toque ou clique no mapa para marcar um ponto."
+
+# Rodapé do mapa, ao marcar um ponto fora do limite.
+longe_demais = "Por enquanto não dá para andar até aí."
+
+# Botão do rodapé, quando há marcador.
+remover = "Remover"
+
+# Créditos, no rodapé do mapa. O endereço entre parênteses é do link e não aparece.
+creditos = "© [OpenStreetMap](https://www.openstreetmap.org/copyright), [Overture Maps](https://docs.overturemaps.org/attribution/)"

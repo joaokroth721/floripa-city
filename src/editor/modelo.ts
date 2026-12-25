@@ -2,6 +2,7 @@ import type { Lite } from '../overpass.ts'
 import { type Bay, BAYS } from '../facades.ts'
 import { distance, tileAt, type TileData } from '../tiles.ts'
 import { type Building, type Elemento, type Fix as Dress, type Point, type Rings, within } from '../types.ts'
+import { texto } from '../textos/index.ts'
 
 /** Onde cada tipo fica no mapa; igual a KINDS em tools/correcoes.py. */
 export const KINDS = {
@@ -245,7 +246,7 @@ export class Model {
       }
       if (f.acrescentar) {
         const key = tileAt(...f.acrescentar)
-        if (this.keys.has(key) && spots(current(key), kind, f.tipo).some((v) => same([v[0], v[1]], f.acrescentar!))) throw new Lost('Já existe uma peça igual neste ponto.')
+        if (this.keys.has(key) && spots(current(key), kind, f.tipo).some((v) => same([v[0], v[1]], f.acrescentar!))) throw new Lost(texto('editor.ja_existe_peca'))
         put(f.tipo, [...f.acrescentar, ...(turns(kind, f.tipo) || f.tipo === 'palmeira' ? turn.length ? turn : [0] : [])])
         continue
       }
@@ -282,24 +283,24 @@ export class Model {
     const { base } = this.source, tile = (k: string) => state.tiles.get(k) ?? this.original(k)
     for (const [b, f] of state.fixOf) if (f.kind === 'novo_predio') {
       const rect = b.p[0]
-      if (![...rect, f.ponto].every((p) => contains(base.area, ...p))) return 'O prédio ficaria fora da área desenhada.'
+      if (![...rect, f.ponto].every((p) => contains(base.area, ...p))) return texto('editor.predio_fora')
       const others = [...this.near(...f.ponto, 200).flatMap((k) => tile(k).buildings), ...base.buildings]
-      if (others.some((o) => o !== b && overlap(o.p[0], rect) - o.p.slice(1).reduce((t, h) => t + overlap(h, rect), 0) > 0.9)) return 'Aí já existe outro prédio. Remova-o antes ou escolha outro lugar.'
+      if (others.some((o) => o !== b && overlap(o.p[0], rect) - o.p.slice(1).reduce((t, h) => t + overlap(h, rect), 0) > 0.9)) return texto('editor.predio_sobre_predio')
       const { route } = base
       for (let i = 1; i < route.length; i++) {
         const steps = Math.ceil(Math.hypot(route[i][0] - route[i - 1][0], route[i][1] - route[i - 1][1]) / 0.25)
         for (let k = 0; k <= steps; k++) {
           const p: Point = [route[i - 1][0] + ((route[i][0] - route[i - 1][0]) * k) / steps, route[i - 1][1] + ((route[i][1] - route[i - 1][1]) * k) / steps]
-          if (contains([rect], ...p) || toWall([rect], ...p) < 0.8) return 'O prédio fecharia o percurso do começo do jogo.'
+          if (contains([rect], ...p) || toWall([rect], ...p) < 0.8) return texto('editor.predio_no_percurso')
         }
       }
     }
     for (const f of fixes) if (isSpot(f)) {
       const at = f.para ?? f.acrescentar
       if (!at) continue
-      if (!contains(base.area, ...at)) return 'Aí fica fora da área desenhada.'
+      if (!contains(base.area, ...at)) return texto('editor.peca_fora')
       const others = [...this.near(...at, 200).flatMap((k) => tile(k).buildings), ...base.buildings]
-      if (others.some((b) => contains(b.p, ...at) || toWall(b.p, ...at) < 0.01)) return 'Aí fica dentro de um prédio.'
+      if (others.some((b) => contains(b.p, ...at) || toWall(b.p, ...at) < 0.01)) return texto('editor.peca_no_predio')
     }
     return null
   }
@@ -308,7 +309,7 @@ export class Model {
   private swap(fixes: Entry[]): string[] | string {
     let next: State
     try { next = this.apply(fixes) } catch (e) {
-      if (e instanceof Lost) return e.message || 'Não achei o alvo desta correção.'
+      if (e instanceof Lost) return e.message || texto('editor.sem_alvo')
       throw e
     }
     const problem = this.problem(fixes, next)

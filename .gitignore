@@ -6,3 +6,5 @@ data/raw
 __pycache__
 test-output
 .claude/worktrees
+src/textos/gerado.ts
+folha-de-textos.md

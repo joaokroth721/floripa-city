@@ -2,6 +2,7 @@ import type * as THREE from 'three'
 import type { City } from './city.ts'
 import { heaviest, none, number, type Report } from './peso.ts'
 import { tileAt } from './tiles.ts'
+import { decimal, texto } from './textos/index.ts'
 
 const byId = (id: string) => document.getElementById(id)!
 
@@ -40,7 +41,7 @@ export class Medidor {
     if (now - this.since < 500) return
     this.fps = Math.round((this.counted * 1000) / (now - this.since))
     this.rest(now)
-    byId('fps').textContent = `${this.fps} fps`
+    byId('fps').textContent = texto('jogo.quadros', { quadros: this.fps })
     if (this.shown) byId('medidor-texto').textContent = this.lines().join('\n')
   }
 
@@ -54,12 +55,12 @@ export class Medidor {
 
   private lines(): string[] {
     const { renderer: { info }, city, at } = this.scene, { x, y } = at(), tile = this.here(), all = city.loaded()
-    const mega = (kb: number) => `${(kb / 1024).toFixed(1).replace('.', ',')} MB`
+    const mega = (kb: number) => texto('medidor.megabytes', { n: decimal(kb / 1024, 1) })
     return [
-      `quadros lentos: ${Math.round(this.slow())} ms`,
-      `quadrado ${tileAt(x, y)}: ${number((tile?.total ?? none()).triangulos)} triângulos, ${mega((tile?.total ?? none()).memoria)}`,
-      `na tela: ${number(info.render.triangles)} triângulos, ${info.render.calls} desenhos`,
-      `memória: ${mega(all.memoria)} em ${all.quadrados} quadrados, ${info.memory.geometries} formas, ${info.memory.textures} texturas`,
+      texto('medidor.lentos', { tempo: Math.round(this.slow()) }),
+      texto('medidor.quadrado', { quadrado: tileAt(x, y), triangulos: number((tile?.total ?? none()).triangulos), memoria: mega((tile?.total ?? none()).memoria) }),
+      texto('medidor.na_tela', { triangulos: number(info.render.triangles), desenhos: info.render.calls }),
+      texto('medidor.memoria', { memoria: mega(all.memoria), quadrados: all.quadrados, formas: info.memory.geometries, texturas: info.memory.textures }),
     ]
   }
 
@@ -67,10 +68,10 @@ export class Medidor {
   text(): string {
     const { renderer, at, quality } = this.scene, { x, y } = at(), gl = renderer.getContext(), tile = this.here()
     const card = gl.getExtension('WEBGL_debug_renderer_info'), heap = (performance as { memory?: { usedJSHeapSize: number } }).memory
-    return ['Floripa City, medidas', `${this.fps} fps`, ...this.lines(), ...(tile ? [`mais pesado aqui: ${heaviest(tile, 'triangulos')}`] : []),
-      `lugar: ${Math.round(x)}, ${Math.round(y)}`, `qualidade: ${quality()}`, `tela: ${renderer.domElement.width} x ${renderer.domElement.height}`,
-      ...(heap ? [`memória do jogo: ${Math.round(heap.usedJSHeapSize / 1048576)} MB`] : []),
-      `placa: ${gl.getParameter(card ? card.UNMASKED_RENDERER_WEBGL : gl.RENDERER)}`, `navegador: ${navigator.userAgent}`].join('\n')
+    return [texto('medidor.titulo'), texto('jogo.quadros', { quadros: this.fps }), ...this.lines(), ...(tile ? [texto('medidor.mais_pesado', { partes: heaviest(tile, 'triangulos') })] : []),
+      texto('medidor.lugar', { x: Math.round(x), y: Math.round(y) }), texto('medidor.qualidade', { qualidade: quality() }), texto('medidor.tela', { largura: renderer.domElement.width, altura: renderer.domElement.height }),
+      ...(heap ? [texto('medidor.memoria_do_jogo', { n: Math.round(heap.usedJSHeapSize / 1048576) })] : []),
+      texto('medidor.placa', { nome: gl.getParameter(card ? card.UNMASKED_RENDERER_WEBGL : gl.RENDERER) }), texto('medidor.navegador', { nome: navigator.userAgent })].join('\n')
   }
 
   private async copy(button: HTMLElement) {
@@ -87,7 +88,7 @@ export class Medidor {
       field.remove()
       button.focus()
     }
-    button.textContent = done ? 'Copiado' : 'Não deu para copiar'
-    setTimeout(() => { button.textContent = 'Copiar medidas' }, 1800)
+    button.textContent = done ? texto('medidor.copiado') : texto('medidor.nao_copiou')
+    setTimeout(() => { button.textContent = texto('medidor.copiar') }, 1800)
   }
 }

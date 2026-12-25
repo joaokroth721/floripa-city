@@ -1,6 +1,7 @@
 import { height } from '../relief.ts'
 import type { Contact } from '../mission.ts'
 import type { Maker } from './index.ts'
+import { texto } from '../textos/index.ts'
 
 const byId = (id: string) => document.getElementById(id)!
 
@@ -13,7 +14,7 @@ export const talks: Maker = ({ player, input, mission, view }, { machine }) => {
     const line = lines.shift()
     if (!line) return void machine.change('a pé')
     byId('talk-text').textContent = line
-    byId('talk-next').textContent = lines.length ? 'Continuar' : 'Fechar'
+    byId('talk-next').textContent = lines.length ? texto('jogo.continuar_conversa') : texto('jogo.fechar_conversa')
     byId('talk-next').focus()
   }
   byId('talk-next').addEventListener('click', () => {
@@ -47,10 +48,10 @@ export const talks: Maker = ({ player, input, mission, view }, { machine }) => {
         return true
       },
       step(dt, intent) { player.update(dt, intent, player.view) },
-      offers: () => [{ text: 'Continuar', at: [player.x, player.y], reach: 1, act: next }],
+      offers: () => [{ text: texto('jogo.continuar_conversa'), at: [player.x, player.y], reach: 1, act: next }],
     }],
     offers: () => mission.contacts.map((c) => ({
-      text: 'Conversar', at: c.at, reach: 2.6, priority: 10, floor: height(...c.at),
+      text: texto('jogo.conversar'), at: c.at, reach: 2.6, priority: 10, floor: height(...c.at),
       act() {
         who = c
         machine.change('conversando')

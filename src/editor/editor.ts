@@ -11,20 +11,20 @@ import { type Aim, aim, Mark, middleOf, rayAt } from './mira.ts'
 import { type Aspect, type Block, contains, dressed, type Entry, type FarTile, footprint, homeOf, type Kind, Model, type NewFix, type OldFix, origin, PARTS, round, type Spot, type SpotFix, type Thing, turns } from './modelo.ts'
 import { BAY_NAMES, button, check, choice, colors, el, PART_NAMES, select, stepper } from './painel.ts'
 import { BACK, type Game } from './porta.ts'
+import { decimal, texto } from '../textos/index.ts'
 
 const DRAFT = 'floripa-city:editor'
-const NAMES: Record<Kind, string> = { arvore: 'Árvore', poste: 'Poste', banco: 'Banco' }
+const NAMES: Record<Kind, string> = { arvore: texto('editor.arvore'), poste: texto('editor.poste'), banco: texto('editor.banco') }
 const TYPES: Record<Kind, [string, string][]> = {
-  arvore: [['comum', 'Comum, de rua'], ['alta', 'Alta, de praça'], ['palmeira', 'Palmeira da orla'], ['imperial', 'Palmeira-imperial']],
-  poste: [['globo', 'De globos, do Centro'], ['orla', 'Alto, da orla']], banco: [['orla', 'Da orla']],
+  arvore: [['comum', texto('editor.arvore_comum')], ['alta', texto('editor.arvore_alta')], ['palmeira', texto('editor.arvore_palmeira')], ['imperial', texto('editor.arvore_imperial')]],
+  poste: [['globo', texto('editor.poste_globo')], ['orla', texto('editor.poste_orla')]], banco: [['orla', texto('editor.banco_orla')]],
 }
-const ROOFS: [NonNullable<Fix['telhado']>, string][] = [['telha', 'Telha'], ['platibanda', 'Platibanda'], ['laje', 'Laje']]
-const meters = (v: number) => `${v.toFixed(1).replace('.', ',')} m`
+const ROOFS: [NonNullable<Fix['telhado']>, string][] = [['telha', texto('editor.telha')], ['platibanda', texto('editor.platibanda')], ['laje', texto('editor.laje')]]
+const meters = (v: number) => texto('editor.metros', { n: decimal(v, 1) })
 /** Vizinhos podem ter o primeiro canto igual: o que não se repete é o contorno inteiro. */
 const shape = (b: Building) => b.p[0].join()
 /** Prédio que vem da ficha do lugar, e não do mapa. */
 const own = (b: Building) => Object.values(FICHAS as Record<string, Ficha>).some(({ name, plot }) => !!plot && name === b.n)
-const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`
 /** Quem fecha e abre de novo na mesma visita encontra tudo como deixou: a cena já tem as mudanças. */
 let kept: Model | null = null
 const heights = new Map<string, number>()
@@ -54,11 +54,11 @@ export class Editor {
   private subject = ''
   private details = false
 
-  private panel = el('aside', { id: 'editor', 'aria-label': 'Editor de correções' })
+  private panel = el('aside', { id: 'editor', 'aria-label': texto('editor.nome') })
   private cross = el('div', { id: 'ed-mira', 'aria-hidden': 'true' })
   private style = el('style', {}, css)
   private aimText = el('span')
-  private pick = button('Escolher', () => this.act(this.look(), true))
+  private pick = button(texto('editor.escolher'), () => this.act(this.look(), true))
   private body = el('div', { className: 'corpo' })
   private notice = el('p', { className: 'aviso', role: 'status' })
   private tools = el('div', { className: 'botoes' })
@@ -66,16 +66,16 @@ export class Editor {
   constructor(private game: Game) {
     this.model = kept ?? new Model({ keys: tileKeys, read: readTile, far: longe as unknown as Record<string, FarTile>, base: { buildings: game.map.buildings, area: game.map.area, route: game.map.route } })
     this.freeMouse()
-    const fold = button('Recolher', () => {
+    const fold = button(texto('editor.recolher'), () => {
       const small = this.panel.classList.toggle('recolhido')
-      fold.textContent = small ? 'Mostrar' : 'Recolher'
+      fold.textContent = small ? texto('editor.mostrar') : texto('editor.recolher')
       fold.setAttribute('aria-expanded', String(!small))
       this.fit()
     }, { 'aria-expanded': 'true' })
     this.panel.append(
-      el('header', {}, el('h2', {}, 'Editor'), fold, button('Sair', () => this.close())),
-      el('p', { className: 'dica' }, this.touch ? 'Arraste à direita para olhar e à esquerda para andar. Toque no que quer corrigir.'
-        : 'Arraste na cena para olhar e ande com WASD. Clique no que quer corrigir.'),
+      el('header', {}, el('h2', {}, texto('editor.titulo')), fold, button(texto('editor.sair'), () => this.close())),
+      el('p', { className: 'dica' }, this.touch ? texto('editor.dica_toque')
+        : texto('editor.dica_mouse')),
       el('div', { className: 'alvo' }, this.aimText, this.pick), this.body,
       el('footer', {}, this.notice, this.tools))
     document.head.append(this.style)
@@ -91,7 +91,7 @@ export class Editor {
     this.repaint(changed)
     this.landmarks()
     if (dropped) {
-      this.say(`${count(dropped, 'correção do rascunho anterior já está no mapa ou perdeu o alvo, e saiu', 'correções do rascunho anterior já estão no mapa ou perderam o alvo, e saíram')} da lista.`)
+      this.say(texto('editor.sairam', { correcoes: dropped }))
       this.save()
     }
     this.draw()
@@ -200,18 +200,18 @@ export class Editor {
     let text: string, can: boolean
     if (this.task) {
       can = !!a && !a.thing && !a.fixed
-      text = can ? 'Na mira: o chão, livre' : thing ? `Na mira: ${this.title(thing).toLowerCase()}. Aponte para o chão.` : a ? 'Aponte para o chão.' : 'Longe demais. Chegue mais perto.'
+      text = can ? texto('editor.mira_chao') : thing ? texto('editor.mira_ocupada', { alvo: this.title(thing).toLowerCase() }) : a ? texto('editor.aponte_chao') : texto('editor.longe')
       this.hover.clear()
       if (can) this.hover.spot([a!.at[0], a!.at[1]], a!.at[2], 0.6, 0.25)
     } else {
       can = !!thing
-      text = thing ? `Na mira: ${this.summary(thing)}` : a?.fixed ? 'Na mira: peça que o jogo põe sozinho. Não dá para corrigir aqui.' : 'Na mira: nada para corrigir'
+      text = thing ? texto('editor.mira', { alvo: this.summary(thing) }) : a?.fixed ? texto('editor.mira_fixa') : texto('editor.mira_nada')
       if (thing && !(this.chosen && this.sameThing(thing, this.chosen))) this.hover.show(thing, (x, y) => this.game.ground(x, y))
       else this.hover.clear()
     }
     if (this.aimText.textContent !== text) this.aimText.textContent = text
     this.pick.disabled = !can
-    const label = this.task ? 'Pôr aqui' : 'Escolher'
+    const label = this.task ? texto('editor.por_aqui') : texto('editor.escolher')
     if (this.pick.textContent !== label) this.pick.textContent = label
   }
 
@@ -222,7 +222,7 @@ export class Editor {
   private act(a: Aim | null, focus = false) {
     if (this.task) return this.put(a)
     if (!a?.thing) {
-      if (a?.fixed) this.say('Esta peça é do começo do percurso: o jogo a põe sozinho e ela não está no mapa que se corrige.')
+      if (a?.fixed) this.say(texto('editor.peca_fixa'))
       else this.choose(null)
       return
     }
@@ -233,26 +233,31 @@ export class Editor {
 
   // ---------- textos ----------
 
-  private title(t: Thing) { return t.kind !== 'predio' ? NAMES[t.kind] : t.b.n ?? (t.fix?.kind === 'novo_predio' ? 'Prédio novo' : 'Prédio') }
+  private title(t: Thing) { return t.kind !== 'predio' ? NAMES[t.kind] : t.b.n ?? (t.fix?.kind === 'novo_predio' ? texto('editor.predio_novo') : texto('editor.predio')) }
   private style_(b: Building) { return lookOf(hash(b.p[0][0]), b.h, middleOf(b), b.x) }
   private summary(t: Thing): string {
-    if (t.kind !== 'predio') return `${NAMES[t.kind].toLowerCase()}${TYPES[t.kind].length > 1 ? `, ${TYPES[t.kind].find(([k]) => k === t.tipo)![1].toLowerCase()}` : ''}`
-    if (t.b.n) return `${t.b.n}, ${meters(t.b.h)} de altura`
+    if (t.kind !== 'predio') {
+      const peca = NAMES[t.kind].toLowerCase()
+      return TYPES[t.kind].length > 1 ? texto('editor.resumo_peca', { peca, tipo: TYPES[t.kind].find(([k]) => k === t.tipo)![1].toLowerCase() }) : peca
+    }
+    if (t.b.n) return texto('editor.resumo_marco', { nome: t.b.n, altura: meters(t.b.h) })
     const { floors, style } = this.style_(t.b)
-    return `${this.title(t).toLowerCase()} de ${count(floors, 'andar', 'andares')}, ${meters(t.b.h)}, ${ROOFS.find(([k]) => k === style.roof)![1].toLowerCase()}`
+    return texto('editor.resumo_predio', { predio: this.title(t).toLowerCase(), andares: floors, altura: meters(t.b.h), telhado: ROOFS.find(([k]) => k === style.roof)![1].toLowerCase() })
   }
   private source(b: Building) {
-    return (origem as Record<string, number[]>)[homeOf(b)]?.includes(origin(b)) ? 'Inventado: não está no dado aberto.'
-      : `Do dado aberto, com altura ${b.k ? 'informada' : 'estimada'}.`
+    return (origem as Record<string, number[]>)[homeOf(b)]?.includes(origin(b)) ? texto('editor.inventado')
+      : b.k ? texto('editor.altura_informada') : texto('editor.altura_estimada')
   }
   private entryText(f: Entry): string {
-    if (f.kind === 'novo_predio') return 'Prédio novo'
+    if (f.kind === 'novo_predio') return texto('editor.predio_novo')
     if (f.kind === 'predio') {
-      if (f.remover) return 'Prédio removido'
-      const what = [f.cor && 'cor', f.andares && 'andares', f.altura && 'altura', f.telhado && 'telhado', f.janelas && 'janelas', f.terreo && 'térreo', f.marquise !== undefined && 'marquise', f.elementos && 'detalhes', f.sem_loja !== undefined && 'loja'].filter(Boolean)
-      return `${f.marco ?? 'Prédio'}: ${what.join(', ')}`
+      if (f.remover) return texto('editor.predio_removido')
+      const what = [f.cor && texto('editor.mudou_cor'), f.andares && texto('editor.mudou_andares'), f.altura && texto('editor.mudou_altura'), f.telhado && texto('editor.mudou_telhado'), f.janelas && texto('editor.mudou_janelas'), f.terreo && texto('editor.mudou_terreo'), f.marquise !== undefined && texto('editor.mudou_marquise'), f.elementos && texto('editor.mudou_detalhes'), f.sem_loja !== undefined && texto('editor.mudou_loja')].filter(Boolean)
+      return texto('editor.mudancas', { predio: f.marco ?? texto('editor.predio'), lista: what.join(', ') })
     }
-    return `${NAMES[f.kind]}: ${f.acrescentar ? 'nova peça' : f.remover ? 'remover' : f.para!.join() === f.em!.join() ? 'girar' : 'mudar de lugar'}`
+    const peca = NAMES[f.kind]
+    return f.acrescentar ? texto('editor.peca_nova', { peca }) : f.remover ? texto('editor.peca_removida', { peca })
+      : f.para!.join() === f.em!.join() ? texto('editor.peca_girada', { peca }) : texto('editor.peca_movida', { peca })
   }
 
   private say(text: string, bad = false) {
@@ -302,7 +307,7 @@ export class Editor {
     this.repaint(result)
     this.landmarks()
     this.save()
-    this.say(this.stored ? '' : 'Este navegador não guarda o rascunho. Copie as correções antes de fechar a página.', true)
+    this.say(this.stored ? '' : texto('editor.nao_guarda'), true)
     return true
   }
 
@@ -363,7 +368,7 @@ export class Editor {
   /** Correção vazia para um prédio do mapa. */
   private target(b: Building): OldFix | null {
     const canto = b.p[0][0], ponto = b.n ? middleOf(b) : this.model.pointIn(b)
-    if (!ponto) this.say('Outros prédios cobrem este por inteiro no mapa: não dá para dizer qual é.', true)
+    if (!ponto) this.say(texto('editor.predio_coberto'), true)
     return ponto && { kind: 'predio', ponto, canto, ...(b.n ? { marco: b.n } : {}) }
   }
 
@@ -379,20 +384,20 @@ export class Editor {
     } else done = t.fix?.acrescentar ? this.change(t.fix, null) : this.change(t.fix, { kind: t.kind, tipo: t.tipo, em: t.fix?.em ?? t.at, remover: true })
     if (!done) return
     this.choose(null)
-    this.say('Pronto, saiu da cena. Desfazer traz de volta.')
+    this.say(texto('editor.removido'))
   }
 
   /** Põe no chão o que se está acrescentando ou mudando de lugar. */
   private put(a: Aim | null) {
     const task = this.task!, { player, input } = this.game
-    if (player.aloft) return this.say('Desça da ponte para pôr coisas no chão.', true)
-    if (!a || a.thing || a.fixed) return this.say(a ? 'Aponte para o chão, em um lugar livre.' : 'Longe demais. Chegue mais perto.', true)
+    if (player.aloft) return this.say(texto('editor.desca_da_ponte'), true)
+    if (!a || a.thing || a.fixed) return this.say(a ? texto('editor.aponte_livre') : texto('editor.longe'), true)
     const at: Point = [round(a.at[0], 1), round(a.at[1], 1)], facing = (Math.round((input.yaw * 180) / Math.PI / 15) * 15 + 180) % 360
     const rumo = (facing + 360) % 360
     if (task.kind === 'predio') {
       const old = task.move && ((task.move as Block).fix as NewFix)
       const put: NewFix = old ? { ...old, ponto: at } : { kind: 'novo_predio', ponto: at, largura: 8, fundo: 8, rumo, andares: 2 }
-      if (contains([footprint(put)], player.x, player.y)) return this.say('Você está dentro do contorno do prédio. Aponte mais longe.', true)
+      if (contains([footprint(put)], player.x, player.y)) return this.say(texto('editor.dentro_do_contorno'), true)
       if (!this.change(old, put)) return
       this.chosen = { kind: 'predio', b: dressed({ p: [footprint(put)], h: 0, k: 0 }, put) }
     } else {
@@ -427,9 +432,9 @@ export class Editor {
     const n = this.model.fixes.length
     this.body.replaceChildren(...(this.task ? this.placing(this.task) : this.chosen ? this.chosen.kind === 'predio' ? this.building(this.chosen) : this.piece(this.chosen) : this.home()))
     this.tools.replaceChildren(
-      button('Desfazer', () => this.travel(false), { disabled: !this.model.canUndo }), button('Refazer', () => this.travel(true), { disabled: !this.model.canRedo }),
-      button(n ? `Copiar (${n})` : 'Copiar', () => void this.copy(), { className: 'main', disabled: !n, 'aria-label': `Copiar ${count(n, 'correção', 'correções')}`, 'data-foco': 'copiar' }))
-    if (import.meta.env.DEV) this.tools.append(button('Gravar', () => void this.record(), { className: 'main', disabled: !n }))
+      button(texto('editor.desfazer'), () => this.travel(false), { disabled: !this.model.canUndo }), button(texto('editor.refazer'), () => this.travel(true), { disabled: !this.model.canRedo }),
+      button(n ? texto('editor.copiar_n', { correcoes: n }) : texto('editor.copiar'), () => void this.copy(), { className: 'main', disabled: !n, 'aria-label': texto('editor.copiar_lido', { correcoes: n }), 'data-foco': 'copiar' }))
+    if (import.meta.env.DEV) this.tools.append(button(texto('editor.gravar'), () => void this.record(), { className: 'main', disabled: !n }))
     this.body.scrollTop = scroll
     if (inside && held) [...this.panel.querySelectorAll<HTMLElement>('[data-foco]')].find((e) => e.dataset.foco === held)?.focus()
     if (inside && !this.panel.contains(document.activeElement)) this.game.view.focus()
@@ -438,82 +443,82 @@ export class Editor {
   private home(): HTMLElement[] {
     const { fixes } = this.model
     return [
-      el('h3', {}, 'Acrescentar'),
-      el('div', { className: 'dois' }, ...([['Árvore', 'arvore'], ['Poste', 'poste'], ['Banco', 'banco'], ['Prédio', 'predio']] as const).map(([name, kind]) =>
+      el('h3', {}, texto('editor.acrescentar')),
+      el('div', { className: 'dois' }, ...([[NAMES.arvore, 'arvore'], [NAMES.poste, 'poste'], [NAMES.banco, 'banco'], [texto('editor.predio'), 'predio']] as const).map(([name, kind]) =>
         button(name, () => this.begin({ kind, tipo: kind === 'predio' ? '' : TYPES[kind][0][0] })))),
-      fixes.length ? el('details', { open: true }, el('summary', {}, `Rascunho: ${count(fixes.length, 'correção', 'correções')}`),
+      fixes.length ? el('details', { open: true }, el('summary', {}, texto('editor.rascunho', { correcoes: fixes.length })),
         el('ul', {}, ...fixes.map((f, i) => el('li', {}, el('span', {}, this.entryText(f)),
-          button('Tirar', () => { if (this.change(f, null)) this.draw() }, { 'aria-label': `Tirar do rascunho: ${this.entryText(f)}`, 'data-foco': `tirar${i}` })))),
-        button('Apagar o rascunho', () => {
+          button(texto('editor.tirar'), () => { if (this.change(f, null)) this.draw() }, { 'aria-label': texto('editor.tirar_lido', { correcao: this.entryText(f) }), 'data-foco': `tirar${i}` })))),
+        button(texto('editor.apagar_rascunho'), () => {
           this.repaint(this.model.clear())
           this.landmarks()
           this.save()
-          this.say('Rascunho apagado. Desfazer traz de volta.')
+          this.say(texto('editor.rascunho_apagado'))
           this.draw()
         }))
-        : el('p', { className: 'fatos' }, 'O que você corrigir fica guardado neste navegador, como rascunho, até você copiar.'),
+        : el('p', { className: 'fatos' }, texto('editor.rascunho_vazio')),
     ]
   }
 
   private placing(task: Task): HTMLElement[] {
-    const name = task.kind === 'predio' ? 'prédio' : NAMES[task.kind].toLowerCase()
+    const name = (task.kind === 'predio' ? texto('editor.predio') : NAMES[task.kind]).toLowerCase()
     return [
-      el('h3', {}, task.move ? `Mudar ${name} de lugar` : `Acrescentar ${name}`),
-      el('p', {}, `${this.touch ? 'Toque' : 'Clique'} no chão, no lugar certo.`),
-      ...(task.kind !== 'predio' && !task.move && TYPES[task.kind].length > 1 ? [select('Tipo', task.tipo, TYPES[task.kind], (tipo) => { task.tipo = tipo })] : []),
-      button('Cancelar', () => this.begin(null)),
+      el('h3', {}, task.move ? texto('editor.mudar_peca', { peca: name }) : texto('editor.acrescentar_peca', { peca: name })),
+      el('p', {}, this.touch ? texto('editor.toque_no_chao') : texto('editor.clique_no_chao')),
+      ...(task.kind !== 'predio' && !task.move && TYPES[task.kind].length > 1 ? [select(texto('editor.tipo'), task.tipo, TYPES[task.kind], (tipo) => { task.tipo = tipo })] : []),
+      button(texto('editor.cancelar'), () => this.begin(null)),
     ]
   }
 
-  private done() { return button('Pronto', () => { this.choose(null); this.say('') }, { className: 'main' }) }
+  private done() { return button(texto('editor.pronto'), () => { this.choose(null); this.say('') }, { className: 'main' }) }
 
   private building({ b, fix }: Block): HTMLElement[] {
-    const now = b.n ? 'O desenho dos marcos é do jogo: só a altura pode mudar.' : this.source(b)
-    const height = stepper('Altura', b.h, 'metros', 0.5, b.n ? 5 : 2.5, b.n ? 30 : 150, (altura) => this.dress(b.n ? { altura } : { altura, andares: this.style_(b).floors }))
-    const back = fix?.kind === 'predio' && button('Voltar ao original', () => { if (this.change((this.chosen as Block).fix, null)) this.again() })
-    if (b.n && own(b)) return [el('h3', {}, b.n), el('p', { className: 'fatos' }, 'Este prédio vem da ficha do lugar, em src/places/fichas.ts: não dá para corrigir aqui.'), this.done()]
+    const now = b.n ? texto('editor.marco') : this.source(b)
+    const height = stepper(texto('editor.altura'), b.h, texto('editor.unidade_metros'), 0.5, b.n ? 5 : 2.5, b.n ? 30 : 150, (altura) => this.dress(b.n ? { altura } : { altura, andares: this.style_(b).floors }))
+    const back = fix?.kind === 'predio' && button(texto('editor.voltar_original'), () => { if (this.change((this.chosen as Block).fix, null)) this.again() })
+    if (b.n && own(b)) return [el('h3', {}, b.n), el('p', { className: 'fatos' }, texto('editor.da_ficha')), this.done()]
     if (b.n) return [el('h3', {}, b.n), el('p', { className: 'fatos' }, now), height, el('div', { className: 'botoes' }, this.done(), back)]
     const { floors, style, color, parts, pick } = this.style_(b)
     const window = style.upper.find((w) => w !== 'sacada') ?? 'arco'
     const ground: [Bay, Bay] = b.s && !b.x?.terreo ? ['portaReta', window] : pick(style.ground, 4)
     const bays = (name: string, key: 'janelas' | 'terreo', pair: [Bay, Bay]) => el('fieldset', {}, el('legend', {}, name), el('div', { className: 'dois' }, ...[0, 1].map((i) =>
-      select(name, pair[i], BAYS.map((v) => [v, BAY_NAMES[v]]), (v) => { const two: [Bay, Bay] = [...pair]; two[i] = v as Bay; this.dress({ [key]: two }) }, `${name}, ${i ? 'segundo' : 'primeiro'} vão`))))
+      select(name, pair[i], BAYS.map((v) => [v, BAY_NAMES[v]]), (v) => { const two: [Bay, Bay] = [...pair]; two[i] = v as Bay; this.dress({ [key]: two }) }, i ? texto('editor.segundo_vao', { parte: name }) : texto('editor.primeiro_vao', { parte: name })))))
     const free = fix?.kind === 'novo_predio' ? fix : null
-    const size = (name: string, key: 'largura' | 'fundo') => stepper(name, free![key], 'metros', 0.5, 2.5, 80, (v) => this.dress({ [key]: v } as Aspect))
+    const size = (name: string, key: 'largura' | 'fundo') => stepper(name, free![key], texto('editor.unidade_metros'), 0.5, 2.5, 80, (v) => this.dress({ [key]: v } as Aspect))
     return [
       el('h3', {}, this.title(this.chosen!)),
-      el('p', { className: 'fatos' }, free ? 'Acrescentado por você. A seta no chão mostra a frente.' : now),
-      ...(free ? [size('Largura', 'largura'), size('Fundo', 'fundo'), stepper('Frente', free.rumo, 'graus a partir do norte', 5, -5, 360, (v) => this.dress({ rumo: (v + 360) % 360 } as Aspect)),
-        button('Mudar de lugar', () => this.begin({ kind: 'predio', tipo: '', move: this.chosen! }))] : []),
+      el('p', { className: 'fatos' }, free ? texto('editor.predio_seu') : now),
+      ...(free ? [size(texto('editor.largura'), 'largura'), size(texto('editor.fundo'), 'fundo'), stepper(texto('editor.frente'), free.rumo, texto('editor.unidade_graus'), 5, -5, 360, (v) => this.dress({ rumo: (v + 360) % 360 } as Aspect)),
+        button(texto('editor.mudar_de_lugar'), () => this.begin({ kind: 'predio', tipo: '', move: this.chosen! }))] : []),
       colors(`#${color.toString(16).padStart(6, '0')}`, (cor) => this.dress({ cor })),
-      stepper('Andares', floors, '', 1, 1, 45, (andares) => this.dress({ andares, altura: undefined })),
+      stepper(texto('editor.andares'), floors, '', 1, 1, 45, (andares) => this.dress({ andares, altura: undefined })),
       height,
-      choice('Telhado', style.roof, ROOFS, (telhado) => this.dress({ telhado: telhado as Fix['telhado'] })),
-      ...(style.roof === 'telha' && b.p[0].length > 5 ? [el('p', { className: 'fatos' }, 'Telha só aparece em prédio de quatro cantos.')] : []),
-      ...(floors > 1 ? [bays('Janelas de cima', 'janelas', style.upper)] : []),
-      bays('Térreo', 'terreo', ground),
-      el('p', { className: 'fatos' }, 'Portas e vitrines só aparecem nas paredes que dão para a rua.'),
-      check('Tem loja no térreo', !b.s, (on) => this.dress({ sem_loja: !on })),
-      check('Marquise sobre a calçada', !!style.marquise, (marquise) => this.dress({ marquise })),
-      el('details', { open: this.details, ontoggle: (e: Event) => { this.details = (e.target as HTMLDetailsElement).open } }, el('summary', {}, 'Detalhes com volume'),
-        el('p', { className: 'fatos' }, 'Aparecem nas paredes que dão para a rua.'),
+      choice(texto('editor.telhado'), style.roof, ROOFS, (telhado) => this.dress({ telhado: telhado as Fix['telhado'] })),
+      ...(style.roof === 'telha' && b.p[0].length > 5 ? [el('p', { className: 'fatos' }, texto('editor.dica_telha'))] : []),
+      ...(floors > 1 ? [bays(texto('editor.janelas'), 'janelas', style.upper)] : []),
+      bays(texto('editor.terreo'), 'terreo', ground),
+      el('p', { className: 'fatos' }, texto('editor.dica_terreo')),
+      check(texto('editor.tem_loja'), !b.s, (on) => this.dress({ sem_loja: !on })),
+      check(texto('editor.marquise'), !!style.marquise, (marquise) => this.dress({ marquise })),
+      el('details', { open: this.details, ontoggle: (e: Event) => { this.details = (e.target as HTMLDetailsElement).open } }, el('summary', {}, texto('editor.detalhes')),
+        el('p', { className: 'fatos' }, texto('editor.dica_detalhes')),
         ...PARTS.map((p) => check(PART_NAMES[p], parts.includes(p), (on) => this.dress({ elementos: on ? [...parts, p] : parts.filter((o) => o !== p) })))),
-      el('div', { className: 'botoes' }, this.done(), back, button('Remover prédio', () => this.remove())),
+      el('div', { className: 'botoes' }, this.done(), back, button(texto('editor.remover_peca', { peca: texto('editor.predio').toLowerCase() }), () => this.remove())),
     ]
   }
 
   private piece(s: Spot): HTMLElement[] {
-    const added = s.fix?.acrescentar ? s.fix : null, name = NAMES[s.kind].toLowerCase()
+    const added = s.fix?.acrescentar ? s.fix : null, name = NAMES[s.kind].toLowerCase(), tipo = TYPES[s.kind].find(([k]) => k === s.tipo)![1]
     return [
       el('h3', {}, NAMES[s.kind]),
-      el('p', { className: 'fatos' }, `${TYPES[s.kind].find(([k]) => k === s.tipo)![1]}. ${added ? 'Peça acrescentada por você.' : 'Peça do mapa.'}`),
-      ...(added && TYPES[s.kind].length > 1 ? [select('Tipo', s.tipo, TYPES[s.kind], (tipo) => {
+      el('p', { className: 'fatos' }, added ? texto('editor.peca_sua', { tipo }) : texto('editor.peca_do_mapa', { tipo })),
+      ...(added && TYPES[s.kind].length > 1 ? [select(texto('editor.tipo'), s.tipo, TYPES[s.kind], (tipo) => {
         const now = (this.chosen as Spot).fix!, { rumo, ...rest } = now
         if (this.change(now, { ...rest, tipo, ...(turns(s.kind, tipo) ? { rumo: rumo ?? 0 } : {}) })) this.again()
       })] : []),
-      ...(s.rumo !== null ? [stepper(s.kind === 'banco' ? 'Olha para' : 'Braço para', ((s.rumo % 360) + 360) % 360, 'graus a partir do norte', 15, -15, 375, (v) => this.turn(v))] : []),
-      el('div', { className: 'botoes' }, button('Mudar de lugar', () => this.begin({ kind: s.kind, tipo: s.tipo, move: this.chosen! })), button(`Remover ${name}`, () => this.remove()),
-        s.fix && !added && button('Voltar ao original', () => {
+      ...(s.rumo !== null ? [stepper(s.kind === 'banco' ? texto('editor.olha_para') : texto('editor.braco_para'), ((s.rumo % 360) + 360) % 360, texto('editor.unidade_graus'), 15, -15, 375, (v) => this.turn(v))] : []),
+      el('div', { className: 'botoes' }, button(texto('editor.mudar_de_lugar'), () => this.begin({ kind: s.kind, tipo: s.tipo, move: this.chosen! })), button(texto('editor.remover_peca', { peca: name }), () => this.remove()),
+        s.fix && !added && button(texto('editor.voltar_original'), () => {
           const { fix } = this.chosen as Spot
           if (this.change(fix, null)) this.again(fix!.em)
         }), this.done()),
@@ -526,9 +531,9 @@ export class Editor {
 
   private async copy() {
     const text = this.text(), n = this.model.fixes.length
-    const area = el('textarea', { value: text, readOnly: true, 'aria-label': 'Correções para colar' })
+    const area = el('textarea', { value: text, readOnly: true, 'aria-label': texto('editor.texto_lido') })
     this.choose(null)
-    this.body.prepend(el('h3', {}, 'Texto das correções'), area)
+    this.body.prepend(el('h3', {}, texto('editor.texto_titulo')), area)
     this.body.scrollTop = 0
     area.focus()
     area.select()
@@ -536,14 +541,14 @@ export class Editor {
     let ok = false
     try { ok = document.execCommand('copy') } catch { /* tenta do outro jeito */ }
     if (!ok) try { await navigator.clipboard.writeText(text); ok = true } catch { /* fica selecionado */ }
-    this.say(ok ? `${count(n, 'correção copiada', 'correções copiadas')}. Cole no fim do arquivo tools/correcoes.toml, ou mande o texto para quem cuida do mapa.`
-      : 'O navegador não deixou copiar. O texto está selecionado: copie com Ctrl + C ou segurando o dedo.', !ok)
+    this.say(ok ? texto('editor.copiado', { correcoes: n })
+      : texto('editor.copie_a_mao'), !ok)
   }
 
   /** Só em npm run dev: grava no arquivo, refaz o mapa e recarrega a página no mesmo lugar. */
   private async record() {
     if (!import.meta.env.DEV) return
-    this.say('Gravando e refazendo o mapa…')
+    this.say(texto('editor.gravando'))
     for (const b of this.tools.querySelectorAll('button')) b.disabled = true
     try {
       const answer = await fetch('/__editor/gravar', { method: 'POST', headers: { 'Content-Type': 'application/toml' }, body: this.text() })
@@ -556,7 +561,7 @@ export class Editor {
       this.model.fixes = []
       this.save()
       if (!ready) {
-        this.body.replaceChildren(el('p', {}, 'As correções estão gravadas, mas o mapa ainda não foi refeito. Rode o comando abaixo e recarregue a página.'))
+        this.body.replaceChildren(el('p', {}, texto('editor.gravado_sem_mapa')))
         this.tools.replaceChildren()
         return this.say(message, true)
       }
@@ -565,7 +570,7 @@ export class Editor {
       location.reload()
     } catch {
       this.draw()
-      this.say('Não consegui falar com o npm run dev. O rascunho continua guardado aqui.', true)
+      this.say(texto('editor.sem_servidor'), true)
     }
   }
 
@@ -584,6 +589,6 @@ export class Editor {
     this.game.input.free = false
     this.game.player.body.visible = true
     this.game.view.focus()
-    if (this.model.fixes.length) this.game.hud.toast('Editor fechado. O rascunho ficou guardado.', 3)
+    if (this.model.fixes.length) this.game.hud.toast(texto('editor.fechado'), 3)
   }
 }

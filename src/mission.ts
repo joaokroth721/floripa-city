@@ -1,5 +1,6 @@
 import type { Modelo } from './pessoas/elenco.ts'
 import { type PlaceId, type Spot, spot, type SpotName } from './places/index.ts'
+import { falas, texto } from './textos/index.ts'
 
 /** who: o corpo, entre os de src/pessoas; place e meet: id do lugar e ponto de encontro; a posição e o rumo vêm da ficha. */
 export interface Contact extends Spot { id: string; name: string; who: Modelo; place: PlaceId; meet: string }
@@ -13,17 +14,13 @@ const waits = <K extends PlaceId>(id: string, name: string, who: Modelo, place: 
   ({ id, name, who, place, meet, ...spot(place, meet) })
 
 /** Personagens fictícios da missão. */
-export const NILO = waits('nilo', 'Seu Nilo', 'oto', 'mercado', 'vao')
+export const NILO = waits('nilo', texto('entregas.nome_nilo'), 'oto', 'mercado', 'vao')
 export const CLIENTS: Contact[] = [
-  waits('zenaide', 'Dona Zenaide', 'ruth', 'alfandega', 'largo'),
-  waits('didi', 'Seu Didi', 'ivo', 'figueira', 'banco'),
-  waits('marlene', 'Dona Marlene', 'nina', 'catedral', 'frente'),
+  waits('zenaide', texto('entregas.nome_zenaide'), 'ruth', 'alfandega', 'largo'),
+  waits('didi', texto('entregas.nome_didi'), 'ivo', 'figueira', 'banco'),
+  waits('marlene', texto('entregas.nome_marlene'), 'nina', 'catedral', 'frente'),
 ]
-const THANKS: string[][] = [
-  ['Ô, meu filho, chegou na hora! Estou aqui na renda desde cedo.', 'Agora vai até a figueira da Praça XV, que o Didi já está reclamando de fome.'],
-  ['Até que enfim! Já perdi duas partidas de dominó esperando esse peixe.', 'Falta a Marlene, na frente da Catedral. Corre, que esse gelo não espera ninguém!'],
-  ['Que beleza de peixe, fresquinho ainda!', 'Diz pro Nilo que domingo tem pirão lá em casa. E avisa que está tudo entregue.'],
-]
+const THANKS = [falas('entregas.entrega_zenaide'), falas('entregas.entrega_didi'), falas('entregas.entrega_marlene')]
 
 export type Event = 'falhou' | null
 /**
@@ -50,9 +47,9 @@ export class Mission {
   get target(): Contact { return this.state === 'entregando' ? CLIENTS[this.step] : NILO }
 
   get objective(): string {
-    if (this.state === 'entregando') return `Entregue o peixe ${CLIENTS[this.step].text}`
-    if (this.state === 'voltando') return 'Volte ao Seu Nilo, no Mercado'
-    return this.state === 'feita' ? 'Passeio livre. Seu Nilo tem mais entregas' : `Fale com Seu Nilo, ${NILO.text}`
+    if (this.state === 'entregando') return texto('entregas.objetivo_entregar', { lugar: CLIENTS[this.step].text })
+    if (this.state === 'voltando') return texto('entregas.objetivo_voltar')
+    return this.state === 'feita' ? texto('entregas.objetivo_livre') : texto('entregas.objetivo_falar', { lugar: NILO.text })
   }
 
   get running() { return this.state === 'entregando' }
@@ -89,32 +86,29 @@ export class Mission {
 
   /** Conversa com a pessoa e avança a missão quando for a vez dela. */
   talk(contact: Contact): Talk {
-    const say = (...lines: string[]): Talk => ({ who: contact.name, lines })
+    const say = (lines: string[]): Talk => ({ who: contact.name, lines })
     if (contact.id === 'nilo') {
-      if (this.state === 'entregando') return say(`O peixe não vai sozinho! Leva ${CLIENTS[this.step].text}, rápido.`)
+      if (this.state === 'entregando') return say(falas('entregas.sem_enrolar', { lugar: CLIENTS[this.step].text }))
       if (this.state === 'voltando') {
         const used = TIME - this.left, record = this.best === null || used < this.best
         this.best = record ? used : this.best
         this.state = 'feita'
         this.tell('concluida', this.left)
-        return say(`Tudo entregue em ${clock(used)}, e o gelo nem derreteu!${record ? ' É o teu melhor tempo.' : ` O teu melhor é ${clock(this.best!)}.`}`,
-          'Se quiseres tentar mais rápido, é só falar comigo de novo.')
+        return say(record ? falas('entregas.fim_recorde', { tempo: clock(used) }) : falas('entregas.fim', { tempo: clock(used), melhor: clock(this.best!) }))
       }
       this.state = 'entregando'
       this.step = 0
       this.left = TIME
       this.tell('aceita', TIME)
-      return say('Bom dia! Chegou tainha fresquinha e o meu ajudante sumiu.',
-        'Preciso de três entregas: Dona Zenaide no Largo da Alfândega, Seu Didi na figueira da praça e Dona Marlene em frente à Catedral.',
-        `O gelo aguenta ${TIME / 60} minutos. A pé dá tempo, mas não dá para passear!`)
+      return say(falas('entregas.pedido', { minutos: TIME / 60 }))
     }
     if (this.running && CLIENTS[this.step].id === contact.id) {
       const lines = THANKS[this.step++]
       if (this.step === CLIENTS.length) this.state = 'voltando'
       this.tell('entregue', this.left, contact.id)
-      return say(...lines)
+      return say([...lines])
     }
-    return say(this.state === 'livre' || this.state === 'feita' ? 'Bom dia! Se vires o Nilo no Mercado, diz que estou esperando o meu peixe.' : 'Obrigado, viu? Vai com cuidado.')
+    return say(this.state === 'livre' || this.state === 'feita' ? falas('entregas.cliente_espera') : falas('entregas.cliente_atendido'))
   }
 }
 

@@ -1,0 +1,27 @@
+# Mochila e dinheiro
+
+# Painel Mochila: ao lado do saldo.
+dinheiro = "Dinheiro"
+
+# Painel Mochila: sem nada dentro.
+vazia = "Nada na mochila."
+
+# Painel Mochila: embaixo da lista.
+# {usados}: lugares ocupados
+# {total}: lugares que existem
+lugares = "{usados} de {total} lugares ocupados"
+
+# Painel Mochila: embaixo de um item de missão.
+de_missao = "De missão, não ocupa lugar"
+
+# Itens: nome e explicação, no painel Mochila.
+tainha = "Tainha"
+tainha_sobre = "Peixe do Seu Nilo, no gelo. É para entregar."
+
+# Painel Mochila: título da lista de ganhos e gastos.
+ultimos = "Últimos ganhos e gastos"
+
+# De onde veio o dinheiro: nessa lista e no aviso ao lado do saldo, durante o jogo.
+motivo_entrega = "Entrega"
+motivo_bonus = "Gorjeta do gelo"
+motivo_outros = "Outros"

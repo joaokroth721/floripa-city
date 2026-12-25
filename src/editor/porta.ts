@@ -7,6 +7,7 @@ import type { Landmarks } from '../places/scene.ts'
 import type { Player } from '../player.ts'
 import type { Street } from '../street.ts'
 import type { MapData } from '../types.ts'
+import { texto } from '../textos/index.ts'
 
 /** O que o editor usa do jogo. */
 export interface Game {
@@ -43,7 +44,7 @@ export function door(game: Game): () => void {
     if (e.code !== 'KeyE' || !e.ctrlKey || !e.altKey || e.repeat) return
     e.preventDefault()
     wanted = true
-    if (!game.ready()) game.hud.toast('O editor abre quando você estiver a pé, na rua.', 3)
+    if (!game.ready()) game.hud.toast(texto('editor.abre_a_pe'), 3)
   })
   let taps: number[] = []
   document.getElementById('h-controles')!.addEventListener('click', (e) => {

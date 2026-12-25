@@ -1,6 +1,7 @@
 import { height } from '../relief.ts'
 import type { Point } from '../types.ts'
 import type { Maker } from './index.ts'
+import { texto } from '../textos/index.ts'
 
 /** Sentar em qualquer peça da rua que tenha assento (seat, em src/objetos/catalogo.ts) e levantar. */
 export const benches: Maker = ({ player, input, walls, street, life }, { machine }) => {
@@ -24,7 +25,7 @@ export const benches: Maker = ({ player, input, walls, street, life }, { machine
     states: [{
       name: 'sentado', to: ['a pé'],
       controls: true, visible: true, afoot: false, girth: 0.3,
-      buttons: { run: null, jump: ['Levantar', 'pular'] },
+      buttons: { run: null, jump: [texto('jogo.levantar'), 'pular'] },
       camera: () => ({ eye: 1.25, full: 4.2 }),
       enter() {
         spot = place(bench!) ?? [bench!.x, bench!.y]
@@ -55,13 +56,13 @@ export const benches: Maker = ({ player, input, walls, street, life }, { machine
         player.sit(bench!.kind.seat!.high)
         input.follow(heading, dt * 1.5)
       },
-      offers: () => [{ text: 'Levantar', at: spot, reach: 1, act: () => { machine.change('a pé') } }],
+      offers: () => [{ text: texto('jogo.levantar'), at: spot, reach: 1, act: () => { machine.change('a pé') } }],
     }],
     offers: function* (me) {
       for (const b of street.present) {
         if (!b.kind.seat || b.body || Math.abs(b.x - me.x) + Math.abs(b.y - me.y) > 3) continue
         const at = place(b)
-        if (at) yield { text: 'Sentar', at, reach: 1.25, floor: height(b.x, b.y), act: () => { bench = b; machine.change('sentado') } }
+        if (at) yield { text: texto('jogo.sentar'), at, reach: 1.25, floor: height(b.x, b.y), act: () => { bench = b; machine.change('sentado') } }
       }
     },
   }

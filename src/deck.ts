@@ -1,6 +1,7 @@
 import { height } from './relief.ts'
 import { type Barrier, OPEN, type Passage, RAILING, type Section } from './passages.ts'
 import type { Point } from './types.ts'
+import { FICHAS } from './places/index.ts'
 
 /** Tabuleiro da Ponte Hercílio Luz: medidas próprias, física de passagem (src/passages.ts). Sem Three.js, para poder ser testado sozinho. */
 export const DECK = 30, HALF = 4.8
@@ -76,6 +77,6 @@ export class Deck {
       for (const k of [0, 2]) walls.push([a[k], a[k + 1], a[4] - (open ? 1 : 9), a[4] + 1.3, b[k], b[k + 1], b[4] - (open ? 1 : 9), b[4] + 1.3, RAILING])
     }
     const { stop } = this, [bx, by] = this.at(this.last - 1, 0)
-    return { id: 'ponte', n: 'Ponte Hercílio Luz', k: 'pe', w: FLOOR * 2, t: 1, s, f, walls, piers: [], end: [[...stop, stop[0] - bx, stop[1] - by]] }
+    return { id: 'ponte', n: FICHAS.ponte.short, k: 'pe', w: FLOOR * 2, t: 1, s, f, walls, piers: [], end: [[...stop, stop[0] - bx, stop[1] - by]] }
   }
 }

@@ -1,0 +1,75 @@
+# Medidas do aparelho
+# Só aparecem para quem liga "Mostrar quadros por segundo", nas opções.
+
+# Botão do quadro de medidas e das opções; depois do toque, uma das outras duas por um instante.
+copiar = "Copiar medidas"
+copiado = "Copiado"
+nao_copiou = "Não deu para copiar"
+
+# Quadro de medidas, primeira linha: tempo dos quadros mais demorados.
+# {tempo}: em milésimos de segundo
+lentos = "quadros lentos: {tempo} ms"
+
+# Quadro de medidas: o pedaço da cidade onde se está.
+# {quadrado}: código dele, como -2_1
+# {triangulos}: quantos triângulos tem
+# {memoria}: quanto ocupa, como 12,3 MB
+quadrado = "quadrado {quadrado}: {triangulos} triângulos, {memoria}"
+
+# Quadro de medidas: o que está sendo desenhado.
+# {triangulos}: triângulos
+# {desenhos}: ordens de desenho
+na_tela = "na tela: {triangulos} triângulos, {desenhos} desenhos"
+
+# Quadro de medidas: o que está montado.
+# {memoria}: quanto ocupa, como 12,3 MB
+# {quadrados}: pedaços da cidade
+# {formas}: malhas
+# {texturas}: imagens
+memoria = "memória: {memoria} em {quadrados} quadrados, {formas} formas, {texturas} texturas"
+
+# Tamanho em memória, dentro das linhas do quadro.
+# {n}: megabytes
+megabytes = "{n} MB"
+
+# Números grandes, dentro das linhas do quadro.
+# {n}: quantos milhares
+milhares = "{n} mil"
+
+# Texto copiado: primeira linha.
+titulo = "Floripa City, medidas"
+
+# Texto copiado: o que mais pesa em volta.
+# {partes}: lista de partes, com a fatia de cada uma
+mais_pesado = "mais pesado aqui: {partes}"
+
+# Texto copiado: posição no mapa.
+# {x}: metros para leste
+# {y}: metros para norte
+lugar = "lugar: {x}, {y}"
+
+# Texto copiado: qualidade gráfica em uso.
+# {qualidade}: a escolhida, ou a frase de baixo
+qualidade = "qualidade: {qualidade}"
+
+# Texto copiado: a qualidade, quando está na automática.
+# {degrau}: em que degrau está
+# {total}: quantos há
+automatica = "automática, degrau {degrau} de {total}"
+
+# Texto copiado: tamanho da imagem.
+# {largura}: em pontos
+# {altura}: em pontos
+tela = "tela: {largura} x {altura}"
+
+# Texto copiado: memória da página, nos navegadores que contam.
+# {n}: megabytes
+memoria_do_jogo = "memória do jogo: {n} MB"
+
+# Texto copiado: placa de vídeo.
+# {nome}: como o aparelho a chama
+placa = "placa: {nome}"
+
+# Texto copiado: navegador.
+# {nome}: como ele se identifica
+navegador = "navegador: {nome}"

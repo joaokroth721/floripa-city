@@ -50,6 +50,7 @@ import { createRain } from './rain.ts'
 import { shared, Surfaces } from './surfaces.ts'
 import { Weather } from './weather.ts'
 import { type MapData, type Point, within } from './types.ts'
+import { texto } from './textos/index.ts'
 
 /** O mapa e os lugares com ficha (src/places). */
 const map = furnish(data as unknown as MapData), places = locate(map)
@@ -239,7 +240,7 @@ world.scene.traverse((o) => { if (o instanceof THREE.DirectionalLight && o.castS
 
 /** Ritmo e peso, para medir em aparelho de verdade. */
 let chosen: Settings['quality'] = 'auto'
-const medidor = new Medidor({ renderer, city, at: () => player, quality: () => chosen === 'auto' ? `automática, degrau ${governor.level + 1} de ${steps.length}` : chosen })
+const medidor = new Medidor({ renderer, city, at: () => player, quality: () => chosen === 'auto' ? texto('medidor.automatica', { degrau: governor.level + 1, total: steps.length }) : chosen })
 const steps = ladder(touch, devicePixelRatio), governor = new Governor(steps.length)
 let automatic = true, refresh = 1
 
@@ -493,7 +494,7 @@ function tick(dt: number) {
     time.update(dt)
     finish()
     if (crates.step(dt, player.x, player.y, now.girth)) {
-      hud.toast('Ih, as laranjas!', 3)
+      hud.toast(texto('avisos.laranjas'), 3)
       life.crowd.event('laranjas', ...pile.at)
     }
   }
@@ -506,11 +507,11 @@ function tick(dt: number) {
   if (input.enabled && !arrived) elapsed += dt
 
   if (stage === 'playing' && now.controls && mission.update(dt) === 'falhou')
-    hud.toast('O gelo derreteu! Fale com Seu Nilo para tentar de novo.', 5)
+    hud.toast(texto('entregas.derreteu'), 5)
   const left = Math.hypot(goal[0] - player.x, goal[1] - player.y)
   if (!arrived && left < 2.5) {
     arrived = true
-    if (mission.state === 'livre') hud.toast('Casa da Alfândega! Agora fale com Seu Nilo, no vão do Mercado.', 7)
+    if (mission.state === 'livre') hud.toast(texto('avisos.chegou_alfandega'), 7)
   }
 }
 
@@ -523,9 +524,9 @@ function show(dt: number) {
   const walking = !arrived && mission.state === 'livre'
   const target = walking ? goal : mission.target.at
   if (hud.goal !== target) setGoal(target)
-  hud.objective(walking ? `${FICHAS.alfandega.short} a ${Math.round(left)} m`
-    : `${mission.objective} (${Math.round(Math.hypot(target[0] - player.x, target[1] - player.y))} m)`)
-  hud.countdown(mission.running ? `Gelo: ${asTime(mission.left)}` : '', mission.left < 45)
+  hud.objective(walking ? texto('jogo.primeiro_destino', { lugar: FICHAS.alfandega.short, metros: Math.round(left) })
+    : texto('jogo.objetivo', { objetivo: mission.objective, metros: Math.round(Math.hypot(target[0] - player.x, target[1] - player.y)) }))
+  hud.countdown(mission.running ? texto('entregas.relogio', { tempo: asTime(mission.left) }) : '', mission.left < 45)
   if ((streetTimer -= dt) <= 0) {
     streetTimer = 0.4
     hud.street(player.x, player.y, player.on ? player.on.n : places.find((p) => (p.id === 'mercado' || p.id === 'catedral') && within(p.building!.p[0], player.x, player.y))?.short ?? '', passages.over(player.x, player.y, player.floor))

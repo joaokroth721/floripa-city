@@ -1,14 +1,15 @@
 import type { Bag, Wallet } from './bag.ts'
+import { texto } from '../textos/index.ts'
 
-/** Todos os textos da mochila e do dinheiro. */
+/** Textos da mochila e do dinheiro; as frases estão em textos/. */
 export const TEXT = {
-  open: 'Abrir mochila',
-  openWith: (items: number) => `Abrir mochila, ${items} ${items > 1 ? 'itens' : 'item'}`,
-  empty: 'Nada na mochila.',
-  used: (used: number, all: number) => `${used} de ${all} lugares ocupados`,
-  quest: 'De missão, não ocupa lugar',
-  reasons: { entrega: 'Entrega', bonus: 'Gorjeta do gelo' } as Record<string, string>,
-  other: 'Outros',
+  open: texto('acessibilidade.abrir_mochila'),
+  openWith: (items: number) => texto('acessibilidade.abrir_mochila_com', { itens: items }),
+  empty: texto('mochila.vazia'),
+  used: (used: number, all: number) => texto('mochila.lugares', { usados: used, total: all }),
+  quest: texto('mochila.de_missao'),
+  reasons: { entrega: texto('mochila.motivo_entrega'), bonus: texto('mochila.motivo_bonus') } as Record<string, string>,
+  other: texto('mochila.motivo_outros'),
 }
 
 const SPACE = '\u00a0'

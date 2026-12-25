@@ -1,0 +1,29 @@
+# Carregando
+# Estas frases chegam antes do resto do jogo. Só a tela de carregamento (src/partida.ts) pode usá-las.
+
+# Linha embaixo da barra, no painel inicial, enquanto a página abre.
+abrindo = "Abrindo…"
+
+# A mesma linha, enquanto os arquivos chegam.
+# {baixados}: megabytes que já chegaram, como 1,2
+# {total}: megabytes ao todo
+baixando = "Baixando a cidade: {baixados} de {total} MB"
+
+# A mesma linha, quando a internet falha.
+# {segundos}: espera até tentar de novo
+falhou_espera = "A conexão falhou. Nova tentativa em {segundos} s."
+
+# A mesma linha, quando a internet falha e o jogo já está tentando de novo.
+falhou = "A conexão falhou. Tentando de novo…"
+
+# A mesma linha, quando um arquivo sumiu do site.
+sumiu = "Não achei um arquivo do jogo. Pode ter saído uma versão nova: recarregue a página."
+
+# Botão ao lado das mensagens de falha.
+tentar_agora = "Tentar agora"
+
+# A mesma linha, com tudo baixado, pouco antes de o jogo abrir.
+montando = "Montando a cidade…"
+
+# A mesma linha, quando o aparelho ou o navegador não conseguem abrir o jogo.
+quebrou = "O jogo não conseguiu abrir. Recarregue a página; se continuar, atualize o navegador ou tente outro aparelho."

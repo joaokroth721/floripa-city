@@ -1,6 +1,7 @@
 import index from 'virtual:dados'
 import { run } from 'virtual:partida'
 import { Carga } from './carga.ts'
+import { texto } from './textos/carregando.ts'
 import './style.css'
 
 // Primeira coisa que roda: mostra quanto falta, baixa o indispensável e só então começa o jogo.
@@ -25,9 +26,9 @@ function report() {
   const { got, total } = carga.progress(index.first), { tries, wait, gone } = carga.trouble(index.first)
   bar.max = total
   bar.value = got
-  if (gone) say('Não achei um arquivo do jogo. Pode ter saído uma versão nova: recarregue a página.', true)
-  else if (tries > 1) say(wait > 900 ? `A conexão falhou. Nova tentativa em ${Math.ceil(wait / 1000)} s.` : 'A conexão falhou. Tentando de novo…', true)
-  else say(`Baixando a cidade: ${mega(got)} de ${mega(total)} MB`)
+  if (gone) say(texto('carregando.sumiu'), true)
+  else if (tries > 1) say(wait > 900 ? texto('carregando.falhou_espera', { segundos: Math.ceil(wait / 1000) }) : texto('carregando.falhou'), true)
+  else say(texto('carregando.baixando', { baixados: mega(got), total: mega(total) }))
   if (tries) tick = window.setTimeout(report, 500)
 }
 carga.changed = report
@@ -37,7 +38,7 @@ again.addEventListener('click', () => carga.hurry())
 function broken() {
   if (!document.body.classList.contains('loading')) return
   document.body.classList.add('broken')
-  say('O jogo não conseguiu abrir. Recarregue a página; se continuar, atualize o navegador ou tente outro aparelho.')
+  say(texto('carregando.quebrou'))
 }
 
 async function start() {
@@ -50,7 +51,7 @@ async function start() {
   clearTimeout(tick)
   carga.changed = () => {}
   bar.removeAttribute('value') // sem medida: a montagem não tem como dizer quanto falta
-  say('Montando a cidade…')
+  say(texto('carregando.montando'))
   addEventListener('error', broken)
   addEventListener('unhandledrejection', broken)
   // Dois quadros, para o aviso aparecer antes de a montagem ocupar a página.

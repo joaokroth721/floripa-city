@@ -1,0 +1,37 @@
+# Início e abertura
+#
+# COMO EDITAR (vale para todos os arquivos desta pasta)
+#   Mude só o que está entre aspas. O nome antes do = é usado pelo jogo e não muda.
+#   Aspas dentro da frase: use “estas”.
+#   {metros}, {tempo} e parecidos são trocados pelo valor na hora. Podem mudar de lugar na frase, mas não de nome.
+#   Uma conversa é uma lista entre [ ]: cada fala entre aspas, com vírgula no fim. Pode ter mais ou menos falas.
+#   Uma frase que muda com a quantidade tem duas formas: { um = "1 minuto", outros = "{minutos} minutos" }.
+#   O comentário com # em cima diz onde o texto aparece e quem fala. Uma linha em branco separa os assuntos.
+#   Depois de mudar: npm run textos confere tudo e grava folha-de-textos.md, com todas as frases em uma página só.
+# Os nomes dos lugares (Mercado Público, Catedral...) ficam em src/places/fichas.ts.
+
+# Nome do jogo: painel inicial, título na abertura e aba do navegador.
+titulo = "Floripa City"
+
+# Resumo para buscadores e para a galeria. Não aparece dentro do jogo.
+resumo = "Jogo 3D de mundo aberto no Centro de Florianópolis, em versão inicial. Abre com um voo ao entardecer pela Ponte Hercílio Luz. Depois a pessoa caminha em terceira pessoa pelo calçadão da Rua Conselheiro Mafra, do Mercado Público à Casa da Alfândega, com teclado e mouse ou toque. Há uma missão de entregas contra o relógio, pedestres, trânsito e carros estacionados para dirigir, do pôr do sol à noite com a cidade acesa e ao dia seguinte. De vez em quando chove, e a rua molhada reflete o casario."
+
+# Painel inicial, embaixo do nome do jogo.
+convite = "Passeie pelo Centro e ajude Seu Nilo nas entregas do Mercado Público."
+
+# Botões do painel inicial. O terceiro, "Opções", está em 50-menu.toml.
+jogar = "Jogar"
+direto = "Ir direto para a rua"
+
+# Embaixo do nome do jogo, no meio da abertura.
+subtitulo = "Centro de Florianópolis"
+
+# Botão durante a abertura.
+pular_abertura = "Pular abertura"
+
+# Botão do painel inicial, quando há um jogo salvo.
+continuar = "Continuar"
+
+# Botões da pergunta que aparece ao começar do zero com um jogo salvo. A pergunta está em 65-salvo.toml.
+do_zero = "Começar do zero"
+desistir = "Voltar"

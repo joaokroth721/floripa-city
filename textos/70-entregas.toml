@@ -1,0 +1,89 @@
+# Missão: Entregas do Seu Nilo
+# Três clientes em 4 minutos, com o gelo derretendo, e a volta ao Mercado. Todos são fictícios.
+
+# Nomes, no alto da caixa de conversa.
+nome_nilo = "Seu Nilo"
+nome_zenaide = "Dona Zenaide"
+nome_didi = "Seu Didi"
+nome_marlene = "Dona Marlene"
+
+# Objetivo no alto da tela, antes de aceitar as entregas.
+# {lugar}: onde ele está, como "no vão do Mercado"
+objetivo_falar = "Fale com Seu Nilo, {lugar}"
+
+# Ao falar com ele pela primeira vez, ou de novo para repetir as entregas.
+# Quem fala: Seu Nilo
+# {minutos}: tempo até o gelo derreter
+pedido = [
+  "Bom dia! Chegou tainha fresquinha e o meu ajudante sumiu.",
+  "Preciso de três entregas: Dona Zenaide no Largo da Alfândega, Seu Didi na figueira da praça e Dona Marlene em frente à Catedral.",
+  { um = "O gelo aguenta {minutos} minuto. A pé dá tempo, mas não dá para passear!", outros = "O gelo aguenta {minutos} minutos. A pé dá tempo, mas não dá para passear!" },
+]
+
+# Objetivo no alto da tela, durante as entregas.
+# {lugar}: onde está o cliente, como "no Largo da Alfândega"
+objetivo_entregar = "Entregue o peixe {lugar}"
+
+# Relógio no alto da tela, durante as entregas.
+# {tempo}: quanto falta, como 3:42
+relogio = "Gelo: {tempo}"
+
+# Ao falar com ele antes de terminar as entregas.
+# Quem fala: Seu Nilo
+# {lugar}: onde está o próximo cliente
+sem_enrolar = ["O peixe não vai sozinho! Leva {lugar}, rápido."]
+
+# Ao receber o peixe, no Largo da Alfândega. É a primeira entrega.
+# Quem fala: Dona Zenaide
+entrega_zenaide = [
+  "Ô, meu filho, chegou na hora! Estou aqui na renda desde cedo.",
+  "Agora vai até a figueira da Praça XV, que o Didi já está reclamando de fome.",
+]
+
+# Ao receber o peixe, na Velha Figueira. É a segunda entrega.
+# Quem fala: Seu Didi
+entrega_didi = [
+  "Até que enfim! Já perdi duas partidas de dominó esperando esse peixe.",
+  "Falta a Marlene, na frente da Catedral. Corre, que esse gelo não espera ninguém!",
+]
+
+# Ao receber o peixe, em frente à Catedral. É a última entrega.
+# Quem fala: Dona Marlene
+entrega_marlene = [
+  "Que beleza de peixe, fresquinho ainda!",
+  "Diz pro Nilo que domingo tem pirão lá em casa. E avisa que está tudo entregue.",
+]
+
+# Aviso passageiro, quando o tempo acaba.
+derreteu = "O gelo derreteu! Fale com Seu Nilo para tentar de novo."
+
+# Objetivo no alto da tela, depois da última entrega.
+objetivo_voltar = "Volte ao Seu Nilo, no Mercado"
+
+# No fim da missão, quando foi o melhor tempo (a primeira vez sempre é).
+# Quem fala: Seu Nilo
+# {tempo}: tempo gasto, como 1:39
+fim_recorde = [
+  "Tudo entregue em {tempo}, e o gelo nem derreteu! É o teu melhor tempo.",
+  "Se quiseres tentar mais rápido, é só falar comigo de novo.",
+]
+
+# No fim da missão, quando já houve tempo melhor.
+# Quem fala: Seu Nilo
+# {tempo}: tempo gasto agora, como 3:29
+# {melhor}: melhor tempo até hoje
+fim = [
+  "Tudo entregue em {tempo}, e o gelo nem derreteu! O teu melhor é {melhor}.",
+  "Se quiseres tentar mais rápido, é só falar comigo de novo.",
+]
+
+# Objetivo no alto da tela, com a missão terminada.
+objetivo_livre = "Passeio livre. Seu Nilo tem mais entregas"
+
+# Ao falar com um cliente fora das entregas.
+# Quem fala: Dona Zenaide, Seu Didi ou Dona Marlene
+cliente_espera = ["Bom dia! Se vires o Nilo no Mercado, diz que estou esperando o meu peixe."]
+
+# Ao falar com um cliente durante as entregas, quando não é a vez dele.
+# Quem fala: Dona Zenaide, Seu Didi ou Dona Marlene
+cliente_atendido = ["Obrigado, viu? Vai com cuidado."]

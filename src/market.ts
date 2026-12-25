@@ -6,6 +6,7 @@ import { type Figure, standing } from './pessoas/elenco.ts'
 import type { Patch } from './street.ts'
 import type { Building, Point } from './types.ts'
 import { bulbs, daylit, follows } from './glow.ts'
+import { falas, texto } from './textos/index.ts'
 
 /**
  * As duas alas do Mercado por dentro, pelas fotos 06 a 17 de docs/referencias-street-view/03-mercado-publico: corredor no
@@ -88,12 +89,12 @@ export function shell(kit: Kit, x: number, W: number, h: number, color: number, 
 }
 
 type Kind = 'peixe' | 'fruta' | 'graos' | 'bar' | 'frios' | 'cesto' | 'fechado'
-/** Nomes genéricos: nenhuma banca real. */
-const NAMES: [string, string, Kind][] = [
-  ['PEIXARIA', '#1f4f86', 'peixe'], ['FRUTAS E VERDURAS', '#3d7a3a', 'fruta'], ['CAFÉ E BOLOS', '#5b3a26', 'bar'], ['GRÃOS E TEMPEROS', '#8a5a1c', 'graos'],
-  ['FRUTOS DO MAR', '#12708a', 'peixe'], ['QUEIJOS E FRIOS', '#a32f2a', 'frios'], ['RENDA E CESTARIA', '#6b4a7a', 'cesto'], ['ERVAS E CHÁS', '#2f6b4f', 'graos'],
-  ['PASTEL E CALDO', '#c0661c', 'bar'], ['HORTIFRÚTI', '#4f7d2a', 'fruta'], ['EMPÓRIO DA ILHA', '#31434f', 'frios'], ['OSTRAS', '#2a6e86', 'peixe'],
-]
+/** Cor e mercadoria de cada banca; os nomes, na mesma ordem, estão em textos/80-letreiros.toml. */
+const NAMES: [string, string, Kind][] = ([
+  ['#1f4f86', 'peixe'], ['#3d7a3a', 'fruta'], ['#5b3a26', 'bar'], ['#8a5a1c', 'graos'],
+  ['#12708a', 'peixe'], ['#a32f2a', 'frios'], ['#6b4a7a', 'cesto'], ['#2f6b4f', 'graos'],
+  ['#c0661c', 'bar'], ['#4f7d2a', 'fruta'], ['#31434f', 'frios'], ['#2a6e86', 'peixe'],
+] as [string, Kind][]).map(([color, kind], i) => [falas('letreiros.bancas')[i], color, kind])
 
 /** Uma banca: meio da frente no corredor, para que lado ela olha e o que vende. */
 interface Stall { x: number; z: number; look: number; w: number; n: number; name: number; kind: Kind; inner: boolean }
@@ -243,7 +244,7 @@ function signTexture(): THREE.CanvasTexture {
     const x = (n % 16) * 64, y = 768 + Math.floor(n / 16) * 48
     c.fillStyle = '#e9b52c'; c.fillRect(x, y, 64, 48)
     c.fillStyle = '#26221c'
-    c.font = 'bold 15px Arial, sans-serif'; c.fillText('BOX', x + 32, y + 12)
+    c.font = 'bold 15px Arial, sans-serif'; c.fillText(texto('letreiros.box'), x + 32, y + 12)
     c.font = 'bold 24px Arial, sans-serif'; c.fillText(String(n + 1), x + 32, y + 33)
   }
   const texture = new THREE.CanvasTexture(canvas)

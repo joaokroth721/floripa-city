@@ -4,6 +4,7 @@ import type { State } from './acoes/estados.ts'
 import type { Intent, Player } from './player.ts'
 import type { Focus } from './tiles.ts'
 import type { Point } from './types.ts'
+import { texto } from './textos/index.ts'
 
 /** Até onde se chega de uma parede que ainda não chegou: a pé e de carro, em metros. */
 const FOOT = 1.5, CAR = 5
@@ -74,9 +75,9 @@ export class Wait {
   show(stage: string) {
     const now = performance.now(), { tries, gone } = carga().trouble()
     if (this.blocked < 0.5) this.since = now
-    const text = gone ? 'Saiu uma versão nova do jogo. Recarregue a página para continuar.'
-      : stage === 'playing' && now - this.since > 300 ? 'A próxima quadra ainda está chegando…'
-      : tries > 1 ? 'Conexão fraca. O resto da cidade chega aos poucos.' : ''
+    const text = gone ? texto('avisos.versao_nova')
+      : stage === 'playing' && now - this.since > 300 ? texto('avisos.quadra_chegando')
+      : tries > 1 ? texto('avisos.conexao_fraca') : ''
     if (this.box.textContent !== text) this.box.textContent = text
     this.box.hidden = !text
   }
