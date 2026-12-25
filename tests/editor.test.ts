@@ -35,7 +35,7 @@ test('sem rascunho, os vizinhos e a versão leve são os do mapa', () => {
   const m = make()
   for (const key of tiles.keys()) {
     assert.deepEqual(sorted(m.rim(key, (k) => m.original(k)).map((b) => [b.p, b.h])), sorted(m.original(key).rim.map((b) => [b.p, b.h])), key)
-    assert.deepEqual(m.far(key), { boxes: far[key]?.boxes ?? [], trees: far[key]?.trees ?? [], ...(far[key]?.looks ? { looks: far[key].looks } : {}) }, key)
+    assert.deepEqual(m.far(key), { boxes: far[key]?.boxes ?? [], trees: far[key]?.trees ?? [], ...(far[key]?.looks ? { looks: far[key].looks } : {}), ...(far[key]?.decks ? { decks: far[key].decks } : {}) }, key)
   }
 })
 
@@ -121,6 +121,9 @@ function work(m: Model): Set<string> {
   return touched
 }
 
+/** Sem os objetos por regra: as ferramentas os põem de novo em volta do que mudou, e o editor não os mostra até lá. */
+const ruled = ({ objetos: _, nearby: __, ...rest }: any) => rest
+
 test('o que o editor exporta dá, nas ferramentas, exatamente o mapa que ele mostra', { skip: !python && 'precisa de Python com shapely' }, () => {
   const folder = mkdtempSync(join(tmpdir(), 'editor-'))
   const run = (...args: string[]) => spawnSync(python!, args, { cwd: folder, encoding: 'utf8' })
@@ -160,7 +163,7 @@ test('o que o editor exporta dá, nas ferramentas, exatamente o mapa que ele mos
     compare(m, 'primeira gravação')
     assert.ok(touched.size > 5)
     // Só os quadrados que o editor disse que mudaram são diferentes do original.
-    for (const k of tiles.keys()) if (!touched.has(k)) assert.deepEqual(disk(`quadras/${k}.json`), JSON.parse(JSON.stringify(tiles.get(k))), k)
+    for (const k of tiles.keys()) if (!touched.has(k)) assert.deepEqual(ruled(disk(`quadras/${k}.json`)), ruled(JSON.parse(JSON.stringify(tiles.get(k)))), k)
 
     // Um segundo dia de trabalho, por cima do mapa já corrigido: mexe nas mesmas coisas de novo.
     const next = new Model({ keys: [...tiles.keys()], read: (k) => disk(`quadras/${k}.json`), far: disk('longe.json'), base: disk('base.json') })

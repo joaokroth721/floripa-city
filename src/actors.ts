@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { shared } from './surfaces.ts'
+import { level, LIGHT } from './daylight.ts'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { SHADOW } from './chunks.ts'
 import { ground, height } from './relief.ts'
@@ -7,7 +7,7 @@ import type { Mover, Person as Walker } from './crowd.ts'
 import { modelOf, MODELS, paintOf } from './vehicles.ts'
 
 /** O que é preciso para desenhar alguém. */
-type Person = Pick<Walker, 'x' | 'y' | 'heading' | 'speed' | 'phase' | 'look' | 'size'> & Partial<Pick<Walker, 'seat'>>
+type Person = Pick<Walker, 'x' | 'y' | 'heading' | 'speed' | 'phase' | 'look' | 'size'> & Partial<Pick<Walker, 'seat' | 'z'>>
 
 /** Até onde se usa o modelo detalhado e até onde há sombra, em metros. */
 const PERSON = { fine: 28, shadow: 65 }, CAR_VIEW = { fine: 26, middle: 70, shadow: 80, still: 380 }
@@ -162,7 +162,7 @@ export class PeopleView {
   update(people: Person[], sight: Sight) {
     this.near.begin(); this.far.begin(); this.shadow?.begin()
     for (const p of people) {
-      const floor = ground(p.x, p.y), away = sight.to(p.x, floor + 0.9, -p.y, 2.6)
+      const floor = p.z ?? ground(p.x, p.y), away = sight.to(p.x, floor + 0.9, -p.y, 2.6)
       if (away > 400) continue
       this.put(away < PERSON.fine ? this.near : this.far, p, floor)
       if (this.shadow && away < PERSON.shadow) this.put(this.shadow, p, floor)
@@ -181,13 +181,12 @@ export class PeopleView {
 }
 
 /** Um veículo na rua ou parado no pátio. leg: só quem está no trânsito tem. */
-export type Drawn = Pick<Mover, 'x' | 'y' | 'heading' | 'speed' | 'length'> & { look: number; bus?: boolean; taxi?: boolean; leg?: unknown }
+export type Drawn = Pick<Mover, 'x' | 'y' | 'heading' | 'speed' | 'length' | 'tilt'> & { z?: number; look: number; bus?: boolean; taxi?: boolean; leg?: unknown }
 
-/** Lataria e vidro refletem um céu de fim de tarde; as rodas giram e as da frente esterçam. */
+/** Lataria e vidro refletem o céu da hora; as rodas giram e as da frente esterçam. */
 function bodywork() {
   const material = new THREE.MeshLambertMaterial({ vertexColors: true })
   material.onBeforeCompile = (shader) => {
-    shader.uniforms.uRain = shared.uRain
     shader.vertexShader = `attribute float aPart; attribute vec3 aAxle; attribute vec4 aPaint; attribute vec2 aRoll; varying float vPart; varying float vBrake;
       vec3 turned(vec3 p) {
         float c = cos(aRoll.x), s = sin(aRoll.x);
@@ -200,17 +199,18 @@ function bodywork() {
       .replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\nif (aAxle.x > 0.0) objectNormal = turned(objectNormal);')
       .replace('#include <begin_vertex>', `#include <begin_vertex>
         if (aAxle.x > 0.0) { vec3 hub = vec3(sign(position.x) * 0.75, aAxle.xy); transformed = hub + turned(position - hub); }`)
-    shader.fragmentShader = `uniform float uRain; varying float vPart; varying float vBrake;\n${shader.fragmentShader}`
+    shader.fragmentShader = `${LIGHT} varying float vPart; varying float vBrake;\n${shader.fragmentShader}`
       .replace('#include <opaque_fragment>', `
-        if (vPart > 2.5 && vPart < 3.5) outgoingLight = max(outgoingLight, diffuseColor.rgb * 0.95);
-        else if (vPart > 3.5 && vPart < 4.5) outgoingLight += mix(vec3(0.05, 0.0, 0.0), vec3(1.1, 0.05, 0.04), vBrake);
+        // vBrake: -1 com tudo apagado, 0 com as luzes acesas, 1 freando.
+        float on = step(-0.5, vBrake);
+        if (vPart > 2.5 && vPart < 3.5) outgoingLight = max(outgoingLight, diffuseColor.rgb * mix(0.95 * L_GLOOM, 0.95 + 2.6 * L_LAMPS, on));
+        else if (vPart > 3.5 && vPart < 4.5) outgoingLight += tom(1.1, 0.05, 0.04) * (0.045 + on * mix(0.4 * L_LAMPS, 0.955, max(vBrake, 0.0)));
         else if (vPart > 0.5) {
           vec3 eye = normalize(vViewPosition), ray = (vec4(reflect(-eye, normal), 0.0) * viewMatrix).xyz;
           float rim = pow(1.0 - clamp(dot(eye, normal), 0.0, 1.0), 4.0), pane = step(1.5, vPart) * step(vPart, 2.5);
-          vec3 sky = mix(vec3(0.95, 0.68, 0.48), vec3(0.34, 0.50, 0.68), smoothstep(0.03, 0.6, ray.y));
-          sky = mix(sky, mix(vec3(0.17, 0.22, 0.27), vec3(0.07, 0.09, 0.12), smoothstep(0.03, 0.6, ray.y)), uRain);
+          vec3 sky = mix(L_GLASS_LOW * mix(tom(1.12, 1.24, 1.33), tom(1.0, 1.0, 1.0), L_RAIN), L_GLASS_HIGH * mix(tom(1.7, 1.25, 1.13), tom(1.0, 1.0, 1.0), L_RAIN), smoothstep(0.03, 0.6, ray.y));
           // Abaixo do horizonte o reflexo é a rua, com a borda irregular dos prédios.
-          sky = mix(vec3(0.10, 0.09, 0.09), sky, smoothstep(0.0, 0.12, ray.y - 0.05 - 0.05 * sin(ray.x * 9.0)));
+          sky = mix(L_GLASS_LOW * tom(0.12, 0.16, 0.25), sky, smoothstep(0.0, 0.12, ray.y - 0.05 - 0.05 * sin(ray.x * 9.0)));
           outgoingLight = mix(outgoingLight, sky, mix(0.05, 0.22, pane) + 0.5 * rim);
         }
         #include <opaque_fragment>`)
@@ -237,6 +237,32 @@ function underneath([width, length]: number[]): THREE.BufferGeometry {
   return g
 }
 
+/** Facho dos faróis no asfalto: some para a frente e para os lados. */
+function beam([width, length]: number[]): THREE.BufferGeometry {
+  const g = new THREE.BufferGeometry(), position: number[] = [], color: number[] = [], index: number[] = [], rows = 6, cols = 6
+  for (let i = 0; i <= rows; i++) for (let j = 0; j <= cols; j++) {
+    const t = i / rows, s = (j / cols) * 2 - 1
+    position.push(s * (width * 0.55 + t * 2.6), 0.06, -length / 2 + 0.3 - t * t * 13)
+    // Dois faróis: perto do carro há duas manchas, que logo se juntam.
+    const across = (1 - s * s) * (1 - 0.35 * Math.max(0, 1 - t * 4) * (1 - Math.abs(s) * 2) ** 2)
+    color.push(1, 0.93, 0.8, Math.max(0, across * Math.min(1, t * 6) * (1 - t) ** 1.5))
+    if (i < rows && j < cols) { const a = i * (cols + 1) + j, b = a + cols + 1; index.push(a, a + 1, b, b, a + 1, b + 1) }
+  }
+  g.setAttribute('position', new THREE.Float32BufferAttribute(position, 3))
+  g.setAttribute('color', new THREE.Float32BufferAttribute(color, 4))
+  g.setIndex(index)
+  return g
+}
+function beamMaterial() {
+  const material = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, name: 'farol' })
+  material.onBeforeCompile = (shader) => {
+    shader.fragmentShader = `${LIGHT}${shader.fragmentShader}`.replace('#include <opaque_fragment>', 'outgoingLight *= 0.42 * L_LAMPS;\n#include <opaque_fragment>')
+      // Luz que se soma não pode levar junto a cor da neblina: apenas some nela.
+      .replace('#include <fog_fragment>', 'gl_FragColor.a *= 1.0 - smoothstep(fogNear, fogFar, vFogDepth);')
+  }
+  return material
+}
+
 /** O que muda no desenho de um veículo que anda. */
 interface Motion { x: number; y: number; heading: number; speed: number; roll: number; steer: number; brake: number }
 const WHEELBASE = 2.55, RADIUS = 0.33
@@ -244,7 +270,7 @@ const WHEELBASE = 2.55, RADIUS = 0.33
 /** Carros e ônibus: uma malha por modelo e por distância. */
 export class CarsView {
   readonly group = new THREE.Group()
-  private fleets: { id: number; cars: Drawn[]; levels: Slots[]; blot: Slots; shadow: Slots | null }[]
+  private fleets: { id: number; cars: Drawn[]; levels: Slots[]; blot: Slots; beam: Slots; shadow: Slots | null }[]
   private motion = new Map<Drawn, Motion>()
   private paints: Map<Drawn, THREE.Color>
   private light: boolean
@@ -253,6 +279,7 @@ export class CarsView {
   constructor(moving: Drawn[], still: Drawn[], shadow: boolean, spare = 0) {
     const material = bodywork(), all = [...moving, ...still]
     const smudge = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false })
+    const ray = beamMaterial()
     this.light = !shadow
     this.paints = new Map(all.map((v) => [v, paintOf(v)]))
     for (const v of moving) this.follow(v, true)
@@ -264,7 +291,7 @@ export class CarsView {
       }
       return {
         id, cars, levels: ([0, 1, 2] as const).map((d) => slots(model.build(d), material, { aPaint: 4, aRoll: 2 })),
-        blot: slots(underneath(model.size), smudge, {}),
+        blot: slots(underneath(model.size), smudge, {}), beam: slots(beam(model.size), ray, {}),
         shadow: shadow ? slots(model.build(2), material, {}, new THREE.MeshDepthMaterial()) : null,
       }
     })
@@ -303,28 +330,33 @@ export class CarsView {
     return m
   }
 
-  update(sight: Sight) {
+  /** driving: o carro de quem joga, que tem farol de verdade (src/glow.ts). */
+  update(sight: Sight, driving: Drawn | null) {
+    const dark = level('LAMPS') > 0
     const { fine, middle, still } = this.light ? CAR_LIGHT : CAR_VIEW
-    for (const { cars, levels, blot, shadow } of this.fleets) {
+    for (const { cars, levels, blot, beam, shadow } of this.fleets) {
       for (const s of levels) s.begin()
-      blot.begin(); shadow?.begin()
+      blot.begin(); beam.begin(); shadow?.begin()
       for (const v of cars) {
-        const m = this.follow(v), away = sight.to(v.x, height(v.x, v.y) + 1, -v.y, v.length / 2 + 2)
+        const m = this.follow(v), away = sight.to(v.x, (v.z ?? height(v.x, v.y)) + 1, -v.y, v.length / 2 + 2)
         if (away > (m ? 900 : still)) continue
         // Apoiado nas quatro rodas: a altura de cada ponta e de cada lado dá a inclinação.
         const sin = Math.sin(v.heading), cos = Math.cos(v.heading), axle = v.length * 0.31
-        const front = height(v.x + sin * axle, v.y + cos * axle), back = height(v.x - sin * axle, v.y - cos * axle)
-        const bank = (height(v.x + cos * 0.8, v.y - sin * 0.8) - height(v.x - cos * 0.8, v.y + sin * 0.8)) / 1.6
+        // Em uma passagem a inclinação vem dela, e não do terreno lá embaixo.
+        const up = v.tilt !== undefined && v.z !== undefined ? v.tilt * axle : null
+        const front = up === null ? height(v.x + sin * axle, v.y + cos * axle) : v.z! + up, back = up === null ? height(v.x - sin * axle, v.y - cos * axle) : v.z! - up
+        const bank = up !== null ? 0 : (height(v.x + cos * 0.8, v.y - sin * 0.8) - height(v.x - cos * 0.8, v.y + sin * 0.8)) / 1.6
         const at = [v.x, (front + back) / 2 + 0.08, -v.y, v.heading, 1, (front - back) / axle / 2, bank] as const
         const slots = levels[away < fine ? 0 : away < middle ? 1 : 2]
         const i = slots.add(...at), c = this.paints.get(v)!
-        slots.extra[0].setXYZW(i, c.r, c.g, c.b, m?.brake ?? 0)
+        slots.extra[0].setXYZW(i, c.r, c.g, c.b, v.leg || v === driving ? m!.brake : -1)
         slots.extra[1].setXY(i, m?.roll ?? 0, m?.steer ?? 0)
         if (away < 140) blot.add(...at)
+        if (dark && v.leg && away < 220) beam.add(...at)
         if (shadow && away < CAR_VIEW.shadow) shadow.add(...at)
       }
       for (const s of levels) s.end()
-      blot.end(); shadow?.end()
+      blot.end(); beam.end(); shadow?.end()
     }
   }
 }

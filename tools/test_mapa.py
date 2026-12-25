@@ -4,19 +4,22 @@ Usam cidades de mentira; os que conferem o mapa do jogo só leem. Os que geram b
 """
 import copy
 import json
+import math
 import sys
 import tempfile
 import unittest
 from pathlib import Path
 from unittest import mock
 
-from shapely.geometry import Point, Polygon, box
+from shapely.geometry import LineString, Point, Polygon, box
 from shapely.ops import unary_union
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import correcoes
 import cut_map
 import mapa
+import objetos
+import passagens
 import regioes
 from regioes import MapError
 
@@ -67,6 +70,79 @@ class Relief(unittest.TestCase):
         self.assertLess(np.abs(np.diff(height, axis=1)).max(), 1.02)
         self.assertEqual(height[:, 0].tolist(), [0] * 9)
         self.assertGreater(height[4, 11], 5)
+
+
+class Passages(unittest.TestCase):
+    ENTRY = {"id": "v", "via": "abc", "tipo": "carro", "largura": 8, "altura": 6}
+
+    def plan(self, entry, spans=(0.3, 0.7), line=((0, 0), (300, 0))):
+        props = {"id": "abc", "class": "primary", "sources": [], "road_flags": [{"values": ["is_bridge"], "between": spans}]}
+        return passagens.Plan(self.ENTRY | entry, "Elevado", props, LineString(line))
+
+    def flat(self, level=0):
+        grid = lambda cell, at: {"cell": cell, "x": at, "y": at, "h": [[level * 10] * 40] * 40}
+        return passagens.Terrain({"fino": grid(20, -100), "longe": grid(40, -400)})
+
+    def test_a_rampa_sai_do_chao_e_respeita_a_inclinacao(self):
+        passage = passagens.Passage(self.plan({}), self.flat(3))
+        self.assertEqual((passage.z[0], passage.z[-1]), (3, 3))
+        self.assertAlmostEqual(max(passage.z), 9, 2)
+        for a, b, s, t in zip(passage.z, passage.z[1:], passage.stations, passage.stations[1:]):
+            self.assertLessEqual(abs(b - a) / (t - s), 0.0601)
+        flags = passage.flags(self.flat(3))
+        self.assertTrue(flags[len(flags) // 2] & passagens.OPEN and not flags[0] & passagens.OPEN)
+
+    def test_a_borda_tem_guarda_corpo_e_a_boca_fica_livre(self):
+        passage, land = passagens.Passage(self.plan({}), self.flat()), self.flat()
+        walls = passagens.barriers(passage, [], land, lambda x, y: None)
+        middle = [w for w in walls if w[0] <= 150 <= w[4]]
+        self.assertEqual(sorted(round(abs(w[1])) for w in middle), [4, 4])
+        for w in middle:
+            self.assertAlmostEqual(w[2], 5, 1)  # quem está no chão passa por baixo
+            self.assertGreater(w[3], 6.9)
+        start = passage.stations[0]
+        self.assertFalse([w for w in walls if min(w[0], w[4]) < start + 4])
+
+    def test_pilar_desvia_da_rua_de_baixo(self):
+        passage, road = passagens.Passage(self.plan({}), self.flat()), LineString([(140, -20), (140, 20)]).buffer(5)
+        found = passagens.piers(passage, self.flat(), road)
+        self.assertGreater(len(found), 2)
+        for x, y, *_ in found:
+            self.assertGreater(road.distance(Point(x, y)), 1.5)
+
+    def test_cada_trecho_fica_em_um_quadrado_so(self):
+        land, passage = self.flat(), passagens.Passage(self.plan({}), self.flat())
+        data = {"id": "v", "n": "", "k": "carro", "w": 8, "t": 1, "s": [[*c, z] for c, z in zip(passage.sections, passage.z)], "f": passage.flags(land),
+                "walls": passagens.barriers(passage, [], land, lambda x, y: None), "piers": [], "end": [[100, 0, -1, 0]]}
+        tiles = passagens.pieces([data])
+        self.assertEqual(sum(len(p["f"]) for t in tiles.values() for p in t), len(data["f"]))
+        self.assertEqual(sum(len(p["walls"]) for t in tiles.values() for p in t), len(data["walls"]))
+        self.assertGreater(len(tiles), 1)
+
+    def test_a_malha_leva_a_altura_e_volta_ao_chao(self):
+        passage = passagens.Passage(self.plan({}), self.flat())
+        net = passagens.lift({"roads": [{"p": [[0, 0], [300, 0]], "q": "v"}, {"p": [[150, -50], [150, 50]]}], "paths": []}, [passage])
+        over, under = net["roads"]
+        self.assertEqual(len(over["p"]), len(over["h"]))
+        self.assertIsNone(over["h"][0])
+        self.assertAlmostEqual(max(h for h in over["h"] if h is not None), 6, 1)
+        self.assertNotIn("h", under)
+
+    def test_entrada_errada_diz_o_que_falta(self):
+        with tempfile.TemporaryDirectory() as folder:
+            for text in ('id = "a"', 'id = "a"\nvia = "b"\ntipo = "trem"\nlargura = 3\naltura = 2', 'id = "a"\nvia = "b"\ntipo = "pe"\nlargura = 3\naltura = 2\ncor = 1'):
+                path = Path(folder) / "p.toml"
+                path.write_text("[[passagem]]\n" + text)
+                with self.assertRaises(MapError):
+                    passagens.read(path)
+
+    def test_o_corte_abre_o_chao_em_todas_as_camadas(self):
+        section = lambda x: [float(x), 106.0, float(x), 102.0, -3.0]
+        trench = {"id": "t", "n": "", "k": "carro", "w": 4, "t": 1, "s": [section(x) for x in (40, 50, 60, 70, 80)], "f": [passagens.CUT] * 4, "walls": [], "piers": []}
+        before, after = cut_map.cut([TOWN])[0], cut_map.cut([TOWN], [trench])[0]
+        for name in ("area", "roads"):
+            self.assertAlmostEqual(area(before["0_0"], name) - area(after["0_0"], name), 80, delta=1)
+        self.assertEqual(len(after["0_0"]["passages"][0]["f"]), 4)
 
 
 class Corrections(unittest.TestCase):
@@ -127,6 +203,22 @@ class Corrections(unittest.TestCase):
                      '[[poste]]\nacrescentar = [205, 60]\n[[poste]]\nacrescentar = [210, 60]\ntipo = "orla"\nrumo = 180\n[[banco]]\nem = [50, 51]\npara = [52, 50]')
         self.assertEqual((city["trees"], city["shade"], city["globes"]), ([[110.0, 55.0]], [[200.0, 60.0]], [[205.0, 60.0]]))
         self.assertEqual(city["orla"], {"lamps": [[210.0, 60.0, 3.14]], "benches": [[52.0, 50.0, 1.57]], "palms": []})
+
+    def test_objetos_por_regra_aceitam_correcao(self):
+        plain = {**TOWN, "objetos": {"posteFiacao": [[100.0, 99.0, 0.0], [130.0, 99.0, 0.0]], "placa": [[50.0, 99.0, 1.0, "Rua A", "Rua B"]]}}
+        city = fixed('[[objeto]]\nem = [130, 99.5]\npara = [120, 99]\n[[objeto]]\nem = [50, 99]\npara = [51, 99]\nrumo = 90\n'
+                     '[[objeto]]\nacrescentar = [200, 99]\ntipo = "banco"\nrumo = 180\n[[objeto]]\nacrescentar = [210, 99]\ntipo = "placa"\nruas = ["Rua C"]', plain)
+        self.assertEqual(city["objetos"], {"posteFiacao": [[100.0, 99.0, 0.0], [120.0, 99.0, 0.0]], "banco": [[200.0, 99.0, 3.14]],
+                                           "placa": [[51.0, 99.0, 1.57, "Rua A", "Rua B"], [210.0, 99.0, 0, "Rua C"]]})
+        self.assertEqual(plain["objetos"]["posteFiacao"][1], [130.0, 99.0, 0.0])
+        for text, expected in {'acrescentar = [200, 99]': "falta o tipo", 'acrescentar = [200, 99]\ntipo = "placa"': "ruas = ", 'acrescentar = [200, 99]\ntipo = "disco"': "tipo deve ser um de"}.items():
+            with self.assertRaisesRegex(MapError, expected):
+                fixed("[[objeto]]\n" + text, plain)
+
+    def test_objetos_sao_os_do_catalogo(self):
+        source = (regioes.ROOT / "src" / "objetos" / "catalogo.ts").read_text()
+        for name in correcoes.KINDS["objeto"]:
+            self.assertIn(f"\n  {name}: {{", source)
 
     def test_erros_dizem_todos_os_alvos_que_faltam(self):
         with self.assertRaises(MapError) as e:
@@ -267,6 +359,45 @@ class Cutting(unittest.TestCase):
         self.assertFalse(cut_map.same(a, b))
 
 
+class Objects(unittest.TestCase):
+    """Uma cidade de mentira com duas ruas que se cruzam, faixas e casas."""
+
+    @classmethod
+    def setUpClass(cls):
+        roads = [[[[0.0, 96.0], [480.0, 96.0], [480.0, 106.0], [0.0, 106.0]]], [[[296.0, 0.0], [304.0, 0.0], [304.0, 96.0], [296.0, 96.0]]]]
+        city = town(buildings=[(i, (20 + i * 20, 110, 12, 10)) for i in range(20)], roads=roads)
+        city["streets"] = [{"n": "Rua Comprida", "l": [[[0, 101], [480, 101]]]}, {"n": "Rua Curta", "l": [[[300, 101], [300, 0]]]}]
+        city |= {"zebras": [[285.0, 101.0, 1.57, 10]], "fig": [-900, 0], "stops": [[60.0, 93.5, 0.0]]}
+        cls.city, cls.made = city, objetos.string(objetos.furnish(city))["objetos"]
+
+    def test_cada_objeto_no_lugar_dele(self):
+        made, roads = self.made, unary_union([Polygon(r[0]) for r in self.city["roads"]])
+        self.assertEqual({k: len(v) for k, v in made.items() if k in ("semaforo", "placa", "orelhao")}, {"semaforo": 1, "placa": 1, "orelhao": 1})
+        self.assertEqual(made["placa"][0][3:], ["Rua Comprida", "Rua Curta"])
+        self.assertGreater(len(made["posteFiacao"]), 12)
+        self.assertGreater(len(made["fios"]), 8)
+        walls = unary_union([Polygon(b["p"][0]) for b in self.city["buildings"]])
+        for name, spots in made.items():
+            if name == "fios":
+                continue
+            for x, y, *_ in spots:
+                self.assertGreater(roads.distance(Point(x, y)), 0.15, name)
+                self.assertGreater(walls.distance(Point(x, y)), 0.25 if name == "lixeiraCasa" else 0.85, name)
+        # O poste olha para a rua, e o fio sai com a rua à direita.
+        for x, y, a in made["posteFiacao"]:
+            self.assertTrue(roads.contains(Point(x + 2 * math.sin(a), y + 2 * math.cos(a))))
+        for x, y, u, v in made["fios"]:
+            n = math.dist((x, y), (u, v))
+            self.assertTrue(roads.contains(Point((x + u) / 2 + (v - y) / n * 2, (y + v) / 2 - (u - x) / n * 2)))
+
+    def test_dependem_so_do_que_ha_em_volta(self):
+        # Uma casa a menos no começo da rua não mexe no que está no fim dela.
+        other = {**self.city, "buildings": self.city["buildings"][1:]}
+        again = objetos.furnish(other)["objetos"]
+        for name in ("semaforo", "placa", "posteFiacao", "orelhao"):
+            self.assertEqual([s for s in again[name] if s[0] > 120], [s for s in self.made[name] if s[0] > 120], name)
+
+
 class Regions(unittest.TestCase):
     def test_o_de_cima_fica_com_a_divisa(self):
         text = "\n".join(f'[[bairro]]\nnome = "{n}"\n[[bairro.parte]]\nnome = "{n}1"\ncontorno = [[{x}, 0], [{x + 100}, 0], [{x + 100}, 100], [{x}, 100]]'
@@ -302,7 +433,7 @@ class Regions(unittest.TestCase):
 class CurrentMap(unittest.TestCase):
     def test_o_mapa_do_jogo_esta_em_dia_com_os_bairros_e_as_correcoes(self):
         cities, regions = cut_map.finished()
-        tiles, far = json.loads(json.dumps(cut_map.cut(cities)))
+        tiles, far = json.loads(json.dumps(cut_map.cut(cities, passagens.finished())))
         disk = {p.stem: json.loads(p.read_text()) for p in (regioes.MAP / "quadras").glob("*.json")}
         self.assertEqual(disk.keys(), tiles.keys())
         for key, data in tiles.items():

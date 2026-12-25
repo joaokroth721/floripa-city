@@ -1,14 +1,17 @@
 import { height } from './relief.ts'
+import { type Barrier, OPEN, type Passage, RAILING, type Section } from './passages.ts'
 import type { Point } from './types.ts'
 
-/** Tabuleiro da Ponte Hercílio Luz. Sem Three.js, para poder ser testado sozinho. */
+/** Tabuleiro da Ponte Hercílio Luz: medidas próprias, física de passagem (src/passages.ts). Sem Three.js, para poder ser testado sozinho. */
 export const DECK = 30, HALF = 4.8
 /** Cabeceira da ilha, no alto do morro, e a altura da rua ali. */
 export const HEAD: Point = [-1167.2, 767.9], LANDING = height(...HEAD)
 /** O viaduto da ilha desce em rampa suave do tabuleiro até a rua. */
 const RAMP = 240
-/** Trecho final, em que o barranco ainda encosta no tabuleiro. */
-export const ABUTMENT = 20
+/** Encontro de pedra na cabeceira. Logo depois dele a Rua Almirante Lamego passa por baixo, em corte. */
+export const ABUTMENT = 4
+/** Metade do piso entre os guarda-corpos. */
+const FLOOR = HALF - 0.35
 
 /** Altura do tabuleiro a uma distância da cabeceira da ilha. */
 export const rise = (left: number) => LANDING + (DECK - LANDING) * Math.min(1, Math.max(0, left) / RAMP)
@@ -57,34 +60,22 @@ export class Deck {
     return [this.head[0] - left * i - side * j, this.head[1] - left * j + side * i]
   }
 
-  /** Altura do piso, ou null quando se sai pela cabeceira. */
-  floor(x: number, y: number): number | null {
-    const [left] = this.local(x, y)
-    return left < 0 ? null : rise(left)
-  }
+  /** Ponto mais longe da ilha a que se chega: depois da curva do continente o mapa acaba. */
+  get stop(): Point { return this.at(this.last, 0) }
 
-  /** Entrou na ponte: passou da cabeceira, entre os guarda-corpos. */
-  enters(from: Point, to: Point): boolean {
-    const [a] = this.local(...from), [b, side] = this.local(...to)
-    return a < 0.4 && b >= 0 && b < 2 && Math.abs(side) < HALF - 0.6
-  }
-
-  /** Segura quem está em cima entre os guarda-corpos e antes do fim do mapa. */
-  hold(x: number, y: number): { at: Point; end: boolean } {
-    const [left, side] = this.local(x, y), end = left > this.last, wide = HALF - 0.7
-    return { at: this.at(end ? this.last : left, Math.max(-wide, Math.min(wide, side))), end }
-  }
-
-  /** Área da rampa em que um carro não cabe. */
-  blocks(x: number, y: number): boolean {
-    const [left, side] = this.local(x, y)
-    return left > -1.6 && left < ABUTMENT && Math.abs(side) < HALF + 1
-  }
-
-  /** Muros da rampa vistos de baixo, abertos na cabeceira. */
-  walls(): Point[] {
-    const t = 0.3, h = HALF
-    return [[0, -h], [ABUTMENT, -h], [ABUTMENT, h], [0, h], [0, h - t], [ABUTMENT - t, h - t], [ABUTMENT - t, t - h], [0, t - h]]
-      .map(([a, b]) => this.at(a, b))
+  /** A ponte como passagem: só para quem está a pé, aberta na cabeceira e fechada no continente. */
+  passage(): Passage {
+    const s: Section[] = [], f: number[] = [], walls: Barrier[] = [], round = this.last + 8
+    for (let left = 0; left < round + 5; left += left < ABUTMENT ? ABUTMENT : 6) {
+      const at = Math.min(left, round), [a, b] = [this.at(at, -FLOOR), this.at(at, FLOOR)]
+      s.push([...a, ...b, rise(at)])
+    }
+    for (let i = 1; i < s.length; i++) {
+      const [a, b] = [s[i - 1], s[i]], open = i > 1
+      f.push(open ? OPEN : 0)
+      for (const k of [0, 2]) walls.push([a[k], a[k + 1], a[4] - (open ? 1 : 9), a[4] + 1.3, b[k], b[k + 1], b[4] - (open ? 1 : 9), b[4] + 1.3, RAILING])
+    }
+    const { stop } = this, [bx, by] = this.at(this.last - 1, 0)
+    return { id: 'ponte', n: 'Ponte Hercílio Luz', k: 'pe', w: FLOOR * 2, t: 1, s, f, walls, piers: [], end: [[...stop, stop[0] - bx, stop[1] - by]] }
   }
 }

@@ -5,6 +5,7 @@ import { Walls } from '../src/collision.ts'
 import { clutter, marketPaths, vendors } from '../src/market.ts'
 import { FICHAS, furnish, locate } from '../src/places/index.ts'
 import { Landmarks } from '../src/places/scene.ts'
+import { settle } from '../src/save/place.ts'
 import { Street } from '../src/street.ts'
 import { type Point, within } from '../src/types.ts'
 import { wholeCity } from './cidade.ts'
@@ -57,7 +58,29 @@ test('o miolo do Mercado só é desenhado de perto e não entra na versão simpl
   assert.equal(rooms[0].visible, true)
   marks.view(new THREE.Vector3(x + 200, 2, -y))
   assert.equal(rooms[0].visible, false)
-  let triangles = 0
-  rooms[0].traverse((o) => { if (o instanceof THREE.Mesh) triangles += (o.geometry.index ?? o.geometry.getAttribute('position')).count / 3 })
-  assert.ok(triangles > 20000 && triangles < 130000, `${triangles} triângulos`)
+  marks.group.updateMatrixWorld()
+  const shown = (px: number, py: number) => {
+    marks.view(new THREE.Vector3(px, 1.6, -py))
+    let triangles = 0
+    rooms[0].traverse((o) => { if (o instanceof THREE.Mesh && o.visible) triangles += (o.geometry.index ?? o.geometry.getAttribute('position')).count / 3 })
+    return triangles
+  }
+  // No corredor da ala sul e na Conselheiro Mafra, em frente ao Mercado.
+  const inside = shown(-299.3, 291.7), outside = shown(-262, 330)
+  assert.ok(inside > 40000 && inside < 110000, `dentro: ${inside} triângulos`)
+  assert.ok(outside > 10000 && outside < 65000, `na rua: ${outside} triângulos`)
+  assert.equal(shown(-299.3, 291.7), inside, 'quem volta vê tudo de novo')
+})
+
+test('jogo salvo dentro do Mercado volta no mesmo corredor, e atrás do balcão volta para onde se anda', () => {
+  const solids = map.buildings.filter((b) => Math.hypot(b.p[0][0][0] + 273, b.p[0][0][1] - 296) < 120).flatMap((b) => b.c ?? [b.p])
+  for (const { p: [[ax, ay], [bx, by]] } of marketPaths(market)) {
+    const from: Point = [(ax + bx) / 2, (ay + by) / 2], to = settle(...from, walls, solids, map.limit)
+    assert.ok(to && Math.hypot(to[0] - from[0], to[1] - from[1]) < 0.8, `${from} -> ${to}`)
+  }
+  const seen = reach(map.route[4].map(Math.round) as Point)
+  for (const { x, y } of vendors(market)) {
+    const to = settle(x, y, walls, solids, map.limit)!
+    assert.ok([-0.5, 0, 0.5].some((i) => [-0.5, 0, 0.5].some((j) => seen.has([Math.round(to[0] * 2) / 2 + i, Math.round(to[1] * 2) / 2 + j].join()))), `preso em ${to}`)
+  }
 })

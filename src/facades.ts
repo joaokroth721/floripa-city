@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { LIGHT } from './daylight.ts'
 import { LAND, shared } from './surfaces.ts'
 import { arch, rect, WINDOWS } from './vitrines.ts'
 
@@ -360,6 +361,8 @@ export function facadeMaterial(light: boolean): THREE.Material {
       vLook = aLook; vTop = aTop; vBay = aBay; vAt = position; vOut = normal; vRise = position.y - land(position.xz);`)
     shader.fragmentShader = `uniform mediump sampler2DArray uBays;
       flat varying vec4 vLook; varying float vTop, vRise; varying vec2 vBay; varying vec3 vAt, vOut;
+      ${LIGHT}
+      float fcHash(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
       ${shader.fragmentShader}`
       .replace('#include <color_fragment>', `
         float column = floor(vBay.x), other = step(mod(column + vLook.z, vLook.w), 0.5);
@@ -370,10 +373,22 @@ export function facadeMaterial(light: boolean): THREE.Material {
       .replace('#include <emissivemap_fragment>', `
         float glass = clamp(1.0 - bay.a * 2.0, 0.0, 1.0);
         vec3 ray = normalize(vAt - cameraPosition), bounce = reflect(ray, vOut);
-        // Reflexo barato: casario escuro embaixo, céu quente no horizonte e azul no alto.
-        vec3 sky = mix(vec3(0.85, 0.55, 0.36), vec3(0.20, 0.40, 0.60), smoothstep(0.08, 0.7, bounce.y));
-        sky = mix(vec3(0.10, 0.08, 0.08), sky, smoothstep(0.02, 0.2, bounce.y + 0.05 * sin(bounce.x * 23.0)));
-        totalEmissiveRadiance += glass * sky * (0.13 + 0.7 * pow(1.0 - abs(dot(ray, vOut)), 3.0));`)
+        // Reflexo barato: casario escuro embaixo, a cor do horizonte e a do alto do céu.
+        vec3 sky = mix(L_GLASS_LOW, L_GLASS_HIGH, smoothstep(0.08, 0.7, bounce.y));
+        sky = mix(L_GLASS_LOW * tom(0.12, 0.15, 0.22), sky, smoothstep(0.02, 0.2, bounce.y + 0.05 * sin(bounce.x * 23.0)));
+        totalEmissiveRadiance += glass * sky * (0.13 + 0.7 * pow(1.0 - abs(dot(ray, vOut)), 3.0));
+        // Cada janela tem a sua sorte: acende quando a parte acesa da cidade passa dela.
+        vec2 pane = vec2(column, floor(vBay.y)) + floor(vOut.xz * 9.0) + vLook.z;
+        float turn1 = fcHash(pane), turn2 = fcHash(pane + 17.0);
+        // O saguão dos edifícios fica aceso a noite toda.
+        float hall = step(abs(mix(vLook.x, vLook.y, other) - ${layer('portaria')}.0), 0.5) * L_LAMPS;
+        float lit = max(step(1.0 - L_NEAR, turn1), hall);
+        // Cortina, abajur e televisão: a claridade muda de uma para outra e é maior no alto do cômodo.
+        totalEmissiveRadiance += glass * lit * L_WINDOW * mix(tom(1.0, 1.0, 1.0), tom(0.75, 1.1, 2.1), step(0.86, turn2) * L_LAMPS) * (0.35 + 0.8 * turn2) * mix(0.75, 1.2, fract(vBay.y));
+        // Lojas: a vitrine desenhada ganha a própria luz enquanto estão abertas.
+        float room = mix(vLook.x, vLook.y, other), high = fract(vBay.y);
+        if (L_SHOPS > 0.0 && (room > 2.5 && room < 5.5 || room > ${layer('padaria')}.0 - 0.5))
+          totalEmissiveRadiance += diffuseColor.rgb * step(bay.a, 0.7) * step(turn2, L_SHOPS * 0.72) * L_WINDOW * tom(1.0, 1.15, 1.5) * 1.9 * smoothstep(0.02, 0.1, high) * smoothstep(0.72, 0.5, high);`)
   }
   return material
 }

@@ -17,7 +17,7 @@ pip install -r tools/requirements.txt          # Python 3.11 ou mais novo
 python tools/mapa.py                           # tudo; baixa os dados abertos se faltarem
 python tools/mapa.py --bairro centro           # só um bairro, ou uma parte dele (--listar mostra os nomes)
 python tools/mapa.py --quadras -2_5,-1_5       # só estes quadrados de 240 m
-python tools/mapa.py --correcoes               # só aplica as correções à mão, em 1 segundo e sem baixar nada
+python tools/mapa.py --correcoes               # só aplica as correções à mão, em poucos segundos e sem baixar nada
 python tools/mapa.py --procurar -300,250       # que prédio, árvore ou poste há em um ponto (--gps: latitude,longitude)
 python -m unittest discover tools              # testes das ferramentas
 ```
@@ -25,7 +25,10 @@ python -m unittest discover tools              # testes das ferramentas
 - Bairros: `tools/regioes.toml`. Cada um gera o próprio arquivo e não mexe no dos outros.
 - Cor, altura, fachada, prédios, árvores, postes e bancos corrigidos à mão: `tools/correcoes.toml`. O próprio arquivo explica cada campo, e nenhum comando muda o que já está escrito; o editor do jogo só acrescenta no fim.
 - Fachadas levantadas pelas fotos de rua: `tools/fachadas.toml`, um prédio por linha. `correcoes.toml` vale por cima.
+- Viadutos, passarelas, escadas, rua em corte e túneis: `tools/passagens.toml`, com as alturas estimadas. Pede `data/raw` baixado.
 - Só são gravados os arquivos que mudaram; a lista sai no fim.
+
+- Placas, semáforos, postes de fiação, lixeiras de casa, orelhões e bicicletários são postos por regra em `tools/objetos.py`, sempre que os quadrados são cortados.
 
 ### Corrigir a cidade de dentro do jogo
 
@@ -41,6 +44,6 @@ Nos cinco marcos, só a altura muda.
 As correções só valem para todos depois de gravadas, com o mapa refeito e uma nova versão publicada.
 As peças que o jogo põe sozinho no começo do percurso (vasos, lixeiras e alguns postes e bancos) não estão no mapa e não dão para corrigir.
 
-As etapas também rodam separadas, nesta ordem: `fetch_overture.py`, `build_map.py`, `cut_map.py`, `build_network.py`, `build_opening.py`, `build_relief.py`.
+As etapas também rodam separadas, nesta ordem: `fetch_overture.py`, `build_map.py`, `build_network.py`, `build_opening.py`, `build_relief.py`, `passagens.py`, `build_network.py` de novo (leva as alturas) e `cut_map.py`.
 
 Dados do mapa: © colaboradores do OpenStreetMap e Overture Maps Foundation (ODbL), Google Open Buildings e Microsoft. Relevo: Copernicus DEM (© DLR e.V. 2010-2014 e © Airbus Defence and Space GmbH 2014-2018, fornecido pelo programa Copernicus da União Europeia e da ESA); horizonte: Terrain Tiles (Mapzen/AWS).

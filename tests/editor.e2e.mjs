@@ -1,6 +1,6 @@
 // O editor de correções no navegador: apontar, corrigir, desfazer, guardar e copiar, no PC e no celular; e gravar com npm run dev.
-// Uso: npm run build && node tests/editor.e2e.mjs [pc|pecas|celular|moldura|gravar]
-// Sem nada, só os prédios no PC: o resto roda em editor-pecas, editor-celular e editor-gravar.e2e.mjs, para caber no tempo de cada trabalho do GitHub.
+// Uso: npm run build && node tests/editor.e2e.mjs [pc|pecas|terreno|celular|moldura|gravar]
+// Sem nada, só os prédios no PC: o resto roda em editor-pecas, editor-terreno, editor-celular e editor-gravar.e2e.mjs, para caber no tempo de cada trabalho do GitHub.
 import assert from 'node:assert/strict'
 import { spawn, spawnSync } from 'node:child_process'
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
@@ -143,7 +143,9 @@ async function session(name, options, run) {
 }
 const street = async (scope, press = 'click') => {
   await scope.waitForFunction(() => window.__game?.renderer.info.render.frame > 2)
-  await scope.locator('#direct')[press]()
+  // Depois de recarregar há um jogo guardado: Direto perguntaria antes de substituí-lo.
+  const saved = scope.locator('#continue')
+  await (await saved.isVisible() ? saved : scope.locator('#direct'))[press]()
   await scope.waitForFunction(() => window.__game.stage() === 'playing')
 }
 const START = [-313, 361], OPEN = [-390, 190]
@@ -153,6 +155,7 @@ async function operations(page, name, touch) {
   const on = kit(page, page, name, touch)
   await buildings(on, page, name, touch)
   await pieces(on, page, name, touch)
+  await land(on, page, name, touch)
   await copy(on, page, name)
   return on
 }
@@ -231,7 +234,7 @@ async function buildings(on, page, name, touch) {
 
 }
 
-/** Peças da rua, prédio novo, ladeira e marco. */
+/** Peças da rua, novas e do mapa. */
 async function pieces(on, page, name, touch) {
   // Peças novas no chão. Um lugar aberto, ao sul do Mercado.
   await on.stand(OPEN, [-330, 260], 0.25)
@@ -295,6 +298,10 @@ async function pieces(on, page, name, touch) {
   assert.match(await on.toml(), /\[\[arvore\]\]\nem = .*\nremover = true/)
   await on.shot('13-arvore-removida')
 
+}
+
+/** Prédio novo, ladeira e marco. */
+async function land(on, page, name, touch) {
   // Prédio novo em um lugar vazio.
   await on.stand(OPEN, [-330, 260], 0.3)
   await on.press('Prédio')
@@ -472,6 +479,16 @@ const runs = {
     await pieces(on, page, 'pecas', false)
     await copy(on, page, 'pecas')
     accepted('pecas')
+  }),
+
+  terreno: () => session('terreno', { viewport: { width: 1100, height: 640 } }, async (page) => {
+    await page.goto(`${url}#editor`)
+    await street(page)
+    await page.locator('#editor').waitFor()
+    const on = kit(page, page, 'terreno', false)
+    await land(on, page, 'terreno', false)
+    await copy(on, page, 'terreno')
+    accepted('terreno')
   }),
 
   celular: () => session('celular', phone, async (page) => {

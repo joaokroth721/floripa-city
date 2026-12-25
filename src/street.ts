@@ -1,96 +1,262 @@
 import * as THREE from 'three'
 import { Body, type Room } from './bodies.ts'
+import { hash } from './buildings.ts'
 import type { Thing as Solidity, Walls } from './collision.ts'
 import type { Mover } from './crowd.ts'
-import { pushFromCars } from './drive.ts'
-import { keep, once } from './shared.ts'
-import { Contact, contactMaterial, Solid } from './solid.ts'
 import { lean } from './drape.ts'
+import { pushFromCars } from './drive.ts'
+import { type Lamp, paintMaterial } from './glow.ts'
+import { ficha, type ObjetoId } from './objetos/catalogo.ts'
+import type { Finish, Objeto, Shape, Sound } from './objetos/ficha.ts'
+import { lettering, letteringBytes } from './objetos/letreiro.ts'
+import { painted } from './objetos/modelos.ts'
 import { height, slope } from './relief.ts'
+import { keep, once } from './shared.ts'
+import { Contact, contactMaterial, span } from './solid.ts'
 import type { Bench } from './spots.ts'
 import type { Point } from './types.ts'
 
-/**
- * Mobiliário que se solta: tamanho (na direção da peça, profundidade, altura até onde bate),
- * velocidade que o carro precisa para arrancar, quanto o carro perde e raio da sombra no chão.
- * run: correndo, também se derruba a pé. seat: dá para sentar; altura do assento e para que lado da peça ele olha.
- */
-interface Kind { size: [number, number, number]; tall: number; speed: number; slow: number; shade: number; run?: boolean; seat?: { high: number; front: 1 | -1 } }
-const KINDS = {
-  poste: { size: [0.34, 0.34, 3.7], tall: 3.7, speed: 7, slow: 0.62, shade: 0.5 },
-  posteOrla: { size: [0.34, 0.34, 8], tall: 8, speed: 9, slow: 0.5, shade: 0.5 },
-  banco: { size: [1.75, 0.6, 0.86], tall: 0.47, speed: 3, slow: 0.75, shade: 1.1, seat: { high: 0.47, front: -1 } },
-  bancoOrla: { size: [1.8, 0.6, 0.95], tall: 0.5, speed: 3, slow: 0.75, shade: 1, seat: { high: 0.5, front: 1 } },
-  vaso: { size: [1.1, 1.1, 0.85], tall: 1.2, speed: 4, slow: 0.55, shade: 0.95 },
-  lixeira: { size: [0.5, 0.5, 0.92], tall: 0.92, speed: 1, slow: 0.95, shade: 0.5, run: true },
-} satisfies Record<string, Kind>
-export type KindName = keyof typeof KINDS
-
-interface Group { kind: Kind; draw: (s: Solid) => void; at: [number, number, number][] }
-interface Item { patch: Patch; kind: Kind; x: number; y: number; angle: number; solid: Solidity | null; body: Body | null; mesh: THREE.InstancedMesh; at: number; shadow: number }
+/** Uma peça na rua. m: onde está desenhada; rest: o lugar dela; solid: o corpo de quem pode tombar; names: o que está escrito nela. */
+export interface Item {
+  patch: Patch; id: string; kind: Objeto; x: number; y: number; angle: number
+  m: THREE.Matrix4; rest: THREE.Matrix4; tint: number; names?: string[]; lot: Lot; solid: Solidity | null; body: Body | null; shadow: number
+}
 
 const circle = (x: number, y: number, r: number): Point[] => Array.from({ length: 8 }, (_, i): Point => [x + Math.cos(i * Math.PI / 4) * r, y + Math.sin(i * Math.PI / 4) * r])
+const oblong = (x: number, y: number, dir: Point, w: number, d: number): Point[] => [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([i, j]): Point =>
+  [x + (dir[0] * w * i - dir[1] * d * j) / 2, y + (dir[1] * w * i + dir[0] * d * j) / 2])
+
+/** Corpos de um objeto posto em (x, y), virado para dir. */
+export function bodiesOf({ bodies, size: [w, d], tall }: Objeto, x: number, y: number, dir: Point): { ring: Point[]; top: number; opaque: boolean }[] {
+  const all: Shape[] = bodies ?? [w > d ? { w, d, top: tall } : { r: w / 2, top: tall }]
+  return all.map(({ at: [i, j] = [0, 0], r, w = 1, d = 1, top = Infinity, opaque = false }) => {
+    const cx = x + dir[0] * i - dir[1] * j, cy = y + dir[1] * i + dir[0] * j
+    return { ring: r ? circle(cx, cy, r) : oblong(cx, cy, dir, w, d), top, opaque }
+  })
+}
+
+const material: Record<Exclude<Finish, 'letreiro'>, () => THREE.Material> = {
+  pintura: () => once('pintura', paintMaterial),
+  casca: () => once('casca', () => new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide })),
+  folhas: () => once('folhas', () => new THREE.MeshLambertMaterial({ vertexColors: true, name: 'folhas' })),
+}
+/** As formas de um objeto, feitas uma vez para a cidade toda. */
+const shapes = (id: string, { model, simple }: Objeto, look: number, plain: boolean) => once(`objeto ${id} ${look} ${plain}`, () => {
+  const from = plain ? simple! : model
+  return Object.entries(typeof from === 'function' ? { pintura: painted(from) } : from)
+    .map(([finish, make]) => ({ finish: finish as Finish, geometry: keep(make(look)) }))
+})
+
+/**
+ * As peças iguais de um pedaço da cidade: um desenho para as de perto, outro para a versão simples das de longe.
+ * O que muda com a distância é só quantas entram em cada um.
+ */
+class Lot {
+  items: Item[] = []
+  /** Alguma peça se mexeu, ou o lote ainda não foi arrumado. */
+  stale = true
+  private near: THREE.InstancedMesh[] = []
+  private away: THREE.InstancedMesh[] = []
+  private readonly sphere = new THREE.Sphere()
+  private radius = 0
+
+  readonly id: string
+  readonly kind: Objeto
+  private look: number
+
+  constructor(id: string, kind: Objeto, look: number) {
+    this.id = id
+    this.kind = kind
+    this.look = look
+  }
+
+  build(group: THREE.Group, letters: THREE.Material | null) {
+    const { id, kind, look, items, sphere } = this
+    const make = (plain: boolean) => shapes(id, kind, look, plain).map(({ finish, geometry }) => {
+      const written = finish === 'letreiro', shape = written ? geometry.clone() : geometry
+      if (written) {
+        delete shape.userData.shared
+        shape.setAttribute('aName', new THREE.InstancedBufferAttribute(new Float32Array(items.length * 2), 2))
+      }
+      const mesh = new THREE.InstancedMesh(shape, written ? letters! : material[finish as 'pintura'](), items.length)
+      if (finish === 'folhas') mesh.setColorAt(0, new THREE.Color())
+      mesh.castShadow = !plain && !written
+      mesh.receiveShadow = true
+      mesh.boundingSphere = sphere
+      mesh.userData.object = id
+      group.add(mesh)
+      return mesh
+    })
+    this.near = make(false)
+    if (kind.simple) this.away = make(true)
+    const [w, d, h] = kind.size, spot = new THREE.Vector3()
+    const box = new THREE.Box3().setFromPoints(items.map(({ m }) => spot.setFromMatrixPosition(m).clone()))
+    box.getBoundingSphere(sphere)
+    // Cobre a peça inteira, com folga para copas e braços; as de linha podem ter um vão esticado.
+    sphere.radius += Math.hypot(w, d, h) * 1.3 + (kind.step === 0 ? 30 : 4)
+    this.radius = sphere.radius
+    this.arrange(null, 1)
+  }
+
+  /** Peça solta pode ir longe do lugar dela. */
+  loosen() { this.sphere.radius = this.radius + 30 }
+
+  /** Reparte as peças entre perto e longe de quem vê; sem ninguém vendo, todas ficam completas. */
+  arrange(eye: THREE.Vector3 | null, reach: number) {
+    const { kind, near, away, items, sphere } = this
+    this.stale = false
+    const swap = away.length ? (kind.swap ?? Infinity) * reach : Infinity, far = (kind.far ?? Infinity) * reach
+    let n = 0, k = 0
+    if (!eye || sphere.center.distanceTo(eye) - sphere.radius < far) for (const item of items) {
+      const e = item.m.elements, d = eye ? Math.hypot(e[12] - eye.x, e[13] - eye.y, e[14] - eye.z) : 0
+      if (d < swap) put(near, n++, item)
+      else if (d < far) put(away, k++, item)
+    }
+    show(near, n)
+    show(away, k)
+  }
+}
+const tint = new THREE.Color()
+function put(meshes: THREE.InstancedMesh[], n: number, item: Item) {
+  for (const mesh of meshes) {
+    mesh.setMatrixAt(n, item.m)
+    if (mesh.instanceColor) mesh.setColorAt(n, tint.set(item.tint))
+    const names = mesh.geometry.getAttribute('aName') as THREE.InstancedBufferAttribute | undefined
+    names?.setXY(n, ...item.patch.rows(item.names))
+  }
+}
+function show(meshes: THREE.InstancedMesh[], n: number) {
+  for (const mesh of meshes) {
+    mesh.count = n
+    mesh.visible = n > 0
+    mesh.instanceMatrix.needsUpdate = true
+    if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true
+    const names = mesh.geometry.getAttribute('aName')
+    if (names) names.needsUpdate = true
+  }
+}
 
 /** Mobiliário de um pedaço da cidade: primeiro se juntam as peças, depois build cria tudo de uma vez. */
 export class Patch {
-  /** Formas para as paredes: contorno e altura do topo. */
-  readonly fixed: { ring: Point[]; top: number }[] = []
+  /** Formas para as paredes: contorno e altura do topo. opaque: tapa também a câmera. */
+  readonly fixed: { ring: Point[]; top: number; opaque?: boolean }[] = []
+  /** Tudo o que veio do catálogo e, em items, só o que pode tombar. */
+  readonly things: Item[] = []
   readonly items: Item[] = []
   readonly group = new THREE.Group()
-  private groups = new Map<string, Group>()
+  readonly lots = new Map<string, Lot>()
   shadows?: THREE.InstancedMesh
+  /** Luminárias que não são de nenhum objeto: terminais, trapiche, o vão do Mercado. */
+  readonly lights: Lamp[] = []
+  /** Nomes escritos nas placas deste pedaço. */
+  readonly names: string[] = []
+  private letters: THREE.MeshLambertMaterial | null = null
 
-  /** Tronco, coluna ou poste que não sai do lugar. */
+  /** Luz presa a uma cobertura ou parede; z: altura sobre o chão. */
+  light(x: number, y: number, z: number, reach: number, power = 1, hidden = false) { this.lights.push({ x, y, z: height(x, y) + z, reach, power, hidden }) }
+
+  /** Tronco, coluna ou poste que não sai do lugar, desenhado por outra parte do jogo. */
   post(x: number, y: number, r: number, top = Infinity) { this.fixed.push({ ring: circle(x, y, r), top }) }
 
-  /** Caixa que não sai do lugar; w segue dir. */
-  block(x: number, y: number, dir: Point, w: number, d: number, top = Infinity) {
-    this.fixed.push({ top, ring: [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([i, j]): Point =>
-      [x + (dir[0] * w * i - dir[1] * d * j) / 2, y + (dir[1] * w * i + dir[0] * d * j) / 2]) })
+  /** Caixa que não sai do lugar, desenhada por outra parte do jogo; w segue dir. */
+  block(x: number, y: number, dir: Point, w: number, d: number, top = Infinity) { this.fixed.push({ ring: oblong(x, y, dir, w, d), top }) }
+
+  /** Põe um objeto do catálogo com a frente virada para dir. names: o que vai escrito nele. */
+  stand(id: ObjetoId | (string & {}), x: number, y: number, dir: Point = [1, 0], names?: string[]) {
+    const luck = hash([x, y]), { kind, lot } = this.lot(id, luck), { wide = 1, tall = 1, turn = 0, tint = 0xffffff } = kind.vary?.(luck) ?? {}
+    const angle = Math.atan2(dir[1], dir[0]), m = new THREE.Matrix4().makeRotationY(angle + turn)
+    m.scale(new THREE.Vector3(wide, tall, wide))
+    lean(m, ...slope(x, y)).setPosition(x, height(x, y), -y)
+    this.add(lot, x, y, angle, m, tint, names)
+    if (kind.speed === undefined) this.fixed.push(...bodiesOf(kind, x, y, dir))
   }
 
-  /** Peça que se solta. draw desenha em volta da origem, virada para o leste; look separa variações do desenho. */
-  stand(name: KindName, x: number, y: number, dir: Point, draw: (s: Solid) => void, look = 0) {
-    const key = name + look, group: Group = this.groups.get(key) ?? { kind: KINDS[name], draw, at: [] }
-    group.at.push([x, y, Math.atan2(dir[1], dir[0])])
-    this.groups.set(key, group)
+  /** Põe um objeto de linha (mureta, grade, fio) de a até b, acompanhando o terreno. */
+  line(id: ObjetoId | (string & {}), a: Point, b: Point) {
+    const { kind, lot } = this.lot(id, hash(a)), length = span(a, b), { step, size, tall } = kind
+    if (length < 0.05) return
+    const n = step ? Math.max(1, Math.round(length / step)) : 1, unit = step || 1, dir: Point = [(b[0] - a[0]) / length, (b[1] - a[1]) / length]
+    const at = (k: number): Point => [a[0] + ((b[0] - a[0]) * k) / n, a[1] + ((b[1] - a[1]) * k) / n]
+    for (let k = 0; k < n; k++) {
+      const p = at(k), q = at(k + 1), x = (p[0] + q[0]) / 2, y = (p[1] + q[1]) / 2, z0 = height(...p), z1 = height(...q)
+      const angle = Math.atan2(dir[1], dir[0]), m = new THREE.Matrix4().makeRotationY(angle).scale(new THREE.Vector3(length / n / unit, 1, 1))
+      m.elements[1] = (z1 - z0) / unit
+      this.add(lot, x, y, angle, m.setPosition(x, (z0 + z1) / 2, -y), 0xffffff)
+    }
+    if (!kind.bodies) this.fixed.push({ ring: oblong((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, dir, length + 0.1, size[1]), top: tall })
+  }
+
+  private lot(id: string, luck: number): { kind: Objeto; lot: Lot } {
+    const kind = ficha(id)
+    if (!kind) throw new Error(`Não há objeto "${id}" em src/objetos/catalogo.ts`)
+    const look = kind.pick?.(luck) ?? luck % (kind.looks ?? 1), key = `${id} ${look}`
+    let lot = this.lots.get(key)
+    if (!lot) this.lots.set(key, lot = new Lot(id, kind, look))
+    return { kind, lot }
+  }
+
+  private add(lot: Lot, x: number, y: number, angle: number, m: THREE.Matrix4, tint: number, names?: string[]) {
+    const { id, kind } = lot, item: Item = { patch: this, id, kind, x, y, angle, m, rest: m.clone(), tint, names, lot, solid: null, body: null, shadow: -1 }
+    for (const name of names ?? []) if (!this.names.includes(name)) this.names.push(name)
+    lot.items.push(item)
+    this.things.push(item)
+    if (kind.speed !== undefined) this.items.push(item)
+  }
+
+  /** Linhas dos nomes de uma peça na textura. */
+  rows(names: string[] = []): [number, number] {
+    const [a, b] = names.map((n) => this.names.indexOf(n))
+    return [a ?? 0, b ?? a ?? 0]
   }
 
   /** Cria as malhas e entrega as formas às paredes. */
   build(walls: Walls) {
-    const material = once('pintura', () => new THREE.MeshLambertMaterial({ vertexColors: true }))
-    for (const { ring, top } of this.fixed) walls.thing(ring, top)
-    for (const { kind, draw, at } of this.groups.values()) {
-      const solid = new Solid()
-      draw(solid)
-      const mesh = new THREE.InstancedMesh(solid.geometry(), material, at.length)
-      mesh.castShadow = mesh.receiveShadow = true
-      this.group.add(mesh)
-      at.forEach(([x, y, angle], i) => this.items.push({ patch: this, kind, x, y, angle, solid: null, body: null, mesh, at: i, shadow: this.items.length }))
-    }
-    if (!this.items.length) return
-    this.shadows = new THREE.InstancedMesh(once('sombra de peça', () => { const spot = new Contact(); spot.spot(0, 0, 1, 0.5); return keep(spot.geometry()) }), once('contato', contactMaterial), this.items.length)
-    this.shadows.renderOrder = 1
-    this.shadows.frustumCulled = false
-    this.group.add(this.shadows)
+    for (const { ring, top, opaque } of this.fixed) if (opaque) walls.solid([[ring]]); else walls.thing(ring, top)
+    if (this.names.length) this.letters = lettering(this.names)
+    for (const lot of this.lots.values()) lot.build(this.group, this.letters)
     for (const item of this.items) {
-      const { x, y, angle, kind } = item, dir: Point = [Math.cos(angle), Math.sin(angle)], [w, d] = kind.size
-      const ring = w > d ? [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([i, j]): Point => [x + (dir[0] * w * i - dir[1] * d * j) / 2, y + (dir[1] * w * i + dir[0] * d * j) / 2]) : circle(x, y, w / 2)
-      item.solid = walls.thing(ring, kind.tall)
-      this.home(item)
+      const [{ ring, top }] = bodiesOf(item.kind, item.x, item.y, [Math.cos(item.angle), Math.sin(item.angle)])
+      item.solid = walls.thing(ring, top)
     }
-    for (const mesh of this.group.children as THREE.InstancedMesh[]) mesh.computeBoundingSphere()
+    const shaded = this.things.filter((item) => item.kind.shade)
+    if (!shaded.length) return
+    this.shadows = new THREE.InstancedMesh(once('sombra de peça', () => { const spot = new Contact(); spot.spot(0, 0, 1, 0.5); return keep(spot.geometry()) }), once('contato', contactMaterial), shaded.length)
+    this.shadows.renderOrder = 1
+    this.shadows.userData.object = 'sombras'
+    shaded.forEach((item, i) => { item.shadow = i; this.shade(item) })
+    this.shadows.computeBoundingSphere()
+    this.group.add(this.shadows)
+  }
+
+  /** Reparte as peças entre a versão completa, a simples e nenhuma, para quem vê de eye. all: também os lotes em que nada mudou. */
+  arrange(eye: THREE.Vector3, reach: number, all = true) {
+    for (const lot of this.lots.values()) if (all || lot.stale) lot.arrange(eye, reach)
+  }
+
+  /** Desenha a sombra no chão, ou tira a de quem tombou. */
+  shade({ x, y, kind: { shade = 0 }, body, shadow }: Item) {
+    if (shadow < 0) return
+    const m = new THREE.Matrix4()
+    this.shadows!.setMatrixAt(shadow, body ? m.makeScale(0, 0, 0) : lean(m.makeScale(shade, 1, shade), ...slope(x, y)).setPosition(x, height(x, y), -y))
+    this.shadows!.instanceMatrix.needsUpdate = true
   }
 
   /** Põe a peça de volta no lugar. */
   home(item: Item) {
-    const m = new THREE.Matrix4(), { x, y, angle, kind } = item
     item.body = null
     item.solid!.on = true
-    item.mesh.setMatrixAt(item.at, lean(m.makeRotationY(angle), ...slope(x, y)).setPosition(x, height(x, y), -y))
-    item.mesh.instanceMatrix.needsUpdate = true
-    this.shadows!.setMatrixAt(item.shadow, lean(m.makeScale(kind.shade, 1, kind.shade), ...slope(x, y)).setPosition(x, height(x, y), -y))
-    this.shadows!.instanceMatrix.needsUpdate = true
+    item.m.copy(item.rest)
+    item.lot.stale = true
+    this.shade(item)
+  }
+
+  /** Memória da textura das placas, em bytes. */
+  get lettersBytes() { return letteringBytes(this.names.length) }
+
+  /** Devolve a textura dos nomes; as malhas saem com o grupo. */
+  dispose() {
+    this.letters?.map?.dispose()
+    this.letters?.dispose()
   }
 }
 
@@ -105,12 +271,26 @@ export class Street extends Patch {
   private patches: Patch[] = [this]
   private loose: Item[] = []
   private room!: Room
+  private seen = new THREE.Vector3(NaN, 0, 0)
+  private reach = 1
+  /** Material da última peça que bateu em alguma coisa, para o som. */
+  sound: Sound = 'pedra'
   /** Avisa onde alguma peça acaba de tombar. */
   struck: (x: number, y: number) => void = () => {}
   private all: Item[] | null = null
 
   /** Peças de todos os pedaços presentes. */
   get present(): Item[] { return this.all ??= this.patches.flatMap((p) => p.items) }
+
+  /** Luminárias dos pedaços presentes: as presas e as dos objetos que estão de pé; as derrubadas ficam de fora. */
+  lamps(): Lamp[] {
+    const out = this.patches.flatMap((p) => p.lights)
+    for (const patch of this.patches) for (const { kind: { light }, body, x, y, angle } of patch.things) if (light && !body)
+      out.push({ x: x + Math.cos(angle) * light.out, y: y + Math.sin(angle) * light.out, z: height(x, y) + light.z, reach: light.reach, power: light.power })
+    return out
+  }
+  /** Quantas peças estão soltas: muda quando um poste cai. */
+  get fallen() { return this.loose.length }
 
   /** ground: altura do chão, para o que cai. */
   settle(walls: Walls, ground: Room['ground']) {
@@ -121,6 +301,7 @@ export class Street extends Patch {
 
   open(patch: Patch) {
     this.patches.push(patch)
+    for (const lot of patch.lots.values()) lot.stale = true
     this.all = null
   }
 
@@ -130,14 +311,14 @@ export class Street extends Patch {
     this.all = null
   }
 
-  /** De longe a neblina já esconde as peças pequenas. */
+  /** Escolhe o que aparece completo, simples ou nem aparece. Só refaz a conta quando a câmera sai do lugar ou uma peça se mexe. */
   view(eye: THREE.Vector3, reach: number) {
-    for (const patch of this.patches) for (const mesh of patch.group.children as THREE.InstancedMesh[]) {
-      if (mesh === patch.shadows) continue
-      if (!mesh.boundingSphere) mesh.computeBoundingSphere()
-      const { center, radius } = mesh.boundingSphere!
-      mesh.visible = center.distanceTo(eye) - radius < 260 * reach
+    const moved = !(this.seen.distanceTo(eye) < 3) || reach !== this.reach
+    if (moved) {
+      this.seen.copy(eye)
+      this.reach = reach
     }
+    for (const patch of this.patches) patch.arrange(this.seen, reach, moved)
   }
 
   /** Solta a peça com um golpe na direção (dx, dy), na altura do para-choque. */
@@ -147,18 +328,21 @@ export class Street extends Patch {
     // Alto demais para sair voando inteiro: o golpe embaixo faz o poste cair sobre o carro.
     const force = speed * (kind.size[2] > 2 ? 0.45 : 0.85)
     body.push([dx * force, dy * force, speed * 0.16], [-dx * kind.size[0] / 2, -dy * kind.size[1] / 2, Math.min(0.45 - kind.size[2] / 2, kind.size[2] * 0.12)])
+    this.sound = kind.sound ?? 'pedra'
     this.loose.push(item)
+    item.lot.loosen()
     this.struck(x, y)
-    item.patch.shadows!.setMatrixAt(item.shadow, new THREE.Matrix4().makeScale(0, 0, 0))
-    item.patch.shadows!.instanceMatrix.needsUpdate = true
+    item.patch.shade(item)
   }
 
   /** Antes de o carro andar: arranca o que ele vai acertar com força. Devolve a força da batida. */
   strike(car: Mover, dt: number): number {
     const speed = Math.abs(car.speed), way = Math.sign(car.speed), sin = Math.sin(car.heading), cos = Math.cos(car.heading)
     let hit = 0
+    // De cima de um viaduto não se arranca o poste que está embaixo.
+    if (car.tilt !== undefined && car.z - height(car.x, car.y) > 1) return 0
     for (const item of this.present) {
-      if (item.body || speed < item.kind.speed) continue
+      if (item.body || speed < item.kind.speed!) continue
       const dx = item.x - car.x, dy = item.y - car.y
       if (Math.abs(dx) + Math.abs(dy) > car.length + 3) continue
       const ahead = (dx * sin + dy * cos) * way, side = dx * cos - dy * sin, half = Math.max(item.kind.size[0], item.kind.size[1]) / 2
@@ -167,7 +351,7 @@ export class Street extends Patch {
       const out = Math.max(-1, Math.min(1, side / 1.2)) * 0.6, l = Math.hypot(1, out)
       this.release(item, (sin * way + cos * out) / l, (cos * way - sin * out) / l, speed)
       // O pesado quase não sente.
-      car.speed *= item.kind.slow ** (1 / (car.mass ?? 1))
+      car.speed *= (item.kind.slow ?? 1) ** (1 / (car.mass ?? 1))
       hit = Math.max(hit, speed)
     }
     return hit
@@ -190,7 +374,7 @@ export class Street extends Patch {
   /** Move o que está solto; me: quem joga, a pé (null no carro). Devolve a batida mais forte no chão. */
   update(dt: number, me: Point | null, cars: Mover[]): number {
     let loud = 0
-    for (const { body, mesh, at, kind } of this.loose) {
+    for (const { body, m, lot, kind } of this.loose) {
       const b = body!, [x, y] = b.p
       if (me) {
         const dx = x - me[0], dy = y - me[1], d = Math.hypot(dx, dy) || 1, into = 0.35 + b.r + 0.1 - d
@@ -208,12 +392,14 @@ export class Street extends Patch {
       }
       if (b.asleep) continue
       b.step(dt, this.room)
-      loud = Math.max(loud, b.bump)
+      if (b.bump > loud) {
+        loud = b.bump
+        this.sound = kind.sound ?? 'pedra'
+      }
       // O desenho nasce com a base em zero; o corpo gira em volta do centro.
       const base = b.turn([0, 0, -kind.size[2] / 2])
-      mesh.setMatrixAt(at, place(b.p[0] + base[0], b.p[1] + base[1], b.p[2] + base[2], b.q))
-      mesh.instanceMatrix.needsUpdate = true
-      mesh.boundingSphere = null // recalculada só para a malha que mudou
+      m.copy(place(b.p[0] + base[0], b.p[1] + base[1], b.p[2] + base[2], b.q))
+      lot.stale = true
     }
     return loud
   }

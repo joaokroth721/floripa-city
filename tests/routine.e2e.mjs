@@ -111,6 +111,8 @@ await shot('7-catedral')
 
 // Um carro vem para cima de alguém no calçadão, com a buzina apertada.
 await go(...start, 30)
+// Com os quadros presos: senão, em máquina lenta, a fala acaba antes de se olhar o balão.
+await page.evaluate(() => window.__hold())
 const scare = await page.evaluate(() => {
   const g = window.__game, { life, walls, input, player } = g
   const free = life.crowd.people.filter((p) => p.state === 'caminho' && walls.clearance(p.x, p.y, 4) > 2.8)
@@ -119,7 +121,7 @@ const scare = await page.evaluate(() => {
   const car = life.parked[0]
   if (!free || !car) return null
   const { p, a } = free
-  Object.assign(car, { x: p.x - Math.sin(a) * 11, y: p.y - Math.cos(a) * 11, heading: a, speed: 9 })
+  Object.assign(car, { x: p.x - Math.sin(a) * 11, y: p.y - Math.cos(a) * 11, z: p.z, heading: a, speed: 9 })
   life.driving = car
   g.tick(1 / 60)
   input.yaw = a
@@ -135,7 +137,6 @@ const scare = await page.evaluate(() => {
 })
 console.log('susto', scare)
 assert.ok(scare && scare.move === 'susto', 'ninguém se assustou')
-await page.evaluate(() => window.__hold())
 await page.evaluate(() => { const g = window.__game; g.show(0); g.draw() })
 assert.ok(await page.evaluate(() => [...document.querySelectorAll('.bubble')].some((b) => !b.hidden && b.textContent)), 'sem balão de fala')
 await page.screenshot({ path: 'test-output/routine/8-susto.png', timeout: 90000 })

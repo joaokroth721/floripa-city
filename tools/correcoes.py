@@ -23,10 +23,12 @@ PARTS = ("curva", "pilotis", "balanco", "arcos", "cunhais", "balaustrada", "alet
 LOOK = {"altura", "andares", "cor", "telhado", "janelas", "terreo", "sem_loja", "marquise", "elementos", "toldo", "cor_marquise"}
 # Onde cada tipo fica no mapa. O primeiro é o padrão; os da orla têm rumo.
 KINDS = {"arvore": {"comum": "trees", "alta": "shade", "imperial": "royal", "palmeira": "palms"},
-         "poste": {"globo": "globes", "orla": "lamps"}, "banco": {"orla": "benches"}}
+         "poste": {"globo": "globes", "orla": "lamps"}, "banco": {"orla": "benches"},
+         # Qualquer objeto do catálogo do jogo (src/objetos/catalogo.ts) que não tenha lista própria.
+         "objeto": {name: name for name in ("placa", "semaforo", "posteFiacao", "lixeiraCasa", "orelhao", "bicicletario", "banco", "vaso", "lixeira", "banca")}}
 KEYS = {"predio": {"id", "ponto", "marco", "remover", "nota"} | LOOK,
         "novo_predio": {"contorno", "ponto", "largura", "fundo", "rumo", "nota"} | LOOK,
-        **{kind: {"em", "para", "remover", "acrescentar", "tipo", "rumo", "nota"} for kind in KINDS}}
+        **{kind: {"em", "para", "remover", "acrescentar", "tipo", "rumo", "nota"} | ({"ruas"} if kind == "objeto" else set()) for kind in KINDS}}
 
 
 def number(value):
@@ -56,6 +58,7 @@ CHECKS = {
     "janelas": (bays, "um ou dois vãos de: " + ", ".join(BAYS)), "terreo": (bays, "um ou dois vãos de: " + ", ".join(BAYS)),
     "sem_loja": (lambda v: isinstance(v, bool), "true ou false"), "marquise": (lambda v: isinstance(v, bool), "true ou false"), "remover": (lambda v: v is True, "true"),
     "rumo": (number, "graus"), "largura": (lambda v: number(v) and v > 0, "metros"), "fundo": (lambda v: number(v) and v > 0, "metros"),
+    "ruas": (lambda v: isinstance(v, list) and len(v) in (1, 2) and all(isinstance(n, str) and n for n in v), "um ou dois nomes"),
     "contorno": (lambda v: isinstance(v, list) and len(v) > 2 and all(map(spot, v)), "lista de três ou mais pontos [x, y]"),
     **{k: (spot, "[x, y] em metros") for k in ("ponto", "em", "para", "acrescentar")},
 }
@@ -128,6 +131,10 @@ def shape_of_entry(kind, entry):
             return "acrescentar não combina com para nem remover"
         if "tipo" in has and "em" in has:
             return "tipo só vale com acrescentar"
+        if kind == "objeto" and "acrescentar" in has and "tipo" not in has:
+            return f"falta o tipo: {', '.join(KINDS[kind])}"
+        if ("ruas" in has) != (entry.get("tipo") == "placa"):
+            return "ruas = [...] vai com acrescentar e tipo = \"placa\", e a placa precisa dele"
         if entry.get("tipo", next(iter(KINDS[kind]))) not in KINDS[kind]:
             return f"tipo deve ser um de: {', '.join(KINDS[kind])}"
     return None
@@ -175,7 +182,9 @@ def footprint(entry):
 
 
 def spots_of(city, name):
-    return city["orla"][name] if name in city["orla"] else city[name]
+    if name in city["orla"]:
+        return city["orla"][name]
+    return city[name] if name in city else city.setdefault("objetos", {}).setdefault(name, [])
 
 
 class Buildings:
@@ -252,7 +261,8 @@ def apply_fixes(cities, fixes):
                 changes[n, i] = dressed(changes.get((n, i), building), entry)
     result = [{**c, "buildings": [b for i, b in ((i, changes.get((n, i), b)) for i, b in enumerate(c["buildings"])) if b is not None],
                "orla": {k: list(v) for k, v in c["orla"].items()},
-               **{name: list(c[name]) for kind in KINDS.values() for name in kind.values() if name not in c["orla"]}}
+               **({"objetos": {k: list(v) for k, v in c["objetos"].items()}} if "objetos" in c else {}),
+               **{name: list(c[name]) for kind in KINDS.values() for name in kind.values() if name in c}}
               for n, c in enumerate(cities)]
 
     search, new = Buildings(result), {}  # new: contorno dos que já foram acrescentados aqui
@@ -303,7 +313,8 @@ def apply_fixes(cities, fixes):
             turn = [round(math.radians(entry["rumo"]), 2)] if "rumo" in entry else None
             if "acrescentar" in entry:
                 name = names[entry.get("tipo", next(iter(names)))]
-                tail = (turn or [0]) if name in ("palms", "lamps", "benches") else []
+                tail = (turn or [0]) if kind == "objeto" or name in ("palms", "lamps", "benches") else []
+                tail += entry.get("ruas", [])
                 spots_of(result[home(*target)], name).append([round(float(v), 1) for v in target] + tail)
                 continue
             gap, spots, at = min(((math.dist(s[:2], entry["em"]), spots, i) for c in result for name in names.values()
@@ -313,10 +324,13 @@ def apply_fixes(cities, fixes):
                 errors.append(f"{where}: não achei nada a até {REACH} m deste ponto{tip}")
             elif target:
                 old = spots[at]
-                spots[at] = [round(float(v), 1) for v in target] + (turn if turn and len(old) > 2 else old[2:])
+                spots[at] = [round(float(v), 1) for v in target] + ([*turn, *old[3:]] if turn and len(old) > 2 else old[2:])
             else:
                 spots.pop(at)
     fail(errors)
+    for city in result:
+        if "objetos" in city:
+            city["objetos"] = {name: spots for name, spots in city["objetos"].items() if spots}
     return result
 
 

@@ -1,6 +1,6 @@
 """Relevo do jogo: src/map/relevo.json, lido só por src/relief.ts.
 
-Uso: python tools/build_relief.py (por último, depois de cut_map.py, build_network.py e build_opening.py; tools/mapa.py já o chama)
+Uso: python tools/build_relief.py (depois de build_network.py e build_opening.py, e antes de passagens.py; tools/mapa.py já o chama)
 
 Fonte: Copernicus DEM GLO-30 (30 m, AWS). Na comparação com os Terrain Tiles (SRTM), a orla sai em 1 a 2 m,
 como é de verdade, em vez de 5 m. É um modelo de superfície: inclui parte dos prédios e das copas.
@@ -25,6 +25,7 @@ from shapely.ops import unary_union
 
 from build_map import CUSTOMS, KX, KY, MARKET, ORIGIN, PALACE, SEASIDE, SHORE, THEATRE, cathedral_steps
 from cut_map import finished
+from passagens import plans
 from regioes import MAP, run, save
 
 SOURCE = "https://copernicus-dem-30m.s3.amazonaws.com/Copernicus_DSM_COG_10_S28_00_W049_00_DEM/Copernicus_DSM_COG_10_S28_00_W049_00_DEM.tif"
@@ -177,12 +178,24 @@ def main():
     height[fixed] = 0
     height[head] = HEAD_ISLAND
     fixed |= head
+    lines = lambda lists, wide: unary_union([LineString(l).buffer(wide) for l in lists if len(l) > 1])
+    # Rua que corre por um barranco e tem perfil próprio (tools/passagens.toml): o terreno a acompanha onde pode.
+    # Onde não pode, junto da cabeceira e da avenida lá embaixo, ela segue em corte ou com muro de arrimo.
+    supported = [plan for plan in plans() if plan.entry.get("apoio")]
+    own = lambda road, plan: LineString(road).intersection(plan.line.buffer(3)).length > 20
+    rest = [r["p"] for r in net["roads"] if not any(own(r["p"], plan) for plan in supported)]
+    for plan in supported:
+        # Só os nós rentes à rua, e nunca os que seguram outra: ladeira vizinha não paga por esta.
+        others = lines(rest, 4)
+        near = touched(plan.support(plan.width), xs, ys) & ~fixed & ~touched(others, xs, ys) & (shapely.distance(shapely.points(xs, ys), plan.line) < 13)
+        for j, i in np.argwhere(near):
+            height[j, i] = plan.wanted(plan.line.project(Point(xs[j, i], ys[j, i])))
+        fixed |= near
 
     cells = shapely.box(xs[:-1, :-1], ys[:-1, :-1], xs[1:, 1:], ys[1:, 1:])
-    lines = lambda lists, wide: unary_union([LineString(l).buffer(wide) for l in lists if len(l) > 1])
     # Ruas com trânsito e todas as que têm nome, calçadões inclusive. A Almirante Lamego corta o barranco da ponte: ali não.
     away = np.hypot(xs[:-1, :-1] + CELL / 2 - island[0], ys[:-1, :-1] + CELL / 2 - island[1])
-    street = shapely.intersects(lines([r["p"] for r in net["roads"]], 4), cells)
+    street = shapely.intersects(lines(rest, 4), cells)
     street |= shapely.intersects(lines([l for s in city["streets"] for l in s["l"]], 4), cells) & (away > 130)
     asphalt = unary_union([whole(p[0]) - unary_union([whole(h) for h in p[1:]]) for p in city["roads"]])
     asphalt = shapely.intersects(asphalt, cells) | shapely.intersects(lines([p["p"] for p in net["paths"]], 1), cells)

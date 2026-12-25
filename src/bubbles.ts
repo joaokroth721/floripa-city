@@ -1,6 +1,5 @@
 import * as THREE from 'three'
 import type { Voice } from './crowd.ts'
-import { ground } from './relief.ts'
 
 /** Balões das falas dos pedestres: poucos elementos fixos, que seguem a cabeça de quem fala. */
 export class Bubbles {
@@ -15,7 +14,7 @@ export class Bubbles {
         return
       }
       const { at } = this
-      at.set(who.x, ground(who.x, who.y) + (who.seat ? 1.6 : 2.05), -who.y)
+      at.set(who.x, who.z + (who.seat ? 1.6 : 2.05), -who.y)
       const away = at.distanceTo(camera.position)
       at.project(camera)
       const seen = away < 22 && at.z < 1 && Math.abs(at.x) < 0.95 && at.y > -0.9 && at.y < 0.95, e = box ?? this.make(i)

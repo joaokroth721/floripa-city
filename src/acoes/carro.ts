@@ -1,6 +1,6 @@
 import type { Parked } from '../drive.ts'
 import { Marks } from '../marks.ts'
-import { height } from '../relief.ts'
+import { passages } from '../passages.ts'
 import { stairs } from '../stairs.ts'
 import { type Point, within } from '../types.ts'
 import type { Maker } from './index.ts'
@@ -13,17 +13,17 @@ const beside = (c: Parked, me: { x: number; y: number }): Point => {
 }
 
 /** Entrar em um carro estacionado, dirigir e descer. O jeito de cada carro está em src/frota.ts. */
-export const cars: Maker = ({ player, life, input, street, deck, ambience, road, weather, scene, limit, toast }, { machine }) => {
+export const cars: Maker = ({ player, life, input, street, ambience, road, weather, scene, limit, toast }, { machine }) => {
   const marks = new Marks()
   scene.add(marks.mesh)
   let wanted: Parked | null = null
 
   /** Risca o chão com as rodas de trás. */
-  const scratch = ({ x, y, heading, skid, ficha: { size } }: Parked) => {
+  const scratch = ({ x, y, z, heading, skid, ficha: { size } }: Parked) => {
     const sin = Math.sin(heading), cos = Math.cos(heading), dark = skid > 0.3 ? skid * (1 - weather.wet * 0.75) : 0
     for (const side of [-1, 1]) {
       const out = side * (size.width / 2 - 0.2), back = -size.axles / 2
-      marks.drag(`${side}`, x + sin * back + cos * out, y + cos * back - sin * out, dark)
+      marks.drag(`${side}`, x + sin * back + cos * out, y + cos * back - sin * out, dark, z)
     }
   }
   const lift = () => { for (const side of ['-1', '1']) marks.drag(side, 0, 0, 0) }
@@ -43,7 +43,7 @@ export const cars: Maker = ({ player, life, input, street, deck, ambience, road,
         life.enter(car)
         car.speed = car.side = car.steer = 0
         input.pitch = 0.2
-        player.ride(car.x, car.y, car.heading)
+        player.ride(car.x, car.y, car.heading, car.z)
       },
       leave(forced) {
         const car = life.driving
@@ -60,29 +60,32 @@ export const cars: Maker = ({ player, life, input, street, deck, ambience, road,
         return true
       },
       step(dt, intent) {
-        const car = life.driving!, { ficha } = car, before = [car.x, car.y], wet = weather.wet
-        ambience.knock(street.strike(car, dt))
+        const car = life.driving!, { ficha } = car, before = [car.x, car.y, car.z], wet = weather.wet
+        ambience.knock(street.strike(car, dt), street.sound)
         const bump = life.drive(dt, intent.y, intent.x, !!intent.hand, wet)
         if (bump > 1.5) ambience.knock(bump)
-        if (!within(limit, car.x, car.y) || deck.blocks(car.x, car.y) || stairs(car.x, car.y) > 0) {
-          ;[car.x, car.y] = before
+        // Passagem de pedestre já barra no para-choque; nas outras, o limite é o fim delas, e não o da área desenhada.
+        const nose = (car.length / 2 - 0.4) * Math.sign(car.speed), on = passages.on(car.x, car.y, car.z)
+        const way = [on, passages.on(car.x + Math.sin(car.heading) * nose, car.y + Math.cos(car.heading) * nose, car.z)].find((p) => p?.k === 'pe')
+        if (way || (on ? passages.closed(on, car.x, car.y) : !within(limit, car.x, car.y)) || stairs(car.x, car.y) > 0) {
+          ;[car.x, car.y, car.z] = before
           car.speed *= -0.2
           car.side = 0
-          toast(deck.blocks(car.x + Math.sin(car.heading) * 2, car.y + Math.cos(car.heading) * 2) ? 'A ponte é só para quem está a pé.' : 'Por enquanto o mapa vai até aqui.', 2)
+          toast(way?.id === 'ponte' ? 'A ponte é só para quem está a pé.' : way ? 'Aqui só passa quem está a pé.' : 'Por enquanto o mapa vai até aqui.', 2)
         }
-        player.ride(car.x, car.y, car.heading)
+        player.ride(car.x, car.y, car.heading, car.z)
         input.follow(car.heading, Math.abs(car.speed) > 1 ? dt * 2.6 : 0)
         ambience.engine(Math.abs(car.speed), ficha.motor, ficha.top, Math.abs(intent.y))
         road.horn(!!intent.horn, ficha.horn)
         road.skid(car.skid, wet)
         scratch(car)
         // Quem ouve a buzina sai da frente antes.
-        life.rolling = { x: car.x, y: car.y, heading: car.heading, length: car.length, width: car.width, horn: !!intent.horn, speed: car.speed + (intent.horn ? 14 : 0) }
+        life.rolling = { x: car.x, y: car.y, z: car.z, heading: car.heading, length: car.length, width: car.width, horn: !!intent.horn, speed: car.speed + (intent.horn ? 14 : 0) }
       },
       offers: () => [{ text: 'Descer', at: [player.x, player.y], reach: 1, act: () => { machine.change('a pé') } }],
     }],
     offers: (me) => life.parked.map((c) => ({
-      text: c.ficha.enter, at: beside(c, me), reach: 2.6, priority: 5, floor: height(c.x, c.y),
+      text: c.ficha.enter, at: beside(c, me), reach: 2.6, priority: 5, floor: c.z,
       act() {
         wanted = c
         machine.change('dirigindo')

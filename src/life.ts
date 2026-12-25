@@ -1,14 +1,14 @@
 import * as THREE from 'three'
 import net from './map/malha.json'
 import { CarsView, type Drawn, PeopleView, Sight } from './actors.ts'
+import { GOLDEN } from './daylight.ts'
 import type { Walls } from './collision.ts'
 import { Crowd, type Mover, type Person, type Scene } from './crowd.ts'
 import { drive, exitSpot, type Parked, pushFromCars } from './drive.ts'
 import { Bubbles } from './bubbles.ts'
 import type { Edge } from './network.ts'
 import type { Place } from './places/index.ts'
-import { slope } from './relief.ts'
-import { DUSK } from './routines.ts'
+import { ground, height, slope } from './relief.ts'
 import type { Source } from './spots.ts'
 import { corner, SIZE } from './tiles.ts'
 import { Traffic } from './traffic.ts'
@@ -25,8 +25,8 @@ export class Life {
   driving: Parked | null = null
   /** Quem joga sobre rodas: os pedestres saem da frente. Com a buzina, a velocidade daqui é maior e eles saem antes. */
   rolling: Mover | null = null
-  /** Hora do dia, de 0 a 24, e força da chuva: mudam o que as pessoas fazem e quantas há na rua. */
-  hour = DUSK
+  /** Hora do dia, de 0 a 24, e força da chuva, postas por main.ts a cada passo: mudam o que as pessoas fazem e quantas há na rua. */
+  hour = GOLDEN
   rain = 0
   private scene: Scene = {}
   /** Tudo o que anda ou está parado sobre rodas, visto por quem está a pé. */
@@ -38,8 +38,8 @@ export class Life {
   private drawn: Person[]
   /** Listas fixas, para não montar outras a cada passo: todos os carros e quem o trânsito precisa respeitar. */
   readonly vehicles: Mover[]
-  private me = { x: 0, y: 0, length: undefined as number | undefined }
-  private afoot: { x: number; y: number }[]
+  private me = { x: 0, y: 0, z: 0, length: undefined as number | undefined }
+  private afoot: { x: number; y: number; z: number }[]
   private cars: CarsView
   /** O que a câmera vê neste quadro. */
   readonly sight = new Sight()
@@ -52,7 +52,7 @@ export class Life {
     this.traffic = new Traffic(net.roads as Edge[], light ? 16 : 26, ...start)
     this.vehicles = [...this.traffic.cars]
     this.afoot = [...this.crowd.people, this.me]
-    this.people = new PeopleView(this.drawn = [...this.crowd.people, ...inside.still.map((p) => ({ ...p, speed: 0, phase: 0, size: 0.92 + (p.look % 5) * 0.03 }) as Person)], !light)
+    this.people = new PeopleView(this.drawn = [...this.crowd.people, ...inside.still.map((p) => ({ ...p, z: ground(p.x, p.y), speed: 0, phase: 0, size: 0.92 + (p.look % 5) * 0.03 }) as Person)], !light)
     this.parking = new Parking(net.roads as Edge[], light, walls, ready, (car, entered) => {
       if (entered) {
         this.vehicles.push(car)
@@ -88,17 +88,18 @@ export class Life {
   /** Um passo ao volante. hand: freio de mão; wet: chão molhado, de 0 a 1. Devolve a força da batida. */
   drive(dt: number, gas: number, wheel: number, hand = false, wet = 0): number {
     const car = this.driving!, [east, north] = slope(car.x, car.y)
-    return drive(car, gas, wheel, dt, this.walls, this.vehicles.filter((c) => c !== car), east * Math.sin(car.heading) + north * Math.cos(car.heading), hand, wet)
+    return drive(car, gas, wheel, dt, this.walls, this.vehicles.filter((c) => c !== car), car.tilt ?? east * Math.sin(car.heading) + north * Math.cos(car.heading), hand, wet)
   }
 
   /** Empurrão que impede quem está a pé de atravessar carros. */
-  push(x: number, y: number): Point { return pushFromCars(x, y, 0.35, this.vehicles) }
+  push(x: number, y: number, z?: number): Point { return pushFromCars(x, y, 0.35, this.vehicles, z) }
 
-  /** aloft: quem joga está em cima da ponte, fora do caminho dos carros. */
-  update(dt: number, x: number, y: number, aloft = false) {
+  /** z: altura do piso de quem joga; os carros só respeitam quem está no nível deles. */
+  update(dt: number, x: number, y: number, z = height(x, y)) {
     // Dirigindo, quem joga ocupa o lugar do próprio carro.
-    this.me.x = aloft ? Infinity : x
+    this.me.x = x
     this.me.y = y
+    this.me.z = z
     this.me.length = this.driving?.length
     this.traffic.update(dt, x, y, this.afoot, this.parked.filter((c) => c.moved && c !== this.driving))
     this.parking.update(dt, x, y, this.traffic.cars)
@@ -111,8 +112,8 @@ export class Life {
     scene.hour = this.hour
     scene.rain = this.rain
     scene.mine = mine
-    scene.absent = aloft || !!mine
-    this.crowd.update(dt, x, y, wheels, scene)
+    scene.absent = !!mine
+    this.crowd.update(dt, x, y, wheels, scene, z)
   }
 
   /** Um quadrado da cidade entrou (com os bancos dele) ou, com null, saiu: dali vêm os lugares de sentar, esperar e comprar. */
@@ -126,7 +127,7 @@ export class Life {
   draw(camera: THREE.PerspectiveCamera) {
     this.sight.aim(camera)
     this.people.update(this.drawn, this.sight)
-    this.cars.update(this.sight)
+    this.cars.update(this.sight, this.driving)
     this.bubbles.update(this.crowd.voices, camera)
   }
 }

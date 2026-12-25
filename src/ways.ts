@@ -1,5 +1,6 @@
 import type { Walls } from './collision.ts'
-import { type Edge, type Leg, Network } from './network.ts'
+import { type Edge, type Leg, Network, rise } from './network.ts'
+import { height } from './relief.ts'
 import type { Point } from './types.ts'
 
 /** j: trecho acrescentado aqui para ligar duas calçadas; x: atravessa uma rua; i: dentro de um lugar. */
@@ -97,6 +98,9 @@ export function stitch(edges: Edge[], roads: Edge[] = []): Joined[] {
         const back = Math.atan2(from[0] - at[0], from[1] - at[1]), apart = (b: number) => Math.abs(Math.atan2(Math.sin(angle - b), Math.cos(angle - b)))
         if (d > 0.5 && (apart(back) < 0.6 || taken.some((t) => apart(t) < 0.9))) continue
         const other = edges[edge], length = other.p.slice(1).reduce((sum, p, i) => sum + Math.hypot(p[0] - other.p[i][0], p[1] - other.p[i][1]), 0)
+        // A ponta de uma passarela não se liga à calçada que passa embaixo dela.
+        const mine = e.h?.[at === e.p[0] ? 0 : e.p.length - 1] ?? null, its = rise({ points: other.p, heights: other.h, length }, s)
+        if ((mine !== null || its !== null) && Math.abs((mine ?? height(...at)) - (its ?? height(...to))) > 0.6) continue
         // Chega a uma ponta, a um corte que já existe ou corta o caminho ali.
         const list = cuts.get(edge) ?? [], near = list.find((c) => Math.abs(c.s - s) < 1)
         const end = s < 1 ? other.a : s > length - 1 ? other.b : near ? near.node : node
@@ -128,18 +132,22 @@ export function stitch(edges: Edge[], roads: Edge[] = []): Joined[] {
     const list = cuts.get(i)?.sort((a, b) => a.s - b.s)
     if (!list) return [e]
     const out: Joined[] = []
-    let piece: Point[] = [e.p[0]], first = e.a, walked = 0, k = 0
+    const total = e.p.slice(1).reduce((sum, p, i) => sum + Math.hypot(p[0] - e.p[i][0], p[1] - e.p[i][1]), 0), lift = (s: number) => rise({ points: e.p, heights: e.h, length: total }, s)
+    let piece: Point[] = [e.p[0]], up = [e.h?.[0] ?? null], first = e.a, walked = 0, k = 0
+    const cut = (h: (number | null)[]) => e.h ? { h } : {}
     for (let j = 1; j < e.p.length; j++) {
       const length = Math.hypot(e.p[j][0] - e.p[j - 1][0], e.p[j][1] - e.p[j - 1][1])
       while (k < list.length && list[k].s <= walked + length) {
-        out.push({ ...e, a: first, b: list[k].node, p: [...piece, list[k].at] })
+        out.push({ ...e, a: first, b: list[k].node, p: [...piece, list[k].at], ...cut([...up, lift(list[k].s)]) })
         piece = [list[k].at]
+        up = [lift(list[k].s)]
         first = list[k++].node
       }
       piece.push(e.p[j])
+      up.push(e.h?.[j] ?? null)
       walked += length
     }
-    return [...out, { ...e, a: first, p: piece }]
+    return [...out, { ...e, a: first, p: piece, ...cut(up) }]
   })
   return [...whole, ...joins].filter((e) => Math.hypot(e.p[0][0] - e.p[1][0], e.p[0][1] - e.p[1][1]) > 0.01 || e.p.length > 2)
 }
@@ -180,11 +188,11 @@ export class Ways {
   indoor(leg: Leg) { return (leg.edge as Joined).i === 1 }
   back(leg: Leg) { const [a, b] = [this.net.legs[leg.id * 2], this.net.legs[leg.id * 2 + 1]]; return a === leg ? b : a }
 
-  /** O ponto da malha mais próximo; ok pode recusar. */
+  /** O ponto da malha mais próximo, no nível da rua; ok pode recusar. */
   nearest(x: number, y: number, r: number, ok?: (px: number, py: number) => boolean): Foot | null {
     let best = r, found = -1, at = 0
     this.grid.each(x, y, r, (edge, s, d, px, py) => {
-      if (d < best && !(this.net.legs[edge * 2].edge as Joined).j && (!ok || ok(px, py))) [best, found, at] = [d, edge, s]
+      if (d < best && !(this.net.legs[edge * 2].edge as Joined).j && rise(this.net.legs[edge * 2], s) === null && (!ok || ok(px, py))) [best, found, at] = [d, edge, s]
     })
     return found < 0 ? null : { leg: this.net.legs[found * 2], s: at, d: best }
   }

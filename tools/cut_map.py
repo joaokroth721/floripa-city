@@ -16,9 +16,12 @@ import shapely
 from shapely.geometry import LineString, MultiPolygon, Polygon, box
 from shapely.geometry.polygon import orient
 
+import passagens
 from correcoes import SURVEY, apply_fixes, middle, read_fixes
+from objetos import furnish, string
 from regioes import MAP, SIZE, MapError, cell_of, changed, read_kits, read_regions, run, save, tile_of
 
+WIRED, LIT = 25, 16  # metros de um poste com fio, ou de um do mapa, até outro; como em src/postes.ts
 LAYERS = ("water", "green", "parking", "sand", "roads", "paved", "cobble", "blocks", "largo", "mosaic", "cycle")
 SPOTS = ("bays", "zebras", "stops", "buses", "taxis", "tents", "trees", "royal", "globes", "shade")
 
@@ -81,9 +84,11 @@ def mend(pieces, key):
     return list(polygons(whole.intersection(cell_of(key))))
 
 
-def cut(cities):
+def cut(cities, passages=()):
     """O conteúdo de cada quadrado e a versão leve dele."""
     tiles, far = {}, {}
+    trench = passagens.trenches(passages)
+    shapely.prepare(trench)
     tile = lambda k: tiles.setdefault(k, empty())
     for name in ("area", *LAYERS):
         owners = {}
@@ -96,6 +101,10 @@ def cut(cities):
         for k, several in owners.items():
             if len(several) > 1:
                 tiles[k][name] = mend(tiles[k][name], k)
+        # Rua em corte: o chão dali sai de todas as camadas; o piso dela vem com a passagem.
+        for k in [k for k in tiles if tiles[k][name] and trench.intersects(cell_of(k))]:
+            tiles[k][name] = [p for rings in tiles[k][name] for p in (
+                polygons(shapely.make_valid(Polygon(rings[0], rings[1:])).difference(trench)) if trench.intersects(Polygon(rings[0])) else [rings])]
 
     common = []
     for city in cities:
@@ -105,6 +114,9 @@ def cut(cities):
         for name, spots in city["orla"].items():
             for spot in spots:
                 tile(tile_of(*spot[:2]))["orla"][name].append(spot)
+        for name, spots in city.get("objetos", {}).items():
+            for spot in spots:
+                tile(tile_of(*spot[:2])).setdefault("objetos", {}).setdefault(name, []).append(spot)
         for bed in city["beds"]:
             tile(tile_of(*middle(bed[0])))["beds"].append(bed)
         for canopy in city["canopies"]:
@@ -128,6 +140,16 @@ def cut(cities):
     for city in cities:
         for x, y in city["trees"] + city["shade"] + city["royal"]:
             blank(tile_of(x, y))["trees"] += [round(x), round(y)]
+    # Cada quadrado sabe dos postes com luz logo depois da divisa, para não pôr outro ao lado (src/postes.ts).
+    for city in cities:
+        for spots, reach in ((city.get("objetos", {}).get("posteFiacao", []), WIRED), (city["globes"] + city["orla"]["lamps"], LIT)):
+            for x, y, *_ in spots:
+                for k in {tile_of(x + i, y + j) for i in (-reach, 0, reach) for j in (-reach, 0, reach)} - {tile_of(x, y)}:
+                    if k in tiles:
+                        tiles[k].setdefault("nearby", []).append([x, y, reach])
+    for k, found in passagens.pieces(passages).items():
+        tile(k)["passages"] = found
+        blank(k)["decks"] = [[p["w"], p["t"], [[round((a + c) / 2, 1), round((b + d) / 2, 1), z] for a, b, c, d, z in p["s"]], p["f"], p["piers"]] for p in found]
     for data in tiles.values():
         data["rim"] = list({json.dumps(r): r for r in data["rim"]}.values())
     return tiles, far
@@ -201,7 +223,7 @@ def plain(points):
 
 def essence(value, name=""):
     """Para comparar dois quadrados pelo que desenham: ordem das listas e início dos contornos não contam."""
-    if name == "orla":
+    if name in ("orla", "objetos"):
         return {k: sorted(v) for k, v in value.items()}
     if name in ("area", *LAYERS):
         value = [[plain(rings[0]), *sorted(map(plain, rings[1:]))] for rings in value]
@@ -254,14 +276,17 @@ def surveyed():
 
 
 def finished():
-    """Os bairros como o jogo os vê, com as correções aplicadas."""
+    """Os bairros como o jogo os vê: com as correções aplicadas e os objetos por regra, que também aceitam correção."""
     cities, regions = surveyed()
-    return apply_fixes(cities, read_fixes()), regions
+    fixes, crossings = read_fixes(), passagens.finished()
+    objects = {"objeto": fixes.pop("objeto", [])}
+    cities = [furnish(c, crossings) for c in apply_fixes(cities, fixes)]
+    return [string(c, crossings) for c in apply_fixes(cities, objects)], regions
 
 
 def main():
     cities, regions = finished()
-    tiles, far = cut(cities)
+    tiles, far = cut(cities, passagens.finished())
     base = base_of(cities, regions)
     folder = MAP / "quadras"
     for path in folder.glob("*.json"):

@@ -5,7 +5,7 @@ import type { Maker } from './index.ts'
 /** Ângulo das pernas com os pés no chão à frente do banco, e das mãos no colo. */
 const POSE = [0.95, 0.95, 0.45, 0.45]
 
-/** Sentar em qualquer peça da rua que tenha assento (seat, em src/street.ts) e levantar. */
+/** Sentar em qualquer peça da rua que tenha assento (seat, em src/objetos/catalogo.ts) e levantar. */
 export const benches: Maker = ({ player, input, walls, street, life }, { machine }) => {
   type Bench = (typeof street.present)[number]
   let bench: Bench | null = null, heading = 0, moved = false, spot: Point = [0, 0]
