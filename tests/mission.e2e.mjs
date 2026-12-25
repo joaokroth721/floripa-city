@@ -21,7 +21,7 @@ for (const [name, options] of [['pc', { viewport: { width: 480, height: 270 } }]
   await page.waitForFunction(() => window.__game?.renderer.info.render.frame > 1)
   await page.click('#direct')
   await chegar(page)
-  const people = await page.evaluate(() => window.__game.mission.contacts.map((c) => c.id).filter((id) => id !== 'duda'))
+  const people = await page.evaluate(() => window.__game.mission.contacts.map((c) => c.id).filter((id) => ['nilo', 'zenaide', 'didi', 'marlene'].includes(id)))
   for (const [i, who] of [...people, people[0]].entries()) {
     await page.evaluate((id) => {
       const { mission, player, input } = window.__game, c = mission.contacts.find((p) => p.id === id)
@@ -36,14 +36,14 @@ for (const [name, options] of [['pc', { viewport: { width: 480, height: 270 } }]
     await shot(`${i}-${who}`)
     assert.equal(await page.evaluate(() => window.__game.input.enabled), false, 'anda durante a conversa')
     if (i === people.length) {
-      // Na primeira vez, o apelido: três falas, de duas pessoas.
+      // Na primeira vez, o apelido e o caminho até o Tainha: cinco falas, de duas pessoas.
       const falas = []
-      for (let n = 0; n < 5 && await page.isVisible('#talk'); n++) {
+      for (let n = 0; n < 7 && await page.isVisible('#talk'); n++) {
         falas.push(await page.textContent('#talk-who') + ': ' + await page.textContent('#talk-text'))
         if (n === 2) await shot('apelido')
         await (name === 'pc' ? page.keyboard.press('KeyE') : page.tap('#talk-next'))
       }
-      assert.match(falas.join(' / '), /^Seu Nilo: Tudo entregue em \d:\d\d!.* \/ Davi: De Lages.* \/ Seu Nilo: .*Vais ser o Serrano\.$/)
+      assert.match(falas.join(' / '), /^Seu Nilo: Tudo entregue em \d:\d\d!.* \/ Davi: De Lages.* \/ Seu Nilo: .*Vais ser o Serrano\. \/ Davi: O senhor sabe .* \/ Seu Nilo: Fala com o Tainha, no ponto de táxi\. .*$/)
     }
     for (let n = 0; n < 5 && await page.isVisible('#talk'); n++) await (name === 'pc' ? page.keyboard.press('KeyE') : page.tap('#talk-next'))
     assert.ok(await page.evaluate(() => window.__game.input.enabled && !window.__game.menu.isOpen), 'controles não voltaram')
@@ -52,7 +52,8 @@ for (const [name, options] of [['pc', { viewport: { width: 480, height: 270 } }]
       await shot('relogio')
     }
   }
-  assert.equal(await page.evaluate(() => window.__game.mission.now.state), 'feita')
+  assert.equal(await page.evaluate(() => window.__game.mission.runs[1].state), 'feita')
+  await page.waitForFunction(() => /^Fale com o Tainha, no ponto de táxi da Avenida Paulo Fontes \(\d+ m\)$/.test(document.getElementById('goal').textContent))
   await page.waitForFunction(() => JSON.parse(localStorage.getItem('floripa-city:jogo')).partes.missoes.recordes.entregas > 0)
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
   assert.deepEqual(errors, [])

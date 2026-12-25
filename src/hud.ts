@@ -1,5 +1,6 @@
 import { closest } from './collision.ts'
 import { type Chart, SCALE } from './chart.ts'
+import type { Fala } from './textos/compor.ts'
 import type { MapData, Point } from './types.ts'
 import { texto } from './textos/index.ts'
 
@@ -43,6 +44,8 @@ export class Hud {
   marker: Point | null = null
   private mini = byId<HTMLCanvasElement>('minimap')
   private timer = 0
+  /** Segundos que a legenda ainda fica na tela. */
+  private read = 0
 
   constructor(private map: MapData, readonly chart: Chart) {
     this.mini.width = this.mini.height = 264
@@ -75,6 +78,17 @@ export class Hud {
     hide('countdown', !text)
     write('countdown', text)
     byId('countdown').classList.toggle('hurry', hurry)
+  }
+
+  /** Legenda do que se ouve ao volante: uma fala de cada vez, com tempo de ler. */
+  captions(dt: number, queue: Fala[]) {
+    if ((this.read -= dt) > 0) return
+    const line = queue.shift()
+    hide('caption', !line)
+    if (!line) return
+    write('caption-who', line.quem)
+    write('caption-text', line.fala)
+    this.read = 2.5 + line.fala.length * 0.06
   }
 
   objective(text: string) { write('goal', text) }

@@ -503,14 +503,18 @@ function tick(dt: number) {
   ambience.update(dt, !now.afoot ? 0 : Math.hypot(player.x - from[0], player.y - from[1]), player.grounded, intent.run,
     away + earshot(places, 'feira', player.x, player.y))
 
-  const news = stage === 'playing' && now.controls ? mission.update(dt) ?? mission.reach(player.x, player.y) : null
+  const news = stage === 'playing' && now.controls ? mission.update(dt) ?? mission.reach(player.x, player.y, life.driving?.speed) : null
   if (news) hud.toast(news, 5)
 }
 
 /** O que só precisa acontecer uma vez por quadro, por mais passos que a física dê. */
 function show(dt: number) {
   // Quem está falando com o Davi gesticula.
-  cast.forEach((c, i) => { c.move = actions.machine.is('conversando') && mission.contacts[i] === mission.speaker ? 'conversando' : 'parado' })
+  cast.forEach((c, i) => {
+    c.move = actions.machine.is('conversando') && mission.contacts[i] === mission.speaker ? 'conversando' : 'parado'
+    c.far = mission.present(mission.contacts[i]) ? undefined : 0
+  })
+  hud.captions(dt, mission.radio)
   const at = mission.target?.at ?? null
   if (hud.goal !== at) setGoal(at)
   hud.objective(at ? texto('jogo.objetivo', { objetivo: mission.objective, metros: Math.round(Math.hypot(at[0] - player.x, at[1] - player.y)) }) : mission.objective)

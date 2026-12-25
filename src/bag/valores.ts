@@ -4,6 +4,10 @@ export const VALORES = {
   comeco: 40_00,
   // Uma entrega paga perto de uma corrida curta de motoboy: dinheiro de cafezinho, não de aluguel.
   entrega: 12_00,
+  // Uma corrida de táxi pelo Centro. Cada batida sai do bolso de quem dirige, mas ninguém trabalha de graça.
+  corrida: 30_00,
+  batida: 5_00,
+  corridaMinima: 10_00,
   // Correndo sobram uns 2 minutos: o bônus vale mais ou menos uma quarta entrega, e cada segundo conta.
   bonusPorSegundo: 10,
   // Ninguém dá 7 centavos de gorjeta: arredonda para baixo.

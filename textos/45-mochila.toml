@@ -24,4 +24,5 @@ ultimos = "Últimos ganhos e gastos"
 # De onde veio o dinheiro: nessa lista e no aviso ao lado do saldo, durante o jogo.
 motivo_entrega = "Entrega"
 motivo_bonus = "Gorjeta do gelo"
+motivo_corrida = "Corrida de táxi"
 motivo_outros = "Outros"

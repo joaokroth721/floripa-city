@@ -10,7 +10,9 @@ import { CHEGADA } from '../src/missoes/chegada.ts'
 import { ENTREGAS } from '../src/missoes/entregas.ts'
 import { Missions } from '../src/missoes/motor.ts'
 import { PERSONAGENS, type PersonagemId } from '../src/missoes/personagens.ts'
-import type { Roteiro } from '../src/missoes/roteiro.ts'
+import type { Relogio, Roteiro } from '../src/missoes/roteiro.ts'
+import { TAXI } from '../src/missoes/taxi.ts'
+import { FROTA } from '../src/frota.ts'
 import { FICHAS, type Fichas } from '../src/places/index.ts'
 import { missionPart } from '../src/save/parts.ts'
 import type { Fala } from '../src/textos/compor.ts'
@@ -18,7 +20,7 @@ import { TEXTOS } from '../src/textos/gerado.ts'
 import { fraseCom } from '../src/textos/index.ts'
 
 /** Tudo o que impede um roteiro de funcionar, dizendo o arquivo e o passo. */
-function conferir({ id, depois, passos, relogio, foraDaVez, primeira, recorde, repetir }: Roteiro): string[] {
+function conferir({ id, depois, passos, relogio, foraDaVez, primeira, recorde, repetir, carro }: Roteiro): string[] {
   const erros: string[] = [], arquivo = `src/missoes/${id}.ts`
   const erro = (onde: string, oque: string) => { erros.push(`${arquivo}, ${onde}: ${oque}`) }
   const texto = (onde: string, campo: string, chave: string | undefined, lista: boolean, valores: string[]) => {
@@ -39,6 +41,12 @@ function conferir({ id, depois, passos, relogio, foraDaVez, primeira, recorde, r
   }
   const valores = ['lugar', ...relogio ? ['minutos', 'tempo'] : [], ...recorde ? ['melhor'] : []]
 
+  const prazo = (onde: string, { segundos, alerta, texto: chave, acabou }: Relogio) => {
+    if (!(segundos > 0 && alerta < segundos)) erro(onde, 'segundos pede mais que zero e mais que alerta')
+    texto(onde, 'texto', chave, false, ['tempo'])
+    texto(onde, 'acabou', acabou, false, [])
+  }
+
   if (!passos.length) erro('passos', 'não há nenhum')
   if (depois && ROTEIROS.findIndex((r) => r.id === depois) >= ROTEIROS.findIndex((r) => r.id === id)) erro('depois', `"${depois}" precisa vir antes desta missão em src/missoes/index.ts`)
   if (depois && !ROTEIROS.some((r) => r.id === depois)) erro('depois', `não existe a missão "${depois}"`)
@@ -54,10 +62,35 @@ function conferir({ id, depois, passos, relogio, foraDaVez, primeira, recorde, r
     if (ate) ponto(onde, ate.place, ate.meet)
     if (ate && !(ate.raio >= 3)) erro(onde, 'ate pede um raio de 3 metros ou mais')
     if (telefone && telefone !== 'toca') texto(onde, 'telefone', telefone, false, [])
-    if (ate ? passo.falas : passo.aviso) erro(onde, ate ? 'falas não aparecem em um passo de ate; use aviso' : 'aviso só aparece em um passo de ate')
+    const { embarca, recomeca, batidas, escolha, paga } = passo
+    if (ate && !passo.carro ? passo.falas : passo.aviso) erro(onde, ate ? 'falas não aparecem em um passo de ate; use aviso' : 'aviso só aparece em um passo de ate')
     if (passo.aviso) texto(onde, 'aviso', passo.aviso, false, [])
     texto(onde, 'objetivo', passo.objetivo, false, telefone ? [] : ['lugar'])
-    if (!ate) texto(onde, 'falas', passo.falas, true, telefone ? valores.slice(1) : valores)
+    if (!ate || passo.carro) texto(onde, 'falas', passo.falas, true, telefone ? valores.slice(1) : valores)
+    if (passo.carro && !(ate && carro)) erro(onde, 'carro pede ate, e o tipo do carro no roteiro')
+    if ((embarca || batidas) && !passo.carro) erro(onde, 'embarca e batidas só valem em um passo com carro')
+    if (passo.carro && !i) erro(onde, 'o primeiro passo não pode pedir carro: ele só vem com a missão andando')
+    for (const quem of embarca ?? []) pessoa(onde, quem)
+    const volta = passos.findIndex((p) => p.id === recomeca)
+    if (recomeca && !(volta > 0 && volta < i)) erro(onde, `recomeca: "${recomeca}" não é um passo anterior, depois do primeiro`)
+    if (recomeca && passos.slice(volta, i).some((p) => p.paga || p.entram || p.saem || p.escolha)) erro(onde, 'recomeca repetiria um pagamento, um item ou uma escolha')
+    if (passo.relogio) prazo(`${onde}, relogio`, passo.relogio)
+    if (passo.relogio && relogio) erro(onde, 'relogio do passo e da missão não se misturam')
+    if (passo.relogio && !recomeca) erro(onde, 'relogio do passo pede recomeca')
+    if (batidas) texto(onde, 'batidas', batidas.falas, true, valores)
+    if (batidas?.limite) texto(onde, 'limite', batidas.limite.aviso, false, [])
+    if (batidas?.limite && !(batidas.limite.vezes > 0 && recomeca)) erro(onde, 'limite pede vezes acima de zero e recomeca')
+    if (paga?.porBatida && !(batidas && Number.isInteger(paga.porBatida.menos) && paga.porBatida.menos > 0 && paga.porBatida.minimo > 0 && paga.porBatida.minimo <= paga.valor)) erro(onde, 'porBatida pede batidas no passo, e centavos inteiros entre zero e o valor')
+    if (escolha) {
+      const { opcoes } = escolha
+      if (ate) erro(onde, 'escolha pede uma conversa ou um telefonema')
+      if ([...ROTEIROS.filter((r) => r.id !== id).flatMap((r) => r.passos), ...passos].filter((p) => p.escolha?.id === escolha.id).length > 1) erro(onde, `outra escolha já tem o id "${escolha.id}"`)
+      if (opcoes.length < 2 || opcoes.length > 3 || new Set(opcoes.map((o) => o.id)).size < opcoes.length) erro(onde, 'escolha pede duas ou três opções, com ids diferentes')
+      for (const o of opcoes) {
+        texto(onde, `opção ${o.id}`, o.texto, false, [])
+        if (o.falas) texto(onde, `opção ${o.id}`, o.falas, true, [])
+      }
+    }
     if (passo.salvo) texto(onde, 'salvo', passo.salvo, false, [])
     if (passo.corre && !relogio) erro(onde, 'corre sem haver relogio na missão')
     if (passo.corre && !i) erro(onde, 'o relógio não anda antes de a missão começar')
@@ -82,10 +115,12 @@ function conferir({ id, depois, passos, relogio, foraDaVez, primeira, recorde, r
     if (durante) texto(`foraDaVez.${quem}`, 'durante', durante, true, valores)
   }
   if (relogio) {
-    if (!(relogio.segundos > 0 && relogio.alerta < relogio.segundos)) erro('relogio', 'segundos pede mais que zero e mais que alerta')
+    prazo('relogio', relogio)
     if (!passos.some((p) => p.corre)) erro('relogio', 'nenhum passo corre')
-    texto('relogio', 'texto', relogio.texto, false, ['tempo'])
-    texto('relogio', 'acabou', relogio.acabou, false, [])
+  }
+  if (carro) {
+    if (!Object.hasOwn(FROTA, carro.tipo)) erro('carro', `"${carro.tipo}" não está em src/frota.ts`)
+    for (const campo of ['objetivo', 'chamar', 'aviso'] as const) texto('carro', campo, carro[campo], false, [])
   }
   if (primeira) texto('primeira', 'primeira', primeira, true, valores)
   if (recorde) texto('recorde', 'recorde', recorde, true, valores)
@@ -94,10 +129,11 @@ function conferir({ id, depois, passos, relogio, foraDaVez, primeira, recorde, r
   return erros
 }
 
-/** Joga a missão do começo ao fim: fala com quem o objetivo manda, vai aonde ele manda e atende o telefone. */
+/** Joga a missão do começo ao fim: fala com quem o objetivo manda, vai aonde ele manda, no carro pedido, atende o telefone e responde. */
 function jogar(missions: Missions, { id, passos }: Roteiro) {
   const run = missions.runs.find((r) => r.roteiro.id === id)!, dito: Fala[][] = []
   for (const [i, passo] of passos.entries()) {
+    missions.aboard = !!passo.carro
     assert.ok(missions.objective, `src/missoes/${id}.ts, passo ${i + 1} ("${passo.id}"): sem objetivo na tela`)
     const alvo = passo.com ? PERSONAGENS[passo.com] : passo.ate ? (FICHAS as Fichas)[passo.ate.place].spots![passo.ate.meet] : null
     assert.equal(missions.target, alvo, `src/missoes/${id}.ts, passo ${i + 1} ("${passo.id}"): o mapa aponta para outro lugar`)
@@ -105,7 +141,9 @@ function jogar(missions: Missions, { id, passos }: Roteiro) {
       assert.equal(missions.reach(alvo!.at[0] + passo.ate.raio + 0.1, alvo!.at[1]), null)
       assert.equal(run.step, i, 'ainda não chegou')
       assert.equal(missions.reach(alvo!.at[0] + passo.ate.raio - 0.1, alvo!.at[1]), passo.aviso ? fraseCom(passo.aviso, {}) : null)
+      if (passo.carro) dito.push(missions.radio.splice(0))
     } else dito.push(passo.com ? missions.talk(PERSONAGENS[passo.com]) : missions.call())
+    if (passo.escolha) dito.push(missions.answer(i % passo.escolha.opcoes.length))
   }
   assert.equal(run.state, 'feita', `src/missoes/${id}.ts: a missão não termina`)
   return dito
@@ -158,7 +196,7 @@ test('passo com dois jeitos, ou nenhum, e ponto que não existe são recusados',
 })
 
 test('a chegada acontece uma vez, abre as entregas, e antes dela ninguém entrega o trabalho', () => {
-  const m = new Missions(ROTEIROS), { duda, nilo, zenaide, didi, marlene } = PERSONAGENS
+  const m = new Missions([CHEGADA, ENTREGAS]), { duda, nilo, zenaide, didi, marlene } = PERSONAGENS
   assert.deepEqual([m.phone, m.target, m.objective], ['toca', null, 'Ouça o áudio do Caio'])
   assert.deepEqual(m.call().map((f) => f.quem), ['Caio (áudio)'])
   assert.equal(m.phone, undefined)
@@ -177,7 +215,7 @@ test('a chegada acontece uma vez, abre as entregas, e antes dela ninguém entreg
   assert.equal(m.talk(duda).length, 1)
   // Na primeira vez, o apelido; nas outras, as falas de sempre. Voltar ao começo não repete a chegada.
   const volta = () => { for (const quem of [nilo, zenaide, didi, marlene]) m.talk(quem); return m.talk(nilo).map((f) => f.fala).join(' ') }
-  assert.match(volta(), /Vais ser o Serrano\.$/)
+  assert.match(volta(), /Vais ser o Serrano\. .* Fala com o Tainha, no ponto de táxi\. Ele tem um sofá e nenhum juízo\.$/)
   assert.match(m.objective, /^Passeio livre/)
   assert.match(volta(), /mais rápido, é só falar comigo/)
   m.talk(nilo)
@@ -186,6 +224,16 @@ test('a chegada acontece uma vez, abre as entregas, e antes dela ninguém entreg
   m.cancel()
   assert.equal(m.phone, undefined)
   assert.doesNotMatch(volta(), /Serrano/)
+})
+
+test('carro, prazo, batidas e escolha com erro também são acusados', () => {
+  const com = (id: string, troca: object) => conferir({ ...TAXI, passos: TAXI.passos.map((p) => p.id === id ? { ...p, ...troca } : p) } as Roteiro).map((e) => e.replace(/^.*?\): /, ''))
+  assert.deepEqual(com('instituto', { recomeca: 'ademar' }), ['recomeca: "ademar" não é um passo anterior, depois do primeiro'])
+  assert.deepEqual(com('instituto', { recomeca: undefined }), ['relogio do passo pede recomeca'])
+  assert.deepEqual(com('ponte', { recomeca: 'instituto' }), ['recomeca repetiria um pagamento, um item ou uma escolha'])
+  assert.deepEqual(com('rute', { embarca: ['ninguem'] }), ['"ninguem" não está em src/missoes/personagens.ts'])
+  assert.deepEqual(com('lurdes', { escolha: { id: 'lurdes-1', opcoes: TAXI.passos.find((p) => p.escolha)!.escolha!.opcoes.slice(0, 1) } }), ['escolha pede duas ou três opções, com ids diferentes'])
+  assert.ok(conferir({ ...TAXI, carro: undefined }).some((e) => e.endsWith('carro pede ate, e o tipo do carro no roteiro')))
 })
 
 /** Outra missão, só de teste: sem relógio nem recorde, com gente que já está na entrega. */

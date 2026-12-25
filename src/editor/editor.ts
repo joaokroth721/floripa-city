@@ -100,12 +100,9 @@ export class Editor {
 
   // ---------- entrada ----------
 
-  /** Solta o mouse sem que o menu entenda a soltura como um pedido de pausa. */
   private freeMouse() {
     this.game.input.free = true
-    if (!document.pointerLockElement) return
-    addEventListener('pointerlockchange', (e) => e.stopPropagation(), { capture: true, once: true })
-    document.exitPointerLock()
+    this.game.input.loosen()
   }
 
   private listen() {
