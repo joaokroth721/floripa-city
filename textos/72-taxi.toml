@@ -1,0 +1,166 @@
+# Missão: Turno do Tainha
+# Três corridas de táxi pelo Centro e a primeira noite no sofá. Todos são fictícios.
+# Nas conversas, quem = "Nome" é o que aparece no alto da caixa. Cada fala tem até 140 letras.
+
+# Nomes, no alto da caixa de conversa e da legenda.
+nome_tainha = "Tainha"
+nome_rute = "Rute"
+nome_ademar = "Seu Ademar"
+nome_turista = "Turista"
+
+# Objetivo no alto da tela, antes de aceitar o turno.
+# {lugar}: "no ponto de táxi da Avenida Paulo Fontes"
+objetivo_falar = "Fale com o Tainha, {lugar}"
+
+# Ao falar com ele pela primeira vez.
+pedido = [
+  { quem = "Tainha", fala = "O Nilo mandou? Então prestas. Meu joelho travou e eu tenho três corridas marcadas." },
+  { quem = "Tainha", fala = "Faz as três sem me amassar o carro e o sofá é teu. Tem uma mola solta, mas é querida." },
+  { quem = "Davi", fala = "E se eu amassar?" },
+  { quem = "Tainha", fala = "Aí conheces o meu primo da funilaria. Também é querido. Mas cobra. Pega o táxi e vai buscar a Rute, que ela tem pressa." },
+]
+
+# Ao falar com ele antes de a missão abrir, ou depois de terminada.
+# Quem fala: Tainha
+tainha_parado = ["Esse carro nunca me deixou na mão. No pé, já."]
+
+# Ao falar com ele durante as corridas.
+# Quem fala: Tainha
+tainha_espera = ["Atalho? Conheço todos. Chegar, já é outra história."]
+
+# Ao falar com ele durante as corridas.
+# Quem fala: Seu Nilo
+nilo_ocupado = ["Se quex, quex; se não quex, dix! Tem fila, meu querido."]
+
+# Objetivo no alto da tela, durante as corridas, quando a pessoa está fora do táxi.
+objetivo_carro = "Entre no táxi"
+
+# Botão de ação, a pé durante as corridas, e o aviso passageiro ao apertar.
+chamar = "Chamar outro táxi"
+outro_carro = "O Tainha mandou outro táxi. Quem estava a bordo espera no embarque."
+
+# Objetivo no alto da tela, a caminho de quem vai embarcar.
+# {lugar}: a rua, como "na Rua Francisco Tolentino"
+objetivo_rute = "Busque a Rute {lugar}"
+objetivo_ademar = "Busque o Seu Ademar {lugar}"
+objetivo_turistas = "Busque o casal de turistas {lugar}"
+
+# Primeira corrida: legenda quando ela entra no táxi.
+rute_entra = [
+  { quem = "Rute", fala = "Pro Instituto, querido, voando. Tenho trinta alunos e um giz." },
+  { quem = "Rute", fala = "Aluguel subiu de novo. Agora moro a duas horas da escola." },
+]
+
+# Objetivo no alto da tela, com ela a bordo.
+# {lugar}: "no Instituto, na Avenida Mauro Ramos"
+objetivo_instituto = "Deixe a Rute {lugar}"
+
+# Relógio no alto da tela, com ela a bordo.
+# {tempo}: quanto falta, como 3:12
+relogio = "Aula da Rute: {tempo}"
+
+# Aviso passageiro, quando o tempo acaba.
+atrasou = "A aula começou sem a Rute. Busque-a de novo para tentar outra vez."
+
+# Legenda quando ela desce, no fim da primeira corrida.
+rute_chega = [
+  { quem = "Rute", fala = "Em ponto! És um monstro!" },
+  { quem = "Tainha (rádio)", fala = "Dazumbanho, Serrano! Agora o Seu Ademar. Vai com calma, que ele leva um vaso." },
+]
+
+# Legenda a cada batida, na primeira e na terceira corrida: a primeira fala é a da primeira batida, e assim por diante.
+batidas = [
+  { quem = "Tainha (rádio)", fala = "Que barulho foi esse? Diz que foi o rádio." },
+  { quem = "Tainha (rádio)", fala = "Outra? Isso aí sai da tua corrida, não tem?" },
+  { quem = "Tainha (rádio)", fala = "Ô istepô! Isso é um táxi, não é carrinho de bate-bate!" },
+]
+
+# Segunda corrida: legenda quando ele entra no táxi.
+ademar_entra = [
+  { quem = "Seu Ademar", fala = "Devagar, meu filho. O vaso vai no colo, mas quem tá frágil sou eu. Me deixa na Beira-Mar." },
+  { quem = "Seu Ademar", fala = "Este vaso é tudo que sobrou da minha casa. Pediram o imóvel de volta, assim, de um dia pro outro." },
+]
+
+# Objetivo no alto da tela, com ele a bordo.
+# {lugar}: "na Avenida Beira-Mar Norte"
+objetivo_beira_mar = "Deixe o Seu Ademar {lugar}, sem bater"
+
+# Legenda a cada batida com ele a bordo. Na terceira, o vaso quebra.
+batidas_vaso = [
+  { quem = "Seu Ademar", fala = "Cuidado com o vaso! Era da minha velha." },
+  { quem = "Seu Ademar", fala = "Ai, meu Deus, trincou. Mais uma dessas e ele se vai." },
+]
+
+# Aviso passageiro, na terceira batida.
+vaso_quebrou = "O vaso não aguentou. Busque o Seu Ademar de novo, com mais calma."
+
+# Legenda quando ele desce, no fim da segunda corrida.
+ademar_chega = [
+  { quem = "Seu Ademar", fala = "Chegou inteiro. O vaso também. Obrigado, meu filho." },
+  { quem = "Tainha (rádio)", fala = "Fica por aí! Logo adiante, na mesma calçada, tem um casal de turistas te esperando." },
+]
+
+# Terceira corrida: legenda quando o casal entra no táxi.
+turistas_entram = [
+  { quem = "Turista", fala = "Oi, moço! Pro Mercado Público, por favor." },
+  { quem = "Turista", fala = "Que cidade linda! Nosso apartamento era de uma família, sabia? Saiu baratinho." },
+]
+
+# Objetivo no alto da tela, com o casal a bordo.
+objetivo_mercado = "Leve o casal ao Mercado Público"
+
+# Legenda no meio do caminho, quando o casal muda o destino.
+turistas_mudam = [
+  { quem = "Turista", fala = "Moço, mudamos de ideia! Queremos ver a ponte de perto. Dá pra ir até lá?" },
+  { quem = "Turista", fala = "O senhor da praia disse “mofas com a pomba na balaia”. Isso é bom?" },
+  { quem = "Davi", fala = "Eu cheguei hoje, moço." },
+]
+
+# Objetivo no alto da tela, depois da mudança.
+# {lugar}: "na cabeceira da Ponte Hercílio Luz"
+objetivo_ponte = "Deixe o casal {lugar}"
+
+# Legenda quando o casal desce, no fim da terceira corrida.
+turistas_chegam = [
+  { quem = "Turista", fala = "Olha só essa ponte! Valeu a volta." },
+  { quem = "Tainha (rádio)", fala = "Acabou, Serrano! Traz o carro, que o sofá tá te esperando." },
+]
+
+# Objetivo no alto da tela, depois das três corridas.
+# {lugar}: "no ponto de táxi da Avenida Paulo Fontes"
+objetivo_voltar = "Volte ao Tainha, {lugar}"
+
+# Ao falar com ele depois das três corridas.
+fim = [
+  { quem = "Tainha", fala = "Matasse a pau! O sofá é teu, a mola é nossa." },
+  { quem = "Tainha", fala = "Moro logo ali atrás. Vem, que já é tarde e tu tás com cara de estrada." },
+]
+
+# Objetivo no alto da tela, enquanto o telefone toca.
+objetivo_atender = "Atenda o telefone"
+
+# No sofá do Tainha, a mãe do Davi liga. A última fala é a pergunta que se responde.
+lurdes = [
+  { quem = "No sofá do Tainha", fala = "O telefone toca. É a mãe." },
+  { quem = "Dona Lurdes", fala = "Chegaste bem, filho? O Caio foi te buscar?" },
+]
+
+# Botões de resposta à pergunta dela.
+resposta_mentira = "Foi, mãe. Tá tudo certo."
+resposta_atraso = "Ele se atrasou."
+resposta_verdade = "Ainda não achei ele."
+
+# O que ela diz depois de cada resposta, na mesma ordem.
+lurdes_mentira = [{ quem = "Dona Lurdes", fala = "Que bom, filho. Dá um abraço nele por mim." }]
+lurdes_atraso = [{ quem = "Dona Lurdes", fala = "O Caio sempre se atrasa. Come alguma coisa enquanto espera." }]
+lurdes_verdade = [{ quem = "Dona Lurdes", fala = "Então procura com calma. E dorme, que amanhã tu enxergas melhor." }]
+
+# Objetivo no alto da tela, no fim da noite.
+objetivo_dormir = "Durma no sofá do Tainha"
+
+# Com a tela escura. O áudio é o mesmo da chegada.
+sono = [
+  { quem = "No sofá do Tainha", fala = "Nhec. A mola. Do outro quarto vem um ronco." },
+  { quem = "Caio (áudio)", fala = "Vem, piá, que aqui tem lugar pra ti..." },
+  { quem = "Tainha (do outro quarto)", fala = "Dorme, Serrano! Amanhã a cidade te conhece." },
+]

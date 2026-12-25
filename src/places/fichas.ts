@@ -34,7 +34,10 @@ export const FICHAS = {
   },
   teatro: { name: 'Teatro Álvaro de Carvalho', short: 'Teatro (TAC)', model: 'teatro', map: true },
   // A ponte tem desenho próprio em src/bridge.ts; aqui, o ponto do vão em que o nome aparece no mapa.
-  ponte: { name: 'Ponte Hercílio Luz', short: 'Ponte Hercílio Luz', at: [-1326.28, 730.58], map: true },
+  ponte: { name: 'Ponte Hercílio Luz', short: 'Ponte Hercílio Luz', at: [-1326.28, 730.58], map: true,
+    // Onde a rua chega à ponte: daqui para a frente, só a pé.
+    spots: { cabeceira: { at: [-1148.2, 773.4], facing: -1.8, text: 'na cabeceira da Ponte Hercílio Luz' } },
+  },
   figueira: {
     name: 'Velha Figueira', short: 'Velha Figueira', at: [18.3, 269.2], model: 'figueira', trunk: 1.7,
     spots: { banco: { at: [22, 263.5], facing: -0.6, text: 'na Velha Figueira' } },
@@ -50,6 +53,41 @@ export const FICHAS = {
   trajano: {
     name: 'Rua Trajano', short: 'Rua Trajano', at: [-97.9, 289.5],
     spots: { porta: { at: [-97.9, 289.5], facing: -1.01, text: 'na Rua Trajano' } },
+  },
+  // Ao lado da fila de táxis.
+  pontotaxi: {
+    name: 'Ponto de táxi', short: 'Ponto de táxi', at: [-183.2, 200.1],
+    spots: { calcada: { at: [-171.8, 197.2], facing: 0.58, text: 'no ponto de táxi da Avenida Paulo Fontes' } },
+  },
+  // Onde alguém espera um táxi ou desce dele: parada é na calçada, e rua, onde o carro encosta.
+  tolentino: {
+    name: 'Rua Francisco Tolentino', short: 'Rua Francisco Tolentino', at: [-425.5, 387.8],
+    spots: {
+      parada: { at: [-426.9, 390.3], facing: 0.59, text: 'na Rua Francisco Tolentino' },
+      rua: { at: [-420.2, 391.5], facing: 0.59, text: 'na Rua Francisco Tolentino' },
+    },
+  },
+  ouropreto: {
+    name: 'Rua Visconde de Ouro Preto', short: 'Rua Visconde de Ouro Preto', at: [280.2, 731.3],
+    spots: {
+      parada: { at: [278.1, 729.3], facing: -1.22, text: 'na Rua Visconde de Ouro Preto' },
+      rua: { at: [276.4, 731.8], facing: -1.22, text: 'na Rua Visconde de Ouro Preto' },
+    },
+  },
+  beiramar: {
+    name: 'Avenida Beira-Mar Norte', short: 'Avenida Beira-Mar Norte', at: [-359.8, 1424.1],
+    spots: {
+      rua: { at: [-363.7, 1428.5], facing: -0.35, text: 'na Avenida Beira-Mar Norte' },
+      // Uma quadra adiante, do mesmo lado.
+      parada: { at: [-272.2, 1453.2], facing: -0.33, text: 'na Avenida Beira-Mar Norte' },
+      parada2: { at: [-271.2, 1453.5], facing: -0.5, text: 'na Avenida Beira-Mar Norte' },
+      rua2: { at: [-273.8, 1457.7], facing: -0.33, text: 'na Avenida Beira-Mar Norte' },
+    },
+  },
+  // Até onde o mapa deixa ir de carro na frente do Instituto Estadual de Educação.
+  instituto: {
+    name: 'Avenida Mauro Ramos', short: 'Avenida Mauro Ramos', at: [437.6, 8.9],
+    spots: { rua: { at: [437.6, 8.9], facing: 1.95, text: 'no Instituto, na Avenida Mauro Ramos' } },
   },
   trapiche: {
     name: 'Trapiche da Beira-Mar Norte', short: 'Trapiche', at: [-710.5, 1476.3],

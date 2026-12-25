@@ -84,8 +84,13 @@ const seated = await page.evaluate(() => {
 assert.ok(seated >= 5, `só ${seated} sentados na praça`)
 assert.ok(await seek(`p.move === 'sentado'`, 3.5), 'sem quem fotografar sentado')
 await shot('1-praca-sentados')
-assert.ok(await seek(`p.activity === 'conversa' && p.state === 'ficando' && !p.seat`), 'ninguém conversando')
-await shot('2-praca-conversa')
+const talking = `p.activity === 'conversa' && p.state === 'ficando' && !p.seat`
+if (!await seek(talking)) {
+  // Quem passa é sorteado: se a praça não juntou uma roda, o calçadão junta.
+  await go(-250, 330, 0, 90)
+  assert.ok(await seek(talking), 'ninguém conversando')
+}
+await shot('2-conversa')
 
 const stop = await go(-176.4 + 6, 198.8 + 8, 3.6, 100)
 console.log('ponto', stop)

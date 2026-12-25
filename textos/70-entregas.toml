@@ -66,6 +66,8 @@ fim_primeira = [
   { quem = "Seu Nilo", fala = "Tudo entregue em {tempo}! E essa jaqueta, com o sol que está? És de onde?" },
   { quem = "Davi", fala = "De Lages. Meu nome é..." },
   { quem = "Seu Nilo", fala = "Nome eu esqueço. Vais ser o Serrano." },
+  { quem = "Davi", fala = "O senhor sabe de um lugar pra dormir?" },
+  { quem = "Seu Nilo", fala = "Fala com o Tainha, no ponto de táxi. Ele tem um sofá e nenhum juízo." },
 ]
 
 # No fim da missão, quando se repete e foi o melhor tempo.

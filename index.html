@@ -15,6 +15,7 @@
     <button id="pause" type="button" aria-label="{{acessibilidade.pausar}}"><i></i></button>
     <button id="bag" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6V4.5a3 3 0 0 1 6 0V6M5 11a5 5 0 0 1 5-5h4a5 5 0 0 1 5 5v8a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2ZM8.5 14h7v3.5h-7Z"/></svg><b id="bag-count" hidden></b></button>
   </div>
+  <p id="caption" role="status" hidden><b id="caption-who"></b> <span id="caption-text"></span></p>
   <p id="toast" role="status"></p>
   <!-- Pessoas: Microsoft Rocketbox
 MIT License
@@ -43,7 +44,10 @@ SOFTWARE.
   <p id="credits">{{jogo.creditos}}</p>
 </div>
 <div id="drive"><output id="speed" hidden></output><button id="action" type="button" hidden><kbd>{{jogo.tecla_acao}}</kbd><span id="action-label"></span></button><button id="action-2" class="other" type="button" hidden><kbd>{{jogo.tecla_acao_2}}</kbd><span id="action-2-label"></span></button><button id="action-3" class="other" type="button" hidden><kbd>{{jogo.tecla_acao_3}}</kbd><span id="action-3-label"></span></button></div>
-<div id="talk" role="dialog" aria-labelledby="talk-who" aria-describedby="talk-text" hidden><strong id="talk-who"></strong><p id="talk-text"></p><button id="talk-next" type="button">{{jogo.continuar_conversa}}</button></div>
+<div id="dark"></div>
+<div id="talk" role="dialog" tabindex="-1" aria-labelledby="talk-who" aria-describedby="talk-text" hidden><strong id="talk-who"></strong><p id="talk-text"></p><button id="talk-next" type="button">{{jogo.continuar_conversa}}</button>
+  <div id="talk-answers" role="group" aria-label="{{acessibilidade.respostas}}" hidden><button id="answer-1" type="button"><kbd>1</kbd><span id="answer-1-label"></span></button><button id="answer-2" type="button"><kbd>2</kbd><span id="answer-2-label"></span></button><button id="answer-3" type="button"><kbd>3</kbd><span id="answer-3-label"></span></button></div>
+</div>
 <div id="stick"><i></i></div>
 <div id="buttons"><button id="run" type="button">{{jogo.correr}}</button><button id="jump" type="button">{{jogo.pular}}</button></div>
 <div id="title" aria-hidden="true"><b>{{inicio.titulo}}</b><span>{{inicio.subtitulo}}</span></div>

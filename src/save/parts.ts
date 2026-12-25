@@ -28,11 +28,11 @@ export const playerPart = (where: () => Stand, put: (at: Stand) => void, home: (
 
 type Progress = Omit<Run, 'roteiro'>
 /** runs: na ordem das missões do jogo. outras: missões que esta versão não conhece, guardadas como vieram. resumo: em que pé está, para o menu. */
-interface Missoes { runs: Progress[]; outras: { recordes: Dict; andamento: Dict; abertas: string[] }; resumo: string }
+interface Missoes { runs: Progress[]; outras: { recordes: Dict; andamento: Dict; abertas: string[] }; escolhas: Record<string, string>; resumo: string }
 
 /**
  * No arquivo, por id de missão: o melhor tempo em recordes; em andamento, o estado e, no meio dela, o passo que espera, os segundos
- * que restam e se já terminou antes. abertas: as que não esperam a missão de antes, por já serem jogadas quando ela não existia.
+ * que restam e se já terminou antes. escolhas: as respostas dadas nas conversas, id da escolha e id da opção. abertas: as que não esperam a missão de antes, por já serem jogadas quando ela não existia.
  */
 export function missionPart(missions: Missions): Part<any> {
   const known = new Set(missions.runs.map((r) => r.roteiro.id))
@@ -41,10 +41,11 @@ export function missionPart(missions: Missions): Part<any> {
 
   function read({ roteiro: { id, passos, relogio } }: Run, recordes: Dict, andamento: Dict, abertas: unknown[]): Progress {
     const top = relogio?.segundos ?? 0, best = recordes[id], now = andamento[id]
-    const out: Progress = { state: 'livre', step: 0, left: 0, best: isNumber(best) && best > 0 && best <= top ? best : null, repete: false, aberta: abertas.includes(id) }
+    const out: Progress = { state: 'livre', step: 0, left: 0, batidas: 0, best: isNumber(best) && best > 0 && best <= top ? best : null, repete: false, aberta: abertas.includes(id) }
     if (!isDict(now)) return out
     if (now.estado === 'feita') return { ...out, state: 'feita' }
-    const step = passos.findIndex((p) => p.id === now.passo), left = isNumber(now.resta) ? Math.min(top, now.resta) : 0
+    // Com passageiro a bordo, volta-se ao embarque: o carro não é guardado.
+    const saved = passos.find((p) => p.id === now.passo), step = saved ? passos.findIndex((p) => p.id === (saved.recomeca ?? saved.id)) : -1, left = isNumber(now.resta) ? Math.min(top, now.resta) : 0
     // Sem relógio, ou em um passo que não existe mais, a missão volta ao começo em vez de travar.
     return now.estado === 'andando' && step > 0 && (left > 0 || !relogio) ? { ...out, state: 'andando', step, left, repete: now.repete === true } : out
   }
@@ -58,17 +59,20 @@ export function missionPart(missions: Missions): Part<any> {
         if (best !== null) recordes[id] = round(best)
         andamento[id] = { estado: state, ...state === 'andando' ? { passo: passos[step].id, ...relogio ? { resta: round(left) } : {}, ...repete ? { repete } : {} } : {} }
       }
-      return { recordes, andamento, ...abertas.length ? { abertas } : {} }
+      return { recordes, andamento, ...abertas.length ? { abertas } : {}, ...Object.keys(missions.escolhas).length ? { escolhas: { ...missions.escolhas } } : {} }
     },
     check(raw): Missoes | null {
       if (!isDict(raw)) return null
-      const { recordes, andamento } = raw, abertas = Array.isArray(raw.abertas) ? raw.abertas.filter((id) => typeof id === 'string') : []
+      const { recordes, andamento } = raw, escolhas = isDict(raw.escolhas) ? Object.fromEntries(Object.entries(raw.escolhas).filter((e): e is [string, string] => typeof e[1] === 'string')) : {}
+      const abertas = Array.isArray(raw.abertas) ? raw.abertas.filter((id) => typeof id === 'string') : []
       const runs = missions.runs.map((r) => ({ ...read(r, isDict(recordes) ? recordes : {}, isDict(andamento) ? andamento : {}, abertas), roteiro: r.roteiro }))
       const now = current(runs), salvo = now?.roteiro.passos[now.step].salvo
-      return { runs, outras: { recordes: others(recordes), andamento: others(andamento), abertas: abertas.filter((id) => !known.has(id)) }, resumo: salvo ? fraseCom(salvo, {}) : '' }
+      return { runs, outras: { recordes: others(recordes), andamento: others(andamento), abertas: abertas.filter((id) => !known.has(id)) }, escolhas, resumo: salvo ? fraseCom(salvo, {}) : '' }
     },
     apply(saved: Missoes) {
       outras = saved.outras
+      missions.radio.length = 0
+      missions.escolhas = { ...saved.escolhas }
       missions.runs.forEach((run, i) => Object.assign(run, saved.runs[i]))
     },
     // O recorde é de quem joga: dura entre um jogo e outro. As missões abertas também.

@@ -91,6 +91,13 @@ export class Input {
     } catch { /* arrastar basta */ }
   }
 
+  /** Solta o mouse sem que o menu entenda a soltura como um pedido de pausa. */
+  loosen() {
+    if (!document.pointerLockElement) return
+    addEventListener('pointerlockchange', (e) => e.stopPropagation(), { capture: true, once: true })
+    document.exitPointerLock()
+  }
+
   private down(e: PointerEvent) {
     if (!this.enabled) return
     if (e.pointerType === 'mouse') this.capture()
