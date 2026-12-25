@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict'
 import { mkdirSync } from 'node:fs'
 import { createRequire } from 'node:module'
-import { holdable, photo } from './foto.mjs'
+import { holdable, photo, ouvir } from './foto.mjs'
 import { jogo } from './servidor.mjs'
 const { chromium } = createRequire(import.meta.url)('playwright')
 
@@ -22,6 +22,8 @@ for (const [name, options, quality, dry, wet] of [
   // O teste dá os passos: o resultado não depende da velocidade da máquina.
   await page.evaluate(() => window.__game.renderer.setAnimationLoop(null))
   await page.click('#direct')
+  await page.evaluate(() => window.__game.tick(0.01)) // os quadros estão parados
+  await ouvir(page)
 
   const jump = await page.evaluate(() => {
     const { street, player, input, tick, show, draw } = window.__game, seat = street.items.find((i) => i.kind.tall === 0.47)

@@ -10,8 +10,8 @@ export interface Part<T> {
   write(): T
   check(raw: unknown): T | null
   apply(value: T): void
-  /** Começo do zero. saved: o que havia guardado, para o que deve durar, como recordes. */
-  fresh(saved: T | null): void
+  /** Começo do zero. saved: o que havia guardado, para o que deve durar, como recordes. novo: o jogo todo começa agora; falso se só esta parte faltou em um jogo guardado. */
+  fresh(saved: T | null, novo: boolean): void
 }
 
 /** Segundos entre gravações quando nada de importante acontece. */
@@ -57,7 +57,7 @@ export class Session {
       const value = checked(file, part)
       if (value === null) {
         if (part.id in file.partes) bad.push(part.id)
-        part.fresh(null)
+        part.fresh(null, false)
       } else part.apply(value)
     }
     const kept = this.store.read()
@@ -73,7 +73,7 @@ export class Session {
     if (kept) this.store.write(kept, SPARE)
     const file = saved.ok ? saved.file : old.ok ? old.file : blank()
     this.others = {}
-    for (const part of this.parts) part.fresh(checked(file, part))
+    for (const part of this.parts) part.fresh(checked(file, part), true)
     this.active = true
     this.ask()
   }
@@ -82,7 +82,7 @@ export class Session {
   erase() {
     this.store.clear()
     this.others = {}
-    for (const part of this.parts) part.fresh(null)
+    for (const part of this.parts) part.fresh(null, true)
   }
 
   /** Uma parte de um arquivo, já conferida; null se faltar ou não prestar. */

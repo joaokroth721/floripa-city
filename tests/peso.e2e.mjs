@@ -2,7 +2,7 @@
 // Conta trabalho, não tempo: o resultado não depende da máquina. Uso: npm run build && node tests/peso.e2e.mjs [tabela]
 import assert from 'node:assert/strict'
 import { createRequire } from 'node:module'
-import { holdable, photo } from './foto.mjs'
+import { holdable, photo, ouvir } from './foto.mjs'
 import { mkdirSync } from 'node:fs'
 const { chromium } = createRequire(import.meta.url)('playwright')
 
@@ -41,6 +41,8 @@ for (const [device, options] of Object.entries({ pc: { viewport: { width: 640, h
 
   // O que se desenha de uma vez nos pontos mais cheios.
   await page.click('#direct')
+  await page.evaluate(() => window.__game.tick(0.01)) // os quadros estão parados
+  await ouvir(page)
   for (const name of await page.evaluate(() => Object.keys(window.__game.peso.SCENES))) {
     const { seen, most } = await page.evaluate(([name, device]) => {
       const g = window.__game, { at: [x, y, degrees], ...most } = g.peso.SCENES[name], yaw = (degrees * Math.PI) / 180

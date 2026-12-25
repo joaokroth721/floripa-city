@@ -1,7 +1,7 @@
 // O formato do jogo salvo: só regras, sem tela nem navegador, para poder ser testado.
 
 /** Versão do formato. Ao mudar: some 1, acrescente o passo em STEPS e um exemplo novo em tests/salvos. */
-export const VERSION = 3
+export const VERSION = 4
 const GAME = 'floripa-city'
 /** Um jogo salvo tem perto de 1 KB; muito acima disso não é um. */
 export const MAX = 100_000
@@ -27,6 +27,22 @@ const STEPS: Record<number, (old: unknown) => unknown> = {
     if (!passo) return { ...rest, versao: 3, partes }
     const entregas = { estado: 'andando', passo, resta: (now as Dict).resta }
     return { ...rest, versao: 3, partes: { ...partes, missoes: { ...missoes, andamento: { ...missoes!.andamento, entregas } } } }
+  },
+  // 3: a entrega do peixe era a primeira missão. Agora espera a chegada do Davi, menos para quem já a jogava; e o passeio até a Alfândega saiu.
+  3(old) {
+    const { partes: { missoes, mundo, ...partes }, ...rest } = old as SaveFile
+    if (isDict(mundo)) {
+      const { passeio: _, ...others } = mundo
+      partes.mundo = others
+    } else if (mundo !== undefined) partes.mundo = mundo
+    if (missoes !== undefined) partes.missoes = missoes
+    if (isDict(missoes)) {
+      const now = isDict(missoes.andamento) ? missoes.andamento.entregas : null, state = isDict(now) ? now.estado : null
+      const best = isDict(missoes.recordes) && isNumber(missoes.recordes.entregas)
+      if (best || state === 'andando' || state === 'feita') partes.missoes = { ...missoes, abertas: ['entregas'],
+        ...best && state === 'andando' ? { andamento: { ...missoes.andamento as Dict, entregas: { ...now as Dict, repete: true } } } : {} }
+    }
+    return { ...rest, versao: 4, partes }
   },
 }
 

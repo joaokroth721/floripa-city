@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import { mkdirSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { jogo } from './servidor.mjs'
-import { holdable, photo } from './foto.mjs'
+import { holdable, photo, ouvir } from './foto.mjs'
 const { chromium, devices } = createRequire(import.meta.url)('playwright')
 
 mkdirSync('test-output/acoes', { recursive: true })
@@ -25,6 +25,7 @@ for (const [name, options] of [['pc', { viewport: { width: 960, height: 540 } }]
   await page.goto(jogo)
   await page.waitForFunction(() => window.__game?.renderer.info.render.frame > 1)
   await page.click('#direct')
+  await ouvir(page)
   // O teste dá os passos: o resultado não depende da velocidade da máquina.
   await page.evaluate(() => {
     const g = window.__game
@@ -197,7 +198,7 @@ for (const [name, options] of [['pc', { viewport: { width: 960, height: 540 } }]
       g.go(c.x - Math.cos(c.heading) * 1.7, c.y + Math.sin(c.heading) * 1.7, 0)
       g.actions.options().find((o) => o.text === c.ficha.enter).act()
     }),
-    'conversando': () => page.evaluate(() => { const g = window.__game, c = g.mission.contacts[0]; g.go(c.at[0] + 1, c.at[1] + 1, 0); g.actions.options().find((o) => o.text === 'Conversar').act() }),
+    'conversando': () => page.evaluate(() => { const g = window.__game, c = g.mission.contacts.find((p) => p.id === 'nilo'); g.go(c.at[0] + 1, c.at[1] + 1, 0); g.actions.options().find((o) => o.text === 'Conversar').act() }),
   }
   for (const [kind, start] of Object.entries(enter)) for (const how of ['restart', 'replay']) {
     await start()

@@ -10,7 +10,7 @@ opcoes = "Opções"
 mochila = "Mochila"
 controles = "Controles"
 jogo_salvo = "Jogo salvo"
-recomecar = "Recomeçar percurso"
+recomecar = "Voltar ao Mercado"
 rever_abertura = "Rever abertura"
 
 # Botão que sai de Mochila, Opções, Controles e Jogo salvo.
@@ -49,8 +49,8 @@ hora_dia = "Sempre dia"
 hora_noite = "Sempre noite"
 hora_dica = "Um dia inteiro dura 24 minutos e começa no pôr do sol."
 
-# Opções: tempo (sol ou chuva), as escolhas e a explicação embaixo.
-tempo = "Tempo"
+# Opções: clima (sol ou chuva), as escolhas e a explicação embaixo.
+tempo = "Clima"
 tempo_variavel = "Variável"
 tempo_sol = "Sol"
 tempo_chuva = "Chuva"

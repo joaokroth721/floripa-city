@@ -38,11 +38,13 @@ export class Hud {
   /** Intervalo mínimo entre desenhos do minimapa, em ms; Infinity desliga. */
   pace = 33
   private drawn = -Infinity
+  /** Para onde a missão manda ir; null se não há aonde. */
+  goal: Point | null = null
   marker: Point | null = null
   private mini = byId<HTMLCanvasElement>('minimap')
   private timer = 0
 
-  constructor(private map: MapData, public goal: Point, readonly chart: Chart) {
+  constructor(private map: MapData, readonly chart: Chart) {
     this.mini.width = this.mini.height = 264
   }
 
@@ -92,7 +94,7 @@ export class Hud {
     this.timer = window.setTimeout(() => box.classList.remove('on'), seconds * 1000)
   }
 
-  minimap(x: number, y: number, yaw: number, heading: number, showGoal: boolean, cars: { x: number; y: number; heading: number }[] = []) {
+  minimap(x: number, y: number, yaw: number, heading: number, cars: { x: number; y: number; heading: number }[] = []) {
     const now = performance.now()
     if (now - this.drawn < this.pace) return
     this.drawn = now
@@ -121,7 +123,7 @@ export class Hud {
       c.beginPath(); c.roundRect(-6, -10, 12, 20, 4); c.fill(); c.stroke()
       c.restore()
     })
-    if (showGoal) {
+    if (this.goal) {
       c.fillStyle = '#ffd23f'; c.strokeStyle = '#17323d'; c.lineWidth = 4
       c.beginPath(); c.arc(...spot(this.goal), 11, 0, 7); c.fill(); c.stroke()
     }

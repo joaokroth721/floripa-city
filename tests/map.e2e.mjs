@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict'
 import { mkdirSync } from 'node:fs'
 import { createRequire } from 'node:module'
+import { ouvir } from './foto.mjs'
 import { jogo } from './servidor.mjs'
 const { chromium } = createRequire(import.meta.url)('playwright')
 
@@ -27,6 +28,7 @@ for (const [name, options] of Object.entries({
     chart.read = (key) => { window.__reads.push(key); return read(key) }
   })
   await page.click('#direct')
+  await ouvir(page)
   await page.evaluate(() => document.querySelector('#radar').click())
   // Aberto, o mapa se completa sozinho, com o jogo parado.
   await page.waitForFunction(() => { const { lidos, total } = window.__game.hud.chart.info(); return lidos === total })

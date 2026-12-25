@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict'
 import { mkdirSync } from 'node:fs'
 import { createRequire } from 'node:module'
-import { holdable, photo } from './foto.mjs'
+import { holdable, photo, ouvir } from './foto.mjs'
 import { jogo } from './servidor.mjs'
 const { chromium, devices } = createRequire(import.meta.url)('playwright')
 
@@ -85,6 +85,7 @@ const runs = {
     await fits()
     await page.click('#direct')
     await page.waitForFunction(() => window.__game.stage() === 'playing')
+    await ouvir(page)
     await page.keyboard.down('KeyW')
     const from = await where()
     await page.waitForFunction(([x, y]) => Math.hypot(window.__game.player.x - x, window.__game.player.y - y) > 0.8, from)
@@ -224,6 +225,12 @@ const runs = {
     // Há um jogo salvo da primeira parte: começar outro pede confirmação.
     await page.click('#start-new')
     await page.waitForFunction(() => window.__game.stage() === 'playing')
+    // Com o mouse preso não dá para apontar o botão: um clique em qualquer lugar passa a fala.
+    await page.waitForSelector('#talk:not([hidden])')
+    if (await page.waitForFunction(() => document.pointerLockElement, null, { timeout: 4000 }).then(() => true, () => false)) {
+      await page.mouse.click(400, 100)
+      assert.ok(await page.isHidden('#talk'), 'o clique não passou a fala')
+    } else await ouvir(page)
     await page.evaluate(() => { const { player, map } = window.__game; [player.x, player.y] = map.route[20] })
     await page.keyboard.press('KeyP')
     await page.click('#restart')
@@ -262,6 +269,7 @@ const runs = {
       await fits()
       await page.tap('#direct')
       await page.waitForFunction(() => window.__game.stage() === 'playing')
+      await ouvir(page)
       const cdp = await context.newCDPSession(page)
       const touch = (type, ...points) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: points.map(([x, y], id) => ({ x, y, id })) })
       const from = await where()
@@ -324,6 +332,7 @@ const runs = {
       await fits()
       await shot('0-inicio')
       await page.tap('#direct')
+      await ouvir(page)
       await page.waitForTimeout(1500)
       await shot('1-jogo')
       await fits()

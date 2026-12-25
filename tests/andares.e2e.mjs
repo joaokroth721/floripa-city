@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import { mkdirSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { jogo } from './servidor.mjs'
-import { holdable, photo } from './foto.mjs'
+import { holdable, photo, ouvir } from './foto.mjs'
 const { chromium } = createRequire(import.meta.url)('playwright')
 
 mkdirSync('test-output/andares', { recursive: true })
@@ -20,6 +20,7 @@ await page.addInitScript(() => {
 await page.goto(jogo)
 await page.waitForFunction(() => window.__game?.renderer.info.render.frame > 1)
 await page.click('#direct')
+await ouvir(page)
 // O teste dá os passos: o resultado não depende da velocidade da máquina.
 await page.evaluate(() => {
   const g = window.__game

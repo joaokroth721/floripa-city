@@ -27,3 +27,21 @@ export async function photo(page, path) {
   await page.evaluate(() => window.__hold())
   try { await page.screenshot({ path, timeout: 90000 }) } finally { await page.evaluate(() => window.__release()) }
 }
+
+/** Passa o áudio do Caio, que abre sozinho em todo jogo novo. */
+export async function ouvir(page) {
+  await page.waitForSelector('#talk:not([hidden])')
+  await page.evaluate(() => { while (!document.getElementById('talk').hidden) document.getElementById('talk-next').click() })
+}
+
+/** Cumpre a missão da chegada sem andar por ela, para os roteiros que começam nas entregas. */
+export async function chegar(page) {
+  await ouvir(page)
+  await page.evaluate(() => {
+    const { mission } = window.__game
+    mission.reach(...mission.target.at)
+    mission.talk(mission.target)
+    mission.call()
+    mission.reach(...mission.target.at)
+  })
+}

@@ -2,7 +2,7 @@
 // Uso: npm run build && node tests/disco.e2e.mjs
 import assert from 'node:assert/strict'
 import { createRequire } from 'node:module'
-import { holdable } from './foto.mjs'
+import { holdable, ouvir } from './foto.mjs'
 const { chromium } = createRequire(import.meta.url)('playwright')
 
 const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] })
@@ -18,6 +18,7 @@ await page.addInitScript(() => {
 await page.goto(new URL('../dist/index.html', import.meta.url).href)
 await page.waitForFunction(() => window.__game?.renderer.info.render.frame > 2, null, { timeout: 120000 })
 await page.click('#direct')
+await ouvir(page)
 await page.waitForFunction(() => window.__game.city.info().montados > 3, null, { timeout: 60000 })
 assert.deepEqual(errors, [])
 assert.equal(asked.length, 1, asked.join())

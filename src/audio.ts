@@ -147,6 +147,22 @@ export class Ambience {
     })
   }
 
+  /** Toque de celular: duas notas, duas vezes. Se o áudio ainda estiver abrindo, soa assim que abrir. */
+  ring() {
+    if (!this.context) return
+    const c = this.context
+    for (const [i, note] of [988, 1319, 988, 1319].entries()) {
+      const at = c.currentTime + 0.05 + i * 0.12 + (i > 1 ? 0.16 : 0), tone = c.createOscillator(), amp = c.createGain()
+      tone.type = 'triangle'
+      tone.frequency.value = note
+      amp.gain.setValueAtTime(0.05, at)
+      amp.gain.exponentialRampToValueAtTime(0.0005, at + 0.16)
+      tone.connect(amp).connect(this.master!)
+      tone.start(at)
+      tone.stop(at + 0.17)
+    }
+  }
+
   /** Força da chuva, de 0 a 1. */
   rain(level: number) {
     if (this.context?.state !== 'running' || Math.abs(level - this.last.rain) < 0.02) return

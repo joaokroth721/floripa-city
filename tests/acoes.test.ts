@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { Interactions, type Offer } from '../src/acoes/interacoes.ts'
-import { game, STILL } from './jogo.ts'
+import { PERSONAGENS } from '../src/missoes/personagens.ts'
+import { element, game, STILL } from './jogo.ts'
 
 const offer = (text: string, x: number, more: Partial<Offer> = {}): Offer => ({ text, at: [x, 0], reach: 3, act() {}, ...more })
 const texts = (list: Offer[]) => list.map((o) => o.text)
@@ -56,4 +57,34 @@ test('senta de costas para o encosto, fica parado e levanta com um comando novo'
   actions.step(1 / 30, STILL)
   assert.ok(machine.is('a pé'))
   assert.deepEqual(actions.options(), [])
+})
+
+test('áudio toca sozinho quando há controle, uma tecla por fala; a ligação é um botão; quem fala muda no quadro', () => {
+  const g = game(), { mission } = g.actions.game, who = () => element('talk-who').textContent, tick = () => g.actions.step(1 / 30, STILL)
+  tick()
+  assert.ok(g.machine.is('a pé'), 'na abertura e no menu o áudio espera')
+  g.input.enabled = true
+  tick()
+  assert.ok(g.machine.is('conversando') && !element('talk').hidden)
+  assert.equal(who(), 'Caio (áudio)')
+  assert.ok(g.heard.includes('ring undefined'))
+  g.actions.use(0)
+  tick()
+  assert.ok(g.machine.is('a pé'), 'uma fala, uma tecla, e não toca de novo')
+
+  const { duda } = PERSONAGENS, nomes: string[] = []
+  const ouvir = () => { nomes.length = 0; while (g.machine.is('conversando')) { nomes.push(who()); g.actions.use(0) } return nomes }
+  mission.reach(...duda.at)
+  g.player.stand(duda.at[0] - 1, duda.at[1] - 1)
+  assert.deepEqual(g.actions.options().map((o) => o.text), ['Conversar'])
+  g.actions.use(0)
+  assert.equal(mission.speaker, duda)
+  assert.deepEqual(ouvir(), ['Duda', 'Davi', 'Duda', 'Duda'])
+  assert.deepEqual(g.actions.options().map((o) => o.text), ['Ligar para o Caio', 'Conversar'], 'a ligação vem primeiro, mesmo ao lado dela')
+  g.player.stand(...g.at)
+  assert.deepEqual(g.actions.options().map((o) => o.text), ['Ligar para o Caio'], 'liga-se de qualquer lugar')
+  g.actions.use(0)
+  assert.equal(mission.speaker, null)
+  assert.deepEqual(ouvir(), ['Telefone', 'Davi'])
+  assert.deepEqual(g.actions.options(), [])
 })

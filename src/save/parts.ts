@@ -1,4 +1,4 @@
-import type { Missions, Run } from '../missoes/motor.ts'
+import { current, type Missions, type Run } from '../missoes/motor.ts'
 import { fraseCom } from '../textos/index.ts'
 import type { Weather } from '../weather.ts'
 import { type Dict, isDict, isNumber, round } from './format.ts'
@@ -28,49 +28,54 @@ export const playerPart = (where: () => Stand, put: (at: Stand) => void, home: (
 
 type Progress = Omit<Run, 'roteiro'>
 /** runs: na ordem das missões do jogo. outras: missões que esta versão não conhece, guardadas como vieram. resumo: em que pé está, para o menu. */
-interface Missoes { runs: Progress[]; outras: { recordes: Dict; andamento: Dict }; resumo: string }
+interface Missoes { runs: Progress[]; outras: { recordes: Dict; andamento: Dict; abertas: string[] }; resumo: string }
 
-/** No arquivo, por id de missão: o melhor tempo em recordes; em andamento, o estado e, no meio dela, o passo que espera e os segundos que restam. */
+/**
+ * No arquivo, por id de missão: o melhor tempo em recordes; em andamento, o estado e, no meio dela, o passo que espera, os segundos
+ * que restam e se já terminou antes. abertas: as que não esperam a missão de antes, por já serem jogadas quando ela não existia.
+ */
 export function missionPart(missions: Missions): Part<any> {
   const known = new Set(missions.runs.map((r) => r.roteiro.id))
   const others = (raw: unknown): Dict => isDict(raw) ? Object.fromEntries(Object.entries(raw).filter(([id]) => !known.has(id))) : {}
-  let outras: Missoes['outras'] = { recordes: {}, andamento: {} }
+  let outras: Missoes['outras'] = { recordes: {}, andamento: {}, abertas: [] }
 
-  function read({ roteiro: { id, passos, relogio } }: Run, recordes: Dict, andamento: Dict): Progress {
+  function read({ roteiro: { id, passos, relogio } }: Run, recordes: Dict, andamento: Dict, abertas: unknown[]): Progress {
     const top = relogio?.segundos ?? 0, best = recordes[id], now = andamento[id]
-    const out: Progress = { state: 'livre', step: 0, left: 0, best: isNumber(best) && best > 0 && best <= top ? best : null }
+    const out: Progress = { state: 'livre', step: 0, left: 0, best: isNumber(best) && best > 0 && best <= top ? best : null, repete: false, aberta: abertas.includes(id) }
     if (!isDict(now)) return out
     if (now.estado === 'feita') return { ...out, state: 'feita' }
     const step = passos.findIndex((p) => p.id === now.passo), left = isNumber(now.resta) ? Math.min(top, now.resta) : 0
     // Sem relógio, ou em um passo que não existe mais, a missão volta ao começo em vez de travar.
-    return now.estado === 'andando' && step > 0 && (left > 0 || !relogio) ? { ...out, state: 'andando', step, left } : out
+    return now.estado === 'andando' && step > 0 && (left > 0 || !relogio) ? { ...out, state: 'andando', step, left, repete: now.repete === true } : out
   }
 
   return {
     id: 'missoes',
     write() {
-      const recordes = { ...outras.recordes }, andamento = { ...outras.andamento }
-      for (const { roteiro: { id, passos, relogio }, state, step, left, best } of missions.runs) {
+      const recordes = { ...outras.recordes }, andamento = { ...outras.andamento }, abertas = [...outras.abertas]
+      for (const { roteiro: { id, passos, relogio }, state, step, left, best, repete, aberta } of missions.runs) {
+        if (aberta) abertas.push(id)
         if (best !== null) recordes[id] = round(best)
-        andamento[id] = { estado: state, ...state === 'andando' ? { passo: passos[step].id, ...relogio ? { resta: round(left) } : {} } : {} }
+        andamento[id] = { estado: state, ...state === 'andando' ? { passo: passos[step].id, ...relogio ? { resta: round(left) } : {}, ...repete ? { repete } : {} } : {} }
       }
-      return { recordes, andamento }
+      return { recordes, andamento, ...abertas.length ? { abertas } : {} }
     },
     check(raw): Missoes | null {
       if (!isDict(raw)) return null
-      const { recordes, andamento } = raw, runs = missions.runs.map((r) => read(r, isDict(recordes) ? recordes : {}, isDict(andamento) ? andamento : {}))
-      const at = runs.findIndex((r) => r.state === 'andando'), salvo = missions.runs[at]?.roteiro.passos[runs[at].step].salvo
-      return { runs, outras: { recordes: others(recordes), andamento: others(andamento) }, resumo: salvo ? fraseCom(salvo, {}) : '' }
+      const { recordes, andamento } = raw, abertas = Array.isArray(raw.abertas) ? raw.abertas.filter((id) => typeof id === 'string') : []
+      const runs = missions.runs.map((r) => ({ ...read(r, isDict(recordes) ? recordes : {}, isDict(andamento) ? andamento : {}, abertas), roteiro: r.roteiro }))
+      const now = current(runs), salvo = now?.roteiro.passos[now.step].salvo
+      return { runs, outras: { recordes: others(recordes), andamento: others(andamento), abertas: abertas.filter((id) => !known.has(id)) }, resumo: salvo ? fraseCom(salvo, {}) : '' }
     },
     apply(saved: Missoes) {
       outras = saved.outras
       missions.runs.forEach((run, i) => Object.assign(run, saved.runs[i]))
     },
-    // O recorde é de quem joga: dura entre um jogo e outro.
+    // O recorde é de quem joga: dura entre um jogo e outro. As missões abertas também.
     fresh(saved: Missoes | null) {
-      outras = { recordes: saved?.outras.recordes ?? {}, andamento: {} }
-      missions.cancel()
-      missions.runs.forEach((run, i) => { run.best = saved?.runs[i].best ?? null })
+      outras = { recordes: saved?.outras.recordes ?? {}, andamento: {}, abertas: saved?.outras.abertas ?? [] }
+      missions.reset()
+      missions.runs.forEach((run, i) => Object.assign(run, { best: saved?.runs[i].best ?? null, aberta: saved?.runs[i].aberta ?? false }))
     },
   }
 }
@@ -108,20 +113,20 @@ export function timePart(weather: Weather, clock?: Clock): Part<any> {
   }
 }
 
-/** passeio: já chegou à Alfândega no passeio do começo. marcador: o ponto que a pessoa marcou no mapa. */
-export interface World { passeio: boolean; marcador: [number, number] | null }
+/** marcador: o ponto que a pessoa marcou no mapa. */
+export interface World { marcador: [number, number] | null }
 
 export const worldPart = (get: () => World, set: (world: World) => void): Part<World> => ({
   id: 'mundo',
   write() {
-    const { passeio, marcador } = get()
-    return { passeio, marcador: marcador && [round(marcador[0]), round(marcador[1])] }
+    const { marcador } = get()
+    return { marcador: marcador && [round(marcador[0]), round(marcador[1])] }
   },
   check(raw) {
     if (!isDict(raw)) return null
     const m = raw.marcador
-    return { passeio: raw.passeio === true, marcador: Array.isArray(m) && near(m[0]) && near(m[1]) ? [m[0], m[1]] : null }
+    return { marcador: Array.isArray(m) && near(m[0]) && near(m[1]) ? [m[0], m[1]] : null }
   },
   apply: set,
-  fresh: () => set({ passeio: false, marcador: null }),
+  fresh: () => set({ marcador: null }),
 })

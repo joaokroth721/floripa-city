@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict'
 import { mkdirSync } from 'node:fs'
 import { createRequire } from 'node:module'
-import { holdable, photo } from './foto.mjs'
+import { holdable, photo, ouvir } from './foto.mjs'
 import { jogo } from './servidor.mjs'
 const { chromium, devices } = createRequire(import.meta.url)('playwright')
 
@@ -19,6 +19,7 @@ for (const [name, options] of [['pc', { viewport: { width: 480, height: 270 } }]
   await page.goto(jogo)
   await page.waitForFunction(() => window.__game?.renderer.info.render.frame > 1)
   await page.click('#direct')
+  await ouvir(page)
   // Só a posição inicial e o olhar são escolhidos; o caminho é andado com as teclas de verdade.
   const face = (side) => page.evaluate((toward) => {
     const { deck, input } = window.__game, [a, b] = [deck.at(0, 0), deck.at(toward, 0)]

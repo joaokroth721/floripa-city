@@ -34,7 +34,7 @@ export function game(makers?: Maker[]) {
     leave() { const c = this.driving!; if (Math.abs(c.speed) > 3) return null; this.driving = null; return [c.x + 2, c.y] },
     drive(dt: number, gas: number, wheel: number) { return drive(this.driving!, gas, wheel, dt, walls, []) },
   }
-  const input = { buttons: null as object | null, yaw: 0, pitch: 0, assign(b: object) { this.buttons = b }, follow() {}, reset() {}, capture() {} }
+  const input = { buttons: null as object | null, yaw: 0, pitch: 0, enabled: false, assign(b: object) { this.buttons = b }, follow() {}, reset() {}, capture() {} }
   const ambience = new Proxy({ out: null } as Record<string, unknown>, { get: (it, name) => name in it ? it[String(name)] : (value: unknown) => { heard.push(`${String(name)} ${value}`) } })
   const street = { present: [bench], strike: () => 0, bump: () => false }
   const actions = new Actions({
