@@ -1,4 +1,5 @@
 /** Mapa da tela em ladrilhos: um desenho pequeno por quadrado da cidade, feito quando aparece e reaproveitado depois. */
+import type { Store } from './city.ts'
 import { outline } from './passages.ts'
 import { corner, distance, SIZE, type TileData } from './tiles.ts'
 import type { MapData, Point, Rings } from './types.ts'
@@ -12,6 +13,8 @@ export const GUTTER = 8
 export const KEEP = { touch: 28, desk: 48 }
 /** Teto de pixels da versão reduzida do mapa inteiro; se a cidade crescer, ela perde detalhe em vez de crescer junto. */
 export const SMALL_BUDGET = 2.6e6
+/** Quadrados com os contornos guardados; com a cidade maior, os lidos há mais tempo saem e são lidos de novo se preciso. */
+const SHAPES = 160
 
 const WATER = '#4d8fa3', DECK = '#bcb7ba', EDGE = '#6d686c', WALKWAY = '#fff6e0'
 type Box = [west: number, south: number, east: number, north: number]
@@ -105,11 +108,13 @@ export class Chart {
   private wantSmall = false
   private scratch = sheet(320, 320)
 
-  private read: (key: string) => TileData
+  private store: Pick<Store, 'has' | 'read' | 'wish'>
+  /** O que falta baixar para a vista atual. */
+  private lack = new Set<string>()
 
   /** spans: passagens que nunca saem de cena, como a ponte. */
-  constructor(map: MapData, keys: string[], read: (key: string) => TileData, [x, y]: Point, keep: number, spans: Point[][] = []) {
-    this.read = read
+  constructor(map: MapData, keys: string[], store: Pick<Store, 'has' | 'read' | 'wish'>, [x, y]: Point, keep: number, spans: Point[][] = []) {
+    this.store = store
     this.keys = new Set(keys)
     this.unread = new Set([...keys].sort((a, b) => distance(a, x, y) - distance(b, x, y)))
     this.tiles = new Recent(keep)
@@ -131,6 +136,11 @@ export class Chart {
   /** Aproveita um quadrado que outra parte do jogo acabou de ler. */
   feed(key: string, tile: TileData) {
     if (!this.unread.delete(key)) return
+    if (this.shapes.size >= SHAPES) {
+      const old = this.shapes.keys().next().value!
+      this.shapes.delete(old)
+      this.unread.add(old)
+    }
     const whole = (tile.passages ?? []).filter((p) => p.f.length)
     this.shapes.set(key, [
       layer(WATER, tile.water), layer('#9db870', tile.green), layer('#bdb9ba', tile.parking), layer('#f3dfae', tile.sand), layer('#a7a3a6', tile.roads),
@@ -142,27 +152,48 @@ export class Chart {
     ])
   }
 
-  /** Um passo do que falta: ler um arquivo ou desenhar um quadrado. Diz se mudou algo que está à vista; null quando acabou. */
+  /** Um passo do que falta: ler um arquivo ou desenhar um quadrado. Diz se mudou algo que está à vista; null quando não há o que fazer agora. */
   step(): boolean | null {
+    const lack = new Set<string>(), done = this.advance(lack)
+    // Só pede de novo quando a lista muda.
+    if (lack.size !== this.lack.size || [...lack].some((key) => !this.lack.has(key)))
+      this.store.wish([...this.lack = lack].map((key, i) => ({ key, rank: 300 + i })))
+    return done
+  }
+
+  private advance(lack: Set<string>): boolean | null {
     const near = (key: string) => around(key).find((k) => this.unread.has(k))
+    /** O quadrado já chegou? Se não, entra na lista do que baixar. */
+    const here = (key: string) => this.store.has(key) || !lack.add(key)
     if (!this.wantSmall) for (const key of this.want) {
       const cell = this.tiles.peek(key)
       if (cell?.done) continue
       // Primeiro só com o próprio quadrado, para aparecer logo; de novo quando os vizinhos chegarem.
       const missing = this.unread.has(key) ? key : cell ? near(key) : undefined
-      if (missing) return this.load(missing)
+      if (missing) {
+        if (here(missing)) return this.load(missing)
+        for (const k of around(key)) if (this.unread.has(k)) here(k)
+        continue
+      }
       this.paint(key, !near(key))
       return true
     }
     if (this.small) for (const key of this.cells) if (!this.small.done.has(key)) {
       const missing = near(key)
-      if (missing) return this.load(missing)
+      if (missing) {
+        if (here(missing)) return this.load(missing)
+        // Os próximos já vêm junto: a rede atende vários por vez.
+        for (const k of around(key)) if (this.unread.has(k)) here(k)
+        if (lack.size > 24) break
+        continue
+      }
       const { canvas, side, left, top, done } = this.small
       this.render(canvas.getContext('2d')!, key, side / SIZE, left, top, 0)
       done.add(key)
       return this.wantSmall
     }
-    for (const key of this.unread) return this.load(key)
+    // Com tempo livre, adianta a leitura do que já chegou por outro motivo.
+    if (this.shapes.size < SHAPES) for (const key of this.unread) if (this.store.has(key)) return this.load(key)
     return null
   }
 
@@ -172,14 +203,14 @@ export class Chart {
     let changed = false
     do {
       const step = this.step()
-      if (step === null) return { changed, more: false }
+      if (step === null) return { changed, more: this.lack.size > 0 }
       changed ||= step
     } while (performance.now() < end)
     return { changed, more: true }
   }
 
   private load(key: string) {
-    this.feed(key, this.read(key))
+    this.feed(key, this.store.read(key))
     return false
   }
 

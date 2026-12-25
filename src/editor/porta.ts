@@ -1,4 +1,5 @@
 import type * as THREE from 'three'
+import { carga } from '../baixados.ts'
 import type { City } from '../city.ts'
 import type { Hud } from '../hud.ts'
 import type { Input } from '../input.ts'
@@ -64,7 +65,8 @@ export function door(game: Game): () => void {
         Object.assign(game.input, { yaw, pitch })
         back = null
       }
-      void import('./editor.ts').then(({ Editor }) => { open = new Editor(game) }).finally(() => { loading = false })
+      // O editor lê qualquer quadrado na hora: espera a cidade toda chegar.
+      void carga().whole().then(() => import('./editor.ts')).then(({ Editor }) => { open = new Editor(game) }).finally(() => { loading = false })
     }
   }
 }

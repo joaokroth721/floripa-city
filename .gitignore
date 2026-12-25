@@ -1,5 +1,7 @@
 node_modules
 dist
+dist-partes
+dist-teste
 data/raw
 __pycache__
 test-output

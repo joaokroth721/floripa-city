@@ -139,10 +139,29 @@ Fora do escopo por enquanto: multiplayer, polícia, Lagoa, praias, monetização
   - O resto aparece em versão leve, com a mesma cor, altura e fachada (`src/longe.ts`). Na abertura, o caminho do voo é montado com antecedência.
   - Paredes e mobiliário entram e saem junto com o quadrado. O que foi derrubado volta ao lugar quando o quadrado é montado de novo.
   - Costa, trapiche e o mobiliário do começo do percurso ficam sempre em cena. Os marcos também, mas a mais de 800 m trocam para uma versão simples.
-  - O jogo lê `base.json`, `longe.json` e `quadras/`. A origem deles é um arquivo por bairro (`centro.json` e, para os próximos, `bairros/`), que não vai para o jogo.
+  - `tools/dados.ts` lê `base.json`, `longe.json` e `quadras/` e monta os arquivos do jogo. A origem deles é um arquivo por bairro (`centro.json` e, para os próximos, `bairros/`), que não vai para o jogo.
   - O minimapa e o mapa grande usam ladrilhos de 360 x 360 pixels, um por quadrado (`src/chart.ts`): são desenhados quando aparecem e só ficam
     os mais recentes (28 no celular, 48 no PC). De longe entra uma versão reduzida, com tamanho máximo fixo mesmo que a cidade cresça.
-  - Ainda vão todos dentro do HTML. Para baixar cada quadrado à parte, basta tirar `eager` em `src/quadras.ts` e tratar a espera.
+- **Dados separados do código: pronto para avaliação** (`src/carga.ts`, `src/partida.ts`, `tools/dados.ts`). O jogo pede cada arquivo do mapa pelo nome, sem saber de onde ele vem.
+  - `npm run build` continua gerando um único `dist/index.html`, que funciona sem rede e abre do disco. É o que se publica.
+    Os dados vão em blocos no fim da página, na ordem de uso: o painel aparece logo, com o andamento em bytes, e o jogo começa quando chegam o código,
+    o relevo, as ruas, o solo, a cidade em vulto e os quadrados do começo. O resto da cidade entra enquanto a página termina de chegar.
+  - `npm run build:partes` é a opção para quando a cidade ficar grande demais para um arquivo: os mesmos dados ao lado da página, baixados conforme a distância,
+    260 m antes de serem montados e também no rumo de quem anda. Só serve onde a página puder buscar arquivos ao lado dela.
+  - Na opção em partes, falha ou demora tem nova tentativa com espera crescente, até 20 s, e um aviso discreto. Os nomes levam um resumo do conteúdo: versões não se misturam.
+  - Se a próxima quadra não chegou, quem joga (a pé, de bicicleta ou de carro) desacelera e para antes da primeira parede que ainda pode existir (`src/espera.ts`); voltar é livre.
+    Estado novo sobre rodas precisa de `restrain`, em `src/acoes/estados.ts`.
+  - `readTile` continua síncrono, mas só lê o que já chegou: antes, pergunte com `hasTile`, espere com `bringTiles` ou, para tudo, `carga().whole()` (é o que o editor faz).
+    A malha de ruas inteira está à mão desde a carga. Continuar um jogo salvo espera os quadrados daquele lugar.
+  - No arquivo único, o tamanho total ainda cresce com a cidade; o que se espera para começar a jogar, quase nada.
+  - Crescem com a cidade nas duas formas, porque são lidos inteiros no começo: `base.json` e `abertura.json` (dentro do código), `relevo.json`, `malha.json`, `solo.webp` e o índice.
+    Com bairros novos, o próximo a repartir é a malha de ruas. O mapa grande, visto de longe, também precisa de todos os quadrados.
+- **Versão leve para qualquer bairro: pronta para avaliação.** Três jeitos de ver um quadrado, e só um por vez (`src/longe.ts`):
+  - completo até 320 m (200 m no celular); leve, uma caixa por prédio, até 1,3 km (900 m); em vulto, com os prédios juntados de 80 em 80 m e as torres à parte, até 6 km (4 km).
+  - Leve e vulto vêm em blocos de quadrados, baixados e soltos conforme a distância. O térreo de cada caixa vem do contorno de verdade: o prédio não muda de altura na troca.
+  - A troca é um pontilhado de 0,4 s, com material opaco, que só existe enquanto dura a troca (`src/dissolver.ts`).
+  - O terreno agora passa por baixo da cidade toda: onde o quadrado completo não está, aparece o chão, e não mais o mar.
+  - `tests/cidade10.e2e.mjs` monta uma cidade dez vezes maior, só para teste, e confere que abertura, memória e triângulos têm teto.
 - **Testes a cada mudança:** o GitHub roda build, testes de unidade, conferência dos arquivos do mapa e todos os `tests/*.e2e.mjs`
   (`.github/workflows/testes.yml`). Quando um roteiro falha, as telas ficam guardadas por 7 dias na página da execução.
 - **Mapa por partes e correções à mão: ferramentas prontas.** Um comando só, `python tools/mapa.py` (uso no `README.md`).

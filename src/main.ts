@@ -1,5 +1,4 @@
 import * as THREE from 'three'
-import './style.css'
 import { Bag, bagPart, Wallet } from './bag/bag.ts'
 import { reward, square } from './bag/entregas.ts'
 import { BagUi } from './bag/ui.ts'
@@ -9,9 +8,11 @@ import opening from './map/abertura.json'
 import { Chart, KEEP } from './chart.ts'
 import { Ambience } from './audio.ts'
 import { Walls } from './collision.ts'
-import { readTile, tileKeys } from './quadras.ts'
+import { bringTiles, hasTile, readTile, tileKeys, wishTiles } from './quadras.ts'
+import { distance as tileDistance, essential, type Focus, tileAt } from './tiles.ts'
+import { carga } from './baixados.ts'
+import { Wait } from './espera.ts'
 import { benches } from './street.ts'
-import { distance as tileDistance, type Focus, tileAt } from './tiles.ts'
 import { Deck, rise } from './deck.ts'
 import { door } from './editor/porta.ts'
 import { outline, passages } from './passages.ts'
@@ -55,7 +56,6 @@ const map = furnish(data as unknown as MapData), places = locate(map)
 /** Contorno de um obstáculo redondo. */
 const ring = (at: Point, r: number) => Array.from({ length: 8 }, (_, i): Point => [at[0] + Math.cos(i * 0.785) * r, at[1] + Math.sin(i * 0.785) * r])
 const touch = matchMedia('(pointer: coarse)').matches
-document.body.classList.toggle('is-touch', touch)
 
 const view = document.getElementById('view') as HTMLCanvasElement
 const renderer = new THREE.WebGLRenderer({ canvas: view, antialias: true, powerPreference: 'high-performance' })
@@ -80,9 +80,9 @@ world.street.settle(walls, ground)
 const player = new Player(start[0], start[1], walls, map.limit)
 const davi = new Davi(player)
 const input = new Input(view)
-const chart = new Chart(map, tileKeys, readTile, start, touch ? KEEP.touch : KEEP.desk, [outline(bridge)])
+const chart = new Chart(map, tileKeys, { has: hasTile, read: readTile, wish: (list) => wishTiles('mapa', list) }, start, touch ? KEEP.touch : KEEP.desk, [outline(bridge)])
 const hud = new Hud(map, goal, chart)
-for (const key of tileKeys) if (tileDistance(key, ...start) < 420) chart.feed(key, readTile(key))
+for (const key of essential(tileKeys, start)) chart.feed(key, readTile(key))
 const market = map.buildings.find((b) => b.n === FICHAS.mercado.name)!
 const mission = new Mission()
 /** Quem faz parte da missão, no seu ponto de encontro. */
@@ -110,6 +110,8 @@ let open = 1, detail: Level
 type Stage = 'menu' | 'opening' | 'playing'
 let stage: Stage = 'menu', flight = 0, clock = 0
 let stale = true
+/** Segura quem chega antes da rua. */
+const wait = new Wait(city)
 /** Câmera: distância até quem joga, a que o estado pede e a altura do olhar. */
 let distance = 5.2, span = 5.2, eyes = 1.55
 let arrived = false, elapsed = 0, streetTimer = 0
@@ -351,7 +353,7 @@ function put({ x, y, rumo, ponte, piso }: Stand) {
   const floor = piso ?? (ponte ? rise(deck.local(x, y)[0]) : null), way = floor === null ? null : passages.on(x, y, floor)
   if (floor !== null && way && !passages.closed(way, x, y) && walls.clearance(x, y, 0.35, 0, floor) > 0.3) return stand(x, y, rumo, floor)
   const solids = [...map.buildings.flatMap((b) => b.c ?? [b.p]),
-    ...tileKeys.filter((key) => tileDistance(key, x, y) < 60).flatMap((key) => readTile(key).buildings.map((b) => b.p))]
+    ...tileKeys.filter((key) => hasTile(key) && tileDistance(key, x, y) < 60).flatMap((key) => readTile(key).buildings.map((b) => b.p))]
   const at = settle(x, y, walls, solids, map.limit)
   // Sair do carro ou levantar do banco dá um passo ou dois; mais que isso, foi o mapa.
   displaced = !at || Math.hypot(at[0] - x, at[1] - y) > 3
@@ -375,6 +377,10 @@ const session = new Session([
 session.lost = () => hud.toast(SAVED.lost, 5)
 mission.listen(() => session.ask())
 const saves = new SaveUi(session, store, {
+  near(file) {
+    const at = session.view(file, 'jogador') as Stand | null
+    return at && bringTiles(at.x, at.y)
+  },
   loaded(bad) {
     square(mission, bag)
     veil()
@@ -471,9 +477,11 @@ function tick(dt: number) {
   if (actions.now.afoot && moving && intent.y > -0.2 && performance.now() / 1000 - input.lastLook > 1.5 && document.pointerLockElement !== view) {
     input.yaw += Math.sin(player.heading - input.yaw) * dt * 1.1
   }
-  const from = [player.x, player.y]
+  const from: Point = [player.x, player.y]
   player.view = input.yaw
+  if (stage === 'playing') wait.ease(player, actions.now, intent, input.yaw)
   actions.step(dt, intent)
+  if (stage === 'playing') wait.stop(from, player, actions.now)
   const { now } = actions
   davi.update(dt)
   life.hour = time.hour
@@ -525,12 +533,13 @@ function show(dt: number) {
   hud.pin(player.x, player.y)
   hud.minimap(player.x, player.y, input.yaw, player.heading, true, life.parked)
   placeCamera(dt)
+  wait.show(stage)
   session.step(dt)
 }
 
 /** Alcance da cidade completa em volta de quem joga; além dele fica a versão leve. */
 const REACH = touch ? 200 : 320
-let planned = -Infinity
+let planned = -Infinity, streamed = performance.now()
 
 /** Pede a cidade em volta de quem joga; na abertura, também ao longo do voo que falta. */
 function stream(now: number) {
@@ -538,7 +547,7 @@ function stream(now: number) {
     planned = now
     const here: Focus = { x: player.x, y: player.y, reach: REACH }
     if (stage === 'playing') {
-      city.focus([here])
+      city.focus([here], wait.ahead(player, now))
       world.landmarks.focus([here])
     } else {
       const keys = openingKeys(gameView(0)), path: Focus[] = []
@@ -550,8 +559,10 @@ function stream(now: number) {
       world.landmarks.focus([...path, here])
     }
   }
-  // Parado no menu sobra tempo; em jogo, só uma fatia de cada quadro.
-  city.work(stage === 'menu' ? 9 : stage === 'opening' ? 5 : 3.5)
+  // Parado no menu sobra tempo; em jogo, só uma fatia de cada quadro. Em aparelho muito lento a fatia cresce com o quadro,
+  // senão a cidade em volta demoraria minutos.
+  city.work(Math.max(stage === 'menu' ? 9 : stage === 'opening' ? 5 : 3.5, Math.min(40, (now - streamed) * 0.08)))
+  streamed = now
   chart.step()
 }
 
@@ -595,6 +606,11 @@ renderer.setAnimationLoop((now) => {
   editor()
   stream(now)
   draw(spent)
+  // Primeiro quadro pronto: sai a tela de carregamento e entram os botões.
+  if (document.body.classList.contains('loading')) {
+    document.body.classList.remove('loading')
+    resize()
+  }
 })
 
 document.addEventListener('visibilitychange', () => {
@@ -607,4 +623,4 @@ document.addEventListener('visibilitychange', () => {
 })
 
 // Usado pelos testes automáticos.
-Object.assign(window, { __game: { actions, davi, editor, bag, wallet, session, store, passages, height, ground: floorAt, city, landmarks: world.landmarks, places, stream, deck, street: world.street, weather, time, lights: world.lights, effects, surfaces, crates, mission, governor, tick, show, draw, life, ambience, player, input, walls, map, renderer, camera, scene: world.scene, hud, bigmap, menu, medidor, peso: { LIMITS, SCENES, SEEN, complaints, heaviest }, tileKeys, suns, isDone: () => arrived, stage: () => stage, flight: () => flight } })
+Object.assign(window, { __game: { carga: carga(), wait, actions, davi, editor, bag, wallet, session, store, passages, height, ground: floorAt, city, landmarks: world.landmarks, places, stream, deck, street: world.street, weather, time, lights: world.lights, effects, surfaces, crates, mission, governor, tick, show, draw, life, ambience, player, input, walls, map, renderer, camera, scene: world.scene, hud, bigmap, menu, medidor, peso: { LIMITS, SCENES, SEEN, complaints, heaviest }, tileKeys, suns, isDone: () => arrived, stage: () => stage, flight: () => flight } })

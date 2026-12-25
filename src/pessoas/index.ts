@@ -2,15 +2,18 @@ import * as THREE from 'three'
 import { type Sight, Slots } from '../actors.ts'
 import { STRIDE } from '../crowd.ts'
 import { ground } from '../relief.ts'
+import { carga } from '../baixados.ts'
 import type { Player } from '../player.ts'
 import { type Figure, GENTE } from './elenco.ts'
 import { BACK, type Body, Gait, Habit, read, SEAT } from './ler.ts'
 
-/** Toda a gente da cidade e o Davi, quem joga: modelos e movimentos da Microsoft Rocketbox (MIT, LICENSE.txt), preparados por tools/pessoas.mjs. */
-const FILES = import.meta.glob<string>('./*.bin', { query: '?url', import: 'default', eager: true })
-const SHEETS = import.meta.glob<string>('./*.webp', { query: '?url', import: 'default', eager: true })
+// Toda a gente da cidade e o Davi, quem joga: modelos e movimentos da Microsoft Rocketbox (MIT, LICENSE.txt), preparados por tools/pessoas.mjs. Os arquivos chegam pela carga, depois do começo do mapa.
+
 /** Cores que tingem a roupa, para dois do mesmo modelo não parecerem gêmeos. */
 const TINTS = [[1, 1, 1], [0.7, 0.84, 1.12], [1.14, 0.84, 0.7], [0.76, 1.04, 0.82], [0.62, 0.62, 0.7], [1.12, 1.06, 0.76], [0.98, 0.74, 0.96]]
+
+/** Vez na fila da carga: depois da cidade em volta e do mapa da tela. */
+const AFTER = 700
 
 /** Até onde vai cada versão e a sombra, em metros. No celular as leves entram mais cedo. */
 const VIEW = { fine: 11, middle: 32, shadow: 65, last: 300 }, VIEW_LIGHT = { ...VIEW, fine: 6, middle: 20 }
@@ -60,15 +63,9 @@ function motionTexture({ motion, bones, frames }: Body): THREE.DataTexture {
 
 interface Model { body: Body; levels: Slots[]; shadow: Slots | null; depth: THREE.Material }
 
-/** Conteúdo de um arquivo. Embutido no HTML ele já está na mão: páginas publicadas proíbem fetch até disso. */
-async function bytes(url: string): Promise<ArrayBuffer> {
-  const [, inside] = url.match(/^data:[^,]*;base64,(.*)$/s) ?? []
-  return inside === undefined ? (await fetch(url)).arrayBuffer() : Uint8Array.from(atob(inside), (c) => c.charCodeAt(0)).buffer
-}
-
-/** tinted: a roupa muda de cor de uma pessoa para outra. */
-async function load(id: string, count: number, shadow: boolean, tinted: boolean): Promise<Model> {
-  const [file, map] = await Promise.all([bytes(FILES[`./${id}.bin`]), new THREE.TextureLoader().loadAsync(SHEETS[`./${id}.webp`])])
+/** tinted: a roupa muda de cor de uma pessoa para outra. rank: vez na fila da carga; o Davi vem logo, e os outros, depois das ruas em volta. */
+async function load(id: string, count: number, shadow: boolean, tinted: boolean, rank?: number): Promise<Model> {
+  const [file, map] = await Promise.all([carga().bytes(`gente/${id}`, rank), carga().ready(`rosto/${id}`, rank).then(() => new THREE.TextureLoader().loadAsync(carga().url(`rosto/${id}`)))])
   const body = read(file), motion = motionTexture(body)
   map.colorSpace = THREE.SRGBColorSpace
   map.anisotropy = 4
@@ -107,7 +104,7 @@ export class PeopleView {
     const used = GENTE.map((id) => ({ id, people: people.filter((p) => p.who === id) })).filter((s) => s.people.length)
     this.sets = used.map((s) => ({ people: s.people.map((figure, i) => ({ figure, habit: new Habit(), tint: TINTS[i % TINTS.length], shift: i * 1.7 })) }))
     this.loaded = Promise.all(used.map(async ({ id, people }, i) => {
-      const model = this.sets[i].model = await load(id, people.length, !this.light, true)
+      const model = this.sets[i].model = await load(id, people.length, !this.light, true, AFTER)
       for (const s of [...model.levels, model.shadow]) if (s) this.group.add(s.mesh)
     }))
     this.loaded.catch((e) => console.error('Uma pessoa não carregou:', e))

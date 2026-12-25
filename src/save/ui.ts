@@ -21,6 +21,7 @@ export const TEXT = {
   replaceYes: 'Usar este jogo',
   erase: 'Apagar posição, missão, mochila, dinheiro e recorde, e começar do zero? Não dá para desfazer.',
   eraseYes: 'Apagar tudo',
+  coming: 'Trazendo o lugar em que você parou…',
   resumed: 'Jogo retomado.',
   moved: 'O mapa mudou aqui. Você está no ponto livre mais próximo.',
   partly: 'Parte do jogo salvo não pôde ser lida. O resto voltou.',
@@ -28,6 +29,8 @@ export const TEXT = {
 }
 
 export interface Hooks {
+  /** O mapa em volta do lugar salvo ainda está chegando? Então, a espera; null quando já está à mão. */
+  near(file: SaveFile): Promise<void> | null
   /** O jogo salvo acabou de ser aplicado; bad: partes que não serviram. */
   loaded(bad: string[]): void
   erased(): void
@@ -46,6 +49,7 @@ export class SaveUi {
   /** O que o "sim" da pergunta aberta faz. */
   private yes = () => {}
   private asker: HTMLElement | null = null
+  private waiting = false
 
   constructor(session: Session, store: Store, hooks: Hooks) {
     this.session = session
@@ -82,8 +86,7 @@ export class SaveUi {
       // Lê de novo: outra aba pode ter jogado enquanto esta esperava.
       const now = this.session.peek()
       if (!now.ok) return
-      this.load(now.file)
-      go()
+      this.load(now.file, go)
     })
   }
 
@@ -111,7 +114,17 @@ export class SaveUi {
     byId('save-state').textContent = this.store.works ? TEXT.auto : TEXT.lost
   }
 
-  private load(file: SaveFile) { this.hooks.loaded(this.session.resume(file)) }
+  /** Volta ao jogo guardado assim que o lugar dele estiver à mão: na hora, quase sempre. */
+  private load(file: SaveFile, then: () => void) {
+    const apply = () => { this.waiting = false; this.hooks.loaded(this.session.resume(file)); then() }
+    if (this.waiting) return
+    const near = this.hooks.near(file)
+    if (!near) return apply()
+    this.waiting = true
+    byId('saved').textContent = TEXT.coming
+    this.note(TEXT.coming)
+    void near.then(apply)
+  }
 
   private reset() {
     for (const id of ['save-in', 'save-ask', 'save-out']) show(id, false)
@@ -158,9 +171,10 @@ export class SaveUi {
     }
     const { file } = found
     this.ask('save-paste', TEXT.replace(this.describe(file)), TEXT.replaceYes, () => {
-      this.load(file)
-      this.session.ask()
-      this.hooks.close()
+      this.load(file, () => {
+        this.session.ask()
+        this.hooks.close()
+      })
     })
   }
 

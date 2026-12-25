@@ -38,6 +38,14 @@ export const cars: Maker = ({ player, life, input, street, ambience, road, weath
         return { eye: camera.eye, full: camera.full + Math.abs(speed) * 0.06 }
       },
       speed: () => life.driving!.speed,
+      restrain(top, at) {
+        const car = life.driving!
+        if (Math.abs(car.speed) > top) car.speed = Math.sign(car.speed) * top
+        if (!at) return
+        ;[car.x, car.y] = at
+        car.side = 0
+        player.ride(car.x, car.y, car.heading)
+      },
       enter() {
         const car = life.driving ?? wanted!
         life.enter(car)

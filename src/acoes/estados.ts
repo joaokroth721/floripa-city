@@ -1,5 +1,6 @@
 import type { Buttons } from '../input.ts'
 import type { Intent } from '../player.ts'
+import type { Point } from '../types.ts'
 import type { Offer } from './interacoes.ts'
 
 /** Acrescentar aqui o nome de um estado novo, como 'no barco' ou 'nadando'. */
@@ -29,6 +30,8 @@ export interface State {
   step(dt: number, intent: Intent): void
   /** O que os botões de ação oferecem; sem isto, vale o que há em volta. */
   offers?(): Offer[]
+  /** A rua à frente ainda não chegou: limita a velocidade a top e, com at, desfaz o passo e volta para ali. */
+  restrain?(top: number, at?: Point): void
   /** Velocidade para o mostrador, em m/s. */
   speed?(): number
 }
