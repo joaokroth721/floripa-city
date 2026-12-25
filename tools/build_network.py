@@ -4,6 +4,7 @@ Uso: python tools/build_network.py (depois de build_map.py). Vale para todos os 
 """
 from collections import Counter, defaultdict
 
+import shapely
 from shapely.geometry import LineString, Point, Polygon
 from shapely.ops import unary_union
 from shapely.strtree import STRtree
@@ -64,7 +65,7 @@ def network(classes, area, keep, above):
 
 def main():
     passages = plans()
-    above = {p.props["id"]: p.id for p in passages}
+    above, decks = {p.props["id"]: p.id for p in passages}, {p.props["id"]: p for p in passages}
     # Os elevados seguem um pouco além da área desenhada, até onde se pode ir neles.
     area = unary_union([AREA.buffer(-5), *[p.reach() for p in passages if any(p.stops)]])
     cities, _ = finished()
@@ -113,8 +114,14 @@ def main():
             walkway = line.parallel_offset(WIDTHS[props["class"]] / 2 + 1.2, side)
             if walkway.geom_type != "LineString" or walkway.length < 15 or walkway.intersects(walkable) or crossed(walkway):
                 continue
-            coords = [(round(x, 1), round(y, 1)) for x, y in walkway.simplify(0.2).coords]
-            paths.append({"a": node(coords[0]), "b": node(coords[-1]), "p": coords, "w": 0.6, **mark(props)})
+            deck = decks.get(props["id"])
+            # Ponte sem calçada: a do chão para antes dela.
+            narrow = deck is not None and deck.width / 2 < WIDTHS[props["class"]] / 2 + 1.2
+            for way in shapely.get_parts(walkway.difference(deck.strip(wide=20)) if narrow else walkway):
+                if way.length < 15:
+                    continue
+                coords = [(round(x, 1), round(y, 1)) for x, y in way.simplify(0.2).coords]
+                paths.append({"a": node(coords[0]), "b": node(coords[-1]), "p": coords, "w": 0.6, **({} if narrow else mark(props))})
 
     # Ficam os conjuntos ligados de bom tamanho: ninguém nasce ilhado em um pedacinho.
     links = defaultdict(list)
