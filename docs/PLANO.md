@@ -69,9 +69,9 @@ Fora do escopo por enquanto: multiplayer, polícia, Lagoa, praias, monetização
   - Lado leste do Centro: Avenida Hercílio Luz, Praça Getúlio Vargas, Teatro Álvaro de Carvalho, IEE e IFSC, até a Avenida Mauro Ramos. A área desenhada passou de 104 para 176 hectares.
   - Lado oeste: Ponte Hercílio Luz, Parque da Luz, Rita Maria, orla oeste e as quadras da Rio Branco e do Colégio Catarinense. São 245 hectares desenhados no total.
   - A ponte pode ser atravessada a pé até a cabeceira do continente. O viaduto da ilha desce só 10 m, em rampa suave de 240 m, até a cabeceira no alto do morro. O vão central e as torres não mudaram.
-  - A Rua Almirante Lamego fica interrompida para carros junto à cabeceira, onde corta o barranco. O Elevado Carl Hoepcke é desenhado no chão.
+  - A Rua Almirante Lamego passa por baixo da cabeceira da ponte, em corte, e está aberta para carros (veja **Andares e passagens**).
   - Parte dos prédios (2.264 de 4.745), as palmeiras da orla oeste e muitas árvores são preenchimento.
-  - Teatro: cor, vãos e qual ponta é a frente precisam de conferência por foto; por enquanto as duas pontas são iguais.
+  - Teatro: refeito pelas fotos. A frente é a ponta sul, na Rua dos Ilhéus, com pórtico, escada, sacada, portas verdes e platibanda de balaústres; as laterais são brancas. Medidas aproximadas.
 - **Para completar o Centro, nesta ordem:**
   1. Bocaiúva e Beiramar Shopping
   2. Trompowsky e Presidente Coutinho
@@ -82,7 +82,34 @@ Fora do escopo por enquanto: multiplayer, polícia, Lagoa, praias, monetização
   - Pisos: paralelepípedo em volta do Mercado e da Alfândega, pedra portuguesa com ondas nos calçadões e na Praça XV, blocos na orla.
   - Rua: tendas e ônibus azuis, táxis brancos e vermelhos, palmeiras-imperiais, postes de globo, muretas da Praça XV, Trapiche de postes azuis com o catamarã.
   - Aproximado: medidas dos marcos, posição exata de tendas, táxis, palmeiras e postes, e a escadaria da Catedral (2,4 m). O braço oeste do transepto não está no mapa aberto.
-  - Falta usar: interior da Catedral, fiação e postes de luz das ruas residenciais, muros e jardins dos prédios da Bocaiúva, Almirante Lamego e Esteves Júnior.
+  - Falta usar: muros e jardins dos prédios da Bocaiúva, Almirante Lamego e Esteves Júnior.
+- **Fachadas pelas fotos de rua: pronto para avaliação.** O mapa não cresceu; mudou a arquitetura do que já existia.
+  - As fotos do KartaView têm posição e direção: o contorno dos prédios foi projetado em 351 delas, e 498 prédios foram identificados. Cor, andares, telhado, janelas, térreo e marquise de cada um estão em `tools/fachadas.toml`, com o número da foto.
+  - Mais 368 prédios inventados, encostados em torres, viraram embasamento de 1 ou 2 andares: antes tapavam as torres de verdade.
+  - Dez vãos novos em `src/facades.ts`: porta de aço, portaria, garagem, janela com moldura, esquadria, janelinha com ar-condicionado, sacada de alvenaria e de vidro, pele de vidro e brise. Sacadas de apartamento e marquises têm volume.
+  - Quem não aparece nas fotos continua sorteado, com cores e estilos na proporção vista nelas: casario no núcleo antigo, apartamentos e comércio de laje em volta. Parede sem rua na frente não tem mais loja.
+  - Aproximado: cores a olho (clareadas, porque a luz do jogo satura), andares de torre com erro de uns 2 e 303 das 498 identificações são prováveis, e não certas.
+  - Peças com volume: esquina curva, pilotis, térreo em balanço, arcos, cunhais, balaustrada, pilares inclinados, torre de igreja, toldo e marquise coloridos (69 prédios anotados pelas fotos), mais ar-condicionado, brises, cornijas, caixas-d'água e antenas em todos. O térreo recuado é só visual: a parede de colisão continua no contorno do prédio.
+  - Vão do Mercado refeito pelas fotos de dentro: cobertura em guarda-chuva invertido sobre colunas azul-escuras, aduelas brancas, portas verdes, lojas acesas, mesas de madeira e aquecedores.
+  - Falta usar: muros e jardins na frente dos edifícios, paredes cegas com mural e os outros interiores (Palácio, Teatro, Museu da Escola).
+- **Kits de fachada por bairro: pronto para avaliação** (`src/kits.ts`). Os 4.234 prédios sem levantamento por foto sorteiam estilo, cor, telhado e topo de regras do bairro.
+  - São cinco: `centro-antigo` (o casario, com as regras que já existiam), `geral` (quadras comuns, idem), `centro-moderno` (concreto, vidro em faixa, brises, esquina curva), `orla` (torres claras de sacada corrida, laterais quase cegas e cobertura recuada) e `residencial` (apartamentos com portaria e garagem, casas de telha, cores quentes).
+  - Quem manda: `tools/correcoes.toml`, depois `tools/fachadas.toml`, depois o kit. Prédio com cor levantada por foto não usa kit nem vitrine sorteada.
+  - Onde vale: `kit` no bairro ou na parte e blocos `[[fachada]]` (rua, contorno ou círculo), em `tools/regioes.toml`. Bairro novo sem `kit` fica com `geral`. O jogo lê os contornos em `src/map/kits.json`.
+  - Para criar um kit: 1) um bloco no fim de `KITS`, em `src/kits.ts`: famílias de estilo com chance em partes de 20 (`low`, até quatro andares; `tall`, acima), cores, `round` (esquina curva) e `crown` (cobertura); 2) o nome no fim de `KITS`, em `tools/regioes.py`; 3) onde vale, em `tools/regioes.toml`; 4) `python tools/mapa.py --correcoes`, `npm test` e `npm run test:mapa`.
+  - Vitrines: cada um dos oito letreiros tem a sua (`src/vitrines.ts`), nos prédios sem foto. Cada vão desenhado custa 1,3 MB na placa de vídeo do PC e 0,33 MB no celular; são 32.
+  - Peso: sacadas seguidas são uma peça só e as que não dão para a rua ficam no desenho da parede.
+  - Aproximado: qual prédio é de que estilo é sorteio. De longe, menos de 1% dos prédios, nas divisas entre kits, muda de estilo ao chegar perto.
+  - Falta: muros, grades e jardins na frente dos prédios residenciais. Há um rascunho no commit `081530d`, que pede conferir calçadas e carros parados.
+- **Alas do Mercado por dentro: prontas para avaliação** (`src/market.ts`). Entra-se a pé pelas pontas, pela rua e pelo vão: doze portas abertas.
+  - Cada ala tem um corredor de 5 m com 36 bancas (peixe, frutas, grãos, frios, bares, cestaria e algumas fechadas), telha aparente, tesouras verdes, lanternim e gaivotas penduradas. Há quem atenda atrás dos balcões e fregueses andando.
+  - Nomes e números das bancas são inventados; a posição de portas, passagens e bancas é aproximada. Nas bancas não se entra.
+  - As medidas do corredor estão em dois lugares, que precisam mudar juntos: `src/market.ts` (desenho) e `market_walls`, em `tools/build_map.py` (paredes); `tests/market.test.ts` confere.
+  - Para outro interior: marcar o grupo com `userData.room` e as malhas com `userData.indoor`; ele só é desenhado a até 85 m e fica fora da versão vista de longe.
+- **Catedral por dentro: pronta para avaliação** (`src/cathedral.ts`). Sobe-se a escadaria e entra-se a pé pela porta da frente.
+  - Pelas fotos: entrada embaixo do coro com o órgão, nave de abóbada branca, corredor de faixas rosa em V, 30 bancos, transepto com os vitrais, arco com a faixa pintada, seis altares laterais e a capela-mor com retábulo. Há fiéis sentados e visitantes andando.
+  - Vitrais e pinturas são desenhos próprios, no espírito dos originais. Medidas, número de altares laterais e imagens são aproximados. Ao coro não se sobe.
+  - O piso de dentro está em `hall`, na ficha do lugar. As medidas se repetem em `src/cathedral.ts`, na ficha e em `cathedral_walls` (`tools/build_map.py`); `tests/cathedral.test.ts` confere.
 - **Visual em GLSL: pronto para avaliação.** Reboco, vidro, petit-pavé, asfalto, grama e folhas têm shader próprio (`src/surfaces.ts`).
   - Na qualidade alta do PC entram também sombras de canto, brilho e correção de cor (`src/effects.ts`). A automática desliga isso primeiro e, em aparelho fraco, volta aos materiais simples.
   - Tempo variável, sol ou chuva, nas opções. Com chuva, o chão reflete a rua; embaixo dos terminais não chove.
@@ -95,16 +122,46 @@ Fora do escopo por enquanto: multiplayer, polícia, Lagoa, praias, monetização
   - O nível 0 é a orla, os aterros, o Mercado e a Alfândega (cerca de 2 m reais). A Praça XV sobe de 2 a 8 m, a Catedral fica a 10 m, o Parque da Luz a 27 m e o alto entre o Centro e a Beira-Mar chega a 30 m.
   - Aproximado: o dado inclui prédios e copas, então é filtrado e suavizado; a Praça XV e a cabeceira da ponte têm alturas estimadas; ladeiras de mais de 12% foram suavizadas.
   - Em ladeira, as lojas descem em lances com a rua, e o lado baixo do prédio ganha andares embaixo: alguns ficam mais altos do que são.
-  - Viadutos, túneis e passarelas ainda não existem; `storeys`, em `src/relief.ts`, é onde eles entram.
+  - `ground` escolhe entre o terreno e as passagens que passam por cima ou por baixo dele.
+- **Andares e passagens: prontos para avaliação.** Um sistema só para viaduto, passarela, escada, rua em corte e túnel.
+  - Ninguém tem número de andar: basta a altura dos pés. `ground`, em `src/relief.ts`, dá o piso que se alcança a partir dela, e muros, pilares e guarda-corpos só valem na altura deles. Por isso dá para passar por cima e por baixo do mesmo ponto.
+  - `tools/passagens.toml` diz o que é passagem. O traçado, o nome e o trecho suspenso vêm do dado aberto (marcas `is_bridge` e `is_tunnel`); ponte do dado que não estiver no arquivo, nem na lista do que fica de fora, faz a ferramenta parar.
+  - `tools/passagens.py` faz as contas (seções, muros, pilares) em `src/map/passagens.json`, e `tools/cut_map.py` reparte pelos quadrados. A malha de carros e pedestres leva a altura de cada ponto, então o trânsito acerta o nível mesmo longe, onde a cidade não está montada.
+  - Carro (`z` e `tilt`), bicicleta (`floor`), pedestre e quem joga (`player.floor`, `player.on`) levam o próprio nível. Em `src/acoes`, cada oferta diz o seu em `floor`: do viaduto não se entra no carro que está embaixo. Bicicleta passa em tudo, menos escada acima; carro não entra em passagem de pedestre.
+  - No jogo: `src/passages.ts` é a física, sem Three.js, e `src/overpass.ts` é o desenho, de perto e de longe.
+  - Feitos: Elevado Carl Hoepcke, as duas pistas do Elevado Francisco Dias Velho, a passarela da Avenida Gustavo Richard, as quatro pontezinhas do lago da Praça Getúlio Vargas, a Rua Almirante Lamego em corte e a escada dela até a cabeceira da ponte. Os elevados saem da área desenhada e fecham antes do fim, como a ponte.
+  - A Ponte Hercílio Luz usa a mesma física, com as medidas de `src/deck.ts`. O vão central, as torres e o resto do desenho são os mesmos; só o muro de pedra da cabeceira encurtou de 20 para 4 m, com um apoio do outro lado da rua, para a Almirante Lamego passar.
+  - **Estimado, a conferir por foto ou visita:** todas as alturas (o dado aberto não traz nenhuma; 6,2 m de piso, para 5 m livres embaixo), larguras, inclinação das rampas, posição dos pilares, guarda-corpos e as duas escadas da passarela. As fotos de `docs/referencias-street-view` não mostram os elevados. O nível da Almirante Lamego segue a tendência do modelo de relevo.
+  - Fora: a ponte sem tipo nem acesso no dado sobre a Paulo Fontes, perto da Rodoviária (w37705611); o acesso de 4 m da Câmara Municipal; e rampas de garagem particular. Não há túnel de rua na área: túnel tem física, desenho e luz, mas só teste de unidade. O Antonieta de Barros entra quando o mapa chegar lá.
+  - Na área jogável nenhuma rua com trânsito passa por baixo dos elevados: as da Gustavo Richard e da Paulo Fontes ficam logo depois da borda. Trânsito embaixo só sob a Ponte Hercílio Luz.
 - **Cidade em pedaços: pronta para avaliação.** A cidade é dividida em 58 quadrados de 240 m (`src/tiles.ts`, `src/city.ts`).
   - Só os quadrados até 320 m de quem joga (200 m no celular) ficam completos. São montados aos poucos entre os quadros e soltos, com a memória, quando ficam longe.
   - O resto aparece em versão leve, com a mesma cor, altura e fachada (`src/longe.ts`). Na abertura, o caminho do voo é montado com antecedência.
   - Paredes e mobiliário entram e saem junto com o quadrado. O que foi derrubado volta ao lugar quando o quadrado é montado de novo.
   - Costa, trapiche e o mobiliário do começo do percurso ficam sempre em cena. Os marcos também, mas a mais de 800 m trocam para uma versão simples.
-  - O jogo lê `base.json`, `longe.json` e `quadras/`. A origem deles é um arquivo por bairro (`centro.json` e, para os próximos, `bairros/`), que não vai para o jogo.
+  - `tools/dados.ts` lê `base.json`, `longe.json` e `quadras/` e monta os arquivos do jogo. A origem deles é um arquivo por bairro (`centro.json` e, para os próximos, `bairros/`), que não vai para o jogo.
   - O minimapa e o mapa grande usam ladrilhos de 360 x 360 pixels, um por quadrado (`src/chart.ts`): são desenhados quando aparecem e só ficam
     os mais recentes (28 no celular, 48 no PC). De longe entra uma versão reduzida, com tamanho máximo fixo mesmo que a cidade cresça.
-  - Ainda vão todos dentro do HTML. Para baixar cada quadrado à parte, basta tirar `eager` em `src/quadras.ts` e tratar a espera.
+- **Dados separados do código: pronto para avaliação** (`src/carga.ts`, `src/partida.ts`, `tools/dados.ts`). O jogo pede cada arquivo do mapa pelo nome, sem saber de onde ele vem.
+  - `npm run build` continua gerando um único `dist/index.html`, que funciona sem rede e abre do disco. É o que se publica.
+    Os dados vão em blocos no fim da página, na ordem de uso: o painel aparece logo, com o andamento em bytes, e o jogo começa quando chegam o código,
+    o relevo, as ruas, o solo, a cidade em vulto e os quadrados do começo. O resto da cidade entra enquanto a página termina de chegar.
+  - `npm run build:partes` é a opção para quando a cidade ficar grande demais para um arquivo: os mesmos dados ao lado da página, baixados conforme a distância,
+    260 m antes de serem montados e também no rumo de quem anda. Só serve onde a página puder buscar arquivos ao lado dela.
+  - Na opção em partes, falha ou demora tem nova tentativa com espera crescente, até 20 s, e um aviso discreto. Os nomes levam um resumo do conteúdo: versões não se misturam.
+  - Se a próxima quadra não chegou, quem joga (a pé, de bicicleta ou de carro) desacelera e para antes da primeira parede que ainda pode existir (`src/espera.ts`); voltar é livre.
+    Estado novo sobre rodas precisa de `restrain`, em `src/acoes/estados.ts`.
+  - `readTile` continua síncrono, mas só lê o que já chegou: antes, pergunte com `hasTile`, espere com `bringTiles` ou, para tudo, `carga().whole()` (é o que o editor faz).
+    A malha de ruas inteira está à mão desde a carga. Continuar um jogo salvo espera os quadrados daquele lugar.
+  - No arquivo único, o tamanho total ainda cresce com a cidade; o que se espera para começar a jogar, quase nada.
+  - Crescem com a cidade nas duas formas, porque são lidos inteiros no começo: `base.json` e `abertura.json` (dentro do código), `relevo.json`, `malha.json`, `solo.webp` e o índice.
+    Com bairros novos, o próximo a repartir é a malha de ruas. O mapa grande, visto de longe, também precisa de todos os quadrados.
+- **Versão leve para qualquer bairro: pronta para avaliação.** Três jeitos de ver um quadrado, e só um por vez (`src/longe.ts`):
+  - completo até 320 m (200 m no celular); leve, uma caixa por prédio, até 1,3 km (900 m); em vulto, com os prédios juntados de 80 em 80 m e as torres à parte, até 6 km (4 km).
+  - Leve e vulto vêm em blocos de quadrados, baixados e soltos conforme a distância. O térreo de cada caixa vem do contorno de verdade: o prédio não muda de altura na troca.
+  - A troca é um pontilhado de 0,4 s, com material opaco, que só existe enquanto dura a troca (`src/dissolver.ts`).
+  - O terreno agora passa por baixo da cidade toda: onde o quadrado completo não está, aparece o chão, e não mais o mar.
+  - `tests/cidade10.e2e.mjs` monta uma cidade dez vezes maior, só para teste, e confere que abertura, memória e triângulos têm teto.
 - **Testes a cada mudança:** o GitHub roda build, testes de unidade, conferência dos arquivos do mapa e todos os `tests/*.e2e.mjs`
   (`.github/workflows/testes.yml`). Quando um roteiro falha, as telas ficam guardadas por 7 dias na página da execução.
 - **Mapa por partes e correções à mão: ferramentas prontas.** Um comando só, `python tools/mapa.py` (uso no `README.md`).
@@ -112,7 +169,8 @@ Fora do escopo por enquanto: multiplayer, polícia, Lagoa, praias, monetização
   - No Centro, árvores e prédios inventados foram mantidos como estavam. Nos bairros novos, cada um depende só do lugar, e não do tamanho do mapa.
   - Refazer um quadrado (`--quadras`) também pode regravar o vizinho, quando muda um prédio encostado na divisa: ele decide onde há janela.
   - `tools/correcoes.toml` guarda o que foi conferido por foto ou visita: prédio (cor, altura, andares, telhado, vãos, sem loja, remover, acrescentar), árvore, poste e banco. Vale por cima do dado aberto, perto e ao longe, e sobrevive a cada nova geração. Se o alvo sumir, o comando para e diz qual foi.
-  - As alturas provisórias dos cinco marcos já estão lá. Ainda não há cor corrigida: nas fotos de referência não dá para ligar com certeza cada fachada ao prédio do mapa.
+  - As alturas provisórias dos cinco marcos já estão lá. As fachadas levantadas por foto ficam em `tools/fachadas.toml`, aplicado antes.
+  - Editor dentro do jogo (`src/editor/`, passo a passo no `README.md`): aponta, corrige com visualização imediata e exporta no formato de `tools/correcoes.toml`. Duas correções do mesmo prédio somam, e vale a de baixo.
   - Limites: altura corrigida só muda a estimativa dos vizinhos sem dado se for de um marco, e quando o bairro é gerado de novo; telha exige prédio de quatro cantos; de longe, o número de andares aparece pela altura.
   - Bairro à beira-mar pede estender `[terreno].orla`; fora da área baixada, aumentar `BBOX` em `tools/fetch_overture.py`.
 - **Textos em um só lugar: pronto.** Falas, avisos, botões e dicas ficam em `textos/*.toml` (passo a passo no `README.md`).
@@ -126,8 +184,90 @@ Fora do escopo por enquanto: multiplayer, polícia, Lagoa, praias, monetização
   - Missões apontam para o id e um ponto de encontro (`spots`), por exemplo `spot('mercado', 'vao')`.
   - Prédio marcado com nome em `tools/build_map.py` precisa de ficha com modelo; `tests/places.test.ts` confere.
   - Limite conhecido: os modelos ainda são todos construídos na carga (de 10 a 60 ms cada nesta máquina). Com dezenas de marcos, passar a construir só os que estiverem perto.
-- Falta medir os quadros por segundo em aparelhos reais: os testes automáticos rodam sem placa de vídeo.
-- Cores, janelas e boa parte das alturas são provisórias até a fase 3.
+- **Biblioteca de objetos: pronta para avaliação** (`src/objetos`). Tudo o que há na calçada vem de um catálogo: uma ficha por objeto, com desenho, corpo, tombo, som, sombra, versão simples, lâmpada e assento.
+  - Para criar um objeto, escrever uma ficha em `src/objetos/catalogo.ts` e o desenho dela em `src/objetos/modelos.ts`. Os campos estão explicados em `src/objetos/ficha.ts`, e `tests/objetos.test.ts` confere se a ficha está completa.
+  - Para pôr na rua: `street.stand('orelhao', x, y, direção)`, ou `street.line('mureta', a, b)` para o que vai de um ponto a outro. O relevo, as paredes, a sombra e a troca pela versão simples saem sozinhos.
+  - No mapa, vai em `objetos`, pelo nome: por regra em `tools/objetos.py`, ou à mão com `[[objeto]]` em `tools/correcoes.toml` (o tipo novo entra em `KINDS`, em `tools/correcoes.py`).
+  - Cada tipo é um desenho só por quadrado, mais um para a versão simples. Todas as árvores perto de quem joga têm agora a copa completa e projetam sombra; antes, só as do começo do percurso.
+  - Novos, por regra: 245 placas com o nome das ruas, 94 semáforos, 560 postes com fiação, 372 lixeiras de casa, 36 orelhões e 13 bicicletários. São preenchimento: a posição real precisa de foto ou visita.
+  - A regra respeita asfalto, faixas, ciclovia, percurso e missões, e deixa pelo menos 95 cm até a parede (75 cm nos postes). Não há fiação a menos de 330 m da figueira, nem em avenida, praça ou calçadão.
+  - Os semáforos ficam no amarelo, sem piscar, e brilham à noite: o trânsito ainda não os vê.
+- **Limites de peso: pronto para avaliação** (`src/peso.ts`). Cada quadrado tem um teto de triângulos, vértices, desenhos, memória e trabalho de montagem, um para PC e outro para celular.
+  - `tests/peso.e2e.mjs` monta todos os quadrados e acusa os que passam. Conta trabalho, não tempo: o resultado é igual em qualquer máquina. Roda no GitHub a cada mudança; com `tabela` no fim do comando, lista todos.
+  - **Aviso de peso:** a frase diz o quadrado, a medida, o quanto passou e o que mais pesa nele. Por exemplo: "Quadrado -5_3, no PC: triângulos acima do teto, 220 mil para 175 mil (26% a mais). O que mais pesa: árvore 81%, piso 4%".
+  - O que fazer, nesta ordem: dar uma versão simples ao objeto que mais pesa, ou trazer mais para perto a troca (`swap`) e o sumiço (`far`); tirar peças; dividir em mais etapas, se o aviso for de "uma etapa só". Subir o teto é a última saída, e só com medida em aparelho real.
+  - Sobram uns 18%. Os mais pesados são o Parque da Luz (-5_3, árvores) e os quadrados cheios de prédios a leste e a norte da Praça XV.
+  - O mesmo teste desenha sete lugares conhecidos (`SCENES`) e confere triângulos e desenhos da cena inteira, sombras incluídas, sem gente nem carros.
+  - **Detalhe por distância nos marcos e interiores** (`src/miudezas.ts`): peças de até 35 cm somem a 75 m, as de até 90 cm a 170 m; além de 240 m o marco troca pela versão do meio.
+    É automático para o que é feito com `Kit`. As sombras dos marcos vêm da versão do meio.
+  - Nas bancas do Mercado, a mercadoria é desenhada peça por peça a até 24 m; adiante, em manchas das mesmas cores. Quem está fora só vê o miolo miúdo bem perto das portas.
+    Interior novo precisa dizer em `userData.inside` as caixas em que se está dentro; lá, a vista de fora vai até 200 m.
+  - Nos prédios, cornijas somem a 170 m e cunhais, balaústres, molduras e aparelhos de ar, a 75 m, sem projetar sombra. A mata distante, fora do voo, tem copa de oito faces.
+  - Para medir em aparelho real: Opções, "Mostrar quadros por segundo". Aparecem o ritmo, os quadros lentos, o quadrado, os triângulos e a memória, e "Copiar medidas" leva tudo, com o nome do aparelho e da placa.
+- **Dia e noite: pronto para avaliação.** Amanhecer, dia, fim de tarde e noite, com sol ou chuva.
+  - Um dia dura 24 minutos e começa no pôr do sol da abertura, em passo desigual: cerca de 6 minutos de fim de tarde, 1,5 de crepúsculo, 6 de noite, 2,5 de amanhecer e 8 de dia.
+  - Opção "Hora do dia": passar o tempo, sempre fim de tarde, sempre dia ou sempre noite. A abertura é sempre no fim de tarde; com hora fixa, o céu corre até ela em poucos segundos.
+  - Padrão: passar o tempo. Quem joga pela primeira vez vê o pôr do sol durante toda a primeira entrega e só depois a cidade se acende; com a hora parada, quase ninguém descobriria a noite.
+  - O arco do sol é o de Florianópolis no verão, com um desvio de 9 graus em volta da hora da abertura, para passar pelo pôr do sol que o jogo já tinha.
+  - À noite: janelas e lojas acesas, postes, faróis, marcos e Ponte Hercílio Luz iluminados, reflexo na baía e no chão molhado, estrelas, lua cheia, grilos e cigarras.
+  - Os postes são um conjunto só, de preenchimento. Nas ruas residenciais, 560 de concreto com fiação, que também iluminam (`tools/objetos.py`); nas avenidas, no centro antigo e nos calçadões, mais uns 500 sem fio (`src/postes.ts`), nunca a menos de 25 m de um com fio.
+    Os sem fio tombam, e apagam. Os de fiação são de concreto grosso: param o carro e não caem.
+  - Objeto que acende: `light` na ficha (altura, avanço e alcance) e o vidro pintado com `BULB`. O mapa de luz e o halo saem sozinhos, e apagam quando a peça tomba.
+  - Dentro do Mercado e da Catedral as lâmpadas ficam acesas; o que muda com a hora é a claridade que entra, os vitrais e as janelas.
+  - Quem precisa da hora lê `time.hour` em `src/main.ts` ou `life.hour`, de 0 a 24.
+- **Interações, estados e veículos: prontos para avaliação** (`src/acoes`, `src/frota.ts`).
+  - **Criar uma interação:** um arquivo em `src/acoes` e uma linha em `ACTIONS`, no `index.ts` da pasta. `main.ts` não muda.
+    `offers` devolve o que a coisa oferece: texto do botão, lugar, alcance, prioridade, altura do piso e o que acontece.
+    O jogo mostra até três opções (E, Q e R, ou botões na tela). Prioridades em uso: conversar 10, carro 5, bicicleta 4, sentar 0.
+  - Peça da rua em que se senta: basta `seat` na ficha dela, em `src/street.ts`.
+  - **Criar um estado** (barco, nado): o nome em `StateName` (`src/acoes/estados.ts`) e uma ficha em `states`, com para onde se pode ir, câmera,
+    botões de toque, corpo visível, passo da física e saída. O estado que leva a ele precisa citá-lo em `to`.
+    `leave(true)` vem do recomeço e não pode recusar. `tests/estados.test.ts` confere todos: ninguém fica preso, invisível ou sem controle.
+  - Quem anda sobre rodas a pé, como a bicicleta, usa `player.advance`, que já cuida de parede, piso e ponte. A postura é `player.sit` ou `player.cycle`.
+  - Estar em cima da ponte não é um estado: é o piso em que se está, e vale a pé e de bicicleta.
+  - **Criar um veículo:** uma ficha em `FROTA` (`src/frota.ts`), o desenho em `MODELS` (`src/vehicles.ts`), a ligação entre os dois em `BY_MODEL`
+    e a frequência em `SHARE` (`src/vagas.ts`). `tests/frota.test.ts` imprime a comparação entre os tipos.
+  - Carros parados aparecem na cidade toda, até 26 no PC e 14 no celular. Surgem a 90 m ou mais; o último dirigido fica onde foi largado.
+  - Bicicletas em quatro paraciclos (`STANDS`, em `src/bikes.ts`): dois na Beira-Mar, um na Praça XV e um no Mercado.
+- **Davi, quem joga: pronto para avaliação** (`src/pessoas`; história em [PERSONAGENS.md](PERSONAGENS.md)). Troca o boneco de boné e mochila.
+  - Corpo de um modelo da Rocketbox com a cabeça de outro, encaixada osso por osso. Anda, corre, pula, senta e pedala com joelhos e cotovelos.
+  - `player.stance` diz o que o corpo faz, e `Gait` (`src/pessoas/ler.ts`) escolhe os quadros. Postura nova: um movimento em `clips` (`tools/pessoas.mjs`), um nome em `Stance` e uma linha em `Gait`.
+  - A postura na bicicleta é calculada em `riding`, na ferramenta, com as medidas de `src/bikes.ts`: mudou a bicicleta, `npm run pessoas -- davi`.
+  - As falas da missão ainda não citam o nome nem a história dele.
+- **Pedestres detalhados: em teste, para avaliação** (`src/pessoas`). Dez pessoas, uma de cada modelo, só na Conselheiro Mafra; o resto da cidade continua com os bonecos simples.
+  - Modelos e movimentos da [Microsoft Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox) (licença MIT, em `src/pessoas/LICENSE.txt`). Sete jeitos de andar, cada um com a sua velocidade, e um descanso olhando em volta.
+  - Cada pessoa tem três versões (3.400, 1.100 e 320 triângulos) e uma textura só. Os ossos são calculados na placa de vídeo, com uma malha por modelo: dá para repetir o mesmo modelo sem gasto de processador.
+  - **Pessoa nova:** uma linha em `PEOPLE` (`tools/pessoas.mjs`), `npm run pessoas` e o nome em `GENTE` (`src/pessoas/index.ts`).
+  - Custo: cerca de 150 KB por pessoa; com as dez pessoas e o Davi, o jogo passou de 3,0 para 5,5 MB (de 1,1 para 2,6 MB comprimido).
+  - Dedos e rosto não se mexem. As crianças da biblioteca têm outro esqueleto e ainda não funcionam.
+  - Se aprovado: trocar todos os pedestres e usar os movimentos de sentar, conversar e telefonar.
+- **Rotina dos pedestres: pronta para avaliação.** Cada pessoa tem perfil, destino e duração; quem anda junto anda junto. A lógica (`src/crowd.ts`) não usa Three.js e o sorteio é repetível.
+  - Nenhum lugar é escrito à mão: bancos, muretas, pontos, terminais, tendas, vitrines, rodas de conversa, vistas para foto, bancas do Mercado e nave da Catedral saem dos dados de cada quadrado e das fichas (`src/spots.ts`). Bairro novo já nasce com eles.
+  - Os caminhos saem da malha (`src/ways.ts`), que liga na carga as calçadas soltas de cada quadra, sempre em esquinas e nunca cortando avenida.
+  - **Criar uma rotina:** uma linha em `ACTIVITIES`, em `src/routines.ts` (onde se faz, quanto dura, movimentos, pressa, horário), e o peso dela em `likes`, nos perfis de `PROFILES`. Lugar de outro tipo: mais um `SpotKind` e um `yield` em `drafts`, em `src/spots.ts`.
+  - **Criar uma fala:** uma frase de até 60 letras em `textos/75-pedestres.toml`, na situação certa. As regras estão no começo do arquivo.
+  - **Ligar o corpo articulado:** cada pessoa traz `move` (andar, correr, parado, sentado, conversando, acenando, susto, olhando) e `seat`, a altura do assento (0 em pé). Por enquanto `PeopleView.put`, em `src/actors.ts`, só abaixa quem está sentado; com a pose pronta, essa linha sai.
+  - **Ligar o relógio:** escrever `life.hour`, de 0 a 24. Sem isso vale 17,5 (fim de tarde). A chuva vem de `life.rain`.
+  - **Assustar ou chamar a atenção:** `life.crowd.event('tombo', x, y)`; a buzina vai em `life.rolling.horn`.
+  - Limites: ninguém senta nos bancos dos terminais, nem nas cadeiras do Mercado e da Catedral; as pessoas não abrem guarda-chuva; travessia é na esquina, sem olhar a faixa pintada.
+- **Jogo salvo: pronto para avaliação** (`src/save`). Um texto só, com versão, dividido em partes: `jogador`, `missoes`, `inventario`, `tempo` e `mundo`.
+  - Grava a cada 15 s, ao pausar, ao esconder ou fechar a aba e a cada passo da missão. Sem `localStorage`, o jogo segue e avisa.
+  - "Continuar" aparece na tela inicial. Na pausa, "Jogo salvo" copia, cola e apaga. Jogar do zero pergunta antes e mantém o recorde.
+  - Parte estragada ou desconhecida não derruba as outras. O desconhecido volta para o arquivo como veio. O que sairia de cena fica em `floripa-city:jogo-anterior`, só o mais recente e ainda sem botão para recuperar.
+  - Lugar salvo que não serve mais vira o ponto livre mais próximo de onde se consegue sair andando (`src/save/place.ts`); sem nenhum a 40 m, o começo.
+  - **Dado novo:** em `src/save/parts.ts`, acrescentar o campo em `write` e em `check`, aceitando a falta dele, que é o caso dos jogos já salvos. Sistema novo: uma `Part` com id próprio, na lista de `Session` em `src/main.ts`. Para gravar na hora, `session.ask()`.
+  - Apontar sempre para ids (lugar, missão, cliente, item), nunca para a posição em uma lista. Um id publicado não muda.
+  - **Versão nova:** só quando um campo muda de nome ou de sentido. Somar 1 em `VERSION`, acrescentar um passo em `STEPS` (`src/save/format.ts`) e um exemplo em `tests/salvos`. Passos e exemplos já publicados não mudam mais.
+  - Quem salva dirigindo, pedalando ou sentado volta a pé, ao lado. Em cima da ponte, na Catedral e nas alas do Mercado, volta no mesmo lugar.
+  - Limites: o carro e a bicicleta em uso voltam para onde ficam no começo; laranjas e postes derrubados voltam ao lugar; com duas abas abertas, vale a última que gravar.
+- **Mochila e dinheiro: prontos para avaliação** (`src/bag`). Sem loja por enquanto. Tecla I, botão abaixo da pausa ou menu.
+  - **Item novo:** uma ficha em `src/bag/itens.ts`; a chave é o id, e o desenho é o miolo de um SVG de 48 x 48. Pôr e tirar com `bag.add(id, n)` e `bag.remove(id, n)`, que dizem se deu certo; é tudo ou nada.
+  - A mochila tem 12 lugares (`SLOTS`). Item de missão não ocupa lugar, para uma mochila cheia não travar a missão.
+  - Dinheiro em centavos inteiros: `wallet.move(valor, motivo)`, negativo para gasto. O texto de cada motivo fica em `src/bag/ui.ts`.
+  - Os valores ficam todos em `src/bag/valores.ts`: R$ 12,00 por entrega e R$ 0,10 por segundo de gelo que sobrar.
+  - A missão só avisa o que aconteceu (`mission.listen`); `src/bag/entregas.ts` é quem mexe na mochila e no dinheiro. Se o gelo derreter, os peixes saem e o que já foi pago fica.
+- Falta medir os quadros por segundo em aparelhos reais: os testes automáticos rodam sem placa de vídeo. O resumo com "Copiar medidas" já serve para isso.
+- Cores, janelas e alturas dos prédios que não aparecem nas fotos continuam provisórias.
 
 ## Técnica
 
@@ -136,14 +276,36 @@ Fora do escopo por enquanto: multiplayer, polícia, Lagoa, praias, monetização
 - Coordenadas em metros, com origem no Centro.
 - Meta: 60 fps no PC e 30 fps em celular intermediário, medida a cada fase.
 
+### Luz
+
+A luz de cada hora sai de um lugar só, `src/daylight.ts`: sol, lua, céu, neblina, nuvens, mar, vidros, chuva e o quanto a cidade está acesa.
+O fim de tarde da abertura é a primeira tabela do arquivo (`golden`); mexer nela muda a cara do jogo.
+
+- Os números vão em um vetor, `uDay`, o mesmo para todos os materiais. Mudar a hora é trocar números: nada é recompilado.
+- As luzes dos postes ficam em um mapa visto de cima, pintado em volta de quem joga (`src/glow.ts`). Não há luz de verdade além da do sol ou da lua.
+
+**Regra para material novo:**
+
+1. Prefira `MeshLambertMaterial`: hora, neblina, postes e farol chegam sozinhos, sem escrever nada.
+2. Em shader, cor de céu, sol, neblina, vidro ou janela é sempre um nome `L_*` (`L_HAZE`, `L_ZENITH`, `L_SHINE`, `L_GLASS_LOW`, `L_WINDOW`...). A cor própria do material entra multiplicando, com `tom(r, g, b)`.
+3. `ShaderMaterial` recebe `uDay: { value: day }` e começa por `${LIGHT}`.
+4. O que acende à noite multiplica por `L_LAMPS` (postes e faróis), `L_SHOPS`, `L_FLOOD` (monumentos) ou compara com `L_NEAR` (janelas). Nada de ligar e desligar luz, sombra ou material conforme a hora.
+5. `MeshBasicMaterial` brilha igual de dia e à noite: só para sombra pintada, marcador do jogo ou lâmpada (`bulbs`). Os outros passam por `follows(material, 'L_...')`.
+   Dentro de um lugar, a claridade própria multiplica por `L_ROOM`, e o que se vê contra a luz de fora, como vitral, por `L_PANES`.
+6. Lâmpada em peça pintada usa a cor `BULB`; para clarear o chão, `street.light(...)` ou `light` no tipo da peça, em `src/street.ts`.
+
+`tests/daylight.test.ts` acusa cor de luz escrita à mão, material Basic ou luz nova fora da lista e confere, número por número, o fim de tarde da abertura.
+`tests/luz.e2e.mjs` percorre o dia inteiro e falha se algum shader novo for montado.
+
 ## Dados
 
 | Dado | Fonte | Situação |
 |---|---|---|
+| Pontes e túneis | Overture Maps, marcas `is_bridge` e `is_tunnel` dos segmentos | dá traçado e trecho suspenso; não traz altura, e a largura (só em caminhos) não serve |
 | Ruas, prédios, comércios | Overture Maps, versão 2026-12-16 (inclui OpenStreetMap) | testado: 5.254 prédios e 1.727 segmentos de via no Centro |
 | Relevo | Copernicus DEM GLO-30 (30 m), na AWS | em uso, filtrado; inclui parte dos prédios. Os Terrain Tiles (SRTM), menos precisos, ficaram só no horizonte |
 | Relevo detalhado | Geoportal da prefeitura | não respondeu; seria a melhor fonte |
-| Fachadas | capturas do Street View, só como referência visual | 43 em `docs/referencias-street-view` |
+| Fachadas | KartaView, Wikimedia e capturas do Street View, só como referência visual | cerca de 1.900 em `docs/referencias-street-view`; 389 do KartaView dentro do mapa |
 
 ## Cuidados
 

@@ -1,0 +1,66 @@
+# Jogo salvo
+
+# Painel inicial, embaixo da barra, e nas perguntas: quando o jogo foi salvo.
+# {data}: dia e hora, como 24/12, 18:30
+quando = "Jogo salvo em {data}"
+
+# O mesmo, quando não se sabe a data.
+sem_data = "Jogo salvo"
+
+# Logo depois da data: em que pé está a missão.
+entregando = "entrega em andamento"
+voltando = "falta avisar Seu Nilo"
+
+# Painel inicial: pergunta ao começar do zero com um jogo salvo.
+# {jogo}: data, missão e dinheiro do jogo salvo
+substituir_ao_comecar = "Começar do zero e substituir o jogo guardado? {jogo}. O recorde continua."
+
+# Painel inicial: quando o jogo salvo não abre, ou o navegador não guarda nada.
+estragado = "O jogo salvo está estragado e não pôde ser lido. Jogar começa um novo."
+mais_novo = "O jogo salvo é de uma versão mais nova do jogo e não abre aqui. Jogar começa um novo."
+nao_guarda = "Este navegador não guarda o progresso. No jogo, a pausa tem “Copiar jogo salvo”."
+
+# Painel inicial e painel Jogo salvo: enquanto a rua onde se parou é baixada.
+trazendo = "Trazendo o lugar em que você parou…"
+
+# Avisos passageiros, ao continuar um jogo salvo.
+retomado = "Jogo retomado."
+mapa_mudou = "O mapa mudou aqui. Você está no ponto livre mais próximo."
+em_parte = "Parte do jogo salvo não pôde ser lida. O resto voltou."
+
+# Painel Jogo salvo: no alto, tudo certo.
+automatico = "O jogo se guarda sozinho neste navegador, a cada poucos segundos e ao pausar."
+
+# Painel Jogo salvo, no alto, e aviso passageiro: quando não dá para guardar.
+sem_guardar = "O progresso não está sendo guardado neste navegador."
+
+# Painel Jogo salvo: botões e campos.
+copiar = "Copiar jogo salvo"
+colar = "Colar jogo salvo"
+cole_aqui = "Cole aqui o texto copiado do outro aparelho"
+conferir = "Conferir"
+apagar = "Apagar jogo salvo"
+cancelar = "Cancelar"
+
+# Painel Jogo salvo: depois de Copiar jogo salvo.
+copiado = "Copiado. Cole o texto no outro aparelho, em “Colar jogo salvo”."
+copie_a_mao = "O navegador não deixou copiar sozinho. Selecione o texto acima e copie."
+
+# Painel Jogo salvo: depois de Conferir, quando o texto colado não serve.
+colado_vazio = "Cole o texto no campo antes de conferir."
+colado_estragado = "Este texto não é um jogo salvo, ou está incompleto."
+colado_mais_novo = "Este jogo foi salvo por uma versão mais nova. Atualize a página e tente de novo."
+
+# Painel Jogo salvo: depois de Conferir, a pergunta.
+# {jogo}: data, missão e dinheiro do jogo colado
+substituir = "{jogo}. Ele substitui o jogo de agora."
+
+# Painel Jogo salvo: o "sim" dessa pergunta.
+substituir_sim = "Usar este jogo"
+
+# Painel Jogo salvo: pergunta e "sim" de Apagar jogo salvo.
+apagar_pergunta = "Apagar posição, missão, mochila, dinheiro e recorde, e começar do zero? Não dá para desfazer."
+apagar_sim = "Apagar tudo"
+
+# Aviso passageiro, depois de apagar.
+apagado = "Jogo apagado. Começando do zero."

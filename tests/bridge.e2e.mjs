@@ -4,6 +4,7 @@ import assert from 'node:assert/strict'
 import { mkdirSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { holdable, photo } from './foto.mjs'
+import { jogo } from './servidor.mjs'
 const { chromium, devices } = createRequire(import.meta.url)('playwright')
 
 mkdirSync('test-output', { recursive: true })
@@ -15,7 +16,7 @@ for (const [name, options] of [['pc', { viewport: { width: 480, height: 270 } }]
   await holdable(page)
   page.on('pageerror', (e) => errors.push(e.message))
   page.on('console', (m) => m.type() === 'error' && errors.push(m.text()))
-  await page.goto(new URL('../dist/index.html', import.meta.url).href)
+  await page.goto(jogo)
   await page.waitForFunction(() => window.__game?.renderer.info.render.frame > 1)
   await page.click('#direct')
   // Só a posição inicial e o olhar são escolhidos; o caminho é andado com as teclas de verdade.
@@ -39,7 +40,7 @@ for (const [name, options] of [['pc', { viewport: { width: 480, height: 270 } }]
   await face(1)
   await page.keyboard.down('ShiftLeft')
   await page.keyboard.down('KeyW')
-  await page.waitForFunction(() => window.__game.player.floor > window.__game.deck.floor(...window.__game.deck.at(0, 0)) + 1.5, null, { timeout: 60000 })
+  await page.waitForFunction(() => window.__game.player.floor > window.__game.height(...window.__game.deck.at(0, 0)) + 1.5, null, { timeout: 60000 })
   const up = await page.evaluate(() => {
     const { player, camera } = window.__game
     return { floor: player.floor, body: player.body.position.y, camera: camera.position.y }
@@ -48,13 +49,13 @@ for (const [name, options] of [['pc', { viewport: { width: 480, height: 270 } }]
   await page.waitForFunction(() => document.getElementById('street').textContent === 'Ponte Hercílio Luz')
   await photo(page, `test-output/ponte-${name}.png`)
   // Na outra ponta, depois da curva, o mapa acaba sem queda.
-  await page.evaluate(() => { const { deck, player } = window.__game; player.floor = 30; [player.x, player.y] = deck.hold(...deck.at(5000, 0)).at })
+  await page.evaluate(() => { const { deck, player } = window.__game; player.floor = 30; [player.x, player.y] = deck.stop })
   await page.waitForFunction(() => document.getElementById('toast').textContent.startsWith('Por enquanto'))
   assert.equal(await page.evaluate(() => window.__game.player.floor), 30)
   // E dá para descer de volta à rua.
   await page.evaluate(() => { const { deck, player } = window.__game; [player.x, player.y] = deck.at(8, 0) })
   await face(-1)
-  await page.waitForFunction(() => !window.__game.player.aloft && Math.abs(window.__game.player.floor - window.__game.ground(window.__game.player.x, window.__game.player.y)) < 0.01, null, { timeout: 60000 })
+  await page.waitForFunction(() => !window.__game.player.on && Math.abs(window.__game.player.floor - window.__game.ground(window.__game.player.x, window.__game.player.y)) < 0.01, null, { timeout: 60000 })
   assert.deepEqual(errors, [])
   await browser.close()
   console.log('ponte ok:', name)

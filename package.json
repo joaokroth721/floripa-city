@@ -7,15 +7,18 @@
     "dev": "vite",
     "textos": "node tools/textos.ts",
     "build": "node tools/textos.ts --gerar && tsc --noEmit && vite build",
+    "build:partes": "node tools/textos.ts --gerar && tsc --noEmit && vite build --mode partes",
     "test": "node tools/textos.ts --gerar && node --test tests/*.test.ts",
+    "pessoas": "node tools/pessoas.mjs",
     "test:mapa": "python3 -m unittest discover tools",
-    "test:e2e": "node tests/walk.e2e.mjs && node tests/opening.e2e.mjs && node tests/menu.e2e.mjs && node tests/life.e2e.mjs && node tests/mission.e2e.mjs && node tests/street.e2e.mjs && node tests/bridge.e2e.mjs && node tests/city.e2e.mjs && node tests/map.e2e.mjs && node tests/relief.e2e.mjs"
+    "test:e2e": "for r in tests/*.e2e.mjs; do node $r || exit 1; done"
   },
   "dependencies": {
     "three": "^0.188.0"
   },
   "devDependencies": {
     "@types/three": "^0.188.0",
+    "meshoptimizer": "^1.3.0",
     "typescript": "^7.1.2",
     "vite": "^8.4.5",
     "vite-plugin-singlefile": "^2.3.4"

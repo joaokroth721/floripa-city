@@ -6,6 +6,17 @@ cena = "Vista do jogo"
 # Botões do alto da tela, que só têm desenho.
 abrir_mapa = "Abrir mapa"
 pausar = "Pausar"
+abrir_mochila = "Abrir mochila"
+
+# O botão da mochila, quando há algo dentro.
+# {itens}: quantos
+abrir_mochila_com = { um = "Abrir mochila, {itens} item", outros = "Abrir mochila, {itens} itens" }
+
+# A barra do painel inicial, enquanto o jogo é baixado.
+carregando = "Carregando o jogo"
+
+# O campo que mostra o jogo salvo para copiar.
+texto_salvo = "Texto do jogo salvo"
 
 # O desenho do mapa grande.
 mapa = "Mapa do Centro. Setas movem, mais e menos mudam o zoom, Enter marca o ponto do meio."

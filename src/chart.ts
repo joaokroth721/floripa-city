@@ -1,4 +1,6 @@
 /** Mapa da tela em ladrilhos: um desenho pequeno por quadrado da cidade, feito quando aparece e reaproveitado depois. */
+import type { Store } from './city.ts'
+import { outline } from './passages.ts'
 import { corner, distance, SIZE, type TileData } from './tiles.ts'
 import type { MapData, Point, Rings } from './types.ts'
 
@@ -11,8 +13,10 @@ export const GUTTER = 8
 export const KEEP = { touch: 28, desk: 48 }
 /** Teto de pixels da versão reduzida do mapa inteiro; se a cidade crescer, ela perde detalhe em vez de crescer junto. */
 export const SMALL_BUDGET = 2.6e6
+/** Quadrados com os contornos guardados; com a cidade maior, os lidos há mais tempo saem e são lidos de novo se preciso. */
+const SHAPES = 160
 
-const WATER = '#4d8fa3'
+const WATER = '#4d8fa3', DECK = '#bcb7ba', EDGE = '#6d686c', WALKWAY = '#fff6e0'
 type Box = [west: number, south: number, east: number, north: number]
 
 /** Quadrados tocados por uma caixa em metros, do mais perto do centro dela ao mais longe. */
@@ -67,16 +71,16 @@ export class Recent<T> {
   set(key: string, item: T) { this.items.set(key, item) }
 }
 
-type Layer = [color: string, path: Path2D]
+type Layer = [color: string, path: Path2D, rule: CanvasFillRule]
 interface Cell { canvas: HTMLCanvasElement; done: boolean }
 
-function layer(color: string, areas: Rings[]): Layer {
+function layer(color: string, areas: Rings[], rule: CanvasFillRule = 'evenodd'): Layer {
   const path = new Path2D()
   for (const ring of areas.flat()) {
     ring.forEach(([x, y], i) => path[i ? 'lineTo' : 'moveTo'](x, y))
     path.closePath()
   }
-  return [color, path]
+  return [color, path, rule]
 }
 
 function sheet(width: number, height: number) {
@@ -104,16 +108,19 @@ export class Chart {
   private wantSmall = false
   private scratch = sheet(320, 320)
 
-  private read: (key: string) => TileData
+  private store: Pick<Store, 'has' | 'read' | 'wish'>
+  /** O que falta baixar para a vista atual. */
+  private lack = new Set<string>()
 
-  constructor(map: MapData, keys: string[], read: (key: string) => TileData, [x, y]: Point, keep: number) {
-    this.read = read
+  /** spans: passagens que nunca saem de cena, como a ponte. */
+  constructor(map: MapData, keys: string[], store: Pick<Store, 'has' | 'read' | 'wish'>, [x, y]: Point, keep: number, spans: Point[][] = []) {
+    this.store = store
     this.keys = new Set(keys)
     this.unread = new Set([...keys].sort((a, b) => distance(a, x, y) - distance(b, x, y)))
     this.tiles = new Recent(keep)
     this.land = layer('#e9dcc6', [map.area])
     // Onde há passagem, só as paredes reais: o vão do Mercado aparece aberto.
-    const marks: [string, Rings[]][] = [['#a9795a', map.pier], ['#e0962a', map.buildings.flatMap((b) => b.c ?? [b.p])]]
+    const marks: [string, Rings[]][] = [['#a9795a', map.pier], ['#e0962a', map.buildings.flatMap((b) => b.c ?? [b.p])], [DECK, [spans]]]
     this.marks = marks.map(([color, areas]) => layer(color, areas))
     this.cells = new Set(keys)
     // Todo quadrado com terra tem arquivo; só o trapiche e os marcos podem passar para a água.
@@ -129,34 +136,64 @@ export class Chart {
   /** Aproveita um quadrado que outra parte do jogo acabou de ler. */
   feed(key: string, tile: TileData) {
     if (!this.unread.delete(key)) return
+    if (this.shapes.size >= SHAPES) {
+      const old = this.shapes.keys().next().value!
+      this.shapes.delete(old)
+      this.unread.add(old)
+    }
+    const whole = (tile.passages ?? []).filter((p) => p.f.length)
     this.shapes.set(key, [
       layer(WATER, tile.water), layer('#9db870', tile.green), layer('#bdb9ba', tile.parking), layer('#f3dfae', tile.sand), layer('#a7a3a6', tile.roads),
       ...[tile.paved, tile.cobble, tile.blocks].map((ground) => layer('#fff6e0', ground)),
       layer('#9fb0b3', tile.canopies.map((v) => v.p)), layer('#d08a72', tile.cycle), layer('#b98a72', tile.buildings.map((b) => b.p)),
+      // Passagens por cima de tudo, com a borda escura que as separa da rua de baixo.
+      layer(EDGE, [whole.map((p) => outline(p))], 'nonzero'), layer(DECK, [whole.filter((p) => p.k === 'carro').map((p) => outline(p, 0.7))], 'nonzero'),
+      layer(WALKWAY, [whole.filter((p) => p.k === 'pe').map((p) => outline(p, 0.5))], 'nonzero'),
     ])
   }
 
-  /** Um passo do que falta: ler um arquivo ou desenhar um quadrado. Diz se mudou algo que está à vista; null quando acabou. */
+  /** Um passo do que falta: ler um arquivo ou desenhar um quadrado. Diz se mudou algo que está à vista; null quando não há o que fazer agora. */
   step(): boolean | null {
+    const lack = new Set<string>(), done = this.advance(lack)
+    // Só pede de novo quando a lista muda.
+    if (lack.size !== this.lack.size || [...lack].some((key) => !this.lack.has(key)))
+      this.store.wish([...this.lack = lack].map((key, i) => ({ key, rank: 300 + i })))
+    return done
+  }
+
+  private advance(lack: Set<string>): boolean | null {
     const near = (key: string) => around(key).find((k) => this.unread.has(k))
+    /** O quadrado já chegou? Se não, entra na lista do que baixar. */
+    const here = (key: string) => this.store.has(key) || !lack.add(key)
     if (!this.wantSmall) for (const key of this.want) {
       const cell = this.tiles.peek(key)
       if (cell?.done) continue
       // Primeiro só com o próprio quadrado, para aparecer logo; de novo quando os vizinhos chegarem.
       const missing = this.unread.has(key) ? key : cell ? near(key) : undefined
-      if (missing) return this.load(missing)
+      if (missing) {
+        if (here(missing)) return this.load(missing)
+        for (const k of around(key)) if (this.unread.has(k)) here(k)
+        continue
+      }
       this.paint(key, !near(key))
       return true
     }
     if (this.small) for (const key of this.cells) if (!this.small.done.has(key)) {
       const missing = near(key)
-      if (missing) return this.load(missing)
+      if (missing) {
+        if (here(missing)) return this.load(missing)
+        // Os próximos já vêm junto: a rede atende vários por vez.
+        for (const k of around(key)) if (this.unread.has(k)) here(k)
+        if (lack.size > 24) break
+        continue
+      }
       const { canvas, side, left, top, done } = this.small
       this.render(canvas.getContext('2d')!, key, side / SIZE, left, top, 0)
       done.add(key)
       return this.wantSmall
     }
-    for (const key of this.unread) return this.load(key)
+    // Com tempo livre, adianta a leitura do que já chegou por outro motivo.
+    if (this.shapes.size < SHAPES) for (const key of this.unread) if (this.store.has(key)) return this.load(key)
     return null
   }
 
@@ -166,14 +203,14 @@ export class Chart {
     let changed = false
     do {
       const step = this.step()
-      if (step === null) return { changed, more: false }
+      if (step === null) return { changed, more: this.lack.size > 0 }
       changed ||= step
     } while (performance.now() < end)
     return { changed, more: true }
   }
 
   private load(key: string) {
-    this.feed(key, this.read(key))
+    this.feed(key, this.store.read(key))
     return false
   }
 
@@ -194,7 +231,7 @@ export class Chart {
     c.fillStyle = WATER
     c.fillRect(x - gutter, y - gutter, w + gutter * 2, h + gutter * 2)
     c.setTransform(density, 0, 0, -density, left, top)
-    const fill = ([color, path]: Layer) => { c.fillStyle = color; c.fill(path, 'evenodd') }
+    const fill = ([color, path, rule]: Layer) => { c.fillStyle = color; c.fill(path, rule) }
     fill(this.land)
     const sets = around(key).map((k) => this.shapes.get(k)).filter((v) => v !== undefined)
     for (let i = 0; i < (sets[0]?.length ?? 0); i++) for (const set of sets) fill(set[i])
@@ -206,7 +243,7 @@ export class Chart {
   private outline(c: CanvasRenderingContext2D, density: number, left: number, top: number) {
     c.save()
     c.setTransform(density, 0, 0, -density, left, top)
-    for (const [color, path] of [this.land, ...this.marks]) { c.fillStyle = color; c.fill(path, 'evenodd') }
+    for (const [color, path, rule] of [this.land, ...this.marks]) { c.fillStyle = color; c.fill(path, rule) }
     c.restore()
   }
 

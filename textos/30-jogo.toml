@@ -28,21 +28,41 @@ quadros = "{quadros} fps"
 # {velocidade}: em quilômetros por hora
 velocidade = "{velocidade} km/h"
 
-# Tecla desenhada no botão de ação (PC).
+# Teclas desenhadas nos botões de ação (PC).
 tecla_acao = "E"
+tecla_acao_2 = "Q"
+tecla_acao_3 = "R"
 
 # Botão de ação, conforme o que há por perto.
-descer = "Descer"
 conversar = "Conversar"
-entrar_no_carro = "Entrar no carro"
+sentar = "Sentar"
+pedalar = "Pedalar"
+entrar_popular = "Entrar no carro"
+entrar_seda = "Entrar no sedã"
+entrar_suv = "Entrar no SUV"
+entrar_picape = "Entrar na picape"
+entrar_taxi = "Entrar no táxi"
+entrar_onibus = "Entrar no ônibus"
+
+# Botão de ação, para sair do carro ou da bicicleta e do banco.
+descer = "Descer"
+levantar = "Levantar"
 
 # Botões do celular. Os nomes também aparecem no painel Controles.
 correr = "Correr"
 pular = "Pular"
+
+# Os mesmos dois botões do celular, dentro do carro.
+buzina = "Buzina"
+freio = "Freio"
+
+# Os mesmos dois botões do celular, na bicicleta.
+rapido = "Rápido"
+sino = "Sino"
 
 # Botão da caixa de conversa: enquanto há mais falas, e na última.
 continuar_conversa = "Continuar"
 fechar_conversa = "Fechar"
 
 # Créditos do mapa, no pé da tela. O endereço entre parênteses é do link e não aparece.
-creditos = "Mapa © [colaboradores do OpenStreetMap](https://www.openstreetmap.org/copyright), [Overture Maps](https://docs.overturemaps.org/attribution/), Google e Microsoft. Relevo: Copernicus DEM"
+creditos = "Mapa © [colaboradores do OpenStreetMap](https://www.openstreetmap.org/copyright), [Overture Maps](https://docs.overturemaps.org/attribution/), Google e Microsoft. Relevo: Copernicus DEM. Pessoas: [Microsoft Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox) (MIT)"

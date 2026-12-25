@@ -1,7 +1,7 @@
 import { closest } from './collision.ts'
 import { type Chart, SCALE } from './chart.ts'
-import { texto } from './textos/index.ts'
 import type { MapData, Point } from './types.ts'
+import { texto } from './textos/index.ts'
 
 const byId = <T extends HTMLElement>(id: string) => document.getElementById(id) as T
 
@@ -31,6 +31,9 @@ function hide(id: string, hidden: boolean) {
   if (e.hidden !== hidden) e.hidden = hidden
 }
 
+/** Botões das ações, da melhor opção para a pior. */
+export const ACTIONS = ['action', 'action-2', 'action-3']
+
 export class Hud {
   /** Intervalo mínimo entre desenhos do minimapa, em ms; Infinity desliga. */
   pace = 33
@@ -43,11 +46,11 @@ export class Hud {
     this.mini.width = this.mini.height = 264
   }
 
-  /** known: nome já sabido, para não procurar a rua mais próxima. */
-  street(x: number, y: number, known = '') {
+  /** known: nome já sabido, para não procurar a rua mais próxima. above: viadutos que estão por cima, e não são a rua em que se está. */
+  street(x: number, y: number, known = '', above: string[] = []) {
     if (known) return write('street', known)
     let best = 28, name = texto('jogo.sem_rua')
-    for (const s of this.map.streets) for (const line of s.l) for (let i = 1; i < line.length; i++) {
+    for (const s of this.map.streets) if (!above.includes(s.n)) for (const line of s.l) for (let i = 1; i < line.length; i++) {
       const [cx, cy] = closest([...line[i - 1], ...line[i]], x, y)
       const d = Math.hypot(x - cx, y - cy)
       if (d < best) [best, name] = [d, s.n]
@@ -55,10 +58,12 @@ export class Hud {
     write('street', name)
   }
 
-  /** Ação disponível agora (vazio esconde) e velocidade em m/s, se houver. */
-  action(text: string, speed: number | null) {
-    write('action-label', text)
-    hide('action', !text)
+  /** Opções de ação, na ordem das teclas, e velocidade em m/s, se houver. */
+  action(options: { text: string }[], speed: number | null) {
+    ACTIONS.forEach((id, i) => {
+      write(`${id}-label`, options[i]?.text ?? '')
+      hide(id, !options[i])
+    })
     hide('speed', speed === null)
     if (speed !== null) write('speed', texto('jogo.velocidade', { velocidade: Math.round(Math.abs(speed) * 3.6) }))
   }

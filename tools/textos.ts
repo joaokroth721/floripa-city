@@ -11,7 +11,7 @@ const raiz = fileURLToPath(new URL('..', import.meta.url))
 try {
   const grupos = gerar(raiz)
   if (!process.argv.includes('--gerar')) {
-    const saida = join(raiz, 'folha-de-textos.md'), citadas = usadas(raiz), todos = grupos.flatMap((g) => g.textos.map((t) => ({ ...t, arquivo: g.arquivo })))
+    const saida = join(raiz, 'folha-de-textos.md'), citadas = usadas(raiz), todos = grupos.filter((g) => !g.reserva).flatMap((g) => g.textos.map((t) => ({ ...t, arquivo: g.arquivo })))
     writeFileSync(saida, folha(grupos, FICHAS))
     for (const t of todos) if (!citadas.has(t.chave)) console.log(`Sem uso no jogo: ${t.chave} (${t.arquivo}, linha ${t.linha})`)
     for (const s of varrer(raiz)) console.log(`Fora de textos/: ${s.arquivo}, linha ${s.linha}: "${s.texto}"`)

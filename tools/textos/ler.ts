@@ -2,13 +2,13 @@
  * Lê os arquivos de textos/. O formato é um pedaço do TOML (o mesmo de tools/correcoes.toml), sem dependência nova:
  *   chave = "frase"      chave = ["fala 1", "fala 2"]      chave = { um = "1 minuto", outros = "{minutos} minutos" }
  * O leitor é próprio para os erros saírem em português, com a linha, e para guardar os comentários da folha de revisão.
+ *   e, em uma lista, { quem = "Turista", fala = "Toda vida até onde?" }, para conversas entre várias pessoas.
  */
+import type { Fala, Plural } from '../../src/textos/compor.ts'
 
-/** Frase que muda com a quantidade; conta é o nome do valor que decide. */
-export interface Plural { conta: string; nenhum?: string; um: string; outros: string }
-export type Frase = string | Plural
+export type Frase = string | Plural | Fala
 export interface Texto {
-  chave: string; linha: number; valor: Frase | Frase[]
+  chave: string; linha: number; valor: string | Plural | Frase[]
   /** Comentário do bloco: onde aparece. */
   onde: string[]
   quem: string
@@ -61,14 +61,14 @@ export function ler(fonte: string, nome: string, grupo: string): Arquivo {
     return out
   }
 
-  function plural(valores: Record<string, string>): Plural {
+  function tabela(valores: Record<string, string>, naLista: boolean): Plural | Fala {
     const from = i, out: Record<string, string> = {}
     for (i++; ;) {
       folga()
       if (src[i] === '}') { i++; break }
       const nome = /^\w+/.exec(src.slice(i))?.[0]
-      if (!nome) throw new Erro(from, 'faltou fechar com } a frase que muda com a quantidade')
-      if (!['um', 'outros', 'nenhum', 'conta'].includes(nome)) throw new Erro(i, `"${nome}" não existe aqui. Use um, outros e, se quiser, nenhum`)
+      if (!nome) throw new Erro(from, 'faltou fechar com }')
+      if (!['um', 'outros', 'nenhum', 'conta', 'quem', 'fala'].includes(nome)) throw new Erro(i, `"${nome}" não existe aqui. Use um, outros e, se quiser, nenhum; ou quem e fala`)
       if (nome in out) throw new Erro(i, `"${nome}" aparece duas vezes`)
       i += nome.length
       branco()
@@ -80,6 +80,11 @@ export function ler(fonte: string, nome: string, grupo: string): Arquivo {
       if (src[i] === ',') i++
       else if (src[i] !== '}') throw new Erro(i, 'faltou a vírgula, ou o } do fim')
     }
+    if (out.quem || out.fala) {
+      if (!naLista) throw new Erro(from, 'quem e fala só servem dentro de uma lista, entre [ ]')
+      if (!out.quem || !out.fala || Object.keys(out).length > 2) throw new Erro(from, 'cada fala da conversa precisa de quem = "..." e fala = "...", e só')
+      return { quem: out.quem, fala: out.fala }
+    }
     if (!out.um || !out.outros) throw new Erro(from, 'a frase que muda com a quantidade precisa de um = "..." e outros = "..."')
     const nomes = Object.keys(valores)
     if (!out.conta && nomes.length !== 1) throw new Erro(from, nomes.length ? `diga qual valor decide, por exemplo conta = "${nomes[0]}"` : 'explique no comentário de cima qual valor decide, por exemplo # {minutos}: quanto falta')
@@ -88,8 +93,8 @@ export function ler(fonte: string, nome: string, grupo: string): Arquivo {
     return { conta, ...(out.nenhum && { nenhum: out.nenhum }), um: out.um, outros: out.outros }
   }
 
-  const frase = (valores: Record<string, string>): Frase => {
-    const from = i, out = src[i] === '{' ? plural(valores) : aspas()
+  const frase = (valores: Record<string, string>, naLista = false): Frase => {
+    const from = i, out = src[i] === '{' ? tabela(valores, naLista) : aspas()
     for (const [parte, texto] of typeof out === 'string' ? [['', out]] : Object.entries(out)) {
       if (parte === 'conta') continue
       const at = Math.max(from, src.indexOf(texto, from)), resto = texto.replace(/\{(\w+)\}/g, (_, nome: string) => {
@@ -101,14 +106,14 @@ export function ler(fonte: string, nome: string, grupo: string): Arquivo {
     return out
   }
 
-  function valor(valores: Record<string, string>): Frase | Frase[] {
-    if (src[i] !== '[') return frase(valores)
+  function valor(valores: Record<string, string>): string | Plural | Frase[] {
+    if (src[i] !== '[') return frase(valores) as string | Plural
     const from = i, out: Frase[] = []
     for (i++; ;) {
       folga()
       if (src[i] === ']') { i++; break }
       if (i >= src.length || /^\w+\s*=/.test(src.slice(i, i + 60))) throw new Erro(from, 'faltou fechar a lista de falas com ]')
-      out.push(frase(valores))
+      out.push(frase(valores, true))
       const depois = i
       folga()
       if (src[i] === ',') i++
@@ -116,6 +121,8 @@ export function ler(fonte: string, nome: string, grupo: string): Arquivo {
       else if (src[i] !== ']') throw new Erro(from, 'faltou fechar a lista de falas com ]')
     }
     if (!out.length) throw new Erro(from, 'a lista de falas está vazia')
+    const donos = out.filter((f) => typeof f !== 'string' && 'quem' in f).length
+    if (donos && donos < out.length) throw new Erro(from, 'nesta conversa, algumas falas têm quem e outras não')
     return out
   }
 

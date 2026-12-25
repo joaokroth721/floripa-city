@@ -1,5 +1,8 @@
 # Avisos passageiros
 
+# Ao tentar descer da bicicleta em movimento.
+bicicleta_andando = "Freie para descer."
+
 # Ao tentar descer do carro.
 carro_andando = "Pare o carro para descer."
 sem_espaco = "Não há espaço para descer aqui."
@@ -7,7 +10,10 @@ sem_espaco = "Não há espaço para descer aqui."
 # Ao tentar entrar de carro na ponte.
 ponte_a_pe = "A ponte é só para quem está a pé."
 
-# Ao chegar ao limite do mapa, a pé ou de carro.
+# Ao tentar entrar de carro em uma passarela.
+passarela_a_pe = "Aqui só passa quem está a pé."
+
+# Ao chegar ao limite do mapa, a pé, de carro ou de bicicleta.
 fim_do_mapa = "Por enquanto o mapa vai até aqui."
 
 # Ao derrubar os caixotes no vão do Mercado.
@@ -15,3 +21,12 @@ laranjas = "Ih, as laranjas!"
 
 # Ao chegar à Casa da Alfândega no primeiro passeio.
 chegou_alfandega = "Casa da Alfândega! Agora fale com Seu Nilo, no vão do Mercado."
+
+# Aviso fixo no alto da tela, quando saiu uma versão nova do jogo com a página aberta.
+versao_nova = "Saiu uma versão nova do jogo. Recarregue a página para continuar."
+
+# Aviso fixo no alto da tela, quando a internet está lenta e a pessoa espera a rua chegar.
+quadra_chegando = "A próxima quadra ainda está chegando…"
+
+# Aviso fixo no alto da tela, quando a internet falha durante o jogo.
+conexao_fraca = "Conexão fraca. O resto da cidade chega aos poucos."

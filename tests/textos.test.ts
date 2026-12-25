@@ -2,19 +2,20 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { fileURLToPath } from 'node:url'
 import { FICHAS } from '../src/places/index.ts'
-import { TEXTOS } from '../src/textos/gerado.ts'
-import { compor, decimal, falas, texto } from '../src/textos/index.ts'
+import { compor } from '../src/textos/compor.ts'
+import { CARREGANDO, TEXTOS } from '../src/textos/gerado.ts'
+import { decimal, falas, texto } from '../src/textos/index.ts'
 import { carregar, codigo, folha, preencher } from '../tools/textos/gerar.ts'
 import { ler } from '../tools/textos/ler.ts'
 import { EXCECOES, fontes, soltosNoCodigo, soltosNoHtml, usadas, varrer } from '../tools/textos/varrer.ts'
 
-const raiz = fileURLToPath(new URL('..', import.meta.url)), grupos = carregar(raiz), todos = grupos.flatMap((g) => g.textos)
+const raiz = fileURLToPath(new URL('..', import.meta.url)), grupos = carregar(raiz), todos = grupos.filter((g) => !g.reserva).flatMap((g) => g.textos)
 
 test('todo texto existe e é usado', () => {
   const citadas = usadas(raiz), assuntos = new Set(grupos.map((g) => g.grupo)), chaves = new Set(todos.map((t) => t.chave))
   assert.deepEqual([...chaves].filter((c) => !citadas.has(c)), [], 'sobrando em textos/: apague, ou use pela chave inteira')
   assert.deepEqual([...citadas].filter((c) => assuntos.has(c.split('.')[0]) && !chaves.has(c)), [], 'faltando em textos/')
-  assert.deepEqual(Object.keys(TEXTOS), [...chaves], 'src/textos/gerado.ts está velho: rode npm run textos')
+  assert.deepEqual([...Object.keys(CARREGANDO), ...Object.keys(TEXTOS)].sort(), [...chaves].sort(), 'src/textos/gerado.ts está velho: rode npm run textos')
 })
 
 test('nenhum texto visível escrito direto no código', () => {
@@ -34,6 +35,25 @@ test('o index.html fica completo antes de o jogo carregar', () => {
   const um = [{ arquivo: '', grupo: '', titulo: [], textos }]
   assert.equal(preencher('<i title="{{t.a}}">{{t.a}}</i>', um),
     '<i title="1 &lt; 2 &amp; “três” [x](https://a.b)">1 &lt; 2 &amp; “três” <a href="https://a.b" target="_blank" rel="noopener">x</a></i>')
+})
+
+test('a tela de carregamento e o jogo não levam os mesmos textos', () => {
+  const fonte = (nome: string) => fontes(raiz).find((f) => f.arquivo === nome)!.src
+  assert.deepEqual(Object.keys(CARREGANDO).filter((c) => c in TEXTOS), [])
+  assert.match(fonte('src/partida.ts'), /from '\.\/textos\/carregando\.ts'/)
+  assert.doesNotMatch(fonte('src/partida.ts') + fonte('src/carga.ts'), /textos\/(index|gerado)\.ts/)
+})
+
+test('conversa entre várias pessoas e arquivo de reserva', () => {
+  const fonte = '# x\npeixe = [\n  { quem = "Freguesa", fala = "Tá fresco?" },\n  { quem = "Peixeiro", fala = "Dijahoje ele me respondeu." },\n]\n'
+  const { erros, textos } = ler(fonte, 't', 't')
+  assert.deepEqual(erros, [])
+  assert.deepEqual(textos[0].valor, [{ quem: 'Freguesa', fala: 'Tá fresco?' }, { quem: 'Peixeiro', fala: 'Dijahoje ele me respondeu.' }])
+  const banco = [{ arquivo: 'textos/1-t.toml', grupo: 't', titulo: ['Banco'], textos, reserva: true }]
+  assert.ok(!codigo(banco).includes('Freguesa'), 'a reserva não pesa na página')
+  assert.ok(folha(banco, {}).includes('**Freguesa:** Tá fresco?'))
+  assert.match(ler('# x\na = ["Oi", { quem = "A", fala = "Oi" }]', 't', 't').erros[0], /linha 2: nesta conversa, algumas falas têm quem/)
+  assert.match(ler('# x\na = { quem = "A", fala = "Oi" }', 't', 't').erros[0], /só servem dentro de uma lista/)
 })
 
 test('valores, plural e decimais', () => {
@@ -86,7 +106,7 @@ test('o código gerado e a folha de revisão têm todos os textos', () => {
   const gerado = codigo(grupos), pagina = folha(grupos, FICHAS)
   for (const t of todos) {
     assert.ok(gerado.includes(JSON.stringify(t.valor)), t.chave)
-    for (const f of [t.valor].flat()) assert.ok(pagina.includes(typeof f === 'string' ? f : f.outros), t.chave)
+    for (const f of [t.valor].flat()) assert.ok(pagina.includes(typeof f === 'string' ? f : 'quem' in f ? f.fala : f.outros), t.chave)
   }
   assert.ok(pagina.includes('**Dona Zenaide:**') && pagina.includes('Velha Figueira'))
 })
@@ -97,6 +117,7 @@ test('a varredura acha texto solto e deixa passar o que não é', () => {
   assert.deepEqual(acha("e.textContent = 'ok'"), ['ok'])
   assert.deepEqual(acha("e.setAttribute('aria-label', 'mapa')"), ['mapa'])
   assert.deepEqual(acha("const a = c ? 'Descer' : ''"), ['Descer'])
+  assert.deepEqual(acha("const a = ['Rápido', 'correr'], b = ['PADARIA'], c = { text: 'sair' }"), ['Rápido', 'PADARIA', 'sair'])
   assert.deepEqual(acha('write("x", `Faltam ${n > 1 ? `${n} dias` : "um dia"}`)'), ['{} dias', 'um dia', 'Faltam {}'])
   assert.deepEqual(acha("box.innerHTML = '<button class=\"x\">sair</button>'"), ["<button class=\"x\">sair</button>"])
   assert.deepEqual(acha("if (stage === 'playing' && e.code === 'KeyE') throw new Error('Não achei o prédio')"), [])
@@ -104,4 +125,8 @@ test('a varredura acha texto solto e deixa passar o que não é', () => {
   assert.deepEqual(acha("const re = /['\"]/g, s = 'mercado'"), [])
   assert.equal(soltosNoCodigo("\n\nconst a = 'São José'", 'x.ts')[0].linha, 3)
   assert.deepEqual(soltosNoHtml('<b>{{a.b}}</b><p\n title="Oi">\nTchau</p><i>+</i>', 'x').map((s) => [s.texto, s.linha]), [['Tchau', 3], ['Oi', 2]])
+})
+
+test('o Mercado tem um nome para cada banca', () => {
+  assert.equal(falas('letreiros.bancas').length, 12, 'a cor e a mercadoria de cada banca seguem a ordem, em src/market.ts')
 })

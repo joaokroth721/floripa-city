@@ -1,6 +1,12 @@
 import type { Intent } from './player.ts'
+import { texto } from './textos/index.ts'
 
 const STICK = 48
+
+/** O que um botão de toque faz: correr liga e desliga; os outros valem enquanto o dedo está nele. */
+export type Role = 'correr' | 'pular' | 'freio' | 'buzina'
+/** Texto e função dos dois botões de toque; null esconde. */
+export interface Buttons { run: [string, Role] | null; jump: [string, Role] | null }
 
 /** Teclado, mouse e toque. */
 export class Input {
@@ -10,11 +16,15 @@ export class Input {
   enabled = false
   sensitivity = 1
   invertY = false
+  /** Mouse solto: olha-se arrastando, e ele também serve para o painel do editor. */
+  free = false
   private keys = new Set<string>()
   private stick = { id: -1, x: 0, y: 0, ox: 0, oy: 0 }
   private look = { id: -1, x: 0, y: 0 }
   private runLock = false
   private jumpAsked = false
+  private buttons: Buttons = { run: [texto('jogo.correr'), 'correr'], jump: [texto('jogo.pular'), 'pular'] }
+  private pressed = new Set<Role>()
 
   constructor(private view: HTMLCanvasElement) {
     addEventListener('keydown', (e) => {
@@ -30,9 +40,38 @@ export class Input {
     addEventListener('pointerup', (e) => this.up(e))
     addEventListener('pointercancel', (e) => this.up(e))
     view.addEventListener('contextmenu', (e) => e.preventDefault())
-    const run = document.getElementById('run')!
-    run.addEventListener('click', () => { this.runLock = !this.runLock; run.classList.toggle('on', this.runLock) })
-    document.getElementById('jump')!.addEventListener('pointerdown', () => { this.jumpAsked = true })
+    for (const id of ['run', 'jump'] as const) {
+      const button = document.getElementById(id)!, role = () => this.buttons[id]?.[1]
+      button.addEventListener('click', () => { if (role() === 'correr') this.lock(!this.runLock) })
+      button.addEventListener('pointerdown', () => {
+        if (!this.enabled || !role() || role() === 'correr') return
+        if (role() === 'pular') this.jumpAsked = true
+        else this.pressed.add(role()!)
+      })
+      for (const end of ['pointerup', 'pointercancel', 'lostpointercapture']) button.addEventListener(end, () => { if (role()) this.pressed.delete(role()!) })
+    }
+  }
+
+  private lock(on: boolean) {
+    this.runLock = on
+    document.getElementById('run')!.classList.toggle('on', on && this.buttons.run?.[1] === 'correr')
+  }
+
+  /** Troca o que os botões de toque fazem. A corrida ligada não passa de um estado para o outro. */
+  assign(buttons: Buttons) {
+    if (buttons.run && buttons.run[0] !== this.buttons.run?.[0]) this.lock(false)
+    this.buttons = buttons
+    this.pressed.clear()
+    for (const id of ['run', 'jump'] as const) {
+      const button = document.getElementById(id)!
+      button.hidden = !buttons[id]
+      if (buttons[id]) button.textContent = buttons[id][0]
+    }
+  }
+
+  /** Leva a câmera para trás de quem se move, a não ser que alguém esteja mexendo nela. */
+  follow(heading: number, rate: number) {
+    if (performance.now() / 1000 - this.lastLook > 1) this.yaw += Math.sin(heading - this.yaw) * Math.min(1, rate)
   }
 
   /** Solta teclas e dedos, para nada continuar andando depois da pausa. */
@@ -40,11 +79,12 @@ export class Input {
     this.keys.clear()
     this.release()
     this.jumpAsked = false
+    this.pressed.clear()
   }
 
   /** Prende o mouse; onde o navegador recusa, arrastar continua funcionando. */
   capture() {
-    if (document.body.classList.contains('is-touch')) return
+    if (this.free || document.body.classList.contains('is-touch')) return
     try {
       const asked = this.view.requestPointerLock?.() as unknown as Promise<void> | undefined
       asked?.catch?.(() => {})
@@ -108,11 +148,13 @@ export class Input {
 
   read(): Intent {
     const on = (...codes: string[]) => (codes.some((c) => this.keys.has(c)) ? 1 : 0)
-    const intent = {
+    const intent: Intent = {
       x: on('KeyD', 'ArrowRight') - on('KeyA', 'ArrowLeft') + this.stick.x,
       y: on('KeyW', 'ArrowUp') - on('KeyS', 'ArrowDown') + this.stick.y,
       run: this.runLock || on('ShiftLeft', 'ShiftRight') === 1,
       jump: this.jumpAsked,
+      hand: this.pressed.has('freio') || on('Space') === 1,
+      horn: this.pressed.has('buzina') || on('KeyH') === 1,
     }
     this.jumpAsked = false
     return intent

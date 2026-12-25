@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict'
 import { mkdirSync } from 'node:fs'
 import { createRequire } from 'node:module'
+import { jogo } from './servidor.mjs'
 const { chromium } = createRequire(import.meta.url)('playwright')
 
 mkdirSync('test-output/relevo', { recursive: true })
@@ -14,7 +15,7 @@ await page.addInitScript(() => {
   Element.prototype.requestPointerLock = undefined
   localStorage.setItem('floripa-city:opcoes', JSON.stringify({ quality: 'media', weather: 'sol' }))
 })
-await page.goto(new URL('../dist/index.html', import.meta.url).href)
+await page.goto(jogo)
 await page.waitForFunction(() => window.__game?.renderer.info.render.frame > 1)
 await page.click('#direct')
 // O teste dá os passos: o resultado não depende da velocidade da máquina.
@@ -61,12 +62,13 @@ await page.screenshot({ path: 'test-output/relevo/subida.png' })
 
 // De carro na Felipe Schmidt, perto do Parque da Luz, uma das mais íngremes: sobe devagar, desce mais depressa e, solto, não desce sozinho.
 const drive = await page.evaluate(() => {
-  const g = window.__game, { life, height, input } = g, car = life.parked[0]
+  const g = window.__game, { life, height, input } = g, car = life.parked.find((c) => c.ficha.name === 'Carro popular')
   g.go(-1117, 1011, 0)
   const race = (way) => {
     // Sem paredes nem outros carros: aqui só interessa a ladeira.
     Object.assign(car, { x: -1117, y: 1011, speed: 0, heading: Math.atan2(0.839, -0.545) + (way < 0 ? Math.PI : 0) })
     life.driving = car
+    g.actions.step(0, { x: 0, y: 0, run: false, jump: false }) // troca de estado
     input.read = () => ({ x: 0, y: 1, run: false, jump: false })
     const from = height(car.x, car.y)
     for (let i = 0; i < 40; i++) g.tick(1 / 30)

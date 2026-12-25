@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { LIGHT } from './daylight.ts'
 import { landTexture } from './drape.ts'
 import { PAVING } from './textures.ts'
 
@@ -12,7 +13,7 @@ const FLOORS = ['calcada', 'pedra', 'lajota', 'asfalto', 'grama']
 /** plain = material simples; dry = trabalhado; wet = trabalhado e molhado; mirror = molhado com reflexo da cena. */
 export type Finish = 'plain' | 'dry' | 'wet' | 'mirror'
 
-const NOISE = /* glsl */`
+const NOISE = /* glsl */`${LIGHT}
   float sfHash(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
   // Ruído suave: valor em x, inclinação em yz.
   vec3 sfNoise(vec2 p) {
@@ -20,8 +21,7 @@ const NOISE = /* glsl */`
     float a = sfHash(i), b = sfHash(i + vec2(1, 0)), c = sfHash(i + vec2(0, 1)), d = sfHash(i + vec2(1, 1));
     return vec3(mix(mix(a, b, u.x), mix(c, d, u.x), u.y), du * vec2(mix(b - a, d - c, u.y), mix(c - a, d - b, u.x)));
   }
-  uniform vec3 uSkyLow, uSkyHigh;
-  vec3 sfSky(vec3 r) { return mix(uSkyLow, uSkyHigh, smoothstep(0.0, 0.7, r.y)); }`
+  vec3 sfSky(vec3 r) { return mix(L_HAZE, L_ZENITH, smoothstep(0.0, 0.7, r.y)); }`
 
 
 const SLAB = 'vec2 tilt = (sfNoise(vSpot.xz * 9.0).yz * 0.12 + sfNoise(vSpot.xz * 31.0).yz * 0.1) * near; float gloss = 0.35;'
@@ -69,6 +69,10 @@ const FLOOR_LIGHT = `
     #endif
     shine = mix(shine, seen * mix(0.10, 0.30, pool) * (1.0 + 2.2 * edge) * SHINE, uWet);
   #endif
+  #ifdef USE_FOG
+    // Postes no chão: um brilho discreto na pedra seca e um rastro no molhado.
+    if (L_LAMPS > 0.0) shine += L_LAMP * cityPower * L_LAMPS * pow(max(dot(wn, normalize(cityWay - away)), 0.0), mix(60.0, 170.0, uWet)) * mix(0.35 * gloss, 1.6 * SHINE, uWet);
+  #endif
   totalEmissiveRadiance += shine;`
 
 const WALL = `
@@ -83,7 +87,7 @@ const WALL = `
   // Reboco: ondulação da colher, grão fino, escorrido de chuva e umidade no rodapé.
   float streak = sfNoise(vec2(flatAt.x * 3.1, flatAt.y * 0.22)).x * sfNoise(vec2(flatAt.x * 9.0, flatAt.y * 0.4)).x;
   float damp = smoothstep(1.5, 0.0, vSpot.y - vLow + coarse.x * 0.9);
-  diffuseColor.rgb *= mix(vec3(1.0), (0.86 + 0.2 * coarse.x + 0.08 * (fine.x - 0.5) + 0.08 * (grit.x - 0.5) * near) * mix(vec3(1.0), vec3(0.74, 0.70, 0.66), clamp(streak * 0.95, 0.0, 1.0)) * mix(vec3(1.0), vec3(0.68, 0.68, 0.62), damp * 0.7), plaster);
+  diffuseColor.rgb *= mix(vec3(1.0), (0.92 + 0.12 * coarse.x + 0.08 * (fine.x - 0.5) + 0.08 * (grit.x - 0.5) * near) * mix(vec3(1.0), vec3(0.74, 0.70, 0.66), clamp(streak * 0.5, 0.0, 1.0)) * mix(vec3(1.0), vec3(0.68, 0.68, 0.62), damp * 0.7), plaster);
   vec2 rough = (coarse.yz * 0.05 + fine.yz * 0.07 + grit.yz * 0.06 * near) * plaster;
   RELIEF
   vec3 side = normalize(abs(wn.y) > 0.6 ? vec3(1, 0, 0) : vec3(wn.z, 0.0, -wn.x)), up = cross(wn, side);
@@ -104,11 +108,7 @@ const BAY_LIGHT = `
   float edge = pow(1.0 - max(dot(-away, wn), 0.0), 4.0);
   totalEmissiveRadiance += glass * sfSky(mirrored) * (0.05 + 0.6 * edge);
   totalEmissiveRadiance += glass * directLight.color * pow(max(dot(normal, normalize(directLight.direction + geometryViewDir)), 0.0), 120.0) * 0.9;
-  #ifdef WET
-    // Fim de tarde chuvoso: parte das janelas está acesa.
-    float lit = step(0.45, sfHash(vec2(column, floor(vBay.y)) + floor(vOut.xz * 9.0) + vLook.z));
-    totalEmissiveRadiance += glass * lit * uRain * vec3(1.5, 0.82, 0.34) * (0.55 + 0.45 * sfNoise(flatAt * 1.3).x);
-  #endif`
+`
 
 const LEAVES = `
   vec3 mottled = sfNoise(vSpot.xy * 11.0 + vSpot.z * 7.0), small = sfNoise(vSpot.zy * 23.0 + vSpot.x * 5.0);
@@ -117,7 +117,7 @@ const LEAVES = `
   if (small.x * 0.6 + mottled.x * 0.5 < 0.62 - facing * 1.15) discard;
   diffuseColor.rgb *= 0.55 + 0.6 * mottled.x + 0.35 * small.x;
   normal = normalize(normal + vec3(mottled.yz * 0.35 + small.yz * 0.25, 0.0));`
-const LEAVES_LIGHT = 'totalEmissiveRadiance += diffuseColor.rgb * directLight.color * vec3(0.9, 1.0, 0.4) * 0.09 * pow(max(dot(-directLight.direction, geometryViewDir) * 0.5 + 0.5, 0.0), 2.0);'
+const LEAVES_LIGHT = 'totalEmissiveRadiance += diffuseColor.rgb * directLight.color * tom(0.9, 1.0, 0.4) * 0.09 * pow(max(dot(-directLight.direction, geometryViewDir) * 0.5 + 0.5, 0.0), 2.0);'
 
 
 /** Valores comuns a todas as superfícies, atualizados uma vez por quadro. */
@@ -127,7 +127,6 @@ export const shared = {
   /** Plano do espelho: normal e distância. */
   uMirrorPlane: { value: new THREE.Vector4(0, 1, 0, 0) },
   uLand: { value: null as THREE.Texture | null }, uLandAt: { value: new THREE.Vector4() },
-  uSkyLow: { value: new THREE.Color() }, uSkyHigh: { value: new THREE.Color() },
 }
 
 {
@@ -222,7 +221,7 @@ function finish(base: THREE.MeshLambertMaterial, how: Finish, relief: () => THRE
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${surface}`)
       .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>\n${light}`)
   }
-  m.customProgramCacheKey = () => `${kind}-${how}`
+  m.customProgramCacheKey = () => `${kind}-${how}${base.userData.flood ? ' refletor' : ''}`
   m.userData.finished = true
   return m
 }

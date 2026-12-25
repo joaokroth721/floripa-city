@@ -9,19 +9,26 @@ from shapely.geometry import LineString, Point, Polygon
 from regioes import ROOT, MapError, tile_of
 
 FILE = ROOT / "tools" / "correcoes.toml"
+SURVEY = ROOT / "tools" / "fachadas.toml"  # levantamento por foto; vem antes, e correcoes.toml vale por cima
 FLOOR = 3.2
 REACH = 2  # metros: até onde se procura a árvore, o poste ou o banco indicado
 ROOFS = ("telha", "platibanda", "laje")
 # Os mesmos de BAYS em src/facades.ts.
 BAYS = ("liso", "portaArco", "portaReta", "enrolar", "vitrine", "lojaModerna", "guilhotina", "veneziana", "arco", "sacada",
-        "deco", "aluminio", "persiana", "faixa")
-LOOK = {"altura", "andares", "cor", "telhado", "janelas", "terreo", "sem_loja"}
+        "deco", "aluminio", "persiana", "faixa", "aco", "portaria", "garagem", "moldura", "esquadria", "janelinha", "varanda",
+        "varandaVidro", "cortina", "brise",
+        "padaria", "cafe", "tecidos", "armarinho", "livros", "sapatos", "flores", "otica")
+# Os mesmos de Elemento em src/types.ts.
+PARTS = ("curva", "pilotis", "balanco", "arcos", "cunhais", "balaustrada", "aletas", "torre")
+LOOK = {"altura", "andares", "cor", "telhado", "janelas", "terreo", "sem_loja", "marquise", "elementos", "toldo", "cor_marquise"}
 # Onde cada tipo fica no mapa. O primeiro é o padrão; os da orla têm rumo.
 KINDS = {"arvore": {"comum": "trees", "alta": "shade", "imperial": "royal", "palmeira": "palms"},
-         "poste": {"globo": "globes", "orla": "lamps"}, "banco": {"orla": "benches"}}
+         "poste": {"globo": "globes", "orla": "lamps"}, "banco": {"orla": "benches"},
+         # Qualquer objeto do catálogo do jogo (src/objetos/catalogo.ts) que não tenha lista própria.
+         "objeto": {name: name for name in ("placa", "semaforo", "posteFiacao", "lixeiraCasa", "orelhao", "bicicletario", "banco", "vaso", "lixeira", "banca")}}
 KEYS = {"predio": {"id", "ponto", "marco", "remover", "nota"} | LOOK,
         "novo_predio": {"contorno", "ponto", "largura", "fundo", "rumo", "nota"} | LOOK,
-        **{kind: {"em", "para", "remover", "acrescentar", "tipo", "rumo", "nota"} for kind in KINDS}}
+        **{kind: {"em", "para", "remover", "acrescentar", "tipo", "rumo", "nota"} | ({"ruas"} if kind == "objeto" else set()) for kind in KINDS}}
 
 
 def number(value):
@@ -30,6 +37,10 @@ def number(value):
 
 def spot(value):
     return isinstance(value, list) and len(value) == 2 and all(map(number, value))
+
+
+def paint(value):
+    return isinstance(value, str) and re.fullmatch("#[0-9a-fA-F]{6}", value)
 
 
 def bays(value):
@@ -41,11 +52,13 @@ CHECKS = {
     "nota": (lambda v: isinstance(v, str), "texto"), "tipo": (lambda v: isinstance(v, str), "texto"),
     "altura": (lambda v: number(v) and 1 <= v <= 300, "metros, de 1 a 300"),
     "andares": (lambda v: isinstance(v, int) and not isinstance(v, bool) and 1 <= v <= 90, "número inteiro, de 1 a 90"),
-    "cor": (lambda v: isinstance(v, str) and re.fullmatch("#[0-9a-fA-F]{6}", v), 'no formato "#a8c6e0"'),
+    **{k: (paint, 'no formato "#a8c6e0"') for k in ("cor", "toldo", "cor_marquise")},
+    "elementos": (lambda v: isinstance(v, list) and all(p in PARTS for p in v), "lista de: " + ", ".join(PARTS)),
     "telhado": (lambda v: v in ROOFS, "um de: " + ", ".join(ROOFS)),
     "janelas": (bays, "um ou dois vãos de: " + ", ".join(BAYS)), "terreo": (bays, "um ou dois vãos de: " + ", ".join(BAYS)),
-    "sem_loja": (lambda v: isinstance(v, bool), "true ou false"), "remover": (lambda v: v is True, "true"),
+    "sem_loja": (lambda v: isinstance(v, bool), "true ou false"), "marquise": (lambda v: isinstance(v, bool), "true ou false"), "remover": (lambda v: v is True, "true"),
     "rumo": (number, "graus"), "largura": (lambda v: number(v) and v > 0, "metros"), "fundo": (lambda v: number(v) and v > 0, "metros"),
+    "ruas": (lambda v: isinstance(v, list) and len(v) in (1, 2) and all(isinstance(n, str) and n for n in v), "um ou dois nomes"),
     "contorno": (lambda v: isinstance(v, list) and len(v) > 2 and all(map(spot, v)), "lista de três ou mais pontos [x, y]"),
     **{k: (spot, "[x, y] em metros") for k in ("ponto", "em", "para", "acrescentar")},
 }
@@ -118,6 +131,10 @@ def shape_of_entry(kind, entry):
             return "acrescentar não combina com para nem remover"
         if "tipo" in has and "em" in has:
             return "tipo só vale com acrescentar"
+        if kind == "objeto" and "acrescentar" in has and "tipo" not in has:
+            return f"falta o tipo: {', '.join(KINDS[kind])}"
+        if ("ruas" in has) != (entry.get("tipo") == "placa"):
+            return "ruas = [...] vai com acrescentar e tipo = \"placa\", e a placa precisa dele"
         if entry.get("tipo", next(iter(KINDS[kind]))) not in KINDS[kind]:
             return f"tipo deve ser um de: {', '.join(KINDS[kind])}"
     return None
@@ -131,16 +148,22 @@ def dressed(building, entry):
     """Cópia do prédio com a aparência pedida."""
     b, look = dict(building), dict(building.get("x", {}))
     if "altura" in entry or "andares" in entry:
+        look.pop("andares", None)  # a altura e os andares valem juntos: os de uma correção anterior saem
         b["h"] = round(float(entry.get("altura", entry.get("andares", 0) * FLOOR + 0.6)), 1)
     if "andares" in entry and "altura" in entry:
         look["andares"] = entry["andares"]
-    if "cor" in entry:
-        look["cor"] = int(entry["cor"][1:], 16)
+    for key, name in (("cor", "cor"), ("toldo", "toldo"), ("cor_marquise", "laje")):
+        if key in entry:
+            look[name] = int(entry[key][1:], 16)
+    if "elementos" in entry:
+        look["elementos"] = list(entry["elementos"])
     if "telhado" in entry:
         look["telhado"] = entry["telhado"]
     for key in ("janelas", "terreo"):
         if key in entry:
             look[key] = [entry[key][0], entry[key][-1]]
+    if "marquise" in entry:
+        look["marquise"] = entry["marquise"]
     if entry.get("sem_loja"):
         b["s"] = 1
     elif "sem_loja" in entry:
@@ -159,7 +182,9 @@ def footprint(entry):
 
 
 def spots_of(city, name):
-    return city["orla"][name] if name in city["orla"] else city[name]
+    if name in city["orla"]:
+        return city["orla"][name]
+    return city[name] if name in city else city.setdefault("objetos", {}).setdefault(name, [])
 
 
 class Buildings:
@@ -170,19 +195,19 @@ class Buildings:
         self.shapes = [shapely.make_valid(Polygon(b["p"][0], b["p"][1:])) for *_, b in self.all]
         self.tree = shapely.STRtree(self.shapes)
 
-    def at(self, x, y):
-        """O menor prédio que contém o ponto."""
-        found = [k for k in self.tree.query(Point(x, y), "intersects")]
+    def at(self, x, y, gone=()):
+        """O menor prédio que contém o ponto, sem contar os de gone."""
+        found = [k for k in self.tree.query(Point(x, y), "intersects") if k not in gone]
         return min(found, key=lambda k: self.shapes[k].area, default=None)
 
     def near(self, x, y):
         k = self.tree.nearest(Point(x, y))
         return (None, math.inf) if k is None else (k, self.shapes[k].distance(Point(x, y)))
 
-    def find(self, entry):
-        """Índices dos prédios da correção, ou o motivo de não achar."""
+    def find(self, entry, gone=()):
+        """Índices dos prédios da correção, ou o motivo de não achar. gone: os que outra correção já tirou."""
         if "ponto" in entry:
-            k = self.at(*entry["ponto"])
+            k = self.at(*entry["ponto"], gone)
             if k is not None:
                 return [k], None
             k, gap = self.near(*entry["ponto"])
@@ -203,32 +228,44 @@ def inner(shape):
 
 
 def apply_fixes(cities, fixes):
-    """Cópias dos bairros com as correções. Se alguma não achar o alvo, nenhuma vale e o erro diz todas."""
+    """Cópias dos bairros com as correções. Se alguma não achar o alvo, nenhuma vale e o erro diz todas.
+
+    Duas correções do mesmo prédio somam: onde as duas dizem o mesmo campo, vale a de baixo. É assim que o editor do jogo
+    acrescenta sem mexer no que já está escrito.
+    """
     if not any(fixes.values()):
         return cities
     errors, search = [], Buildings(cities)
     ground = [shapely.make_valid(Polygon(c["area"][0], c["area"][1:])) for c in cities]
     home = lambda x, y: next((n for n, g in enumerate(ground) if g.intersects(Point(x, y))), None)
-    changes, taken = {}, {}  # (bairro, índice) -> prédio novo, ou None para tirar
+    changes, gone = {}, {}  # (bairro, índice) -> prédio novo, ou None para tirar; e quem tirou
+    later = []  # correções por ponto que não são de prédio do mapa: talvez de um [[novo_predio]]
     for order, entry in enumerate(fixes.get("predio", []), 1):
         where = label("predio", order, entry)
-        found, problem = search.find(entry)
+        found, problem = search.find(entry, gone)
+        if "ponto" in entry and problem:
+            old = search.at(*entry["ponto"])
+            later.append((where, entry, problem if old is None else f"o prédio deste ponto já foi removido por {gone[old]}"))
+            continue
         if problem:
             errors.append(f"{where}: {problem}")
         for k in found:
             n, i, building = search.all[k]
             if building.get("n") and "marco" not in entry:
                 errors.append(f"{where}: é um marco; use marco = \"{building['n']}\"")
-            elif k in taken:
-                errors.append(f"{where}: é o mesmo prédio de {taken[k]}; junte as duas")
-            taken[k] = where
-            changes[n, i] = None if entry.get("remover") else dressed(building, entry)
+            elif k in gone:
+                errors.append(f"{where}: o prédio já foi removido por {gone[k]}")
+            elif entry.get("remover"):
+                changes[n, i], gone[k] = None, where
+            else:
+                changes[n, i] = dressed(changes.get((n, i), building), entry)
     result = [{**c, "buildings": [b for i, b in ((i, changes.get((n, i), b)) for i, b in enumerate(c["buildings"])) if b is not None],
                "orla": {k: list(v) for k, v in c["orla"].items()},
-               **{name: list(c[name]) for kind in KINDS.values() for name in kind.values() if name not in c["orla"]}}
+               **({"objetos": {k: list(v) for k, v in c["objetos"].items()}} if "objetos" in c else {}),
+               **{name: list(c[name]) for kind in KINDS.values() for name in kind.values() if name in c}}
               for n, c in enumerate(cities)]
 
-    search = Buildings(result)
+    search, new = Buildings(result), {}  # new: contorno dos que já foram acrescentados aqui
     routes = [LineString(c["route"]) for c in cities if len(c["route"]) > 1]
     for order, entry in enumerate(fixes.get("novo_predio", []), 1):
         where, shape = label("novo_predio", order, entry), footprint(entry)
@@ -238,15 +275,27 @@ def apply_fixes(cities, fixes):
         shape = shapely.geometry.polygon.orient(shape)
         n = home(shape.centroid.x, shape.centroid.y)
         clash = [k for k in search.tree.query(shape, "intersects") if search.shapes[k].intersection(shape).area > 1]
+        clash = [search.shapes[k] for k in clash] + [s for s in new.values() if s.intersection(shape).area > 1]
         if n is None:
             errors.append(f"{where}: fica fora dos bairros desenhados")
         elif clash:
-            errors.append(f"{where}: fica por cima de prédio que já existe, em {inner(search.shapes[clash[0]])}; remova-o antes com [[predio]]")
+            errors.append(f"{where}: fica por cima de prédio que já existe, em {inner(clash[0])}; remova-o antes com [[predio]]")
         elif any(r.distance(shape) < 0.6 for r in routes):
             errors.append(f"{where}: fecha o percurso do começo do jogo")
         else:
             points = [[round(x, 2), round(y, 2)] for x, y in shape.exterior.coords[:-1]]
-            result[n]["buildings"].append(dressed({"p": [points], "h": 0, "k": 0}, entry))
+            building, removed = dressed({"p": [points], "h": 0, "k": 0}, entry), False
+            # As correções de baixo que caem neste prédio, na ordem, até a que o tira.
+            for item in [v for v in later if shape.intersects(Point(v[1]["ponto"]))]:
+                later.remove(item)
+                removed = item[1].get("remover", False)
+                if removed:
+                    break
+                building = dressed(building, item[1])
+            if not removed:
+                result[n]["buildings"].append(building)
+                new[where] = shape
+    errors += [f"{where}: {problem}" for where, _, problem in later]
     search = Buildings(result)
 
     for kind, names in KINDS.items():
@@ -264,7 +313,8 @@ def apply_fixes(cities, fixes):
             turn = [round(math.radians(entry["rumo"]), 2)] if "rumo" in entry else None
             if "acrescentar" in entry:
                 name = names[entry.get("tipo", next(iter(names)))]
-                tail = (turn or [0]) if name in ("palms", "lamps", "benches") else []
+                tail = (turn or [0]) if kind == "objeto" or name in ("palms", "lamps", "benches") else []
+                tail += entry.get("ruas", [])
                 spots_of(result[home(*target)], name).append([round(float(v), 1) for v in target] + tail)
                 continue
             gap, spots, at = min(((math.dist(s[:2], entry["em"]), spots, i) for c in result for name in names.values()
@@ -274,10 +324,13 @@ def apply_fixes(cities, fixes):
                 errors.append(f"{where}: não achei nada a até {REACH} m deste ponto{tip}")
             elif target:
                 old = spots[at]
-                spots[at] = [round(float(v), 1) for v in target] + (turn if turn and len(old) > 2 else old[2:])
+                spots[at] = [round(float(v), 1) for v in target] + ([*turn, *old[3:]] if turn and len(old) > 2 else old[2:])
             else:
                 spots.pop(at)
     fail(errors)
+    for city in result:
+        if "objetos" in city:
+            city["objetos"] = {name: spots for name, spots in city["objetos"].items() if spots}
     return result
 
 

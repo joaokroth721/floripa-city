@@ -2,6 +2,7 @@
 // Uso: npm run build && node tests/opening.e2e.mjs
 import assert from 'node:assert/strict'
 import { createRequire } from 'node:module'
+import { jogo } from './servidor.mjs'
 const { chromium } = createRequire(import.meta.url)('playwright')
 
 const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] })
@@ -12,7 +13,7 @@ async function open(options = {}) {
   page.on('console', (m) => m.type() === 'error' && page.errors.push(m.text()))
   // Com o mouse preso, o navegador sem tela acumula quadros até travar; só menu.e2e.mjs testa isso.
   await page.addInitScript(() => { Element.prototype.requestPointerLock = undefined })
-  await page.goto(new URL('../dist/index.html', import.meta.url).href)
+  await page.goto(jogo)
   await page.waitForFunction(() => window.__game?.renderer.info.render.frame > 1)
   return page
 }

@@ -22,6 +22,11 @@ export const CLIENTS: Contact[] = [
 const THANKS = [falas('entregas.entrega_zenaide'), falas('entregas.entrega_didi'), falas('entregas.entrega_marlene')]
 
 export type Event = 'falhou' | null
+/**
+ * O que aconteceu na missão, para quem precisa reagir: mochila, dinheiro, gravação.
+ * cancelada: quem joga recomeçou o percurso. left: segundos de gelo que restavam.
+ */
+export interface News { mission: 'entregas'; kind: 'aceita' | 'entregue' | 'concluida' | 'falhou' | 'cancelada'; client?: string; left: number }
 
 /** Entrega do peixe: três clientes, com o gelo derretendo, e a volta ao Mercado. */
 export class Mission {
@@ -29,6 +34,11 @@ export class Mission {
   step = 0
   left = TIME
   best: number | null = null
+  private ears: ((news: News) => void)[] = []
+
+  /** Avisa a cada passo da missão, depois que ela já mudou. */
+  listen(ear: (news: News) => void) { this.ears.push(ear) }
+  private tell(kind: News['kind'], left: number, client?: string) { for (const ear of this.ears) ear({ mission: 'entregas', kind, client, left }) }
 
   get contacts() { return [NILO, ...CLIENTS] }
 
@@ -49,7 +59,16 @@ export class Mission {
     this.left -= dt
     if (this.left > 0) return null
     this.reset()
+    this.tell('falhou', 0)
     return 'falhou'
+  }
+
+  /** Larga a missão no meio, como ao recomeçar o percurso. */
+  cancel() {
+    const { left } = this, busy = this.running || this.state === 'voltando'
+    this.state = 'livre'
+    this.reset()
+    if (busy) this.tell('cancelada', left)
   }
 
   reset() {
@@ -73,16 +92,19 @@ export class Mission {
         const used = TIME - this.left, record = this.best === null || used < this.best
         this.best = record ? used : this.best
         this.state = 'feita'
+        this.tell('concluida', this.left)
         return say(record ? falas('entregas.fim_recorde', { tempo: clock(used) }) : falas('entregas.fim', { tempo: clock(used), melhor: clock(this.best!) }))
       }
       this.state = 'entregando'
       this.step = 0
       this.left = TIME
+      this.tell('aceita', TIME)
       return say(falas('entregas.pedido', { minutos: TIME / 60 }))
     }
     if (this.running && CLIENTS[this.step].id === contact.id) {
       const lines = THANKS[this.step++]
       if (this.step === CLIENTS.length) this.state = 'voltando'
+      this.tell('entregue', this.left, contact.id)
       return say([...lines])
     }
     return say(this.state === 'livre' || this.state === 'feita' ? falas('entregas.cliente_espera') : falas('entregas.cliente_atendido'))

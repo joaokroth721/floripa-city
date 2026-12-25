@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict'
 import { mkdirSync } from 'node:fs'
 import { createRequire } from 'node:module'
+import { jogo } from './servidor.mjs'
 const { chromium } = createRequire(import.meta.url)('playwright')
 
 mkdirSync('test-output/map', { recursive: true })
@@ -18,7 +19,7 @@ for (const [name, options] of Object.entries({
     Element.prototype.requestPointerLock = undefined
     localStorage.setItem('floripa-city:opcoes', JSON.stringify({ quality: 'baixa', weather: 'sol' }))
   })
-  await page.goto(new URL('../dist/index.html', import.meta.url).href)
+  await page.goto(jogo)
   await page.waitForFunction(() => window.__game?.renderer.info.render.frame > 1)
   await page.evaluate(() => {
     const { chart } = window.__game.hud, read = chart.read

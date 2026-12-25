@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { mkdirSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { holdable, photo } from './foto.mjs'
+import { jogo } from './servidor.mjs'
 const { chromium } = createRequire(import.meta.url)('playwright')
 
 mkdirSync('test-output/life', { recursive: true })
@@ -16,15 +17,16 @@ const shot = (name) => photo(page, `test-output/life/${name}.png`)
 const car = () => page.evaluate(() => { const c = window.__game.life.driving; return c && { x: c.x, y: c.y, v: c.speed } })
 // Com o mouse preso, o navegador sem tela acumula quadros até travar; só menu.e2e.mjs testa isso.
 await page.addInitScript(() => { Element.prototype.requestPointerLock = undefined })
-await page.goto(new URL('../dist/index.html', import.meta.url).href)
+await page.goto(jogo)
 await page.waitForFunction(() => window.__game?.renderer.info.render.frame > 1)
 await page.click('#direct')
 await page.waitForTimeout(2500)
+await page.waitForFunction(() => window.__game.life.parked.length)
 await shot('1-rua')
 
 // Vai para o lado de um carro estacionado, com o olhar na direção dele.
 await page.evaluate(() => {
-  const { life, player, input } = window.__game, c = life.parked[0]
+  const { life, player, input } = window.__game, c = life.parked.filter((v) => v.length < 5).sort((a, b) => Math.hypot(a.x - player.x, a.y - player.y) - Math.hypot(b.x - player.x, b.y - player.y))[0]
   player.x = c.x - Math.cos(c.heading) * 1.8
   player.y = c.y + Math.sin(c.heading) * 1.8
   input.yaw = c.heading

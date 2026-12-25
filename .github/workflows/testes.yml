@@ -1,7 +1,9 @@
 name: Testes
 
+# Em uma proposta (pull request) roda uma vez só; no ramo principal, depois de juntar.
 on:
   push:
+    branches: [claude/kind-mendel-c42qv0]
   pull_request:
 
 permissions:
@@ -36,6 +38,16 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run build
+      # Só para os roteiros: os dados em arquivos à parte e uma cidade de mentira dez vezes maior.
+      - run: npm run build:partes
+      - run: npx vite build --config tests/cidade10.config.ts
+      # O teste do editor confere o texto que ele gera com as ferramentas do mapa.
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.13'
+          cache: pip
+          cache-dependency-path: tools/requirements.txt
+      - run: pip install -r tools/requirements.txt shapely==2.2.0
       - run: npm test
       # Cada roteiro vira um trabalho; um arquivo novo em tests/ entra sozinho.
       - name: Listar os roteiros do navegador
@@ -46,7 +58,10 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: dist
-          path: dist
+          path: |
+            dist
+            dist-partes
+            dist-teste
           if-no-files-found: error
           retention-days: 3
 
@@ -104,7 +119,18 @@ jobs:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: dist
-          path: dist
+          path: .
+      # O editor grava pelas ferramentas do mapa e pelo servidor de desenvolvimento.
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        if: startsWith(matrix.roteiro, 'editor')
+        with:
+          python-version: '3.13'
+          cache: pip
+          cache-dependency-path: tools/requirements.txt
+      - if: startsWith(matrix.roteiro, 'editor')
+        run: pip install -r tools/requirements.txt shapely==2.2.0
+      - if: startsWith(matrix.roteiro, 'editor')
+        run: npm ci
       # Global, como na máquina de desenvolvimento: o jogo não ganha dependência nova.
       - name: Instalar o Playwright e o Chromium
         run: |

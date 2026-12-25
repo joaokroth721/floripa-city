@@ -6,11 +6,17 @@ export interface Solto { arquivo: string; linha: number; texto: string }
 
 /** O que parece texto do jogo e não é. Cada exceção diz por quê; texto de verdade vai para textos/, não para cá. */
 export const EXCECOES: { arquivo: RegExp; texto?: RegExp; motivo: string }[] = [
-  { arquivo: /^src\/editor\//, motivo: 'ferramenta de quem faz o jogo' },
   { arquivo: /^src\/map\//, motivo: 'nomes de ruas e prédios do mapa aberto' },
   { arquivo: /^src\/places\/fichas\.ts$/, motivo: 'os nomes dos lugares moram nas fichas' },
   { arquivo: /^src\/textos\/gerado\.ts$/, motivo: 'cópia de textos/*.toml' },
   { arquivo: /^src\/vehicles\.ts$/, texto: /^TICEN$/, motivo: 'letreiro do ônibus: desenhado ponto a ponto, só com as letras que existem em DOTS' },
+  { arquivo: /^src\/acoes\//, texto: /^a pé$/, motivo: 'nome interno do estado de quem joga (src/acoes/estados.ts)' },
+  { arquivo: /^src\/(player|pessoas\/ler)\.ts$/, texto: /^pé$/, motivo: 'nome interno de uma parte do corpo' },
+  { arquivo: /^src\/frota\.ts$/, texto: /^(Carro popular|Sedã|SUV|Picape|Táxi|Ônibus)$/, motivo: 'nome da ficha do veículo, só para quem faz o jogo' },
+  { arquivo: /^src\/(peso|objetos\/catalogo)\.ts$/, motivo: 'nomes das partes no relatório de peso, para quem faz o jogo' },
+  { arquivo: /^src\/city\.ts$/, texto: /^(prédios|pátios e meio-fio)$/, motivo: 'nomes das partes no relatório de peso, para quem faz o jogo' },
+  { arquivo: /^src\/(daylight|actors|glow|world)\.ts$/, texto: /^[A-Z]+$/, motivo: 'trocas dentro dos shaders' },
+  { arquivo: /^src\/(glow|dissolver)\.ts$/, texto: /^(lâmpada|\{\} \{\} em troca)$/, motivo: 'apelido de material' },
 ]
 
 interface Trecho { linha: number; texto: string; antes: string }
@@ -69,9 +75,9 @@ export function trechos(src: string): Trecho[] {
 }
 
 /** Lugares que vão direto para a tela: aí até uma palavra solta conta. */
-const TELA = /((textContent|innerText|innerHTML|ariaLabel|ariaDescription|placeholder|\.title|\.alt)\s*\+?=[^=;\n]*|(toast|objective|countdown|action|describe|fillText|strokeText|alert|confirm|prompt|createTextNode|insertAdjacentHTML)\s*\((?:(?!\)\s*\{)[^;\n])*|\b(setAttribute|write)\(\s*''\s*,[^;\n]*)$/
+const TELA = /((textContent|innerText|innerHTML|ariaLabel|ariaDescription|placeholder|\.title|\.alt)\s*\+?=[^=;\n]*|(toast|objective|countdown|action|describe|fillText|strokeText|alert|confirm|prompt|createTextNode|insertAdjacentHTML)\s*\((?:(?!\)\s*\{)[^;\n])*|\b(setAttribute|write)\(\s*''\s*,[^;\n]*|\b(text|about|enter|label): )$/
 /** Nomes internos: chaves de texto, seletores, eventos e apelidos de materiais guardados por once(). */
-const INTERNO = /\b(texto|falas|byId|getElementById|querySelector(All)?|matches|closest|matchMedia|createElement|(add|remove)EventListener|(get|has)Attribute|classList\.\w+|once|replace(All)?|getContext)(<[^>]*>)?\(\s*$|(customProgramCacheKey|\.font) = (\(\) => )?$/
+const INTERNO = /\b(texto|falas|byId|getElementById|querySelector(All)?|matches|closest|matchMedia|createElement|(add|remove)EventListener|(get|has)Attribute|classList\.\w+|once|replace(All)?|getContext)(<[^>]*>)?\(\s*$|(customProgramCacheKey|\.font) = (\(\) => )?$|\b(className|method): $/
 const TECLA = /^(Key[A-Z]|Digit\d|Numpad\w+|F\d+|Arrow(Up|Down|Left|Right)?|(Shift|Control|Alt|Meta)(Left|Right)?|Space|Enter|Escape|Tab|Delete|Backspace|Home|End|PageUp|PageDown|Minus|Equal)$/
 
 function visivel({ texto, antes }: Trecho): boolean {
@@ -79,10 +85,10 @@ function visivel({ texto, antes }: Trecho): boolean {
   if (INTERNO.test(antes)) return false
   const plano = texto.replace(/\\u\{?[0-9a-f]+\}?|\\./gi, ' ').replace(/\{\}/g, ' ')
   if (!/\p{L}/u.test(plano) || TECLA.test(texto)) return false
-  if (/#include|\b(vec|mat)[234]\b|\buniform\b/.test(texto)) return false
-  if (/<\/?(p|b|i|a|s|h\d|div|span|strong|em|small|button|label|output|input|kbd|li|ul|ol|dl|dt|dd|section|header|footer|legend|option|img|br)\b/.test(texto)) return /\p{L}/u.test(plano.replace(/<[^>]*(aria-label|title|alt|placeholder)="([^"]*)"[^>]*>/g, ' $2 ').replace(/<[^>]*>/g, ' ').replace(/&\w+;/g, ' '))
+  if (/#(include|define|ifdef|endif)\b|\b(vec|mat)[234]\b|\buniform\b/.test(texto)) return false
+  if (/<\/[a-z]+>|<\/?(p|b|i|a|s|h\d|div|span|strong|em|small|button|label|output|input|kbd|li|ul|ol|dl|dt|dd|section|header|footer|legend|option|img|br)\b/.test(texto)) return /\p{L}/u.test(plano.replace(/<[^>]*(aria-label|title|alt|placeholder)="([^"]*)"[^>]*>/g, ' $2 ').replace(/<[^>]*>/g, ' ').replace(/&\w+;/g, ' '))
   // Comparação com um valor interno, como stage === 'playing', ou índice de objeto.
-  if (/([=!]==?|\bcase|\[)\s*$/.test(antes) && !/[=(,]\s*\[\s*$/.test(antes)) return false
+  if (/([=!]==?|\bcase|[\w)\]]\[)\s*$/.test(antes)) return false
   if (/[À-ÿ]/.test(plano)) return true
   if (TELA.test(antes)) return true
   // Shaders, estilos e fontes.
@@ -123,7 +129,7 @@ export function varrer(raiz: string): Solto[] {
 export function usadas(raiz: string): Set<string> {
   const out = new Set<string>()
   for (const { arquivo, src } of fontes(raiz)) {
-    if (arquivo === 'src/textos/gerado.ts') continue
+    if (arquivo.startsWith('src/textos/')) continue
     if (arquivo.endsWith('.html')) for (const m of src.matchAll(/\{\{\s*([\w.]+)\s*\}\}/g)) out.add(m[1])
     else for (const { texto } of trechos(src)) if (/^[a-z]\w*\.\w+$/.test(texto)) out.add(texto)
   }

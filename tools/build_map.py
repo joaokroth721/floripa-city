@@ -21,6 +21,7 @@ from shapely.ops import linemerge, unary_union
 from shapely.strtree import STRtree
 
 from correcoes import landmark_heights, read_fixes
+from passagens import doors, grounded, plans
 from regioes import ROOT, MapError, read_regions, run, save
 
 ORIGIN = (-48.55, -27.6)
@@ -37,9 +38,9 @@ CORE = REGIONS[0].parts["nucleo"]
 # Tudo o que é desenhado em detalhe.
 AREA = unary_union([part for region in REGIONS for part in region.parts.values()])
 SHORE, SEASIDE = GROUND["aterro"], GROUND["orla"]
-# Ponte Hercílio Luz: só a rampa encosta no chão; embaixo dela não se constrói nada.
+# Ponte Hercílio Luz: só o encontro (ABUTMENT em src/deck.ts) encosta no chão; embaixo dela não se constrói nada.
 BRIDGE = LineString([(-1964.5, 598.5), (-1167.2, 767.9)])
-RAMP = LineString([BRIDGE.interpolate(BRIDGE.length - 20), BRIDGE.interpolate(BRIDGE.length)]).buffer(4.8, cap_style="flat")
+RAMP = LineString([BRIDGE.interpolate(BRIDGE.length - 4), BRIDGE.interpolate(BRIDGE.length)]).buffer(4.8, cap_style="flat")
 CANOPIES = ("TICEN - Plataforma", "Terminal Urbano Cidade")  # coberturas abertas, não prédios
 PIER = "Trapiche da Beira Mar"
 SQUARE, LARGO = "Praça XV de Novembro", "Largo São João Paulo II"
@@ -134,18 +135,38 @@ def encode(polygon):
 
 
 def market_walls(outline):
-    """O Mercado sem o vão central (16,8 m) e sem as bocas das pontas (14,4 m, com um pilar no meio)."""
+    """O Mercado sem o vão central (16,8 m), sem as bocas das pontas (14,4 m, com um pilar no meio) e sem os corredores
+    das alas, com as passagens para o vão e para a rua. As medidas de dentro são as de src/market.ts."""
     a, b, c, d = [np.array(p) for p in shapely.oriented_envelope(outline).exterior.coords[:4]]
     if np.linalg.norm(b - a) < np.linalg.norm(c - b):
         a, b, c = b, c, d
     middle, along, across = (a + c) / 2, b - a, c - b
-    length = np.linalg.norm(along)
-    axis = lambda reach: LineString([middle - along / length * reach, middle + along / length * reach])
-    court = axis(length / 2 - 9.5).buffer(8.4, cap_style="flat")
-    gates = axis(length / 2 + 2).buffer(7.2, cap_style="flat")
+    length, width = np.linalg.norm(along), np.linalg.norm(across)
+    ux, uz = along / length, across / width
+    block = lambda x0, x1, z0, z1: Polygon([middle + ux * x + uz * z for x, z in ((x0, z0), (x1, z0), (x1, z1), (x0, z1))])
+    half, side = length / 2, width / 2
+    court, gates = block(9.5 - half, half - 9.5, -8.4, 8.4), block(-half - 2, half + 2, -7.2, 7.2)
     # Pilar rente à fachada, no meio de cada boca.
-    pillars = axis(length / 2).buffer(0.45, cap_style="flat").difference(axis(length / 2 - 0.9).buffer(1, cap_style="flat"))
-    return [encode(p) for p in polygons(Polygon(outline.exterior).difference(court.union(gates)).union(pillars), 0.3)]
+    pillars = [block(x, x + 0.9, -0.45, 0.45) for x in (-half, half - 0.9)]
+    wall, hall, gap, door, mid = 0.5, 2.5, 1.5, 1.1, (8.4 + side) / 2
+    inside = []
+    for s in (-1, 1):
+        inside += [block(wall - half, half - wall, s * mid - hall, s * mid + hall), block(-half - 1, half + 1, s * mid - door, s * mid + door)]
+        for x in (-14.1, 14.1):
+            inside += [block(x - gap, x + gap, *sorted((s * (8.4 + wall), s * (side - wall)))), block(x - door, x + door, *sorted((s * 8, s * (side + 1))))]
+    solid = Polygon(outline.exterior).difference(unary_union([court, gates, *inside])).union(unary_union(pillars))
+    return [encode(p) for p in polygons(solid, 0.3)]
+
+
+def cathedral_walls(outline):
+    """A Catedral sem o alpendre, a porta e o vão de dentro. As medidas são as de src/cathedral.ts: meia largura e de
+    quantos a quantos metros para dentro da fachada."""
+    (ax, ay), (bx, by) = CATHEDRAL_FRONT
+    n = math.dist((ax, ay), (bx, by))
+    ux, uy, mx, my = (bx - ax) / n, (by - ay) / n, (ax + bx) / 2, (ay + by) / 2
+    room = lambda half, near, far: Polygon([(mx + ux * i - uy * j, my + uy * i + ux * j) for i, j in ((-half, near), (half, near), (half, far), (-half, far))])
+    inside = [room(*r) for r in ((5.7, -1, 2.4), (1.3, 2.3, 4.1), (5.3, 4, 8.9), (10, 8.85, 28.5), (16.3, 14.7, 26.7), (3.6, 28.4, 29.5), (4, 29.4, 37.6))]
+    return [encode(p) for p in polygons(Polygon(outline.exterior).difference(unary_union(inside)), 0.3)]
 
 
 INSTITUTIONS = {"school", "kindergarten", "university", "college", "hospital", "military", "religious"}
@@ -353,7 +374,8 @@ def city(area):
 
 def reach(area, regions):
     """Até onde se anda: um pouco antes da água e da borda do que é desenhado."""
-    return ring(max(polygons(area.buffer(-1.2).intersection(regions.buffer(-32)).simplify(0.3)), key=lambda p: p.area).exterior.coords)
+    inside = area.buffer(-1.2)
+    return ring(max(polygons(inside.intersection(regions.buffer(-32).union(doors())).simplify(0.3)), key=lambda p: p.area).exterior.coords)
 
 
 def main_street(mafra, buildings):
@@ -417,6 +439,20 @@ def build(region):
     everything = city(area)
     canopies = [b for b in everything if b["name"].startswith(CANOPIES)]
     buildings = [b for b in everything if b not in canopies]
+    # Viadutos e passarelas: o que está desenhado embaixo deles sai do caminho.
+    above = {p.props["id"]: p for p in plans()}
+    decks = unary_union([p.strip() for p in above.values()])
+    shapely.prepare(decks)
+    # Na rua refeita, o contorno de casa que o dado põe em cima da pista é aparado; as outras ficam inteiras.
+    lane = unary_union([p.line.buffer(WIDTHS[p.props["class"]] / 2) for p in above.values() if p.entry.get("apoio")])
+    for b in buildings:
+        if lane.intersects(b["geom"]):
+            b["geom"] = max(polygons(b["geom"].difference(lane), 0) or [Point(b["geom"].centroid).buffer(0.1)], key=lambda p: p.area)
+    clear = unary_union([p.strip() for p in above.values() if not p.entry.get("corte")])
+    blocked = [b for b in buildings if clear.intersects(b["geom"]) or b["geom"].area < 12 and lane.distance(b["geom"]) < 0.5]
+    if blocked:
+        print(f"Saíram {len(blocked)} prédios do caminho das passagens: {', '.join(b['name'] or 'sem nome' for b in blocked)}")
+        buildings = [b for b in buildings if not any(b is o for o in blocked)]
     solid = unary_union([b["geom"] for b in buildings] + [RAMP])
 
     # Prédio na divisa é de quem está antes na lista, mas ocupa lugar nos dois.
@@ -441,7 +477,8 @@ def build(region):
         if props["class"] == "pedestrian":
             walk.append(line.buffer(width / 2, cap_style="round"))
         else:
-            (major if props["class"] in ("trunk", "primary", "secondary") else minor).append((line, width))
+            floor = grounded(above[props["id"]]) if props["id"] in above else [line]
+            (major if props["class"] in ("trunk", "primary", "secondary") else minor).extend((part, width) for part in floor)
         if name:
             # Nome pelo qual todo mundo conhece a avenida.
             name = name.replace("Avenida Jornalista Rubens de Arruda Ramos", "Avenida Beira-Mar Norte")
@@ -460,8 +497,8 @@ def build(region):
              and g.geom_type.endswith("Polygon") and g.intersects(area)]
     parks = unary_union([shapely.make_valid(g) for _, p, g in load("land_use") if p["subtype"] == "park" and g.intersects(area)
                          and g.geom_type.endswith("Polygon")])
-    alleys = [g.intersection(parks).buffer(1.5) for _, p, g in load("segment")
-              if p["class"] in ("footway", "path") and g.intersects(parks)]
+    alleys = [part.intersection(parks).buffer(1.5) for _, p, g in load("segment")
+              if p["class"] in ("footway", "path") and g.intersects(parks) for part in (grounded(above[p["id"]]) if p["id"] in above else [g])]
     walk += alleys
     walk += [g.intersection(SEASIDE).buffer(2) for _, p, g in load("segment")
              if p["class"] in ("footway", "path", "pedestrian") and g.intersects(SEASIDE) and g.intersects(area)]
@@ -489,6 +526,13 @@ def build(region):
     pier = pier.buffer(1.05, join_style="mitre").intersection(area)
     green = unary_union(green).intersection(area).difference(unary_union([kerb, paved]))
     water = unary_union([g for _, p, g in load("water") if g.geom_type.endswith("Polygon")]).intersection(area)
+    # Lago com pontezinha não fica coberto de grama; a ilha é o que o caminho do meio cerca.
+    ponds = Polygon()
+    for pond in polygons(water):
+        if decks.intersects(pond):
+            paths = [g for _, p, g in load("segment") if p["subtype"] == "road" and g.is_ring and pond.contains(g)]
+            ponds = ponds.union(pond.difference(unary_union([Polygon(g.coords) for g in paths])))
+    green = green.difference(ponds)
     trees = [g for _, p, g in load("land") if p["class"] == "tree" and g.geom_type == "Point"
              and g.within(area) and g.distance(solid) > 1.2 and not roads.contains(g)]
     fig = next(g for n, _, g in load("land") if n == FIG)
@@ -529,7 +573,7 @@ def build(region):
             if n in PLACES and area.contains(g.centroid) and g.area > 100:
                 places[PLACES[n]] = [round(g.centroid.x), round(g.centroid.y)]
 
-    trees = [t for t in trees if t.distance(BRIDGE) > 11]
+    trees = [t for t in trees if t.distance(BRIDGE) > 11 and t.distance(decks) > 2.5]
 
     route, blocked = main_street(mafra, buildings) if old else ([], [])
 
@@ -566,7 +610,7 @@ def build(region):
     # Escolas, hospitais, quartéis e igrejas não têm loja no térreo.
     grounds = unary_union([shapely.make_valid(g) for _, p, g in load("land_use") if p["class"] in INSTITUTIONS and g.geom_type.endswith("Polygon")])
     shapely.prepare(grounds)
-    orla = {kind: [o for o in spots if Point(o[:2]).distance(BRIDGE) > 9] for kind, spots in orla.items()}
+    orla = {kind: [o for o in spots if Point(o[:2]).distance(BRIDGE) > 9 and decks.distance(Point(o[:2])) > 2] for kind, spots in orla.items()}
     lines = [(p, g) for _, p, g in load("segment") if p["subtype"] == "road" and g.intersects(area)]
     lanes = [(WIDTHS[p["class"]], g) for p, g in lines if p["class"] in WIDTHS and p["class"] != "pedestrian"]
     near_lane = STRtree([g for _, g in lanes])
@@ -632,7 +676,8 @@ def build(region):
     blocks = paved.intersection(SEASIDE.union(customs_square)).difference(cobble)
     petit = paved.difference(unary_union([cobble, blocks]))
     tents, taxis, royal, globes = furniture(area, solid, roads, paved, largo, parking, square, fig, mafra) if old else ([], [], [], [])
-    trees = [t for t in trees if all(math.dist((t.x, t.y), r) > 5 for r in royal)]
+    trees = [t for t in trees if all(math.dist((t.x, t.y), r) > 5 for r in royal) and t.distance(decks) > 2.5 and (ponds.is_empty or t.distance(ponds) > 0.6)]
+    royal = [r for r in royal if decks.distance(Point(r)) > 2.5]
     beds = green.intersection(square)
 
     result = {
@@ -650,7 +695,8 @@ def build(region):
         "route": [[round(p.x, 2), round(p.y, 2)] for p in route],
         "buildings": [{**({"id": b["id"]} if b.get("id") else {}), "p": encode(b["geom"]), "h": round(b["height"], 1), "k": int(b["known"]), **({"s": 1} if grounds.contains(b["geom"].centroid) else {}),
                        **({"n": b["name"]} if b["name"] in LANDMARKS else {}),
-                       **({"c": market_walls(b["geom"])} if b["name"] == MARKET else {})} for b in buildings],
+                       **({"c": market_walls(b["geom"])} if b["name"] == MARKET else {}),
+                       **({"c": cathedral_walls(b["geom"])} if b["name"] == CATHEDRAL else {})} for b in buildings],
         "roads": [encode(p) for p in polygons(roads.simplify(0.15))],
         "paved": [encode(p) for p in polygons(petit.simplify(0.15))],
         "green": [encode(p) for p in polygons(green.simplify(0.3), 15)],

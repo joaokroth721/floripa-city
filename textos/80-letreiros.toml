@@ -1,4 +1,15 @@
 # Letreiros
 
-# Placas em cima das portas das lojas, repetidas nesta ordem. Palavras genéricas, sem loja real, com até 10 letras.
+# Placas em cima das portas das lojas. Palavras genéricas, sem loja real, com até 10 letras. Cada uma tem a sua vitrine, desenhada em
+# src/vitrines.ts na mesma ordem: trocar, tirar ou acrescentar uma palavra pede ajuda de quem programa.
 lojas = ["PADARIA", "CAFÉ", "TECIDOS", "ARMARINHO", "LIVROS", "SAPATOS", "FLORES", "ÓTICA"]
+
+# Placas das bancas do Mercado. Nomes genéricos, sem banca real. São 12, e a mercadoria segue a ordem: troque um nome por outro do mesmo ramo.
+bancas = [
+  "PEIXARIA", "FRUTAS E VERDURAS", "CAFÉ E BOLOS", "GRÃOS E TEMPEROS",
+  "FRUTOS DO MAR", "QUEIJOS E FRIOS", "RENDA E CESTARIA", "ERVAS E CHÁS",
+  "PASTEL E CALDO", "HORTIFRÚTI", "EMPÓRIO DA ILHA", "OSTRAS",
+]
+
+# Plaquinha amarela de cada banca, em cima do número.
+box = "BOX"

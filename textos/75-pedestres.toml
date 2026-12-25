@@ -1,0 +1,134 @@
+# Falas dos pedestres
+# Aparecem em um balão sobre a cabeça de quem está a menos de 14 metros. O jogo roda a lista de cada situação, sem repetir a última.
+# Para criar uma fala, acrescente uma frase na situação certa. Até 60 letras, sem repetir outra do arquivo. Sem palavrão, marca, política
+# ou piada com o jeito de ninguém.
+
+# Quando um carro passa perto demais.
+carro = [
+  "Ô, meu querido, olha a rua!",
+  "Ai, meu coração!",
+  "Calçada é de gente, istepô!",
+  "Tá com pressa? Saísse mais cedo!",
+  "Quase que eu viro tainha na telha!",
+]
+
+# Quando buzinam.
+buzina = [
+  "Já vai, já vai!",
+  "Buzina não abre caminho, não!",
+  "Que susto, homem de Deus!",
+]
+
+# Quando quem joga esbarra na pessoa.
+esbarrao = [
+  "Ô, calma, que o pirão não foge!",
+  "Opa! Machucou?",
+  "Vai tirar o pai da forca?",
+  "Segue, segue toda a vida... mas olha pra frente!",
+]
+
+# Quando algo da rua cai com barulho.
+tombo = [
+  "Mas que barulheira foi essa?",
+  "Isso aí tava em pé agorinha...",
+  "Eu não vi nada, hein.",
+  "Olha a arte que o moço fez!",
+]
+
+# Quando os caixotes do Mercado caem.
+laranjas = [
+  "Lá se foi o suco!",
+  "Corre, que tem laranja fugindo!",
+  "Chuta não, que é fruta boa!",
+]
+
+# Quando começa a chover.
+chuva = [
+  "Ih, a roupa no varal!",
+  "Eu sabia: o vento sul não mente.",
+  "Corre que lá vem água!",
+  "Sombrinha? Ficou em casa, né.",
+]
+
+# Indo para o trabalho.
+trabalho = [
+  "Se o ônibus ajudar, hoje chego na hora.",
+  "Só mais essa e depois praia.",
+]
+
+# Passeando.
+passeio = [
+  "Que tarde mais linda, né?",
+  "Vou ali e já volto, toda a vida.",
+]
+
+# Olhando uma vitrine.
+vitrine = [
+  "Bonito... mas olha esse preço!",
+  "Só tô olhando, moça.",
+  "Esse aí eu levava, se fosse de graça.",
+]
+
+# Sentado em um banco.
+banco = [
+  "Daqui só saio pro café.",
+  "Banco bom é o que tem sombra.",
+]
+
+# Esperando o ônibus.
+onibus = [
+  "Esse ônibus vem de Laguna, só pode.",
+  "Passou dois juntos, agora nenhum.",
+  "Se eu for embora, ele aparece.",
+]
+
+# Conversando com alguém.
+conversa = [
+  "E aí eu disse: mas é claro, né!",
+  "Não me digas! Foi mesmo?",
+  "Tás tolo? Domingo tem berbigão!",
+  "Mofas com a pomba na balaia!",
+  "Dizque o mar amanhã tá liso.",
+]
+
+# Descansando em pé.
+descanso = [
+  "Se este banco falasse...",
+  "Um minutinho só. Ou dez.",
+  "Sombra e água fresca, falta só a água.",
+]
+
+# Comprando no Mercado.
+compras = [
+  "Essa tainha tá fresquinha?",
+  "Faz um precinho, querido?",
+  "Me vê meio quilo, bem servido.",
+]
+
+# Tirando foto.
+foto = [
+  "Mais pra esquerda... aí! Não, volta.",
+  'Diz "berbigão"!',
+  "Fechou o olho de novo, ó.",
+]
+
+# Quem vende na rua.
+venda = [
+  "Olha a renda, feita à mão!",
+  "Pode olhar, que olhar não paga!",
+  "Leva dois e ganha um sorriso!",
+]
+
+# Dentro da Catedral.
+visita = [
+  "Psiu... fala baixinho.",
+  "Que coisa mais linda esse teto!",
+  "Vim só agradecer e já vou.",
+]
+
+# Abrigado da chuva.
+abrigo = [
+  "Isso é só uma nuvem, já passa.",
+  "Aqui cabe mais um, chega pra cá.",
+  "Quem mandou lavar o carro?",
+]

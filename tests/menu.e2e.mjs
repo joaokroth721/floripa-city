@@ -4,9 +4,10 @@ import assert from 'node:assert/strict'
 import { mkdirSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { holdable, photo } from './foto.mjs'
+import { jogo } from './servidor.mjs'
 const { chromium, devices } = createRequire(import.meta.url)('playwright')
 
-const url = new URL('../dist/index.html', import.meta.url).href
+const url = jogo
 mkdirSync('test-output/menu', { recursive: true })
 
 async function session(name, options, run, setup) {
@@ -95,8 +96,7 @@ const runs = {
     await shot('1-pausa')
     await fits()
     // Teclado: setas andam na lista; o foco volta para o botão que abriu o painel.
-    await page.keyboard.press('ArrowDown')
-    await page.keyboard.press('ArrowDown')
+    for (let i = 0; i < 3; i++) await page.keyboard.press('ArrowDown')
     await page.keyboard.press('Enter')
     assert.equal(await panel(), 'opcoes')
     await fits()
@@ -221,6 +221,8 @@ const runs = {
 
     // Recomeçar e rever a abertura.
     await page.click('#direct')
+    // Há um jogo salvo da primeira parte: começar outro pede confirmação.
+    await page.click('#start-new')
     await page.waitForFunction(() => window.__game.stage() === 'playing')
     await page.evaluate(() => { const { player, map } = window.__game; [player.x, player.y] = map.route[20] })
     await page.keyboard.press('KeyP')

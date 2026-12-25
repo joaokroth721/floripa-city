@@ -3,7 +3,13 @@ import { join } from 'node:path'
 import type { Plugin } from 'vite'
 import { type Frase, ler, type Texto } from './ler.ts'
 
-export interface Grupo { arquivo: string; grupo: string; titulo: string[]; textos: Texto[] }
+/** reserva: frases que o jogo ainda não usa; entram na conferência e na folha, mas não na página. */
+export interface Grupo { arquivo: string; grupo: string; titulo: string[]; textos: Texto[]; reserva?: boolean }
+
+/** Linha do começo do arquivo que o deixa de fora do jogo. */
+const RESERVA = 'Ainda sem uso no jogo.'
+/** Assunto da tela de carregamento, que vai em um código à parte (src/partida.ts). */
+const ANTES = 'carregando'
 
 /** Lê textos/*.toml na ordem dos números do nome. Qualquer erro para tudo, com a lista completa. */
 export function carregar(raiz: string): Grupo[] {
@@ -15,7 +21,7 @@ export function carregar(raiz: string): Grupo[] {
     dono.set(grupo, arquivo)
     const lido = ler(readFileSync(join(raiz, arquivo), 'utf8'), arquivo, grupo)
     erros.push(...lido.erros)
-    return { arquivo, grupo, titulo: lido.titulo, textos: lido.textos }
+    return { arquivo, grupo, titulo: lido.titulo, textos: lido.textos, reserva: lido.titulo.includes(RESERVA) }
   })
   if (erros.length) throw new Error(`Há erro nos textos do jogo:\n${erros.map((e) => `  ${e}`).join('\n')}`)
   return grupos
@@ -23,10 +29,11 @@ export function carregar(raiz: string): Grupo[] {
 
 /** Código com as chaves e os valores de cada uma: é por ele que a compilação confere quem usa os textos. */
 export function codigo(grupos: Grupo[]): string {
-  const todos = grupos.flatMap((g) => g.textos)
+  const uso = grupos.filter((g) => !g.reserva), todos = uso.flatMap((g) => g.textos)
+  const linhas = (nome: string, quais: Grupo[]) => [`export const ${nome} = {`, ...quais.flatMap((g) => g.textos).map((t) => `  ${JSON.stringify(t.chave)}: ${JSON.stringify(t.valor)},`), '} as const', '']
   return [
     '// Gerado a partir de textos/*.toml: não edite nem envie ao git. Refaz-se com npm run textos, dev, build ou test.',
-    'export const TEXTOS = {', ...todos.map((t) => `  ${JSON.stringify(t.chave)}: ${JSON.stringify(t.valor)},`), '} as const', '',
+    ...linhas('CARREGANDO', uso.filter((g) => g.grupo === ANTES)), ...linhas('TEXTOS', uso.filter((g) => g.grupo !== ANTES)),
     '/** Nomes dos valores que cada texto recebe. */',
     'export interface Valores {',
     ...todos.filter((t) => Object.keys(t.valores).length).map((t) => `  ${JSON.stringify(t.chave)}: ${Object.keys(t.valores).map((n) => `'${n}'`).join(' | ')}`),
@@ -45,7 +52,7 @@ const seguro = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').rep
 
 /** Troca {{assunto.chave}} pelo texto. Fora de atributos, [nome](https://...) vira link. */
 export function preencher(html: string, grupos: Grupo[]): string {
-  const todos = new Map(grupos.flatMap((g) => g.textos).map((t) => [t.chave, t]))
+  const todos = new Map(grupos.filter((g) => !g.reserva).flatMap((g) => g.textos).map((t) => [t.chave, t]))
   return html.replace(/(=")?\{\{\s*([^{}]*?)\s*\}\}/g, (_, atributo: string | undefined, chave: string, at: number) => {
     const texto = todos.get(chave), linha = html.slice(0, at).split('\n').length
     if (!texto) throw new Error(`index.html, linha ${linha}: não existe o texto "${chave}" em textos/`)
@@ -58,11 +65,11 @@ export function preencher(html: string, grupos: Grupo[]): string {
 
 /** Uma folha só, na ordem em que os textos aparecem para quem joga. */
 export function folha(grupos: Grupo[], lugares: Record<string, { name: string; short: string; spots?: Record<string, { text: string }> }>): string {
-  const mostra = (f: Frase) => typeof f === 'string' ? [f]
+  const mostra = (f: Frase) => typeof f === 'string' ? [f] : 'quem' in f ? [`**${f.quem}:** ${f.fala}`]
     : [...(f.nenhum ? [`${f.nenhum}  (nenhum)`] : []), `${f.um}  (um)`, `${f.outros}  (outros)`]
   const out = ['# Textos do Floripa City', '', 'Folha de revisão, gerada por `npm run textos`. Para mudar uma frase, edite o arquivo e a linha indicados, não esta folha.']
   for (const { arquivo, titulo, textos } of grupos) {
-    out.push('', `## ${titulo[0] ?? arquivo}`, '', `Arquivo: ${arquivo}`)
+    out.push('', `## ${titulo[0] ?? arquivo}`, '', `Arquivo: ${arquivo}`, ...titulo.slice(1).flatMap((l) => ['', l]))
     let antes = ''
     for (const t of textos) {
       const cabeca = [...t.onde, ...Object.entries(t.valores).map(([n, v]) => `{${n}}: ${v}`)].join(' ')

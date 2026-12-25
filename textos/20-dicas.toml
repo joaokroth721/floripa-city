@@ -1,32 +1,40 @@
 # Dicas de controles
 
-# Teclas, à esquerda de cada dica, no painel inicial (PC).
+# Teclas, à esquerda de cada dica, no painel inicial e no painel Controles (PC).
 tecla_andar = "W A S D"
 tecla_olhar = "Mouse"
 tecla_correr = "Shift"
 tecla_pular = "Espaço"
 tecla_acao = "E"
 tecla_mapa = "M"
+tecla_mochila = "I"
 tecla_pausar = "Esc"
 
-# Teclas que o painel Controles da pausa mostra de outro jeito (PC).
+# Teclas que só o painel Controles mostra, ou mostra de outro jeito (PC).
 tecla_andar_ou = "W A S D ou setas"
 tecla_pausar_ou = "Esc ou P"
+tecla_buzina = "H"
+tecla_outras = "Q e R"
 
 # O que cada tecla faz, no painel inicial e no painel Controles.
 andar = "andar"
 olhar = "olhar"
 correr = "correr"
-pular = "pular"
 pausar = "pausar"
 
-# O que as teclas E e M fazem, só no painel inicial.
-acao_curta = "conversar e entrar no carro"
+# O que as teclas fazem, só no painel inicial.
+pular_curta = "pular"
+acao_curta = "conversar, entrar, sentar"
 mapa_curta = "mapa"
+mochila_curta = "mochila"
 
-# O que as teclas E e M fazem, no painel Controles. A do mapa também vale para o minimapa no celular.
-acao = "conversar, entrar no carro ou descer"
+# O que as teclas fazem, só no painel Controles. A do mapa também vale para o minimapa no celular.
+pular = "pular; no carro e na bicicleta, freio"
+buzina = "buzina e campainha"
+acao = "conversar, entrar, sentar ou sair"
+outras = "outras opções, quando houver"
 mapa = "abrir o mapa"
+mochila = "abrir a mochila"
 
 # Embaixo da lista do painel Controles (PC).
 prender_mouse = "Clique na cena para prender o mouse. Se o navegador não deixar, segure o botão e arraste."
@@ -37,9 +45,12 @@ toque = "Lado esquerdo da tela para andar, lado direito para olhar."
 # Partes da tela, à esquerda de cada dica, no painel Controles (celular). Correr e Pular são os nomes dos botões, em 30-jogo.toml.
 lado_esquerdo = "Lado esquerdo"
 lado_direito = "Lado direito"
-botao_acao = "Conversar e Entrar no carro"
+botao_acao = "Conversar, Entrar, Sentar"
 minimapa = "Minimapa"
+botao_mochila = "Mochila, abaixo da pausa"
 
-# O que o botão Correr e o de ação fazem, no painel Controles (celular).
+# O que cada botão faz, no painel Controles (celular).
 liga_corrida = "liga e desliga a corrida"
-quando_aparece = "aparecem perto de alguém ou de um carro estacionado"
+pular_freio = "pular; no carro vira freio de mão"
+quando_aparece = "aparecem perto de alguém, de um carro parado ou de um banco"
+ver_mochila = "ver itens e dinheiro"
