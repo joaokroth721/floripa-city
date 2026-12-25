@@ -45,7 +45,9 @@ for (const [device, options] of Object.entries({ pc: { viewport: { width: 640, h
     const { seen, most } = await page.evaluate(([name, device]) => {
       const g = window.__game, { at: [x, y, degrees], ...most } = g.peso.SCENES[name], yaw = (degrees * Math.PI) / 180
       g.player.stand(x, y)
-      for (let now = (window.later = (window.later ?? 1e7) + 1e5), i = 0; i < 5 || g.city.busy; i++) { g.stream(now += 1000); g.city.work(200) }
+      window.later ??= 1e7
+      // Só para quando a versão leve terminou de dar lugar à completa: podem ser muitas voltas, e o relógio segue de onde parou.
+      for (let i = 0; i < 5 || g.city.busy; i++) { g.stream(window.later += 1000); g.city.work(200) }
       for (let i = 0; i < 6; i++) { g.tick(0.05); Object.assign(g.input, { yaw, pitch: 0.05 }) }
       // Gente e carros andam ao acaso: ficam fora da conta.
       g.life.group.visible = false
