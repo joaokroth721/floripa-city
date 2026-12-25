@@ -39,10 +39,10 @@ export const FICHAS = {
     name: 'Velha Figueira', short: 'Velha Figueira', at: [18.3, 269.2], model: 'figueira', trunk: 1.7,
     spots: { banco: { at: [22, 263.5], facing: -0.6, text: 'na Velha Figueira' } },
   },
-  // O endereço que o Caio mandou: um portão fechado, a uns 30 m da esquina com a Rua Felipe Schmidt.
+  // O endereço que o Caio mandou: uma porta fechada, onde nenhuma marquise do outro lado da rua tapa a conversa.
   trajano: {
-    name: 'Rua Trajano', short: 'Rua Trajano', at: [-73.2, 333.8],
-    spots: { porta: { at: [-73.2, 333.8], facing: -0.99, text: 'na Rua Trajano' } },
+    name: 'Rua Trajano', short: 'Rua Trajano', at: [-97.9, 289.5],
+    spots: { porta: { at: [-97.9, 289.5], facing: -1.01, text: 'na Rua Trajano' } },
   },
   trapiche: {
     name: 'Trapiche da Beira-Mar Norte', short: 'Trapiche', at: [-710.5, 1476.3],

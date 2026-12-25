@@ -76,7 +76,7 @@ for (const [name, options] of [['pc', { viewport: { width: 960, height: 540 } }]
   assert.equal(await page.textContent('#balance'), 'R$\u00a040,00')
   await page.waitForFunction(() => /^Vá até o endereço do Caio, na Rua Trajano \(2\d\d m\)$/.test(document.getElementById('goal').textContent))
   let now = await state()
-  assert.deepEqual([now.passo, now.mapa], ['trajano', [-73.2, 333.8]])
+  assert.deepEqual([now.passo, now.mapa], ['trajano', [-97.9, 289.5]])
   assert.ok(Math.hypot(now.chao[0] - now.mapa[0], now.chao[1] - now.mapa[1]) < 0.01)
   await shot('2-caminho')
 
@@ -87,11 +87,11 @@ for (const [name, options] of [['pc', { viewport: { width: 960, height: 540 } }]
   await again(/à procura do Caio, R\$.40,00/)
 
   // Chega, fala com a moça e liga dali mesmo.
-  await go(-79, 325, 0.6)
+  await go(-104, 281, 0.6)
   await page.waitForFunction(() => /Tem uma moça/.test(document.getElementById('toast').textContent))
   await again(/à procura do Caio/)
   assert.match(await goal(), /^Fale com a moça na porta/)
-  await go(-75.1, 335, 2.12)
+  await go(-99.7, 290.6, 2.1)
   await page.waitForTimeout(1500)
   await act('Conversar')
   const talk = await hear({ 0: '3-duda', 1: '3-davi' })
