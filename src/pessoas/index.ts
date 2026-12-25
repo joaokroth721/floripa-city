@@ -90,7 +90,7 @@ export class PeopleView {
   readonly group = new THREE.Group()
   /** Termina quando todos os modelos carregaram, ou falha com o primeiro que não carregar. */
   readonly loaded: Promise<unknown>
-  private sets: { people: { figure: Figure; habit: Habit; tint: number[]; shift: number }[]; model?: Model }[]
+  private sets: { people: { figure: Figure; habit: Habit; tint: number[]; shift: number }[]; model?: Model; warm?: boolean }[]
   private reach
   private clock = 0
   private light: boolean
@@ -111,7 +111,8 @@ export class PeopleView {
   update(dt: number, sight: Sight) {
     const { fine, middle, shadow, last } = this.reach
     this.clock += dt
-    for (const { people, model } of this.sets) {
+    for (const set of this.sets) {
+      const { people, model } = set
       if (!model) continue
       const all = [...model.levels, model.shadow]
       for (const s of all) s?.begin()
@@ -131,6 +132,9 @@ export class PeopleView {
         if (model.shadow && away < shadow) put(model.shadow)
       }
       for (const s of all) s?.end()
+      // No primeiro quadro tudo vai para a placa de vídeo, mesmo sem ninguém à vista: depois não há tranco quando alguém aparece.
+      if (!set.warm) for (const s of all) if (s) s.mesh.visible = true
+      set.warm = true
     }
   }
 }
