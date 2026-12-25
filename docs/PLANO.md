@@ -271,7 +271,6 @@ Fora do escopo por enquanto: multiplayer, polícia, Lagoa, praias, monetização
   - O primeiro destino passou da Casa da Alfândega para a Rua Trajano. Jogo novo começa com R$ 40,00 (`src/bag/valores.ts`).
   - Quem já jogava as entregas continua com elas abertas (`abertas`, no jogo salvo da versão 4) e vê a chegada como primeira missão por fazer.
   - "Voltar ao Mercado" larga só a missão que corre contra o relógio; as outras seguem no mesmo passo.
-  - Falta um uso para o contato da Duda.
 - **Capítulo 1, missão 3, "Turno do Tainha": pronta para avaliação** (`src/missoes/taxi.ts`). Abre depois das entregas: três corridas de táxi, a ligação da Dona Lurdes, com escolha de resposta, e a primeira noite no sofá.
   - Qualquer táxi da frota serve. Se não houver um a até 60 m, ele aparece na vaga livre mais próxima; a pé, o botão "Chamar outro táxi" resolve carro preso ou perdido. Trocar de táxi com passageiro a bordo volta ao embarque.
   - Falha, "Voltar ao Mercado" e jogo salvo no meio de uma corrida voltam ao embarque daquela corrida, sem repetir as anteriores.
@@ -280,6 +279,12 @@ Fora do escopo por enquanto: multiplayer, polícia, Lagoa, praias, monetização
   - A resposta à Dona Lurdes fica no jogo salvo, em `missoes.escolhas`, com o id `lurdes-1`: `mentira`, `atraso` ou `verdade`. Ainda não muda nada.
   - Pontos que mudaram em relação ao roteiro: o Instituto recuou para dentro do mapa, em [437,6; 8,9], o casal embarca uma quadra adiante de onde desce o Seu Ademar, em [-273,8; 1457,7], e desce na cabeceira da ponte, em [-1148,2; 773,4], porque do fim da Avenida Paulo Fontes ela não aparece.
   - `tests/estrada.ts` acha o caminho pelas ruas e dirige por ele: serve para conferir qualquer corrida nova.
+- **Capítulo 1, missão 7, "Carona", e o fim do capítulo: prontas para avaliação** (`src/missoes/carona.ts`). Despedidas opcionais, ligação e encontro com a Duda, carro junto ao ponto de táxi, direção até a Beira-Mar Norte e a cena final, com o título do capítulo 2. Depois, passeio livre.
+  - Por enquanto abre depois da missão 3 (`depois: 'taxi'`). Quando a missão 6 existir, passa a `depois: 'chave'`, com a 7 em último lugar em `src/missoes/index.ts`.
+  - O destino do roteiro, [37; 1601], não serviu: a ponte fica a 1,6 km, atrás dos prédios. O carro para em [-749; 1315,7], ainda na Avenida Beira-Mar Norte, e a câmera segue por cima do mar até as duas torres aparecerem.
+  - Serve qualquer sedã, carro popular, SUV ou picape. O carro da Duda espera junto ao ponto de táxi; quem está a mais de 150 m de lá recebe outro por perto. Carro trocado, "Voltar ao Mercado" e jogo salvo no meio voltam ao embarque.
+  - A resposta sobre o armário fica em `missoes.escolhas`, com o id `armario-1`: `desconfiou` ou `respondeu`; quem não responde não tem o id. As despedidas feitas ficam em `ditas`, na missão. Nenhuma das duas muda nada ainda.
+  - O jogo salvo guarda a chegada antes da cena: quem fecha no meio dela a vê de novo ao continuar.
 - Falta medir os quadros por segundo em aparelhos reais: os testes automáticos rodam sem placa de vídeo. O resumo com "Copiar medidas" já serve para isso.
 - Cores, janelas e alturas dos prédios que não aparecem nas fotos continuam provisórias.
 
