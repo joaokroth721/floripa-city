@@ -87,3 +87,4 @@ cliente_espera = ["Bom dia! Se vires o Nilo no Mercado, diz que estou esperando 
 # Ao falar com um cliente durante as entregas, quando não é a vez dele.
 # Quem fala: Dona Zenaide, Seu Didi ou Dona Marlene
 cliente_atendido = ["Obrigado, viu? Vai com cuidado."]
+cliente_atendida = ["Obrigada, viu? Vai com cuidado."]

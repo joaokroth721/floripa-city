@@ -16,9 +16,9 @@ export const ENTREGAS: Roteiro = {
   ],
   foraDaVez: {
     nilo: { durante: 'entregas.sem_enrolar' },
-    zenaide: { parada: 'entregas.cliente_espera', durante: 'entregas.cliente_atendido' },
+    zenaide: { parada: 'entregas.cliente_espera', durante: 'entregas.cliente_atendida' },
     didi: { parada: 'entregas.cliente_espera', durante: 'entregas.cliente_atendido' },
-    marlene: { parada: 'entregas.cliente_espera', durante: 'entregas.cliente_atendido' },
+    marlene: { parada: 'entregas.cliente_espera', durante: 'entregas.cliente_atendida' },
   },
   recorde: 'entregas.fim_recorde',
   repetir: 'entregas.objetivo_livre',
