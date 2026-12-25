@@ -1,6 +1,6 @@
 // O editor de correções no navegador: apontar, corrigir, desfazer, guardar e copiar, no PC e no celular; e gravar com npm run dev.
-// Uso: npm run build && node tests/editor.e2e.mjs [pc|pecas|terreno|celular|moldura|gravar]
-// Sem nada, só os prédios no PC: o resto roda em editor-pecas, editor-terreno, editor-celular e editor-gravar.e2e.mjs, para caber no tempo de cada trabalho do GitHub.
+// Uso: npm run build && node tests/editor.e2e.mjs [pc|teclado|pecas|terreno|celular|moldura|gravar]
+// Sem nada, só os prédios no PC: o resto roda em editor-teclado, editor-pecas, editor-terreno, editor-celular e editor-gravar.e2e.mjs, para caber no tempo de cada trabalho do GitHub.
 import assert from 'node:assert/strict'
 import { spawn, spawnSync } from 'node:child_process'
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
@@ -416,6 +416,23 @@ const runs = {
     const on = kit(page, page, 'pc', false)
     await buildings(on, page, 'pc', false)
     await copy(on, page, 'pc')
+    accepted('pc')
+  }),
+
+  teclado: () => session('teclado', { viewport: { width: 1100, height: 640 } }, async (page) => {
+    await page.goto(`${url}#editor`)
+    await street(page)
+    await page.locator('#editor').waitFor()
+    const on = kit(page, page, 'teclado', false)
+    // Uma correção no rascunho, para conferir que ele continua depois de sair e de recarregar.
+    await on.stand(START, [-330, 420])
+    await on.point(await on.find('predio'))
+    await on.frames()
+    await on.press('Azul claro')
+    assert.equal((await on.fixes()).length, 1)
+    await page.locator('#view').focus()
+    await page.keyboard.press('Escape')
+    assert.equal(await on.chosen(), null)
 
     // Arrastar olha em volta e não escolhe nada; as teclas andam.
     const yaw = await page.evaluate(() => window.__game.input.yaw)
@@ -468,7 +485,6 @@ const runs = {
     await on.shot('20-rascunho-de-volta')
     await on.press('Apagar o rascunho')
     assert.equal(await on.toml(), '')
-    accepted('pc')
   }),
 
   pecas: () => session('pecas', { viewport: { width: 1100, height: 640 } }, async (page) => {

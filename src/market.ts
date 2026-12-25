@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import { chunks } from './chunks.ts'
 import { arch, facing, Kit, PAINT, slab } from './landmarks.ts'
 import type { Edge } from './network.ts'
+import { type Figure, standing } from './pessoas/elenco.ts'
 import type { Patch } from './street.ts'
 import type { Building, Point } from './types.ts'
 import { bulbs, daylit, follows } from './glow.ts'
@@ -460,10 +461,11 @@ export function marketPaths(building: Building): Edge[] {
 }
 
 /** Quem atende: lugar e rumo de uma pessoa atrás do balcão de cada banca aberta. */
-export function vendors(building: Building): { x: number; y: number; heading: number; look: number }[] {
+export function vendors(building: Building): Figure[] {
+  const who = ['jorge', 'lia', 'ivo', 'carla', 'gil', 'nina', 'oto', 'ana'] as const
   const { L, W, c, s, at } = placed(building)
   return stalls(L, W).filter(({ kind }) => kind !== 'fechado').map(({ x, z, look, w, n, kind }) => {
     const [px, py] = at(x + ((n % 3) - 1) * w * 0.22, z - look * (kind === 'fruta' ? 1.75 : 1.4))
-    return { x: px, y: py, heading: Math.atan2(look * s, -look * c), look: n * 3 + 1 }
+    return standing(who[n % who.length], px, py, Math.atan2(look * s, -look * c), { far: 85 })
   })
 }

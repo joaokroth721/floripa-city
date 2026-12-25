@@ -1,31 +1,14 @@
 import * as THREE from 'three'
 import { level, LIGHT } from './daylight.ts'
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { SHADOW } from './chunks.ts'
-import { ground, height } from './relief.ts'
-import type { Mover, Person as Walker } from './crowd.ts'
+import { height } from './relief.ts'
+import type { Mover } from './crowd.ts'
 import { modelOf, MODELS, paintOf } from './vehicles.ts'
 
-/** O que é preciso para desenhar alguém. */
-type Person = Pick<Walker, 'x' | 'y' | 'heading' | 'speed' | 'phase' | 'look' | 'size'> & Partial<Pick<Walker, 'seat' | 'z'>>
-
 /** Até onde se usa o modelo detalhado e até onde há sombra, em metros. */
-const PERSON = { fine: 28, shadow: 65 }, CAR_VIEW = { fine: 26, middle: 70, shadow: 80, still: 380 }
+const CAR_VIEW = { fine: 26, middle: 70, shadow: 80, still: 380 }
 /** No celular os carros simplificam mais perto. */
 const CAR_LIGHT = { fine: 15, middle: 36, still: 240 }
-
-/** Cor por vértice e um número que diz ao shader que peça é aquela. */
-function tint(g: THREE.BufferGeometry, color: number, part: number): THREE.BufferGeometry {
-  const c = new THREE.Color(color), out = g.index ? g.toNonIndexed() : g, n = out.getAttribute('position').count
-  out.deleteAttribute('uv')
-  const tints = new Float32Array(n * 3)
-  for (let i = 0; i < n; i++) c.toArray(tints, i * 3)
-  out.setAttribute('color', new THREE.BufferAttribute(tints, 3))
-  out.setAttribute('aPart', new THREE.BufferAttribute(new Float32Array(n).fill(part), 1))
-  return out
-}
-type Piece = [THREE.BufferGeometry, number, number]
-const join = (parts: Piece[]) => mergeGeometries(parts.map((p) => tint(...p)))
 
 /**
  * Lista compacta de instâncias: a cada quadro entram só as que serão vistas,
@@ -82,101 +65,6 @@ export class Sight {
     this.ball.center.set(x, y, z)
     this.ball.radius = radius
     return this.frustum.intersectsSphere(this.ball) ? this.ball.center.distanceTo(this.eye) : Infinity
-  }
-}
-
-const SKINS = [0xf0c8a4, 0xd9a27a, 0xb98561, 0x8a5a3c, 0x5f3d2a], HAIRS = [0x2c1d18, 0x4a3022, 0x8a6238, 0xb9b2a8, 0x1c1a1c]
-const TOPS = [0xffffff, 0x3f7fa6, 0xd8584a, 0xe7b93c, 0x3f6b54, 0x2d3440, 0xe58fa0, 0x8fc3b8, 0x7d5a8c, 0xc9c2b4]
-const BOTTOMS = [0x2f4562, 0x3a3a40, 0x8a7a62, 0x5a6d86, 0x24303f, 0xb5a78e]
-
-// Paleta única: cada pessoa guarda só as posições das suas cores.
-const PALETTE = [...SKINS, ...HAIRS, ...TOPS, ...BOTTOMS].map((c) => new THREE.Color(c))
-const HAIR_AT = SKINS.length, TOP_AT = HAIR_AT + HAIRS.length, BOTTOM_AT = TOP_AT + TOPS.length
-const TORSO = 0, HEAD = 1, HAIR = 2, LEG = 3, ARM = 5 // esquerda; a direita é a seguinte
-
-/** Peças de uma pessoa; de longe bastam menos lados. */
-function figure(fine: boolean): Piece[] {
-  const W = 0xffffff, pill = (r: number, h: number) => new THREE.CapsuleGeometry(r, h, fine ? 2 : 1, fine ? 7 : 5)
-  const ball = (r: number, ...rest: number[]) => new THREE.SphereGeometry(r, fine ? 10 : 6, fine ? 8 : 5, ...rest)
-  return [
-    [pill(0.17, 0.34).scale(1.12, 1, 0.72).translate(0, 1.2, 0), W, TORSO],
-    ...[-1, 1].flatMap((side): Piece[] => {
-      const part = LEG + (side > 0 ? 1 : 0)
-      return [
-        [pill(0.078, 0.62).translate(side * 0.09, 0.5, 0), W, part],
-        [new THREE.BoxGeometry(0.1, 0.08, 0.25).translate(side * 0.09, 0.06, -0.04), 0x55504c, part],
-      ]
-    }),
-    [ball(0.125).scale(0.92, 1.12, 1).translate(0, 1.64, 0), W, HEAD],
-    [new THREE.CylinderGeometry(0.05, 0.06, 0.12, fine ? 6 : 4, 1, !fine).translate(0, 1.49, 0), W, HEAD],
-    ...(fine ? [[new THREE.SphereGeometry(0.02, 5, 4).translate(0, 1.62, -0.125), W, HEAD] as Piece] : []),
-    // Cabelo curto ou comprido: a parte de trás desce conforme a altura pedida pela pessoa.
-    [ball(0.137, 0, Math.PI * 2, 0, 1.75).translate(0, 0.02, 0.022), W, HAIR],
-    ...[-1, 1].map((side): Piece => [pill(0.05, 0.44).translate(side * 0.235, 1.12, 0), W, ARM + (side > 0 ? 1 : 0)]),
-  ]
-}
-
-/** O passo é calculado na placa de vídeo: uma malha só por pessoa, em vez de sete peças soltas. */
-const STEP = /* glsl */`
-  attribute float aPart; attribute vec3 aMove; attribute vec4 aLook;
-  vec3 joint(vec3 p, float pivot) {
-    if (aPart < 2.5) return p;
-    float turn = aMove.x * (mod(aPart, 2.0) > 0.5 ? 1.0 : -1.0) * (aPart < 4.5 ? 1.0 : -0.8), c = cos(turn), s = sin(turn);
-    p.y -= pivot;
-    p.yz = vec2(p.y * c - p.z * s, p.y * s + p.z * c);
-    p.y += pivot;
-    return p;
-  }`
-const BEND = /* glsl */`
-  if (aPart > 1.5 && aPart < 2.5) transformed = aMove.y > 0.5 ? transformed * vec3(1.04, 1.75, 1.05) + vec3(0.0, 1.62, 0.0) : transformed + vec3(0.0, 1.66, 0.0);
-  transformed = joint(transformed, aPart < 4.5 ? 0.9 : 1.4);`
-function walker<T extends THREE.Material>(material: T, colors: boolean): T {
-  material.onBeforeCompile = (shader) => {
-    shader.uniforms.uPalette = { value: PALETTE }
-    shader.vertexShader = `${STEP}\nuniform vec3 uPalette[${PALETTE.length}];\n${shader.vertexShader}`
-      .replace('#include <begin_vertex>', `#include <begin_vertex>\n${BEND}`)
-    if (colors) shader.vertexShader = shader.vertexShader
-      .replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\nobjectNormal = joint(objectNormal, 0.0);')
-      .replace('#include <color_vertex>', `#include <color_vertex>
-        vColor.rgb *= uPalette[int((aPart < 0.5 ? aLook.z : aPart < 1.5 ? aLook.x : aPart < 2.5 ? aLook.y : aPart < 4.5 ? aLook.w : aMove.z) + 0.5)];`)
-  }
-  return material
-}
-
-/** Todos os pedestres em duas malhas, de perto e de longe, com roupas variadas. */
-export class PeopleView {
-  readonly group = new THREE.Group()
-  private near; private far; private shadow: Slots | null = null
-
-  constructor(people: Person[], shadow: boolean) {
-    const n = people.length, extra = { aMove: 3, aLook: 4 }
-    const material = walker(new THREE.MeshLambertMaterial({ vertexColors: true }), true)
-    this.near = new Slots(join(figure(true)), material, n, extra)
-    this.far = new Slots(join(figure(false)), material, n, extra)
-    // A sombra é de tronco e pernas.
-    if (shadow) this.shadow = new Slots(join(figure(false).filter(([, , part]) => part === TORSO || part === LEG || part === LEG + 1)),
-      new THREE.MeshBasicMaterial(), n, extra, walker(new THREE.MeshDepthMaterial(), false))
-    for (const s of [this.near, this.far, this.shadow]) if (s) this.group.add(s.mesh)
-  }
-
-  update(people: Person[], sight: Sight) {
-    this.near.begin(); this.far.begin(); this.shadow?.begin()
-    for (const p of people) {
-      const floor = p.z ?? ground(p.x, p.y), away = sight.to(p.x, floor + 0.9, -p.y, 2.6)
-      if (away > 400) continue
-      this.put(away < PERSON.fine ? this.near : this.far, p, floor)
-      if (this.shadow && away < PERSON.shadow) this.put(this.shadow, p, floor)
-    }
-    this.near.end(); this.far.end(); this.shadow?.end()
-  }
-
-  private put(slots: Slots, p: Person, floor: number) {
-    // Provisório: enquanto não há pose de sentar, quem senta desce até o quadril tocar o assento.
-    if (p.seat) floor += p.seat - 0.82
-    const effort = Math.min(1, p.speed / 1.3), k = p.look, skin = (k * 7) % 5, top = TOP_AT + (k * 3) % 10
-    const i = slots.add(p.x, floor + 0.1 + Math.abs(Math.cos(p.phase)) * 0.03 * effort, -p.y, p.heading, p.size)
-    slots.extra[0].setXYZ(i, Math.sin(p.phase) * 0.5 * effort, k % 2, k % 3 ? skin : top)
-    slots.extra[1].setXYZW(i, skin, HAIR_AT + (k * 11 + (k >> 2)) % 5, top, k % 4 === 1 ? skin : BOTTOM_AT + (k * 5) % 6)
   }
 }
 

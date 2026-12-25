@@ -234,19 +234,20 @@ Fora do escopo por enquanto: multiplayer, polícia, Lagoa, praias, monetização
   - `player.stance` diz o que o corpo faz, e `Gait` (`src/pessoas/ler.ts`) escolhe os quadros. Postura nova: um movimento em `clips` (`tools/pessoas.mjs`), um nome em `Stance` e uma linha em `Gait`.
   - A postura na bicicleta é calculada em `riding`, na ferramenta, com as medidas de `src/bikes.ts`: mudou a bicicleta, `npm run pessoas -- davi`.
   - As falas da missão ainda não citam o nome nem a história dele.
-- **Pedestres detalhados: em teste, para avaliação** (`src/pessoas`). Dez pessoas, uma de cada modelo, só na Conselheiro Mafra; o resto da cidade continua com os bonecos simples.
-  - Modelos e movimentos da [Microsoft Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox) (licença MIT, em `src/pessoas/LICENSE.txt`). Sete jeitos de andar, cada um com a sua velocidade, e um descanso olhando em volta.
-  - Cada pessoa tem três versões (3.400, 1.100 e 320 triângulos) e uma textura só. Os ossos são calculados na placa de vídeo, com uma malha por modelo: dá para repetir o mesmo modelo sem gasto de processador.
-  - **Pessoa nova:** uma linha em `PEOPLE` (`tools/pessoas.mjs`), `npm run pessoas` e o nome em `GENTE` (`src/pessoas/index.ts`).
-  - Custo: cerca de 150 KB por pessoa; com as dez pessoas e o Davi, o jogo passou de 3,0 para 5,5 MB (de 1,1 para 2,6 MB comprimido).
-  - Dedos e rosto não se mexem. As crianças da biblioteca têm outro esqueleto e ainda não funcionam.
-  - Se aprovado: trocar todos os pedestres e usar os movimentos de sentar, conversar e telefonar.
+- **Gente da cidade com corpo de verdade: pronta para avaliação** (`src/pessoas`). Pedestres, vendedores do Mercado, fiéis da Catedral e quem faz parte da missão; os bonecos simples saíram.
+  - Quinze modelos da [Microsoft Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox) (licença MIT, em `src/pessoas/LICENSE.txt`). A roupa muda de cor de uma pessoa para outra; pele e cabelo, não.
+  - Andam no ritmo do chão, sentam, conversam, acenam e olham em volta, conforme o `move` da rotina. Correr e levar susto ainda usam o passo apressado.
+  - Quem é quem fica em `src/pessoas/elenco.ts`: `TYPES` liga cada perfil da rotina aos corpos que combinam. Pessoa parada em um lugar: `standing(corpo, x, y, rumo)`.
+  - Cada pessoa tem três versões (3.400, 1.100 e 320 triângulos) e uma textura só. Os ossos são calculados na placa de vídeo, com uma malha por modelo e por distância.
+  - **Pessoa nova:** uma linha em `PEOPLE` (`tools/pessoas.mjs`), `npm run pessoas -- nome` e o nome em `GENTE` e em `TYPES`.
+  - Custo: cerca de 170 KB por pessoa. O jogo inteiro tem 7,1 MB (3,6 MB comprimido); o próximo passo para diminuir é baixar cada pessoa à parte, em vez de levar tudo no HTML.
+  - Dedos e rosto não se mexem, e não há crianças: as da biblioteca têm outro esqueleto.
 - **Rotina dos pedestres: pronta para avaliação.** Cada pessoa tem perfil, destino e duração; quem anda junto anda junto. A lógica (`src/crowd.ts`) não usa Three.js e o sorteio é repetível.
   - Nenhum lugar é escrito à mão: bancos, muretas, pontos, terminais, tendas, vitrines, rodas de conversa, vistas para foto, bancas do Mercado e nave da Catedral saem dos dados de cada quadrado e das fichas (`src/spots.ts`). Bairro novo já nasce com eles.
   - Os caminhos saem da malha (`src/ways.ts`), que liga na carga as calçadas soltas de cada quadra, sempre em esquinas e nunca cortando avenida.
   - **Criar uma rotina:** uma linha em `ACTIVITIES`, em `src/routines.ts` (onde se faz, quanto dura, movimentos, pressa, horário), e o peso dela em `likes`, nos perfis de `PROFILES`. Lugar de outro tipo: mais um `SpotKind` e um `yield` em `drafts`, em `src/spots.ts`.
   - **Criar uma fala:** uma frase de até 60 letras em `textos/75-pedestres.toml`, na situação certa. As regras estão no começo do arquivo.
-  - **Ligar o corpo articulado:** cada pessoa traz `move` (andar, correr, parado, sentado, conversando, acenando, susto, olhando) e `seat`, a altura do assento (0 em pé). Por enquanto `PeopleView.put`, em `src/actors.ts`, só abaixa quem está sentado; com a pose pronta, essa linha sai.
+  - Cada pessoa traz `move` (andar, correr, parado, sentado, conversando, acenando, susto, olhando) e `seat`, a altura do assento (0 em pé); `Habit`, em `src/pessoas/ler.ts`, escolhe o movimento do corpo.
   - **Ligar o relógio:** escrever `life.hour`, de 0 a 24. Sem isso vale 17,5 (fim de tarde). A chuva vem de `life.rain`.
   - **Assustar ou chamar a atenção:** `life.crowd.event('tombo', x, y)`; a buzina vai em `life.rolling.horn`.
   - Limites: ninguém senta nos bancos dos terminais, nem nas cadeiras do Mercado e da Catedral; as pessoas não abrem guarda-chuva; travessia é na esquina, sem olhar a faixa pintada.
