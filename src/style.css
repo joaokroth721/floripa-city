@@ -75,7 +75,9 @@ body:not(.playing) #where, body:not(.playing) #corner { opacity: 0; visibility: 
   #minimap { width: 94px; height: 94px; }
   #where { right: 128px; }
   #credits { left: 10px; }
-  #start { padding-bottom: 78px; }
+  /* Os créditos ocupam três linhas aqui; em 320 px, quatro. */
+  #skip { bottom: 84px; }
+  #start { padding-bottom: 90px; }
   #start #start-options { position: absolute; top: 22px; right: 12px; }
 }
 @media (prefers-reduced-motion: reduce) { #title, #veil, #where, #corner { transition: none; } }
