@@ -130,7 +130,7 @@ test('regra: nenhum shader tem cor de céu, sol, neblina ou janela escrita à m�
 
 test('regra: luz da cena e material que ignora a luz só onde já se sabe por quê', () => {
   // Material Basic brilha igual de dia e à noite. Quem entra aqui é sombra, marcador do jogo ou lâmpada, ou passa por follows().
-  const basic: Record<string, number> = { 'actors.ts': 3, 'cathedral.ts': 2, 'chunks.ts': 1, 'glow.ts': 3, 'market.ts': 1, 'marks.ts': 1, 'mira.ts': 2, 'overpass.ts': 1, 'solid.ts': 1, 'world.ts': 2 }
+  const basic: Record<string, number> = { 'actors.ts': 2, 'cathedral.ts': 2, 'chunks.ts': 1, 'glow.ts': 3, 'market.ts': 1, 'marks.ts': 1, 'mira.ts': 2, 'overpass.ts': 1, 'solid.ts': 1, 'world.ts': 2 }
   const lamps: Record<string, number> = { 'world.ts': 2 }
   const count = (text: string, what: RegExp) => text.match(what)?.length ?? 0
   for (const [name, text] of files) {

@@ -32,13 +32,20 @@ const PEOPLE = {
   helio: ['Adults/Male_Adult_12', 'm007', 'm_walk_cool_01'],
   ivo: ['Adults/Male_Adult_14', 'm012', 'm_walk_stroll_01'],
   jorge: ['Professions/Wood_Male_01', 'm110', 'm_walk_neutral'],
+  lia: ['Adults/Female_Adult_01', 'f001', 'f_walk_cool_01'],
+  nina: ['Adults/Female_Adult_13', 'f019', 'f_walk_neutral'],
+  ruth: ['Professions/Business_Female_02', 'f015', 'f_walk_stroll_01'],
+  oto: ['Adults/Male_Adult_05', 'm009', 'm_walk_stroll_01'],
+  rui: ['Adults/Male_Adult_04', 'm006', 'm_walk_cool_01'],
 }
 /** Davi Antunes, quem joga: camisa xadrez, jeans e botas de quem veio da serra, com um rosto de 24 anos. */
 const DAVI = { body: ['Professions/Delivery_Male_01', 'm112'], head: ['Adults/Male_Adult_06', 'm011'] }
 /** Triângulos de cada versão: de perto, a meia distância e de longe. O Davi está sempre perto: a segunda é a da sombra. */
 const LEVELS = [3400, 1100, 320], LEVELS_DAVI = [6400, 1600]
 /** Quadros por segundo guardados; entre eles a placa de vídeo interpola. */
-const RATE = { walk: 20, idle: 8, run: 30, sit: 5 }
+const RATE = { walk: 20, idle: 6, run: 30, sit: 4, talk: 8, wave: 9 }
+/** Movimentos longos de que se guarda só um pedaço que emenda no próprio começo: menor e maior duração, em segundos. */
+const PIECE = { sit: [3, 5], talk: [4, 6] }
 /** Ossos que se mexem no jogo. Os outros (dedos, rosto) ficam parados em relação ao osso de que saem. */
 const side = (names) => ['L', 'R'].flatMap((s) => names.map((n) => `Bip01_${s}_${n}`))
 const BONES = [...['Pelvis', 'Spine', 'Spine1', 'Spine2', 'Neck', 'Head'].map((n) => `Bip01_${n}`), ...side(['Clavicle', 'UpperArm', 'Forearm', 'Hand', 'Thigh', 'Calf', 'Foot', 'Toe0'])]
@@ -112,7 +119,7 @@ function shape(own, sheet, calm, near, index, head) {
     for (const { start, count, materialIndex } of from.mesh.geometry.groups) {
       const kind = from.kinds[materialIndex]
       // Do outro modelo vem só a cabeça; sem as mechas soltas, o cabelo fica curto.
-      if (head && kind !== (from === own ? 'body' : 'head')) continue
+      if (!sheet[kind] || (head && kind !== (from === own ? 'body' : 'head'))) continue
       for (let i = start; i < start + count; i++) {
         const all = [0, 1, 2, 3].map((k) => [skinIndex.getComponent(i, k), skinWeight.getComponent(i, k)]).filter(([, w]) => w > 0), whole = all.reduce((s, [, w]) => s + w, 0)
         const pull = all.map(([b, w]) => [same[b], w / whole]), merged = new Map()
@@ -192,6 +199,26 @@ function leading(own, at, motion) {
   return best
 }
 
+/** O pedaço de um movimento longo que melhor emenda no próprio começo: início e duração. lively: prefere onde os braços se mexem mais. */
+function piece({ tracks, duration }, [least, most], lively) {
+  const turns = tracks.filter((t) => t.name.endsWith('.quaternion') && BONES.includes(t.name.split('.')[0])).map((t) => t.createInterpolant()), step = 0.1
+  const poses = Array.from({ length: Math.floor(duration / step) }, (_, i) => turns.map((t) => [...t.evaluate(i * step)]))
+  const arms = tracks.filter((t) => t.name.endsWith('.quaternion') && BONES.includes(t.name.split('.')[0])).flatMap((t, k) => /Arm|Forearm/.test(t.name) ? [k] : [])
+  let best = Infinity, found = [0, most]
+  for (let a = 0; a < poses.length; a++) for (let b = a + Math.round(least / step); b <= Math.min(poses.length - 1, a + Math.round(most / step)); b++) {
+    // Conta a pose e também para onde ela vai.
+    let off = 0
+    for (const d of b + 1 < poses.length ? [0, 1] : [0]) poses[a + d].forEach((q, k) => { off += 1 - Math.abs(q.reduce((sum, v, j) => sum + v * poses[b + d][k][j], 0)) })
+    if (lively) {
+      let busy = 0
+      for (let i = a; i < b; i++) for (const k of arms) busy += 1 - Math.abs(poses[i][k].reduce((sum, v, j) => sum + v * poses[a][k][j], 0))
+      off = (off + 0.01) / (busy / (b - a))
+    }
+    if (off < best) [best, found] = [off, [a * step, (b - a) * step]]
+  }
+  return found
+}
+
 async function build(id, { source, head, sheet, want, clips, paint = '' }) {
   const own = await open(source), other = head && await open(head), { bones } = own, idle = await clip(clips.idle), at = poser(own.root, own.mesh, idle.tracks.find((t) => t.name === 'Bip01.position').values[1])
   const near = bones.map((bone) => {
@@ -218,31 +245,37 @@ async function build(id, { source, head, sheet, want, clips, paint = '' }) {
     kept.push(verts[i])
   }
 
+  // Tudo em inteiros de 16 bits, e depois os de 8. Posições: 1/8192 de metro.
+  const fine = (x) => {
+    const k = Math.round(x * 8192)
+    if (Math.abs(k) > 32767) throw new Error(`${id}: ${x} não cabe`)
+    return k
+  }
   const motion = [], about = {}
   for (const [name, file] of Object.entries(clips)) {
     let frames, seconds = 0, stride = 0
     if (name === 'ride') frames = riding(own, at, idle, 24)
     else {
       const m = await clip(file), travel = m.tracks.find((t) => t.name === 'Bip01.position').values
-      seconds = Math.min(m.duration, name === 'sit' ? 4 : Infinity)
+      const [begin, long] = PIECE[name] ? piece(m, PIECE[name], name === 'talk') : [0, m.duration]
+      seconds = long
       stride = (travel.at(-1) - travel[2]) / 100
       const total = Math.round(seconds * RATE[name]), first = clips.run && stride > 0.5 ? leading(own, at, m) : 0
       // O último quadro repete o primeiro, para a volta emendar.
-      frames = Array.from({ length: total + 1 }, (_, i) => at(m, (((i % total) / total) * seconds + first * m.duration) % m.duration))
+      frames = Array.from({ length: total + 1 }, (_, i) => at(m, (begin + ((i % total) / total) * seconds + first * m.duration) % m.duration))
     }
     about[name] = { from: motion.length, frames: frames.length, seconds: +seconds.toFixed(3), stride: +stride.toFixed(3) }
-    motion.push(...frames.map((m) => index.flatMap((b) => { const e = m[b].elements; return [0, 1, 2].flatMap((r) => [e[r], e[r + 4], e[r + 8], e[r + 12]]) })))
+    // Cada osso só gira e se desloca: quatro números para o giro e três para o lugar.
+    const spot = new THREE.Vector3(), spin = new THREE.Quaternion(), size = new THREE.Vector3()
+    motion.push(...frames.map((m) => index.flatMap((b) => {
+      m[b].decompose(spot, spin, size)
+      return [...spin.toArray().map((v) => Math.round(v * 32767)), ...spot.toArray().map(fine)]
+    })))
   }
   const title = { vertices: kept.length, levels: levels.map((l) => l.length), bones: BONES.length, frames: motion.length, clips: about }
-  // Tudo em inteiros de 16 bits, e depois os de 8. Posições e matrizes: 1/8192 de metro.
-  const fine = (x) => {
-    const k = Math.round(x * 8192)
-    if (Math.abs(k) > 32767) throw new Error(`${id}: ${x} não cabe`)
-    return k
-  }
   const parts = [
     new Int16Array(kept.flatMap((e) => e.slice(0, 3).map(fine))), new Uint16Array(kept.flatMap((e) => e.slice(6, 8).map((c) => Math.round(c * 65535)))),
-    new Int16Array(motion.flat().map(fine)), new Uint16Array(levels.flatMap((l) => [...l].map((i) => place.get(i)))),
+    new Int16Array(motion.flat()), new Uint16Array(levels.flatMap((l) => [...l].map((i) => place.get(i)))),
     new Int8Array(kept.flatMap((e) => e.slice(3, 6).map((c) => Math.round(c * 127)))), new Uint8Array(kept.flatMap((e) => [e[8], e[10], e[12]])),
     new Uint8Array(kept.flatMap((e) => [e[9], e[11], e[13]].map((w) => Math.round(w * 255)))),
   ]
@@ -254,21 +287,33 @@ async function build(id, { source, head, sheet, want, clips, paint = '' }) {
 
   const images = []
   for (const kind of new Set((other ?? own).kinds)) if (sheet[kind]) images.push([await (other && kind !== 'body' ? other : own).texture(kind), ...sheet[kind]])
-  const beard = other && await own.texture('head')
+  const face = await (other ?? own).texture('head'), beard = other && await own.texture('head')
   const done = spawnSync('python3', ['-c', `
 import json, sys
 from PIL import Image, ImageChops, ImageDraw, ImageEnhance, ImageFilter
-size, images, out, beard = json.loads(sys.argv[1])
+size, images, out, face, beard = json.loads(sys.argv[1])
+tone = Image.open(face).convert("YCbCr").resize((384, 384)).crop((172, 146, 212, 152)).resize((1, 1), Image.BOX).getpixel((0, 0))
 sheet = Image.new("RGBA", size, (40, 30, 26, 255))
 for path, x, y, side in images:
     im = Image.open(path).convert("RGBA").resize((side, side), Image.LANCZOS)
-${paint.replace(/^/gm, '    ')}
+${(paint || CLOTH).replace(/^/gm, '    ')}
     sheet.paste(im, (x, y))
 sheet.save(out, quality=${head ? 80 : 74}, method=6)
-`, JSON.stringify([sheet.size, images, `${OUT}${id}.webp`, beard ?? null])], { stdio: ['ignore', 'inherit', 'inherit'] })
+`, JSON.stringify([sheet.size, images, `${OUT}${id}.webp`, face, beard ?? null])], { stdio: ['ignore', 'inherit', 'inherit'] })
   if (done.status) throw new Error(`${id}: a textura falhou`)
   console.log(id.padEnd(6), `${levels.map((l) => l.length / 3).join(' / ')} triângulos, ${kept.length} vértices,`, Math.round(file.length / 1024), '+', Math.round(readFileSync(`${OUT}${id}.webp`).length / 1024), 'KB')
 }
+
+/** Marca a pele das mãos e braços com transparência 0,8: o que ficou em 1 é roupa, e o jogo muda a cor dela de pessoa para pessoa. */
+const CLOTH = `
+if "body_color" in path:
+    near = [c.point(lambda v, t=t, d=d: 255 if abs(v - t) < d else 0) for c, t, d in zip(im.convert("RGB").convert("YCbCr").split(), tone, (75, 13, 13))]
+    skin = ImageChops.multiply(ImageChops.multiply(near[0], near[1]), near[2]).filter(ImageFilter.MedianFilter(5))
+    # Mancha solta em calça marrom não é pele: só vale onde há bastante junto.
+    core = skin.filter(ImageFilter.BoxBlur(12)).point(lambda v: 255 if v > 158 else 0).filter(ImageFilter.MaxFilter(21))
+    skin = ImageChops.multiply(skin, core)
+    im.putalpha(skin.point(lambda v: 204 if v > 127 else 255))
+`
 
 /** Rosto do Davi: sem o cordão do modelo, pele de quem trabalha no sol e a barba por fazer. */
 const FACE = `
@@ -293,7 +338,9 @@ await MeshoptSimplifier.ready
 // Só alguns: npm run pessoas -- davi ana
 const only = process.argv.slice(2), wanted = (id) => !only.length || only.includes(id)
 for (const [id, [folder, prefix, walk]] of Object.entries(PEOPLE)) if (wanted(id))
-  await build(id, { source: [folder, prefix], sheet: SHEET, want: LEVELS, clips: { walk, idle: `${walk[0]}_idle_look_around_01` } })
+  await build(id, { source: [folder, prefix], sheet: SHEET, want: LEVELS, clips: {
+    walk, idle: `${walk[0]}_idle_look_around_01`, sit: `${walk[0]}_sit_chair_breathe_01`, talk: `${walk[0]}_gestic_talk_neutral_01`, wave: `${walk[0]}_wave_01`,
+  } })
 if (wanted('davi')) await build('davi', {
   source: DAVI.body, head: DAVI.head, sheet: SHEET_DAVI, want: LEVELS_DAVI, paint: FACE,
   clips: { walk: 'm_walk_neutral', idle: 'm_idle_breathe_01', run: 'm_run_fast_01', sit: 'm_sit_chair_breathe_01', ride: '' },
