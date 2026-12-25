@@ -286,7 +286,7 @@ export class Street extends Patch {
   lamps(): Lamp[] {
     const out = this.patches.flatMap((p) => p.lights)
     for (const patch of this.patches) for (const { kind: { light }, body, x, y, angle } of patch.things) if (light && !body)
-      out.push({ x: x + Math.cos(angle) * light.out, y: y + Math.sin(angle) * light.out, z: height(x, y) + light.z, reach: light.reach })
+      out.push({ x: x + Math.cos(angle) * light.out, y: y + Math.sin(angle) * light.out, z: height(x, y) + light.z, reach: light.reach, power: light.power })
     return out
   }
   /** Quantas peças estão soltas: muda quando um poste cai. */

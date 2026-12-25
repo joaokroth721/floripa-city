@@ -30,7 +30,7 @@ export const OBJETOS = {
   /** Concreto grosso, com transformador e fios: não tomba. */
   posteFiacao: {
     name: 'poste de fiação', model: m.posteFiacao, looks: 2, pick: (luck) => luck % 5 ? 1 : 0, simple: m.posteFiacaoLonge, swap: 70, far: 380, size: [0.34, 0.34, 9], tall: Infinity,
-    sound: 'pedra', shade: 0.45, light: { z: 7.4, out: 1.98, reach: 23 },
+    sound: 'pedra', shade: 0.45, light: { z: 7.4, out: 1.98, reach: 22, power: 0.5 },
   },
   fios: { name: 'fiação', model: m.fios, simple: m.fiosLonge, swap: 45, far: 170, size: [1, 1.6, 9], tall: Infinity, bodies: [], step: 0 },
   placa: {

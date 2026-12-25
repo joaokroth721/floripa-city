@@ -48,7 +48,7 @@ export interface Objeto {
   seat?: { high: number; front: 1 | -1 }
   /** Luminária, acesa à noite por src/glow.ts enquanto a peça está de pé: altura, quanto avança na direção da peça e alcance no chão, em
    * metros. O vidro da lâmpada se pinta com BULB: é a cor que brilha. */
-  light?: { z: number; out: number; reach: number }
+  light?: { z: number; out: number; reach: number; /** Força; sem isto, 1, a de um poste de avenida. */ power?: number }
   /** Peça de linha (mureta, grade, fio), posta de um ponto a outro: comprimento de cada módulo; 0 estica um só. */
   step?: number
 }
