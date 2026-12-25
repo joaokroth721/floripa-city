@@ -1,18 +1,22 @@
 import * as THREE from 'three'
+import { Bag, bagPart, Wallet } from './bag/bag.ts'
+import { reward, square } from './bag/entregas.ts'
+import { BagUi } from './bag/ui.ts'
 import { BigMap } from './bigmap.ts'
 import data from './map/base.json'
 import opening from './map/abertura.json'
 import { Chart, KEEP } from './chart.ts'
 import { Ambience } from './audio.ts'
 import { Walls } from './collision.ts'
-import { hasTile, readTile, tileKeys, wishTiles } from './quadras.ts'
-import { essential, type Focus, tileAt } from './tiles.ts'
+import { bringTiles, hasTile, readTile, tileKeys, wishTiles } from './quadras.ts'
+import { distance as tileDistance, essential, type Focus, tileAt } from './tiles.ts'
 import { carga } from './baixados.ts'
 import { Wait } from './espera.ts'
 import { benches } from './street.ts'
-import { Deck } from './deck.ts'
+import { Deck, rise } from './deck.ts'
 import { door } from './editor/porta.ts'
 import { outline, passages } from './passages.ts'
+import { DayClock, daylight, put as dye } from './daylight.ts'
 import { ground as floorAt, height } from './relief.ts'
 import { upward } from './drape.ts'
 import { Actions } from './acoes/index.ts'
@@ -27,6 +31,11 @@ import { DURATION, openingKeys, sample, TITLE, type Vec3 } from './path.ts'
 import { earshot, FICHAS, furnish, locate, roofs, spot, trunks } from './places/index.ts'
 import { Player } from './player.ts'
 import { Governor, ladder, type Level } from './quality.ts'
+import { missionPart, playerPart, type Stand, timePart, worldPart } from './save/parts.ts'
+import { settle } from './save/place.ts'
+import { Session } from './save/session.ts'
+import { Store } from './save/store.ts'
+import { SaveUi, TEXT as SAVED } from './save/ui.ts'
 import { LEVELS, load, type Settings } from './settings.ts'
 import { parkedFleet } from './yards.ts'
 import { createWorld } from './world.ts'
@@ -80,7 +89,7 @@ const ambience = new Ambience()
 input.yaw = player.heading = Math.atan2(next[0] - start[0], next[1] - start[1])
 world.scene.add(player.body, life.group)
 world.beacon.position.set(goal[0], height(...goal), -goal[1])
-const surfaces = new Surfaces(world.scene, touch), effects = new Effects(renderer), rain = createRain(touch ? 1400 : 2600), weather = new Weather()
+const surfaces = new Surfaces(world.scene, touch), effects = new Effects(renderer), rain = createRain(touch ? 1400 : 2600), weather = new Weather(), time = new DayClock()
 const pile = spot('mercado', 'caixotes'), crates = new Crates(pile.at, pile.facing, walls, ground)
 world.scene.add(rain.mesh, crates.group, crates.oranges.mesh)
 world.changed = (group, entered) => {
@@ -130,12 +139,18 @@ function setStage(next: Stage) {
 /** O mouse foi preso desde que a cena atual começou? Soltura atrasada de antes não conta como Esc. */
 let held = false
 
-function enter(withOpening: boolean) {
+/** resumed: jogo guardado, que já trouxe a própria hora. */
+function enter(withOpening: boolean, resumed = false) {
   held = false
   ambience.start()
   input.capture()
   setStage(withOpening ? 'opening' : 'playing')
-  if (!withOpening) veil()
+  // A abertura é sempre no fim de tarde; quem vai direto para a rua já chega na hora escolhida.
+  if (!resumed) time.begin()
+  if (!withOpening) {
+    time.settle()
+    veil()
+  }
 }
 
 /** Quem pula a abertura vê um clarão curto em vez de um salto seco. */
@@ -148,13 +163,14 @@ function veil() {
 function skip() {
   if (stage !== 'opening') return
   veil()
+  time.settle()
   setStage('playing')
 }
 
 // Quem pediu menos movimento ao sistema começa direto na rua.
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches
-byId('play').addEventListener('click', () => enter(!calm))
-byId('direct').addEventListener('click', () => enter(false))
+byId('play').addEventListener('click', () => saves.begin(() => enter(!calm)))
+byId('direct').addEventListener('click', () => saves.begin(() => enter(false)))
 byId('skip').addEventListener('click', skip)
 addEventListener('keydown', (e) => {
   if (stage === 'opening' && ['Space', 'Enter', 'Escape'].includes(e.code)) {
@@ -183,19 +199,29 @@ addEventListener('keydown', (e) => {
   if (n >= 0 && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) act(n)
 })
 
-/** Volta ao Mercado, com o percurso zerado. */
-function restart() {
+/** Põe quem joga em pé em um lugar, no piso dado ou na rua: a pé, parado, fora de carro, bicicleta, banco e conversa. */
+function stand(x: number, y: number, heading: number, floor = floorAt(x, y)) {
   actions.reset()
-  player.stand(...start)
-  input.yaw = player.heading = Math.atan2(next[0] - start[0], next[1] - start[1])
+  player.ride(x, y, heading, floor)
+  player.stand(x, y)
+  input.yaw = player.heading = heading
   input.pitch = 0.2
-  arrived = false
-  elapsed = 0
+  distance = span = 5.2
+}
+
+/** O começo do percurso, com a rua arrumada. */
+function home() {
+  stand(...start, Math.atan2(next[0] - start[0], next[1] - start[1]))
   crates.reset()
   world.street.reset()
-  mission.state = 'livre'
-  mission.reset()
-  distance = span = 5.2
+}
+
+/** Volta ao Mercado, com o percurso zerado. */
+function restart() {
+  home()
+  arrived = false
+  elapsed = 0
+  mission.cancel()
   setGoal(goal)
   veil()
 }
@@ -248,10 +274,11 @@ function reflect() {
   effects.mirrored = surfaces.current === 'mirror' ? [...surfaces.floors, rain.mesh] : []
 }
 
-/** Deixa os materiais da chuva prontos antes da primeira gota. */
+/** Deixa os materiais da chuva e da noite prontos antes da primeira gota e do primeiro poste aceso. */
 function warmUp() {
   const now = surfaces.current
-  if (!detail.fine || now !== 'dry') return
+  // Faróis e halos dos postes só aparecem à noite: o shader deles não pode ser montado bem na hora em que acendem.
+  if (!detail.fine || now !== 'dry') return effects.warm(world.scene, camera)
   surfaces.set(detail.mirror && effects.able ? 'mirror' : 'wet')
   effects.warm(world.scene, camera)
   surfaces.set(now)
@@ -262,6 +289,7 @@ function apply(settings: Settings) {
   input.invertY = settings.invertY
   ambience.volume(settings.volume)
   weather.mode = settings.weather
+  time.mode = settings.time
   document.body.classList.toggle('no-minimap', !settings.minimap)
   byId('fps').hidden = !settings.fps
   hud.pace = settings.minimap ? touch ? 50 : 33 : Infinity
@@ -279,6 +307,11 @@ const menu = new Menu({
     input.reset()
     ambience.pause()
     document.exitPointerLock?.()
+    session.now()
+  },
+  opened(panel) {
+    if (panel === 'salvo') saves.opened()
+    if (panel === 'mochila') bags.opened()
   },
   resume() {
     input.enabled = steering()
@@ -303,8 +336,61 @@ document.addEventListener('pointerlockchange', () => {
   }
 })
 
+/** O lugar salvo não servia mais, e quem joga ficou perto dele? */
+let displaced = false
+
+/** Volta a um lugar salvo, ou ao ponto livre mais próximo; sem nenhum, ao começo. */
+function put({ x, y, rumo, ponte, piso }: Stand) {
+  displaced = false
+  city.ensure(x, y) // as paredes e as passagens de lá precisam existir para a conferência
+  // Em cima de um viaduto, passarela ou ponte volta ao mesmo piso, se ele ainda estiver lá.
+  const floor = piso ?? (ponte ? rise(deck.local(x, y)[0]) : null), way = floor === null ? null : passages.on(x, y, floor)
+  if (floor !== null && way && !passages.closed(way, x, y) && walls.clearance(x, y, 0.35, 0, floor) > 0.3) return stand(x, y, rumo, floor)
+  const solids = [...map.buildings.flatMap((b) => b.c ?? [b.p]),
+    ...tileKeys.filter((key) => hasTile(key) && tileDistance(key, x, y) < 60).flatMap((key) => readTile(key).buildings.map((b) => b.p))]
+  const at = settle(x, y, walls, solids, map.limit)
+  // Sair do carro ou levantar do banco dá um passo ou dois; mais que isso, foi o mapa.
+  displaced = !at || Math.hypot(at[0] - x, at[1] - y) > 3
+  if (at) stand(...at, rumo)
+  else home()
+}
+
+const bag = new Bag(), wallet = new Wallet(), bags = new BagUi(bag, wallet)
+reward(mission, bag, wallet)
+const store = new Store()
+const session = new Session([
+  playerPart(() => ({ x: player.x, y: player.y, rumo: player.heading, ponte: player.on?.id === 'ponte', ...(player.on ? { piso: player.floor } : {}) }), put, home),
+  missionPart(mission),
+  bagPart(bag, wallet),
+  timePart(weather, { hour: () => time.hour, set: (hour) => time.jump(hour), reset: () => time.begin() }),
+  worldPart(() => ({ passeio: arrived, marcador: hud.marker }), ({ passeio, marcador }) => {
+    arrived = passeio
+    hud.marker = marcador && within(map.limit, ...marcador) ? marcador : null
+  }),
+], store, () => stage === 'playing')
+session.lost = () => hud.toast(SAVED.lost, 5)
+mission.listen(() => session.ask())
+const saves = new SaveUi(session, store, {
+  near(file) {
+    const at = session.view(file, 'jogador') as Stand | null
+    return at && bringTiles(at.x, at.y)
+  },
+  loaded(bad) {
+    square(mission, bag)
+    veil()
+    hud.toast(bad.length ? SAVED.partly : displaced ? SAVED.moved : SAVED.resumed, 4)
+  },
+  erased() {
+    veil()
+    hud.toast(SAVED.erased, 4)
+  },
+  close: () => menu.close(),
+})
+saves.offer(() => enter(false, true))
+resize() // a tela inicial pode ter mudado de altura
+addEventListener('pagehide', () => session.now())
+
 const slant = new THREE.Vector3()
-const WET_LOW = new THREE.Color(0x74808c), WET_HIGH = new THREE.Color(0x46525f)
 
 /** Câmera do jogo, atrás de quem joga. */
 function gameView(dt: number): { eye: Vec3; look: Vec3 } {
@@ -329,6 +415,15 @@ function gameView(dt: number): { eye: Vec3; look: Vec3 } {
   }
 }
 
+/** O farol do carro de quem joga acende o que estiver à frente. */
+function headlights() {
+  const car = life.driving
+  if (!car) return dye('CAR', 0, 0, 0, 0)
+  const sin = Math.sin(car.heading), cos = Math.cos(car.heading), nose = car.length / 2
+  dye('CAR', car.x + sin * nose, car.z + 0.7, -car.y - cos * nose, 1)
+  dye('CAR_WAY', sin, 0, -cos)
+}
+
 function placeCamera(dt: number) {
   let shot = gameView(dt), mood = 0
   if (stage !== 'playing') {
@@ -348,7 +443,8 @@ function placeCamera(dt: number) {
     camera.updateProjectionMatrix()
   }
   const falling = stage === 'playing' ? weather.rain : 0
-  world.update(player.x, player.y, camera.position, clock, mood, falling)
+  headlights()
+  world.update(player.x, player.y, camera.position, clock, mood, daylight(time.hour, falling))
   const covered = camera.position.y - low < 9 && (dry.some((roof) => within(roof, camera.position.x, -camera.position.z)) || passages.ceiling(shot.eye[0], shot.eye[1], shot.eye[2] - 1.2) < Infinity)
   open += ((covered ? 0 : 1) - open) * Math.min(1, dt * 4)
   rain.set(falling * open, Math.min(low, ...[[-10, 0], [10, 0], [0, -10], [0, 10]].map(([i, j]) => height(shot.eye[0] + i, shot.eye[1] + j))))
@@ -360,8 +456,6 @@ function placeCamera(dt: number) {
   shared.uTime.value = clock % 3600
   shared.uRain.value = falling
   shared.uWet.value = weather.wet
-  shared.uSkyLow.value.set(0xf3c9a0).lerp(WET_LOW, falling)
-  shared.uSkyHigh.value.set(0x5b93bd).lerp(WET_HIGH, falling)
 }
 
 function tick(dt: number) {
@@ -383,11 +477,13 @@ function tick(dt: number) {
   actions.step(dt, intent)
   if (stage === 'playing') wait.stop(from, player, actions.now)
   const { now } = actions
+  life.hour = time.hour
   life.rain = stage === 'playing' ? weather.rain : 0
   life.update(dt, player.x, player.y, player.floor)
   ambience.knock(world.street.update(dt, !now.afoot || player.aloft ? null : [player.x, player.y], life.vehicles))
   if (stage === 'playing') {
     weather.update(dt)
+    time.update(dt)
     finish()
     if (crates.step(dt, player.x, player.y, now.girth)) {
       hud.toast('Ih, as laranjas!', 3)
@@ -395,6 +491,7 @@ function tick(dt: number) {
     }
   }
   hud.action(stage === 'playing' && now.controls ? actions.options() : [], now.speed?.() ?? null)
+  ambience.night(time.hush)
   // Na abertura a câmera está longe: o movimento do Mercado só aparece na chegada.
   const away = stage === 'playing' ? 0 : Math.max(0, DURATION - flight) * 12
   ambience.update(dt, !now.afoot ? 0 : Math.hypot(player.x - from[0], player.y - from[1]), player.grounded, intent.run,
@@ -428,6 +525,7 @@ function show(dt: number) {
   hud.minimap(player.x, player.y, input.yaw, player.heading, true, life.parked)
   placeCamera(dt)
   wait.show(stage)
+  session.step(dt)
 }
 
 /** Alcance da cidade completa em volta de quem joga; além dele fica a versão leve. */
@@ -464,7 +562,7 @@ function draw() {
   castView.update(cast, life.sight)
   // No carro, uma sombra atrasada tremeria debaixo dele.
   world.every = life.driving ? 1 : refresh
-  world.prepare(camera.position)
+  world.prepare(camera.position, renderer.domElement.height)
   effects.render(world.scene, camera)
 }
 
@@ -515,9 +613,12 @@ renderer.setAnimationLoop((now) => {
 
 document.addEventListener('visibilitychange', () => {
   stale = true
-  if (document.hidden) ambience.pause()
+  if (document.hidden) {
+    ambience.pause()
+    session.now()
+  }
   else if (stage !== 'menu' && !menu.isOpen) ambience.start()
 })
 
 // Usado pelos testes automáticos.
-Object.assign(window, { __game: { carga: carga(), wait, actions, editor, passages, height, ground: floorAt, city, landmarks: world.landmarks, places, stream, deck, street: world.street, weather, effects, surfaces, crates, mission, governor, tick, show, draw, life, ambience, player, input, walls, map, renderer, camera, scene: world.scene, hud, bigmap, menu, suns, isDone: () => arrived, stage: () => stage, flight: () => flight } })
+Object.assign(window, { __game: { carga: carga(), wait, actions, editor, bag, wallet, session, store, passages, height, ground: floorAt, city, landmarks: world.landmarks, places, stream, deck, street: world.street, weather, time, lights: world.lights, effects, surfaces, crates, mission, governor, tick, show, draw, life, ambience, player, input, walls, map, renderer, camera, scene: world.scene, hud, bigmap, menu, suns, isDone: () => arrived, stage: () => stage, flight: () => flight } })

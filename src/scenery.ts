@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import opening from './map/abertura.json'
 import { createSky } from './atmosphere.ts'
 import { concreteBridge, hercilioLuz } from './bridge.ts'
+import type { Lamp } from './glow.ts'
 import { createHarbor } from './harbor.ts'
 import { createOutskirts } from './outskirts.ts'
 import type { Point } from './types.ts'
@@ -9,8 +10,10 @@ import type { Point } from './types.ts'
 export interface Scenery {
   /** Partes que só a abertura precisa; em celular somem depois dela. */
   distant: THREE.Group
+  /** Luminárias das pontes. */
+  lamps: Lamp[]
   /** moving: há voo ou menu, e vale a pena mover barcos, aves e carros das pontes. */
-  update(camera: THREE.Vector3, time: number, near: number, far: number, moving: boolean, rain: number): void
+  update(camera: THREE.Vector3, time: number, near: number, far: number, moving: boolean): void
   /** Liga as sombras da cidade distante, só durante o voo. */
   cast(on: boolean): void
   /** Devolve a memória de vídeo das partes distantes; se voltarem a aparecer, são enviadas de novo. */
@@ -31,10 +34,12 @@ export function createScenery(scene: THREE.Scene, area: Point[], light: boolean,
   distant.add(sky.sea, solid, harbor.group)
   scene.add(sky.backdrop, distant)
   harbor.update(0)
+  const lamps: Lamp[] = []
+  solid.traverse((o) => { if (o.userData.lamps) lamps.push(...o.userData.lamps) })
   return {
-    distant,
-    update(camera, time, near, far, moving, rain) {
-      sky.update(camera, time, near, far, rain)
+    distant, lamps,
+    update(camera, time, near, far, moving) {
+      sky.update(camera, time, near, far)
       harbor.group.visible = moving
       if (moving) harbor.update(time)
       // No jogo, o que a neblina já cobriu por inteiro não vai para a placa de vídeo.

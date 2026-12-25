@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { BULB, paintMaterial } from './glow.ts'
 import { once } from './shared.ts'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { chunks } from './chunks.ts'
@@ -51,6 +52,11 @@ function canopy(s: Solid, small: Solid, ring: Point[], h: number, street: Patch)
       small.cone(x, y, 0.16, h, 0.16, 0.16, 8, STEEL)
       street.post(x, y, 0.17)
       small.box(x, y, into, 2.4, 0.14, h - 0.35, h - 0.1, STEEL)
+      // Calha de luz presa na viga.
+      if (k % 2 === 0) {
+        small.box(x + into[0] * 1.6, y + into[1] * 1.6, dir, 2.4, 0.16, h - 0.14, h - 0.06, BULB)
+        street.light(x + into[0] * 1.6, y + into[1] * 1.6, h - 0.1, 11, 0.8)
+      }
       if (length > 20 && k % 2 === 0) {
         const bx = x + into[0] * 1.5, by = y + into[1] * 1.5
         small.box(bx, by, dir, 2.2, 0.45, 0.58, 0.66, 0x0b5d7a)
@@ -123,7 +129,7 @@ export function* createYards(map: MapData, scene: THREE.Object3D, street: Patch)
     roofs.push(plate(p, h + 0.55, ROOF), plate(p, h, 0xc9cfce, true), plate(p, 0.16, FLOOR))
   }
 
-  const material = once('pintura', () => new THREE.MeshLambertMaterial({ vertexColors: true }))
+  const material = once('pintura', paintMaterial)
   const add = (geometry: THREE.BufferGeometry, size: number, far: number, shadow: boolean) => {
     const mesh = new THREE.Mesh(drape(geometry), material)
     mesh.castShadow = shadow

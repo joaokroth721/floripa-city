@@ -34,7 +34,9 @@ export function door(game: Game): () => void {
   try { back = JSON.parse(sessionStorage.getItem(BACK) ?? 'null'); sessionStorage.removeItem(BACK) } catch { /* sem gravação */ }
   if (back) {
     wanted = true
-    document.getElementById('direct')!.click()
+    // Com um jogo guardado, Direto perguntaria antes de substituí-lo.
+    const go = document.getElementById('continue')!
+    ;(go.hidden ? document.getElementById('direct')! : go).click()
   }
   addEventListener('hashchange', () => { if (location.hash === '#editor') wanted = true })
   addEventListener('keydown', (e) => {

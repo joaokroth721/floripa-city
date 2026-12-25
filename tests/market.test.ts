@@ -5,6 +5,7 @@ import { Walls } from '../src/collision.ts'
 import { clutter, marketPaths, vendors } from '../src/market.ts'
 import { FICHAS, furnish, locate } from '../src/places/index.ts'
 import { Landmarks } from '../src/places/scene.ts'
+import { settle } from '../src/save/place.ts'
 import { Street } from '../src/street.ts'
 import { type Point, within } from '../src/types.ts'
 import { wholeCity } from './cidade.ts'
@@ -60,4 +61,17 @@ test('o miolo do Mercado só é desenhado de perto e não entra na versão simpl
   let triangles = 0
   rooms[0].traverse((o) => { if (o instanceof THREE.Mesh) triangles += (o.geometry.index ?? o.geometry.getAttribute('position')).count / 3 })
   assert.ok(triangles > 20000 && triangles < 130000, `${triangles} triângulos`)
+})
+
+test('jogo salvo dentro do Mercado volta no mesmo corredor, e atrás do balcão volta para onde se anda', () => {
+  const solids = map.buildings.filter((b) => Math.hypot(b.p[0][0][0] + 273, b.p[0][0][1] - 296) < 120).flatMap((b) => b.c ?? [b.p])
+  for (const { p: [[ax, ay], [bx, by]] } of marketPaths(market)) {
+    const from: Point = [(ax + bx) / 2, (ay + by) / 2], to = settle(...from, walls, solids, map.limit)
+    assert.ok(to && Math.hypot(to[0] - from[0], to[1] - from[1]) < 0.8, `${from} -> ${to}`)
+  }
+  const seen = reach(map.route[4].map(Math.round) as Point)
+  for (const { x, y } of vendors(market)) {
+    const to = settle(x, y, walls, solids, map.limit)!
+    assert.ok([-0.5, 0, 0.5].some((i) => [-0.5, 0, 0.5].some((j) => seen.has([Math.round(to[0] * 2) / 2 + i, Math.round(to[1] * 2) / 2 + j].join()))), `preso em ${to}`)
+  }
 })

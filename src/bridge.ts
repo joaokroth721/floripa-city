@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { ABUTMENT, curve, DECK, HALF, rise } from './deck.ts'
+import { bulbs, floodlit, type Lamp } from './glow.ts'
 import { height } from './relief.ts'
 import type { Point } from './types.ts'
 
@@ -12,6 +13,9 @@ type P3 = [number, number, number] // ao longo da ponte, altura, lado
 /** Barras retas entre dois pontos, todas em uma única malha instanciada. */
 class Bars {
   private list: { a: THREE.Vector3; b: THREE.Vector3; w: number; h: number }[] = []
+
+  /** Meio de cada barra, na cena. */
+  get middles() { return this.list.map(({ a, b }) => a.clone().add(b).multiplyScalar(0.5)) }
 
   /** Desvio lateral do tabuleiro a cada distância; além de until, a ponte é reta. */
   constructor(private bend: (s: number) => number = () => 0, private until = -Infinity) {}
@@ -31,9 +35,9 @@ class Bars {
     this.list.push({ a: new THREE.Vector3(...a), b: new THREE.Vector3(...b), w, h })
   }
 
-  mesh(color: number, glow = false): THREE.InstancedMesh {
+  mesh(color: number, glow = false, flood = 0): THREE.InstancedMesh {
     const mesh = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1),
-      glow ? new THREE.MeshBasicMaterial({ color }) : new THREE.MeshLambertMaterial({ color }), this.list.length)
+      glow ? bulbs(color) : flood ? floodlit(new THREE.MeshLambertMaterial({ color }), 0, 100, flood) : new THREE.MeshLambertMaterial({ color }), this.list.length)
     mesh.receiveShadow = !glow
     const basis = new THREE.Matrix4(), x = new THREE.Vector3(), y = new THREE.Vector3(), z = new THREE.Vector3()
     this.list.forEach(({ a, b, w, h }, i) => {
@@ -49,6 +53,12 @@ class Bars {
     mesh.computeBoundingSphere()
     return mesh
   }
+}
+
+/** Guarda no grupo onde estão as luminárias, para quem acende a cidade (src/glow.ts). */
+function shine(group: THREE.Group, lamps: Bars, reach: number) {
+  group.updateMatrixWorld()
+  group.userData.lamps = lamps.middles.map((p): Lamp => { p.applyMatrix4(group.matrixWorld); return { x: p.x, y: -p.z, z: p.y, reach } })
 }
 
 function place(group: THREE.Group, from: Point, to: Point) {
@@ -157,8 +167,9 @@ export function hercilioLuz([from, to]: Point[], bend: Point[]): THREE.Group {
   }
 
   const group = new THREE.Group()
-  group.add(steel.mesh(SILVER), stone.mesh(CONCRETE), road.mesh(0x6c6a6d), paint.mesh(0xe9e6df), lamps.mesh(0xffe2a8, true))
+  group.add(steel.mesh(SILVER, false, 1), stone.mesh(CONCRETE), road.mesh(0x6c6a6d), paint.mesh(0xe9e6df), lamps.mesh(0xffe2a8, true))
   place(group, from, to)
+  shine(group, lamps, 13)
   return group
 }
 
@@ -188,5 +199,6 @@ export function concreteBridge(line: Point[]): THREE.Object3D {
   }
   const group = new THREE.Group()
   group.add(bars.mesh(CONCRETE), road.mesh(0x5d5a5d), lamps.mesh(0xffe2a8, true))
+  shine(group, lamps, 16)
   return group
 }

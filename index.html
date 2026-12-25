@@ -3,16 +3,17 @@
 <head>
 <meta charset="utf-8">
 <title>Floripa City</title>
-<meta name="claude:search" content="Jogo 3D de mundo aberto no Centro de Florianópolis, em versão inicial. Abre com um voo ao entardecer pela Ponte Hercílio Luz. Depois a pessoa caminha em terceira pessoa pelo calçadão da Rua Conselheiro Mafra, do Mercado Público à Casa da Alfândega, com teclado e mouse ou toque. Há uma missão de entregas contra o relógio, pedestres, trânsito e carros estacionados para dirigir, em luz de fim de tarde. De vez em quando chove, e a rua molhada reflete o casario.">
+<meta name="claude:search" content="Jogo 3D de mundo aberto no Centro de Florianópolis, em versão inicial. Abre com um voo ao entardecer pela Ponte Hercílio Luz. Depois a pessoa caminha em terceira pessoa pelo calçadão da Rua Conselheiro Mafra, do Mercado Público à Casa da Alfândega, com teclado e mouse ou toque. Há uma missão de entregas contra o relógio, pedestres, trânsito e carros estacionados para dirigir, do pôr do sol à noite com a cidade acesa e ao dia seguinte. De vez em quando chove, e a rua molhada reflete o casario.">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
 </head>
 <body class="loading">
 <canvas id="view" aria-label="Vista do jogo" tabindex="-1"></canvas>
 <div id="hud">
-  <div id="where"><strong id="street">Rua Conselheiro Mafra</strong><span id="goal"></span><b id="countdown" hidden></b><span id="pin" hidden></span><span id="fps" hidden></span></div>
+  <div id="where"><strong id="street">Rua Conselheiro Mafra</strong><span id="goal"></span><b id="countdown" hidden></b><span id="money" hidden><b id="balance"></b> <em id="gain" role="status"></em></span><span id="pin" hidden></span><span id="fps" hidden></span></div>
   <div id="corner">
     <button id="radar" type="button" aria-label="Abrir mapa"><canvas id="minimap"></canvas></button>
     <button id="pause" type="button" aria-label="Pausar"><i></i></button>
+    <button id="bag" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6V4.5a3 3 0 0 1 6 0V6M5 11a5 5 0 0 1 5-5h4a5 5 0 0 1 5 5v8a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2ZM8.5 14h7v3.5h-7Z"/></svg><b id="bag-count" hidden></b></button>
   </div>
   <p id="toast" role="status"></p>
   <p id="net" role="status" hidden></p>
@@ -35,11 +36,17 @@
     <div><dt>Espaço</dt><dd>pular</dd></div>
     <div><dt>E</dt><dd>conversar, entrar, sentar</dd></div>
     <div><dt>M</dt><dd>mapa</dd></div>
+    <div><dt>I</dt><dd>mochila</dd></div>
     <div><dt>Esc</dt><dd>pausar</dd></div>
   </dl>
   <p class="touch">Lado esquerdo da tela para andar, lado direito para olhar.</p>
   <div id="load"><progress id="load-bar" aria-label="Carregando o jogo"></progress><p id="load-note" role="status">Abrindo…</p><button id="load-again" type="button" hidden>Tentar agora</button></div>
-  <div class="row"><button id="play" type="button">Jogar</button><button id="direct" type="button">Ir direto para a rua</button><button id="start-options" type="button">Opções</button></div>
+  <p id="saved" hidden></p>
+  <div id="start-ask" role="group" aria-labelledby="start-ask-text" hidden>
+    <p id="start-ask-text"></p>
+    <div class="row"><button id="start-new" type="button">Começar do zero</button><button id="start-keep" type="button">Voltar</button></div>
+  </div>
+  <div class="row" id="start-row"><button id="continue" type="button" hidden>Continuar</button><button id="play" type="button">Jogar</button><button id="direct" type="button">Ir direto para a rua</button><button id="start-options" type="button">Opções</button></div>
 </section>
 <dialog id="menu">
   <section data-name="pausa" hidden>
@@ -47,8 +54,10 @@
     <div class="list">
       <button id="resume" class="main" type="button" data-first>Continuar</button>
       <button type="button" data-open="mapa">Mapa</button>
+      <button type="button" data-open="mochila">Mochila</button>
       <button type="button" data-open="opcoes">Opções</button>
       <button type="button" data-open="controles">Controles</button>
+      <button type="button" data-open="salvo">Jogo salvo</button>
       <button id="restart" type="button">Recomeçar percurso</button>
       <button id="replay" type="button">Rever abertura</button>
     </div>
@@ -68,6 +77,16 @@
         <label><input type="radio" name="quality" value="alta"><span>Alta</span></label>
       </div>
       <p>A automática se ajusta ao ritmo do seu aparelho.</p>
+    </fieldset>
+    <fieldset>
+      <legend>Hora do dia</legend>
+      <div class="choice pair">
+        <label><input type="radio" name="time" value="passa"><span>Passar o tempo</span></label>
+        <label><input type="radio" name="time" value="tarde"><span>Sempre fim de tarde</span></label>
+        <label><input type="radio" name="time" value="dia"><span>Sempre dia</span></label>
+        <label><input type="radio" name="time" value="noite"><span>Sempre noite</span></label>
+      </div>
+      <p>Um dia inteiro dura 24 minutos e começa no pôr do sol.</p>
     </fieldset>
     <fieldset>
       <legend>Tempo</legend>
@@ -94,6 +113,7 @@
       <div><dt>E</dt><dd>conversar, entrar, sentar ou sair</dd></div>
       <div><dt>Q e R</dt><dd>outras opções, quando houver</dd></div>
       <div><dt>M</dt><dd>abrir o mapa</dd></div>
+      <div><dt>I</dt><dd>abrir a mochila</dd></div>
       <div><dt>Esc ou P</dt><dd>pausar</dd></div>
     </dl>
     <p class="for-keys">Clique na cena para prender o mouse. Se o navegador não deixar, segure o botão e arraste.</p>
@@ -104,8 +124,38 @@
       <div><dt>Pular</dt><dd>pular; no carro vira freio de mão</dd></div>
       <div><dt>Conversar, Entrar, Sentar</dt><dd>aparecem perto de alguém, de um carro parado ou de um banco</dd></div>
       <div><dt>Minimapa</dt><dd>abrir o mapa</dd></div>
+      <div><dt>Mochila, abaixo da pausa</dt><dd>ver itens e dinheiro</dd></div>
     </dl>
     <button type="button" class="main" data-back data-first>Voltar</button>
+  </section>
+  <section data-name="mochila" hidden>
+    <h2 id="h-mochila">Mochila</h2>
+    <p class="total"><span>Dinheiro</span> <strong id="bag-balance"></strong></p>
+    <ul id="bag-list"></ul>
+    <p id="bag-room"></p>
+    <div id="bag-earned"><h3>Últimos ganhos e gastos</h3><ul id="bag-history"></ul></div>
+    <button type="button" class="main" data-back data-first>Voltar</button>
+  </section>
+  <section data-name="salvo" hidden>
+    <h2 id="h-salvo">Jogo salvo</h2>
+    <p id="save-state"></p>
+    <div class="list">
+      <button id="save-copy" type="button" data-first>Copiar jogo salvo</button>
+      <textarea id="save-out" rows="4" readonly hidden aria-label="Texto do jogo salvo"></textarea>
+      <button id="save-paste" type="button">Colar jogo salvo</button>
+      <div id="save-in" hidden>
+        <label for="save-text">Cole aqui o texto copiado do outro aparelho</label>
+        <textarea id="save-text" rows="4" autocomplete="off" autocapitalize="off" spellcheck="false"></textarea>
+        <button id="save-check" type="button">Conferir</button>
+      </div>
+      <button id="save-erase" type="button">Apagar jogo salvo</button>
+    </div>
+    <div id="save-ask" role="group" aria-labelledby="save-ask-text" hidden>
+      <p id="save-ask-text"></p>
+      <div class="pair"><button id="save-yes" type="button"></button><button id="save-no" type="button">Cancelar</button></div>
+    </div>
+    <p id="save-note" role="status"></p>
+    <button type="button" class="main" data-back>Voltar</button>
   </section>
   <section data-name="mapa" hidden>
     <header><h2 id="h-mapa">Mapa</h2><button type="button" class="main" data-back>Fechar</button></header>

@@ -2,13 +2,18 @@
 // chega antes da rua e nunca deixa ninguém dentro de uma parede.
 // Uso: npm run build && npm run build:partes && node tests/rede.e2e.mjs
 import assert from 'node:assert/strict'
-import { mkdirSync } from 'node:fs'
+import { mkdirSync, readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { holdable, photo } from './foto.mjs'
 import { servir } from './servidor.mjs'
 import { tiles } from './cidade.ts'
 const { chromium, devices } = createRequire(import.meta.url)('playwright')
 
+/** Jogo salvo na Praça XV, a 400 m do começo. */
+const SAVED = [60, 330], sample = JSON.parse(readFileSync(new URL('./salvos/v2.json', import.meta.url), 'utf8'))
+Object.assign(sample.partes.jogador, { x: SAVED[0], y: SAVED[1], ponte: false })
+delete sample.partes.jogador.piso
+const saved = JSON.stringify(sample)
 mkdirSync('test-output', { recursive: true })
 const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] })
 async function open(server, options = { viewport: { width: 640, height: 360 } }) {
@@ -20,7 +25,7 @@ async function open(server, options = { viewport: { width: 640, height: 360 } })
   await holdable(page)
   await page.addInitScript(() => {
     Element.prototype.requestPointerLock = undefined
-    localStorage.setItem('floripa-city:opcoes', JSON.stringify({ quality: 'baixa', weather: 'sol' }))
+    localStorage.setItem('floripa-city:opcoes', JSON.stringify({ quality: 'baixa', weather: 'sol', time: 'tarde' }))
   })
   await page.goto(server.url)
   return page
@@ -115,7 +120,7 @@ for (const [name, options] of Object.entries({ pc: { viewport: { width: 960, hei
   const walk = (car, steps = 600, go = true) => page.evaluate(({ best, car, steps, go }) => {
     const g = window.__game, { player, city, life, input } = g
     const [x, y] = best[0], heading = Math.atan2(best[8][0] - x, best[8][1] - y), track = []
-    if (go) Object.assign(player, { x, y, heading, height: 0, aloft: false })
+    if (go) { player.stand(x, y); player.heading = heading }
     input.yaw = heading
     if (car === 'bicicleta') {
       // A mais próxima, trazida para o começo da rua.
@@ -222,7 +227,34 @@ for (const [name, options] of Object.entries({ pc: { viewport: { width: 960, hei
   await page.close()
 }
 
-// 5. A versão nova apagou os arquivos da antiga: o jogo avisa e continua de pé com o que tem.
+// 5. Continuar um jogo salvo longe do começo, antes de aquele lugar chegar: espera, e só então põe a pessoa lá.
+{
+  let blocked = true
+  const server = await servir({ pasta: 'dist-partes', trouble: (path) => blocked && /quadra-0_/.test(path) ? { status: 503 } : undefined })
+  const page = await browser.newPage({ viewport: { width: 640, height: 360 } }), errors = []
+  page.on('pageerror', (e) => errors.push(e.message))
+  await holdable(page)
+  await page.addInitScript((text) => {
+    Element.prototype.requestPointerLock = undefined
+    localStorage.setItem('floripa-city:jogo', text)
+    localStorage.setItem('floripa-city:opcoes', JSON.stringify({ quality: 'baixa', weather: 'sol', time: 'tarde' }))
+  }, saved)
+  await page.goto(server.url)
+  await playing(page)
+  await page.click('#continue')
+  await page.waitForTimeout(500)
+  assert.equal(await page.evaluate(() => window.__game.stage()), 'menu')
+  assert.match(await page.textContent('#saved'), /Trazendo/)
+  blocked = false
+  await page.waitForFunction(() => window.__game.stage() === 'playing', null, { timeout: 60000 })
+  const at = await page.evaluate(() => [window.__game.player.x, window.__game.player.y])
+  assert.ok(Math.hypot(at[0] - SAVED[0], at[1] - SAVED[1]) < 4 && !indoors(at), at.join())
+  assert.deepEqual(errors, [])
+  console.log('continuar com o lugar ainda a caminho ok')
+  await page.close()
+}
+
+// 6. A versão nova apagou os arquivos da antiga: o jogo avisa e continua de pé com o que tem.
 {
   let gone = false
   const server = await servir({ pasta: 'dist-partes', trouble: (path) => gone ? { status: 404 } : undefined }), page = await open(server)

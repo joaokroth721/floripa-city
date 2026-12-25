@@ -1,6 +1,6 @@
 import { carga } from './baixados.ts'
 import { middle, taken } from './places/index.ts'
-import type { TileData } from './tiles.ts'
+import { distance, type TileData } from './tiles.ts'
 
 // Os quadrados da cidade, um arquivo por quadrado, baixados quando alguém chega perto (src/carga.ts).
 
@@ -16,6 +16,11 @@ export function readTile(key: string): TileData {
 export const writeTile = (key: string, data: TileData) => files.put(PLACE + key, JSON.stringify(data))
 /** Pede quadrados, no lugar do que who tinha pedido antes. */
 export const wishTiles = (who: string, list: { key: string; rank: number }[]) => files.wish(who, list.map(({ key, rank }) => ({ name: PLACE + key, rank })))
+/** Espera os quadrados em volta de um ponto; null se já chegaram todos. */
+export function bringTiles(x: number, y: number): Promise<void> | null {
+  const missing = tileKeys.filter((key) => !hasTile(key) && (distance(key, x, y) < 60 || solidDistance(key, x, y) < 15))
+  return missing.length ? Promise.all(missing.map((key) => files.ready(PLACE + key))).then(() => {}) : null
+}
 /** Distância até o que um quadrado traz, contando os prédios que passam da divisa. */
 export function solidDistance(key: string, x: number, y: number): number {
   const [west, south, east, north] = files.index.bounds[key]

@@ -42,7 +42,7 @@ for (const [name, options] of [['pc', { viewport: { width: 480, height: 270 } }]
     }
   }
   assert.equal(await page.evaluate(() => window.__game.mission.state), 'feita')
-  assert.ok(await page.evaluate(() => Number(localStorage.getItem('floripa-entregas')) > 0))
+  await page.waitForFunction(() => JSON.parse(localStorage.getItem('floripa-city:jogo')).partes.missoes.recordes.entregas > 0)
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
   assert.deepEqual(errors, [])
   await browser.close()

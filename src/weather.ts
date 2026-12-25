@@ -13,6 +13,16 @@ export class Weather {
   private raining = false
   private left = SPELL.first
 
+  /** O suficiente para o tempo voltar de onde parou. */
+  state() { return { raining: this.raining, left: this.left, rain: this.rain, wet: this.wet } }
+
+  restore({ raining, left, rain, wet }: ReturnType<Weather['state']>) {
+    this.raining = raining
+    this.left = Math.max(1, Math.min(raining ? SPELL.rain : SPELL.sun, left))
+    this.rain = clamp(rain)
+    this.wet = clamp(wet)
+  }
+
   update(dt: number) {
     if (this.mode === 'variavel' && (this.left -= dt) <= 0) {
       this.raining = !this.raining
