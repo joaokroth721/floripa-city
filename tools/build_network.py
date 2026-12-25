@@ -6,6 +6,7 @@ from collections import Counter, defaultdict
 
 from shapely.geometry import LineString, Point, Polygon
 from shapely.ops import unary_union
+from shapely.strtree import STRtree
 
 from build_map import AREA, CORE, RAMP, REGIONS, WIDTHS, cathedral_steps, load
 from cut_map import finished
@@ -101,13 +102,16 @@ def main():
                           "w": {"pedestrian": 3, "living_street": 2.2}.get(props["class"], 0.8), **mark(props)})
 
     # Fora do calçadão, as pessoas andam pelas calçadas dos dois lados da rua.
+    # Avenida de duas pistas: do lado de dentro, a "calçada" de uma cairia no meio da outra.
+    lanes = STRtree([LineString(r["p"]) for r in roads])
+    crossed = lambda way: sum(1 for t in (0.2, 0.35, 0.5, 0.65, 0.8) if lanes.geometries[lanes.nearest(p := way.interpolate(t, normalized=True))].distance(p) < 3.2) >= 4
     for props, points in network({"residential", "tertiary", "secondary", "primary"}, area, "drive", above):
         line = LineString(points)
         if line.length < 18 or (line.centroid.y < 600 and CORE.contains(line.centroid)):
             continue
         for side in ("left", "right"):
             walkway = line.parallel_offset(WIDTHS[props["class"]] / 2 + 1.2, side)
-            if walkway.geom_type != "LineString" or walkway.length < 15 or walkway.intersects(walkable):
+            if walkway.geom_type != "LineString" or walkway.length < 15 or walkway.intersects(walkable) or crossed(walkway):
                 continue
             coords = [(round(x, 1), round(y, 1)) for x, y in walkway.simplify(0.2).coords]
             paths.append({"a": node(coords[0]), "b": node(coords[-1]), "p": coords, "w": 0.6, **mark(props)})

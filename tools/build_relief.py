@@ -19,11 +19,11 @@ import zlib
 
 import numpy as np
 import shapely
-from PIL import Image
 from shapely.geometry import LineString, MultiLineString, Point, Polygon
 from shapely.ops import unary_union
 
 from build_map import CUSTOMS, KX, KY, MARKET, ORIGIN, PALACE, SEASIDE, SHORE, THEATRE, cathedral_steps
+import build_opening
 from cut_map import finished
 from passagens import plans
 from regioes import MAP, run, save
@@ -113,7 +113,13 @@ def settle(height, limits, fixed, plateaus, passes=3000, street=STREET * CELL):
     """Reparte o excesso entre vizinhos até nenhuma rua passar do limite street. fixed: nós que não se mexem."""
     free = ~fixed
     across, up = limits
-    for _ in range(passes):
+    before = height.copy()
+    for turn in range(passes):
+        # Onde os limites se contradizem o excesso não acaba: quando nada mais se mexe, está pronto.
+        if turn % 40 == 39:
+            if np.abs(height - before).max() < 0.0008:
+                break
+            before = height.copy()
         worst = 0
         for axis, limit in ((1, across), (0, up)):
             for start in (0, 1):  # pares alternados: cada nó entra em um só por vez
@@ -157,11 +163,10 @@ def main():
         height += (level - height) * np.clip(pull * 1.15, 0, 1)
     mainland, island = far["bend"][0], far["bridge"][1]
 
-    # Água: a imagem do solo é transparente no mar.
-    alpha = np.asarray(Image.open(MAP / "solo.webp").convert("RGBA"))[..., 3]
-    row = np.clip(((y1 - ys) / (y1 - y0) * alpha.shape[0]).astype(int), 0, alpha.shape[0] - 1)
-    column = np.clip(((xs - x0) / (x1 - x0) * alpha.shape[1]).astype(int), 0, alpha.shape[1] - 1)
-    ocean = alpha[row, column] < 128
+    # Água de verdade, pelo contorno: a imagem do solo é grossa demais para a beira das ruas.
+    water = build_opening.waters(shapely.box(x0, y0, x1, y1))
+    shapely.prepare(water)
+    ocean = shapely.contains_xy(water, xs, ys)
 
     whole = lambda ring: shapely.make_valid(Polygon(ring))
     area = unary_union([whole(c["area"][0]) for c in cities])

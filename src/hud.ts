@@ -1,6 +1,6 @@
 import { closest } from './collision.ts'
 import { type Chart, SCALE } from './chart.ts'
-import type { MapData, Point } from './types.ts'
+import { type MapData, type Point, within } from './types.ts'
 import { texto } from './textos/index.ts'
 
 const byId = <T extends HTMLElement>(id: string) => document.getElementById(id) as T
@@ -51,7 +51,7 @@ export class Hud {
   /** known: nome já sabido, para não procurar a rua mais próxima. above: viadutos que estão por cima, e não são a rua em que se está. */
   street(x: number, y: number, known = '', above: string[] = []) {
     if (known) return write('street', known)
-    let best = 28, name = texto('jogo.sem_rua')
+    let best = 28, name = this.map.zones?.find((z) => within(z.r, x, y))?.n ?? texto('jogo.sem_rua')
     for (const s of this.map.streets) if (!above.includes(s.n)) for (const line of s.l) for (let i = 1; i < line.length; i++) {
       const [cx, cy] = closest([...line[i - 1], ...line[i]], x, y)
       const d = Math.hypot(x - cx, y - cy)

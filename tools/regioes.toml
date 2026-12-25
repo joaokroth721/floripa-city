@@ -12,6 +12,8 @@
 # residencial ou geral. Vale para o bairro ou só para a parte; sem ele, geral. Os blocos [[fachada]], no fim, valem antes.
 # Mudou só o kit: python tools/mapa.py --correcoes (não precisa baixar nada).
 #
+# lote_minimo = 6 deixa de fora os prédios inventados com menos de tantos metros de largura (sem ele, 3).
+#
 # sorteio = "antigo" é só do Centro: mantém árvores e prédios inventados exatamente como já estão no jogo.
 # Nos outros, cada enfeite depende apenas do lugar onde está.
 
@@ -119,6 +121,7 @@ contorno = [
 [[bairro]]
 nome = "beiramar-norte"
 titulo = "Beira-Mar Norte"
+lote_minimo = 6.5
 
 [[bairro.parte]]
 nome = "irineu-bornhausen"
@@ -135,6 +138,7 @@ contorno = [
 [[bairro]]
 nome = "trindade"
 titulo = "Trindade e UFSC"
+lote_minimo = 6.5
 
 [[bairro.parte]]
 nome = "lauro-linhares"
@@ -169,6 +173,7 @@ contorno = [
 [[bairro]]
 nome = "madre-benvenuta"
 titulo = "Madre Benvenuta"
+lote_minimo = 6.5
 
 [[bairro.parte]]
 nome = "santa-monica"
@@ -234,4 +239,17 @@ orla = [
     [440, 2310], [572, 2310], [616, 2555], [654, 2641], [725, 2740], [803, 2809], [1261, 3097], [1328, 3127], [1417, 3151], [1523, 3159],
     [1636, 3140], [2108, 2972], [2204, 2925], [2299, 2857], [2350, 2920], [2350, 3270], [877, 3300], [731, 3218], [440, 3014],
   ],
+]
+# Gramado de verdade, sem prédio inventado: a beira do mangue e os canteiros da Avenida Professor Henrique da Silva Fontes e do
+# trevo do CIC, a volta do Terminal da Trindade, o jardim da igreja da Trindade e as margens do Rio Itacorubi.
+vazio = [
+  [
+    [2290, 2865], [2400, 2740], [2470, 2560], [2500, 2400], [2440, 2330], [2570, 2290], [2590, 2190], [2640, 2010], [2700, 1840], [2790, 1660],
+    [2900, 1490], [3100, 1300], [3260, 1160], [3360, 1060], [3400, 960], [3440, 800], [3440, 650], [3390, 440], [3340, 200], [3290, 20],
+    [3350, 20], [3420, 230], [3600, 800], [3490, 960], [3385, 1190], [3400, 1300], [2950, 1600], [2800, 1900], [2700, 2200], [3000, 2380],
+    [3000, 2560], [2560, 2520], [2350, 2920],
+  ],
+  [[2610, 1905], [2660, 1905], [2745, 1690], [2690, 1640], [2640, 1740], [2600, 1870]],
+  [[2812, 350], [2838, 392], [2850, 388], [2872, 365], [2835, 325], [2812, 345]],
+  [[4380, 1385], [4440, 1340], [4540, 1330], [4600, 1440], [4500, 1440], [4400, 1420]],
 ]

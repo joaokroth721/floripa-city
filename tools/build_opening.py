@@ -18,7 +18,7 @@ from shapely.strtree import STRtree
 from build_map import AREA, FLOOR, KX, KY, ORIGIN, WIDTHS, load, polygons
 from regioes import MAP, run, save
 
-REGION = (-3200, -1600, 11000, 3400)  # x0, y0, x1, y1 em metros: do Estreito à Joaquina
+REGION = (-3200, -1620, 11000, 3420)  # x0, y0, x1, y1 em metros: do Estreito à Joaquina
 PIXEL = 3.5  # a imagem fica com até 4096 pontos de lado, o que todo celular aceita
 BRIDGE = "Ponte Hercílio Luz"
 DECKS = ("Ponte Governador Pedro Ivo Campos", "Ponte Governador Colombo Machado Salles")
@@ -86,6 +86,12 @@ def build_boxes(axis):
         angle = math.degrees(math.atan2(*(b - a)[::-1])) % 180
         rows += [round(center.x), round(center.y), round(w * shrink), round(d * shrink), round(angle), round(height)]
     return rows
+
+
+def waters(region):
+    """Mar e lagoa: onde não há chão, a imagem do solo é transparente e o relevo fica no nível 0."""
+    return unary_union([shapely.make_valid(g).intersection(region) for _, p, g in load("water")
+                        if g.geom_type.endswith("Polygon") and p["class"] == "ocean"])
 
 
 def build_ground(water):
@@ -157,8 +163,7 @@ def main():
     decks = [max(getattr(m, "geoms", [m]), key=lambda l: l.length)
              for m in (linemerge(unary_union(lines[n])) if len(lines[n]) > 1 else lines[n][0] for n in DECKS)]
     region = box(*REGION)
-    water = unary_union([shapely.make_valid(g).intersection(region) for _, p, g in load("water")
-                         if g.geom_type.endswith("Polygon") and p["class"] == "ocean"])
+    water = waters(region)
     boxes = build_boxes(axis)
     size = build_ground(water)
     result = {
