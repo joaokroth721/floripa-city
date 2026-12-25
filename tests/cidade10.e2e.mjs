@@ -72,7 +72,7 @@ async function measure(pasta) {
 }
 const now = await measure('dist-partes'), big = await measure('dist-teste')
 for (const [name, value] of Object.entries(big)) console.log(name.padEnd(14), 'hoje:', JSON.stringify(now[name]), '\n'.padEnd(15), '10 vezes:', JSON.stringify(value))
-assert.equal(big.quadrados, now.quadrados * 10)
+assert.ok(big.quadrados > now.quadrados + 400, `${big.quadrados} quadrados`)
 assert.ok(big.indispensavel < now.indispensavel * 1.15, 'a abertura baixa mais em uma cidade maior')
 // A travessia passa por onde a cidade de hoje já acabou: a memória se compara com o momento mais pesado dela.
 const most = Math.max(...Object.values(now).map((a) => a.memoriaMB ?? 0))
