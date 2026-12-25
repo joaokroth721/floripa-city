@@ -271,7 +271,15 @@ Fora do escopo por enquanto: multiplayer, polícia, Lagoa, praias, monetização
   - O primeiro destino passou da Casa da Alfândega para a Rua Trajano. Jogo novo começa com R$ 40,00 (`src/bag/valores.ts`).
   - Quem já jogava as entregas continua com elas abertas (`abertas`, no jogo salvo da versão 4) e vê a chegada como primeira missão por fazer.
   - "Voltar ao Mercado" larga só a missão que corre contra o relógio; as outras seguem no mesmo passo.
-  - Faltam: escolhas de resposta, um uso para o contato da Duda e a missão 3.
+  - Falta um uso para o contato da Duda.
+- **Capítulo 1, missão 3, "Turno do Tainha": pronta para avaliação** (`src/missoes/taxi.ts`). Abre depois das entregas: três corridas de táxi, a ligação da Dona Lurdes, com escolha de resposta, e a primeira noite no sofá.
+  - Qualquer táxi da frota serve. Se não houver um a até 60 m, ele aparece na vaga livre mais próxima; a pé, o botão "Chamar outro táxi" resolve carro preso ou perdido. Trocar de táxi com passageiro a bordo volta ao embarque.
+  - Falha, "Voltar ao Mercado" e jogo salvo no meio de uma corrida voltam ao embarque daquela corrida, sem repetir as anteriores.
+  - O prazo da Rute é de 4 min 50 s, e não os 2 min 30 s do roteiro: são 2 km, 3 min com a rua vazia e de 4 min 20 s a 5 min para quem não ultrapassa ninguém.
+  - Cada corrida paga R$ 30,00, menos R$ 5,00 por batida, com mínimo de R$ 10,00 (`src/bag/valores.ts`). Com Seu Ademar, a terceira batida quebra o vaso.
+  - A resposta à Dona Lurdes fica no jogo salvo, em `missoes.escolhas`, com o id `lurdes-1`: `mentira`, `atraso` ou `verdade`. Ainda não muda nada.
+  - Pontos que mudaram em relação ao roteiro: o Instituto recuou para dentro do mapa, em [437,6; 8,9], o casal embarca uma quadra adiante de onde desce o Seu Ademar, em [-273,8; 1457,7], e desce na cabeceira da ponte, em [-1148,2; 773,4], porque do fim da Avenida Paulo Fontes ela não aparece.
+  - `tests/estrada.ts` acha o caminho pelas ruas e dirige por ele: serve para conferir qualquer corrida nova.
 - Falta medir os quadros por segundo em aparelhos reais: os testes automáticos rodam sem placa de vídeo. O resumo com "Copiar medidas" já serve para isso.
 - Cores, janelas e alturas dos prédios que não aparecem nas fotos continuam provisórias.
 

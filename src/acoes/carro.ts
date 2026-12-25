@@ -1,10 +1,11 @@
 import type { Parked } from '../drive.ts'
+import { FROTA } from '../frota.ts'
 import { Marks } from '../marks.ts'
 import { passages } from '../passages.ts'
 import { stairs } from '../stairs.ts'
 import { type Point, within } from '../types.ts'
 import type { Maker } from './index.ts'
-import { texto } from '../textos/index.ts'
+import { fraseCom, texto } from '../textos/index.ts'
 
 /** Ponto do eixo do carro mais perto de quem chega: um ônibus se alcança de qualquer porta. */
 const beside = (c: Parked, me: { x: number; y: number }): Point => {
@@ -14,10 +15,32 @@ const beside = (c: Parked, me: { x: number; y: number }): Point => {
 }
 
 /** Entrar em um carro estacionado, dirigir e descer. O jeito de cada carro está em src/frota.ts. */
-export const cars: Maker = ({ player, life, input, street, ambience, road, weather, scene, limit, toast }, { machine }) => {
+export const cars: Maker = ({ player, life, input, street, ambience, mission, road, weather, scene, limit, toast }, { machine }) => {
   const marks = new Marks()
   scene.add(marks.mesh)
   let wanted: Parked | null = null
+  /** O carro que a missão pede: o que se dirige ou o que espera quem joga. Se ele sumir, vem outro. */
+  let cab: Parked | null = null, wait = 0
+
+  /** Outro carro no lugar do de antes: quem estava a bordo volta ao embarque. */
+  const replace = (car: Parked | null | undefined) => {
+    if (!car) return
+    cab = car
+    mission.retry()
+  }
+  const errand = (dt: number) => {
+    const ficha = mission.car && FROTA[mission.car.tipo], { driving } = life
+    mission.aboard = !!ficha && driving?.ficha === ficha
+    if (!ficha) cab = null
+    else if (mission.aboard) cab = driving
+    else if ((!cab || !life.parked.includes(cab)) && (wait -= dt) <= 0) {
+      wait = 0.5
+      cab = null
+      replace(life.parked.find((c) => c.ficha === ficha && Math.hypot(c.x - player.x, c.y - player.y) < 60) ?? life.parking.bring(mission.car!.tipo, player.x, player.y))
+    }
+    if (!cab) mission.cab = null
+    else if (mission.cab?.at[0] !== cab.x || mission.cab.at[1] !== cab.y) mission.cab = { at: [cab.x, cab.y], facing: cab.heading, text: '' }
+  }
 
   /** Risca o chão com as rodas de trás. */
   const scratch = ({ x, y, z, heading, skid, ficha: { size } }: Parked) => {
@@ -73,6 +96,8 @@ export const cars: Maker = ({ player, life, input, street, ambience, road, weath
         ambience.knock(street.strike(car, dt), street.sound)
         const bump = life.drive(dt, intent.y, intent.x, !!intent.hand, wet)
         if (bump > 1.5) ambience.knock(bump)
+        const failed = mission.bump(bump)
+        if (failed) toast(failed, 5)
         // Passagem de pedestre já barra no para-choque; nas outras, o limite é o fim delas, e não o da área desenhada.
         const nose = (car.length / 2 - 0.4) * Math.sign(car.speed), on = passages.on(car.x, car.y, car.z)
         const way = [on, passages.on(car.x + Math.sin(car.heading) * nose, car.y + Math.cos(car.heading) * nose, car.z)].find((p) => p?.k === 'pe')
@@ -93,16 +118,29 @@ export const cars: Maker = ({ player, life, input, street, ambience, road, weath
       },
       offers: () => [{ text: texto('jogo.descer'), at: [player.x, player.y], reach: 1, act: () => { machine.change('a pé') } }],
     }],
-    offers: (me) => life.parked.map((c) => ({
+    offers: (me) => [...life.parked.map((c) => ({
       text: c.ficha.enter, at: beside(c, me), reach: 2.6, priority: 5, floor: c.z,
       act() {
         wanted = c
         machine.change('dirigindo')
       },
-    })),
-    update: (dt) => marks.update(dt),
+    })), ...mission.car && cab?.moved ? [{
+      // Perdido, preso ou longe: sempre dá para continuar.
+      text: fraseCom(mission.car.chamar, {}), at: [player.x, player.y] as Point, reach: 1, priority: -1,
+      act() {
+        const { tipo, aviso } = mission.car!, car = life.parking.bring(tipo, player.x, player.y)
+        replace(car)
+        toast(car ? fraseCom(aviso, {}) : texto('avisos.sem_vaga'), 4)
+      },
+    }] : []],
+    update(dt) {
+      marks.update(dt)
+      errand(dt)
+    },
     reset() {
       marks.clear()
+      cab = null
+      wait = 0
       life.parking.reset()
     },
   }

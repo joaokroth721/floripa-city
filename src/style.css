@@ -29,9 +29,15 @@ body { font: 16px/1.45 "Trebuchet MS", "Segoe UI", system-ui, sans-serif; color:
 #pause i { width: 14px; height: 16px; border: solid #fff; border-width: 0 5px; }
 #toast { position: absolute; left: 50%; top: 24%; transform: translateX(-50%); width: min(90vw, 460px); margin: 0; text-align: center; font-size: 21px; font-weight: 700; opacity: 0; transition: opacity .3s; }
 #toast.on { opacity: 1; }
+/* No canto, para não tapar a rua; em celular em pé, no lugar do velocímetro. */
+#caption { position: absolute; left: 16px; bottom: 44px; width: min(34vw, 400px); margin: 0; padding: 8px 16px 10px; border-radius: 14px; background: #0b5d7af2; font-size: 17px; line-height: 1.35; text-shadow: none; }
+#caption b { display: block; color: #ffd23f; }
+.is-touch #caption { bottom: auto; top: 132px; }
+@media (max-width: 600px) { #caption, .is-touch #caption { left: 12px; right: 12px; width: auto; top: auto; bottom: 232px; padding: 6px 14px 8px; font-size: 16px; line-height: 1.25; } #hud:has(#caption:not([hidden])) ~ #drive #speed { display: none; } }
+@media (max-width: 340px) { #caption, .is-touch #caption { font-size: 14px; line-height: 1.2; } #where { font-size: 14px; } #where strong { font-size: 18px; } }
 .bubble { position: absolute; left: 0; top: 0; margin: 0; max-width: min(240px, 60vw); width: max-content; padding: 5px 12px 6px; border-radius: 14px; background: #fffffff0; color: #17323d; font-size: 15px; line-height: 1.25; font-weight: 700; text-align: center; text-shadow: none; }
 .bubble::after { content: ""; position: absolute; left: 50%; top: 100%; margin-left: -6px; border: solid transparent; border-width: 7px 6px 0; border-top-color: #fffffff0; }
-body:not(.playing) .bubble, .talking .bubble { display: none; }
+body:not(.playing) .bubble, .talking .bubble, .talking #caption { display: none; }
 #credits { position: absolute; right: 10px; bottom: 6px; margin: 0; font-size: 13px; text-align: right; }
 #credits a { color: inherit; pointer-events: auto; }
 #stick, #buttons { display: none; }
@@ -186,6 +192,15 @@ body:not(.playing) #drive { display: none; }
 #talk strong { font-size: 18px; color: #ffd23f; }
 #talk p { margin: 4px 0 14px; font-size: 18px; min-height: 3em; }
 #talk button { background: #ffd23f; color: #17323d; }
+#talk:focus { outline: none; }
+#talk-answers { display: grid; gap: 8px; }
+#talk #talk-answers button { display: flex; align-items: center; gap: 12px; padding: 6px 18px; text-align: left; line-height: 1.25; }
+#talk-answers kbd { font: inherit; min-width: 26px; text-align: center; border-radius: 6px; background: #17323d; color: #fff; }
+.is-touch #talk-answers kbd { display: none; }
+@media (max-height: 480px) { #talk { bottom: 12px; padding: 12px 18px 14px; } #talk p { min-height: 0; margin-bottom: 8px; } }
+#dark { position: fixed; inset: 0; z-index: 1; background: #06060a; opacity: 0; pointer-events: none; transition: opacity 1s; }
+.dark #dark { opacity: 1; }
+@media (prefers-reduced-motion: reduce) { #dark { transition: none; } }
 .talking #stick, .talking #buttons { visibility: hidden; }
 
 /* Tela de carregamento: o mesmo painel do início, com o andamento no lugar dos botões. */

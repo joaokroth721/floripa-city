@@ -17,6 +17,11 @@ const FICHAS = {
   zenaide: waits(texto('entregas.nome_zenaide'), 'ruth', 'alfandega', 'largo'),
   didi: waits(texto('entregas.nome_didi'), 'ivo', 'figueira', 'banco'),
   marlene: waits(texto('entregas.nome_marlene'), 'nina', 'catedral', 'frente'),
+  tainha: waits(texto('taxi.nome_tainha'), 'jorge', 'pontotaxi', 'calcada'),
+  rute: waits(texto('taxi.nome_rute'), 'elisa', 'tolentino', 'parada'),
+  ademar: waits(texto('taxi.nome_ademar'), 'helio', 'ouropreto', 'parada'),
+  turista: waits(texto('taxi.nome_turista'), 'fabio', 'beiramar', 'parada'),
+  turista2: waits(texto('taxi.nome_turista'), 'ana', 'beiramar', 'parada2'),
 }
 export type PersonagemId = keyof typeof FICHAS
 export const PERSONAGENS = Object.fromEntries(Object.entries(FICHAS).map(([id, ficha]) => [id, { id, ...ficha }])) as Record<PersonagemId, Personagem>

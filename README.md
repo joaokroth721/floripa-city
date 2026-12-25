@@ -47,7 +47,12 @@ Cada missão é um roteiro: um arquivo de dados em `src/missoes/`, executado por
    - `com: 'nilo'`: conversar com alguém.
    - `ate: { place, meet, raio }`: chegar perto de um ponto de `src/places/fichas.ts`. O alvo aparece no mapa e no chão; `aviso` é o que se lê ao chegar.
    - `telefone`: áudio ou ligação, sem ninguém na frente. `'toca'` começa sozinho; a chave de um texto é o botão que a pessoa aperta. Não há voz gravada, só a legenda.
-   - Conversa entre várias pessoas: cada fala diz quem fala: `{ quem = "Duda", fala = "Oi!" }`. Exemplo completo: `src/missoes/chegada.ts` e `textos/68-chegada.toml`.
+   - `ate` com `carro: 'para'`: chegar dirigindo o carro do roteiro e parar no ponto; com `carro: 'passa'`, basta passar. As falas viram legenda. O tipo do carro e os textos de quem está fora dele ficam em `carro`, no roteiro. `embarca` são as pessoas que esperam ali e somem ao entrar.
+   - Mudança de destino: dois passos seguidos, o primeiro com `carro: 'passa'` e um raio grande.
+   - Prazo de um passo só: `relogio` no próprio passo. `batidas` conta as batidas do carro, cada uma com a sua fala, e pode ter `limite`. `recomeca` diz a que passo se volta quando um dos dois falha. `paga.porBatida` desconta do pagamento.
+   - `escolha: { id, opcoes }`: duas ou três respostas no fim das falas. A resposta fica no jogo salvo e se lê em `mission.escolhas[id]`. Os ids não mudam depois de publicados.
+   - `escurece: true`: a tela fica escura durante as falas.
+   - Conversa entre várias pessoas: cada fala diz quem fala: `{ quem = "Duda", fala = "Oi!" }`. Exemplos completos: `src/missoes/chegada.ts` e `textos/68-chegada.toml`; com carro, prazo e escolha, `src/missoes/taxi.ts` e `textos/72-taxi.toml`.
    - Missão que acontece uma vez só: sem `repetir`. Que abre depois de outra: `depois: 'chegada'`. Falas só da primeira vez que termina: `primeira`.
 5. **Pôr no jogo:** uma linha em `src/missoes/index.ts`. A ordem da lista é a ordem em que o objetivo aparece na tela; só uma missão anda de cada vez. Com `espera`, a missão fica no meio enquanto outra anda, e volta depois.
 6. `npm run build` recusa id ou texto errado, e `npm test` confere o resto, dizendo o arquivo e o passo.

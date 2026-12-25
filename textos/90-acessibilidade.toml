@@ -12,6 +12,9 @@ abrir_mochila = "Abrir mochila"
 # {itens}: quantos
 abrir_mochila_com = { um = "Abrir mochila, {itens} item", outros = "Abrir mochila, {itens} itens" }
 
+# Os botões de resposta, no fim de algumas conversas.
+respostas = "Respostas"
+
 # A barra do painel inicial, enquanto o jogo é baixado.
 carregando = "Carregando o jogo"
 

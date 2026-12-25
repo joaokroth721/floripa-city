@@ -61,6 +61,7 @@ export class Parking {
   private slots: Map<string, Slot[]>
   private range: number
   private wait = 0
+  private traffic: Mover[] = []
   private seen: Point = [Infinity, Infinity]
   /** Acabou de chegar aqui (começo, recomeço): os carros podem surgir à vista até tudo em volta estar pronto. */
   private arriving = true
@@ -82,6 +83,7 @@ export class Parking {
 
   /** traffic: quem está andando, para nenhum carro nascer em cima dele. */
   update(dt: number, x: number, y: number, traffic: Mover[]) {
+    this.traffic = traffic
     const jumped = Math.hypot(x - this.seen[0], y - this.seen[1]) > 60
     if (jumped) this.arriving = true
     if (!jumped && (this.wait -= dt) > 0) return
@@ -107,6 +109,18 @@ export class Parking {
       this.add(park(slot.kind, slot.x, slot.y, slot.heading, slot.draw))
     }
     if (whole) this.arriving = false
+  }
+
+  /** Traz um carro deste tipo à vaga livre mais próxima, mesmo à vista: para quem precisa dele agora. null se não houver onde pôr. */
+  bring(kind: Kind, x: number, y: number): Parked | null {
+    const away = (o: { x: number; y: number }) => Math.hypot(o.x - x, o.y - y)
+    const slot = [...this.slots].filter(([key]) => distance(key, x, y) < this.range).flatMap(([, list]) => list)
+      .filter((s) => s.kind !== 'onibus' && s.ok !== false && away(s) > 9 && away(s) < this.range).sort((a, b) => away(a) - away(b))
+      .find((s) => (s.ok ?? (this.ready(s.x, s.y) && this.fits(s))) && ![...this.cars, ...this.traffic].some((c) => Math.hypot(c.x - s.x, c.y - s.y) < 8))
+    if (!slot) return null
+    const car = park(kind, slot.x, slot.y, slot.heading, 0)
+    this.add(car)
+    return car
   }
 
   add(car: Parked) {

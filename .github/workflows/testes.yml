@@ -130,9 +130,8 @@ jobs:
           cache-dependency-path: tools/requirements.txt
       - if: startsWith(matrix.roteiro, 'editor')
         run: pip install -r tools/requirements.txt shapely==2.2.0
-      - if: startsWith(matrix.roteiro, 'editor')
-        run: npm ci
-      # Alguns roteiros leem o código do jogo, que usa os textos gerados no build.
+      # Alguns roteiros leem o código do jogo, com o Three.js e os textos gerados no build.
+      - run: npm ci
       - run: node tools/textos.ts --gerar
       # Global, como na máquina de desenvolvimento: o jogo não ganha dependência nova.
       - name: Instalar o Playwright e o Chromium
