@@ -140,6 +140,7 @@ export class Missions {
   reset() {
     for (const run of this.runs) Object.assign(run, { state: 'livre', step: 0, batidas: 0, repete: false })
     this.escolhas = {}
+    this.asking = null
     this.radio.length = 0
   }
 

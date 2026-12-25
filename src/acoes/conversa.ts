@@ -60,7 +60,10 @@ export const talks: Maker = ({ player, input, mission, view, ambience }, { machi
   // Tecla que já vinha apertada, como o espaço que pulou a abertura, não passa a fala sozinha.
   byId('talk-next').addEventListener('keydown', (e) => { if (e.repeat) e.preventDefault() })
   // Com o mouse preso não há como apontar o botão: o clique vale em qualquer lugar.
-  view.addEventListener('click', () => { if (machine.is('conversando') && document.pointerLockElement === view && !asking) next() })
+  view.addEventListener('click', () => {
+    if (asking) byId('talk').focus() // clicar fora não pode desligar o teclado
+    else if (machine.is('conversando') && document.pointerLockElement === view) next()
+  })
   const show = (on: boolean) => {
     byId('talk').hidden = !on
     document.body.classList.toggle('talking', on)
