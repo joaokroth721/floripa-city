@@ -235,7 +235,14 @@ orla = [
     [-1935, 180], [-1990, 90], [-2060, 50], [-1600, 50], [-1600, 1010],
   ],
 ]
-# O mesmo na Lagoa da Conceição.
+# Terreno nivelado, sem árvore: o adro da Igreja da Lagoa e o piso do Mirante do Morro.
+plano = [
+  [[8118, 196], [8128, 182], [8161, 207], [8151, 222]],
+  [[6766, -98], [6770, -111], [6782, -111], [6787, -102], [6784, -92], [6772, -92]],
+]
+# Vista do mirante para a lagoa: nada de árvore de preenchimento na frente.
+vista = [[6766, -98], [6860, -40], [6990, -30], [6990, -140], [6780, -125]]
+# O mesmo que a orla, na Lagoa da Conceição.
 orla_lagoa = [
   # Do canto norte do Centrinho à ponte, e do lado da água da Avenida das Rendeiras.
   [

@@ -615,6 +615,10 @@ def build(region):
 
     trees = [t for t in trees if t.distance(BRIDGE) > 11 and t.distance(decks) > 2.5]
 
+    if region.garden:
+        open_ = unary_union([GROUND["plano"].buffer(3), GROUND["vista"]])
+        trees = [t for t in trees if t.distance(open_) > 0]
+
     route, blocked = main_street(mafra, buildings) if old else ([], [])
 
     # Orla: postes e bancos ao longo da ciclovia, palmeiras no gramado, tudo de preenchimento.

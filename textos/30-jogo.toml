@@ -3,7 +3,7 @@
 # Placa no alto da tela, antes de o jogo descobrir em que rua a pessoa está.
 rua_inicial = "Rua Conselheiro Mafra"
 
-# Placa no alto da tela, onde não há rua com nome por perto.
+# Placa no alto da tela, onde não há rua com nome por perto nem bairro conhecido. Os nomes dos bairros vêm do titulo em tools/regioes.toml.
 sem_rua = "Centro"
 
 # Embaixo da placa da rua, durante as missões.

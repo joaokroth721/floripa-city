@@ -162,6 +162,9 @@ export function createSky(light: boolean): Sky {
     backdrop: group, sea: water,
     update(camera, time, near, far) {
       group.position.copy(camera)
+      // O disco do mar tem 9 km de raio: acompanha a câmera, para haver água também na Lagoa.
+      water.position.x = camera.x
+      water.position.z = camera.z
       uTime.value = time
       uniforms.uNear.value = near
       uniforms.uFar.value = far

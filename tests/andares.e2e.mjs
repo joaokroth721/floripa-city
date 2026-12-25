@@ -67,7 +67,7 @@ const snap = async (name) => {
   await photo(page, `test-output/andares/${name}.png`)
 }
 
-// De carro, pela pista que vai para a ponte: sobe o Elevado Dias Velho até o fim do mapa, sem tranco.
+// De carro, pela pista que vai para a ponte: sobe o Elevado Dias Velho, sem tranco.
 const up = await page.evaluate(() => {
   const g = window.__game, { life } = g, car = life.parked[0]
   Object.assign(car, { x: -488, y: 208, z: 0, tilt: undefined, speed: 0, heading: Math.atan2(-10, 8.5) })
@@ -86,17 +86,15 @@ assert.ok(up.names.includes('Elevado Francisco Dias Velho'), up.names.join())
 await snap('carro-em-cima')
 const stop = await page.evaluate(() => {
   const g = window.__game, car = g.life.driving
-  // Contra a mureta, com força, e depois até onde o mapa fecha.
+  // Contra a mureta, com força, e depois pela rampa até a rua do outro lado.
   for (const side of [-1, 1]) for (let i = 0; i < 90; i++) { g.drive(side, 1); g.tick(1 / 30) }
   const edge = [car.x, car.y, car.z]
-  Object.assign(car, { x: -692, y: 94.5, heading: Math.atan2(-0.62, -0.785), speed: 6, side: 0, steer: 0 })
-  g.drive(0, 1)
-  let toast = false
-  for (let i = 0; i < 200; i++) { g.tick(1 / 30); toast ||= document.getElementById('toast').textContent.startsWith('Por enquanto') }
-  return { edge, toast, end: [car.x, car.y, car.z] }
+  Object.assign(car, { x: -674, y: 118, z: 6.2, heading: Math.atan2(-0.62, -0.785), speed: 6, side: 0, steer: 0 })
+  g.tick(1 / 30)
+  return { edge, down: g.follow([[-692, 94.5], [-712, 68], [-738, 41]], 900), end: [car.x, car.y, car.z] }
 })
-assert.ok(stop.edge[2] > 3 && stop.end[2] > 3, `caiu do elevado: ${JSON.stringify(stop)}`)
-assert.ok(stop.toast && stop.end[0] > -706, JSON.stringify(stop))
+assert.ok(stop.edge[2] > 2, `caiu do elevado: ${JSON.stringify(stop)}`)
+assert.ok(stop.down.arrived && stop.down.jolt < 0.08 && stop.end[2] < 4, JSON.stringify(stop))
 
 // Desce do carro lá em cima, anda e volta a entrar.
 const out = await page.evaluate(() => {
@@ -215,24 +213,23 @@ assert.ok(steps.climb.arrived && steps.climb.low < 13.5 && steps.climb.top > 18 
 assert.ok(steps.deck.arrived && steps.deck.names.includes('Ponte Hercílio Luz'), JSON.stringify(steps))
 await snap('ponte')
 
-// A ponte continua fechada para carros, e a passarela se sobe pela escada.
+// Na ponte também se entra de carro; na passarela, só a pé, pela escada.
 const rest = await page.evaluate(() => {
   const g = window.__game, { life, player } = g, car = life.parked[0], [x, y] = g.deck.at(-12, 0), [u, v] = g.deck.at(20, 0)
   Object.assign(car, { x, y, tilt: undefined, speed: 0, heading: Math.atan2(u - x, v - y) })
   life.driving = car
   g.go(x, y, car.heading)
   g.drive(0, 1)
-  let toast = false
-  for (let i = 0; i < 150; i++) { g.tick(1 / 30); toast ||= document.getElementById('toast').textContent.startsWith('A ponte é só') }
+  for (let i = 0; i < 150; i++) g.tick(1 / 30)
   const left = g.deck.local(car.x, car.y)[0]
   life.driving = null
   player.body.visible = true
   g.go(-120, -93.5, 0)
-  // Pela ponta da escada, na borda do mapa.
+  // Pela ponta da escada.
   const over = g.follow([[-106, -103.5], [-108.5, -106.8], [-116, -115], [-140, -145]], 900, 1.2)
-  return { toast, left, over }
+  return { left, over }
 })
-assert.ok(rest.toast && rest.left < 0.5, JSON.stringify(rest))
+assert.ok(rest.left > 10, JSON.stringify(rest))
 assert.ok(rest.over.arrived && rest.over.top > 5.5, JSON.stringify(rest))
 await snap('passarela')
 assert.deepEqual(errors, [])

@@ -136,12 +136,26 @@ export function outside(skip: (x: number, y: number) => boolean): { position: nu
   const [x0, y0, x1, y1] = [near.x, near.y, near.x + (near.cols - 1) * near.cell, near.y + (near.rows - 1) * near.cell]
   for (const grid of [near, far]) {
     const { x, y, cell, cols, rows, h } = grid, first = position.length / 3
+    // Mar e aterro são planos: blocos inteiros no nível zero viram um quadrado só.
+    const flat = 8, plain = new Set<number>()
+    for (let j = 0; j + flat < rows; j += flat) for (let i = 0; i + flat < cols; i += flat) {
+      let even = true
+      for (let b = 0; b <= flat && even; b++) for (let a = 0; a <= flat && even; a++) {
+        const px = x + (i + a) * cell, py = y + (j + b) * cell
+        even = h[(j + b) * cols + i + a] === 0 && !(grid === far ? px >= x0 && px <= x1 && py >= y0 && py <= y1 : skip(px + cell / 2, py + cell / 2))
+      }
+      if (!even) continue
+      plain.add((j / flat) * cols + i / flat)
+      const n = first + j * cols + i, up = flat * cols
+      index.push(n, n + flat, n + up, n + up, n + flat, n + up + flat)
+    }
     for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) {
       const px = x + i * cell, py = y + j * cell
       position.push(px, h[j * cols + i], -py)
       normal.push(...upward(px, py))
       if (i === cols - 1 || j === rows - 1) continue
       if (grid === far ? px >= x0 && px < x1 && py >= y0 && py < y1 : skip(px + cell / 2, py + cell / 2)) continue
+      if (plain.has(Math.floor(j / flat) * cols + Math.floor(i / flat))) continue
       const n = first + j * cols + i
       index.push(n, n + 1, n + cols, n + cols, n + 1, n + cols + 1)
     }

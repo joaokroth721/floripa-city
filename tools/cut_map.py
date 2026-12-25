@@ -204,6 +204,8 @@ def base_of(cities, regions):
                 places.setdefault(place["n"], place)
         base["streets"] = [{"n": n, "l": l} for n, l in sorted(streets.items())]
         base["places"] = [p for _, p in sorted(places.items())]
+        # Contorno grosso de cada bairro, só para dizer o nome dele onde não há rua por perto.
+        base["zones"] = [{"n": r.title, "r": [[round(x), round(y)] for x, y in Polygon(c["area"][0]).simplify(4).exterior.coords[:-1]]} for c, r in zip(cities, regions)]
     # Bordas em metros inteiros e pares: o mapa da tela, a 1,5 ponto por metro, não mostra emenda entre quadrados.
     even = lambda v, up: (math.ceil if up else math.floor)(v / 2) * 2
     bounds = [pick(c["bounds"][i] for c in cities) for i, pick in enumerate((min, min, max, max))]

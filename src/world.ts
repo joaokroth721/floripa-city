@@ -9,6 +9,7 @@ import { height } from './relief.ts'
 import { level, skirt } from './landmarks.ts'
 import { createStreetLife } from './streetlife.ts'
 import { createProps } from './props.ts'
+import { lagoonShore } from './lagoa.ts'
 import { createSeafront } from './seafront.ts'
 import { matchFogToSky } from './atmosphere.ts'
 import { level as lit, type Lights } from './daylight.ts'
@@ -138,6 +139,7 @@ export function createWorld(map: MapData, places: Place[], light: boolean, walls
   const small = [createStreetLife({ ...map, ...none }, scene)]
   createProps(start, street)
   createSeafront(map, scene, street)
+  scene.add(lagoonShore())
   const shade = new THREE.Mesh(drape(contact.geometry()), once('contato', contactMaterial))
   shade.renderOrder = 1
   scene.add(chunks(shade, 200), street.group)
@@ -206,7 +208,9 @@ export function createWorld(map: MapData, places: Place[], light: boolean, walls
       ambient.intensity = now.skyPower * mix(1, 1.15 / 1.9, mood)
       lights.update(x, y, scenery.lamps, () => street.lamps(), street.present, street.fallen)
       // Na orla o ar abre: dá para ver o mar, a ponte e o continente.
-      const shore = Math.max(THREE.MathUtils.smoothstep(y, 1150, 1400), THREE.MathUtils.smoothstep(-x, 820, 1080))
+      const shore = Math.max(THREE.MathUtils.smoothstep(y, 1150, 1400), THREE.MathUtils.smoothstep(-x, 820, 1080),
+        // Na margem da Lagoa e no alto do morro, também.
+        THREE.MathUtils.smoothstep(x, 8300, 8500), x > 6000 ? THREE.MathUtils.smoothstep(height(x, y), 55, 95) : 0)
       fog.near = mix(mix(light ? 110 : 140, 420, shore), 500, mood)
       fog.far = mix(mix(light ? 400 : 850, light ? 2600 : 3600, shore), 7500, mood * mood)
       // No celular, a cidade distante sai de cena quando a neblina já a esconde.
