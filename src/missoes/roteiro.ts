@@ -2,7 +2,9 @@ import type { ItemId } from '../bag/itens.ts'
 import type { Kind } from '../frota.ts'
 import type { PlaceId, SpotName } from '../places/index.ts'
 import type { FalasCom, FraseCom } from '../textos/index.ts'
-import type { CoisaId, PersonagemId, QuemId } from './personagens.ts'
+import type { Gesto } from '../bichos/corpo.ts'
+import type { Point } from '../types.ts'
+import type { BichoId, CoisaId, PersonagemId, QuemId } from './personagens.ts'
 
 // O formato de um roteiro. São dados em TypeScript, sem funções: a compilação confere cada id e cada chave de texto.
 
@@ -36,6 +38,14 @@ export interface Passo {
   larga?: CoisaId
   /** Chegar a este ponto, de qualquer jeito. Sem carro, não tem falas. */
   ate?: Ponto
+  /** Só com ate: o bicho do roteiro vai na frente até o ponto, passando por aqui, e o passo se cumpre quando os dois chegam. Ele é o alvo na tela. */
+  guia?: Point[]
+  /** O que o bicho do roteiro faz enquanto este passo espera. Sentado, também chama. */
+  faz?: Gesto
+  /** Pelos primeiros segundos não há objetivo nem alvo na tela, e só se pode fazer o que o passo pede. */
+  silencio?: number
+  /** Quem não está na rua enquanto este passo espera. */
+  fora?: PersonagemId[]
   /** Só com ate: vale ao volante do carro do roteiro, parando no ponto ou só passando por ele. As falas viram legenda, sem interromper a direção. */
   carro?: 'para' | 'passa'
   /** Quem espera no próprio ponto de encontro até este passo ser cumprido, e então some para dentro do carro. */
@@ -80,6 +90,9 @@ export interface Roteiro {
   relogio?: Relogio
   /** O carro dos passos com carro; qualquer um do tipo serve. O que se lê fora dele, o botão que traz outro e o aviso de que ele vem. */
   carro?: { tipo: Kind; objetivo: FraseCom<never>; chamar: FraseCom<never>; aviso: FraseCom<never> }
+  /** O bicho desta missão. acompanha: depois dela, ele anda com quem joga. */
+  bicho?: BichoId
+  acompanha?: true
   /** Cumprir o primeiro passo começa a missão; cumprir o último termina. */
   passos: Passo[]
   /** O que se ouve de cada um, ou se lê em uma coisa, fora da vez dele: com a missão parada ou durante. {lugar} é o do passo atual. */

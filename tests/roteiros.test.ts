@@ -9,9 +9,11 @@ import { ROTEIROS } from '../src/missoes/index.ts'
 import { CHEGADA } from '../src/missoes/chegada.ts'
 import { ENTREGAS } from '../src/missoes/entregas.ts'
 import { Missions } from '../src/missoes/motor.ts'
-import { COISAS, PERSONAGENS, type PersonagemId, QUEM } from '../src/missoes/personagens.ts'
+import { BICHOS, COISAS, PERSONAGENS, type PersonagemId, QUEM } from '../src/missoes/personagens.ts'
 import type { Relogio, Roteiro } from '../src/missoes/roteiro.ts'
+import { PIRAO } from '../src/missoes/pirao.ts'
 import { TAXI } from '../src/missoes/taxi.ts'
+import { VALMOR } from '../src/missoes/valmor.ts'
 import { FROTA } from '../src/frota.ts'
 import { FICHAS, type Fichas } from '../src/places/index.ts'
 import { missionPart } from '../src/save/parts.ts'
@@ -20,7 +22,7 @@ import { TEXTOS } from '../src/textos/gerado.ts'
 import { fraseCom } from '../src/textos/index.ts'
 
 /** Tudo o que impede um roteiro de funcionar, dizendo o arquivo e o passo. */
-function conferir({ id, depois, passos, relogio, foraDaVez, primeira, recorde, repetir, carro }: Roteiro): string[] {
+function conferir({ id, depois, passos, relogio, foraDaVez, primeira, recorde, repetir, carro, bicho, acompanha }: Roteiro): string[] {
   const erros: string[] = [], arquivo = `src/missoes/${id}.ts`
   const erro = (onde: string, oque: string) => { erros.push(`${arquivo}, ${onde}: ${oque}`) }
   const texto = (onde: string, campo: string, chave: string | undefined, lista: boolean, valores: string[]) => {
@@ -52,7 +54,7 @@ function conferir({ id, depois, passos, relogio, foraDaVez, primeira, recorde, r
   if (depois && ROTEIROS.findIndex((r) => r.id === depois) >= ROTEIROS.findIndex((r) => r.id === id)) erro('depois', `"${depois}" precisa vir antes desta missão em src/missoes/index.ts`)
   if (depois && !ROTEIROS.some((r) => r.id === depois)) erro('depois', `não existe a missão "${depois}"`)
   if (repetir && !passos[0]?.com) erro('repetir', 'o primeiro passo não tem com quem falar de novo')
-  const tem = new Map<string, number>(), gente = [...new Set(passos.flatMap((p) => p.com ?? []))].filter((quem) => !coisa(quem)) as PersonagemId[]
+  const tem = new Map<string, number>(), gente = [...new Set(passos.flatMap((p) => p.com ?? []))].filter((quem) => !coisa(quem) && quem !== bicho) as PersonagemId[]
   passos.forEach((passo, i) => {
     const onde = `passo ${i + 1} ("${passo.id}")`
     if (!/^[a-z][a-z0-9-]*$/.test(passo.id ?? '')) erro(onde, 'o id pede letras minúsculas sem acento, números e traço')
@@ -63,6 +65,12 @@ function conferir({ id, depois, passos, relogio, foraDaVez, primeira, recorde, r
     if (ate) ponto(onde, ate.place, ate.meet)
     if (ate && !(ate.raio >= 3)) erro(onde, 'ate pede um raio de 3 metros ou mais')
     if (telefone && telefone !== 'toca') texto(onde, 'telefone', telefone, false, [])
+    const { guia, silencio } = passo
+    if (guia && !(ate && bicho && guia.length && !passo.carro)) erro(onde, 'guia pede ate, o bicho no roteiro, e o caminho; sem carro')
+    if (passo.faz && !bicho) erro(onde, 'faz pede o bicho no roteiro')
+    if (silencio !== undefined && !(com && silencio > 0 && silencio <= 60)) erro(onde, 'silencio pede com quem mexer, e de 1 a 60 segundos')
+    for (const quem of passo.fora ?? []) pessoa(onde, quem)
+    if (com && com === bicho && !passo.falas) erro(onde, 'falta falas')
     const { embarca, recomeca, batidas, escolha, paga } = passo
     if (ate && !passo.carro ? passo.falas : passo.aviso) erro(onde, ate ? 'falas não aparecem em um passo de ate; use aviso' : 'aviso só aparece em um passo de ate')
     if (passo.aviso) texto(onde, 'aviso', passo.aviso, false, [])
@@ -134,6 +142,7 @@ function conferir({ id, depois, passos, relogio, foraDaVez, primeira, recorde, r
     if (parada) texto(`foraDaVez.${quem}`, 'parada', parada, true, ['lugar'])
     if (durante) texto(`foraDaVez.${quem}`, 'durante', durante, true, valores)
   }
+  if (acompanha && !bicho) erro('acompanha', 'pede o bicho no roteiro')
   if (relogio) {
     prazo('relogio', relogio)
     if (!passos.some((p) => p.corre)) erro('relogio', 'nenhum passo corre')
@@ -155,9 +164,19 @@ function jogar(missions: Missions, { id, passos }: Roteiro, resposta = 0) {
   for (const [i, passo] of passos.entries()) {
     if (passo.se && missions.escolhas[passo.se.escolha] !== passo.se.opcao) continue
     missions.aboard = !!passo.carro
+    if (passo.silencio) {
+      assert.deepEqual([missions.objective, missions.target, missions.strict], ['', null, true])
+      missions.update(1)
+      missions.update(passo.silencio)
+    }
     assert.ok(missions.objective, `src/missoes/${id}.ts, passo ${i + 1} ("${passo.id}"): sem objetivo na tela`)
     const alvo = passo.com ? QUEM[passo.com] : passo.ate ? (FICHAS as Fichas)[passo.ate.place].spots![passo.ate.meet] : null
-    assert.equal(missions.target, alvo, `src/missoes/${id}.ts, passo ${i + 1} ("${passo.id}"): o mapa aponta para outro lugar`)
+    assert.equal(missions.target, passo.guia ? BICHOS.pirao : alvo, `src/missoes/${id}.ts, passo ${i + 1} ("${passo.id}"): o mapa aponta para outro lugar`)
+    if (passo.guia) {
+      assert.equal(missions.reach(...alvo!.at), null, 'o bicho ainda não chegou')
+      missions.led = true
+      Object.assign(BICHOS.pirao, { at: [...alvo!.at] })
+    }
     if (passo.ate) {
       assert.equal(missions.reach(alvo!.at[0] + passo.ate.raio + 0.1, alvo!.at[1]), null)
       assert.equal(run.step, i, 'ainda não chegou')
@@ -256,6 +275,17 @@ test('carro, prazo, batidas e escolha com erro também são acusados', () => {
   assert.deepEqual(com('rute', { embarca: ['ninguem'] }), ['"ninguem" não está em src/missoes/personagens.ts'])
   assert.deepEqual(com('lurdes', { escolha: { id: 'lurdes-1', opcoes: TAXI.passos.find((p) => p.escolha)!.escolha!.opcoes.slice(0, 1) } }), ['escolha pede duas ou três opções, com ids diferentes'])
   assert.ok(conferir({ ...TAXI, carro: undefined }).some((e) => e.endsWith('carro pede ate, e o tipo do carro no roteiro')))
+})
+
+test('bicho sem caminho, sem roteiro ou silêncio sem fim também são acusados', () => {
+  const com = (id: string, troca: object) => conferir({ ...PIRAO, passos: PIRAO.passos.map((p) => p.id === id ? { ...p, ...troca } : p) } as Roteiro).map((e) => e.replace(/^.*?\): /, ''))
+  assert.deepEqual(com('largo', { guia: [] }), ['guia pede ate, o bicho no roteiro, e o caminho; sem carro'])
+  assert.deepEqual(com('carinho', { silencio: 600 }), ['silencio pede com quem mexer, e de 1 a 60 segundos'])
+  assert.deepEqual(com('carinho', { falas: undefined }).at(-1), 'falta falas')
+  const passo = (id: string, troca: object) => conferir({ ...VALMOR, passos: VALMOR.passos.map((p) => p.id === id ? { ...p, ...troca } : p) } as Roteiro).map((e) => e.replace(/^.*?\): /, ''))
+  assert.deepEqual(passo('leva-1', { larga: undefined }), ['pega outra coisa com as mãos ocupadas'])
+  assert.deepEqual(passo('pega-1', { se: { escolha: 'valmor', opcao: 'fugir' } }), ['se: nenhum passo anterior tem a escolha "valmor" com a opção "fugir"', 'larga sem ter pegado nada'])
+  assert.ok(passo('volta', { larga: undefined }).some((e) => e.endsWith('a missão termina com as mãos ocupadas')))
 })
 
 /** Outra missão, só de teste: sem relógio nem recorde, com gente que já está na entrega. */

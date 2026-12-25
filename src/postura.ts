@@ -2,11 +2,11 @@ import * as THREE from 'three'
 import type { Davi } from './pessoas/index.ts'
 import type { Player } from './player.ts'
 
-// Posturas a mais do Davi, feitas em cima dos movimentos dele (src/pessoas): mudam só os braços.
+// Posturas a mais do Davi, feitas em cima dos movimentos dele (src/pessoas): mudam os braços e, de cócoras, também o quadril e as pernas.
 // Nas medidas do corpo: x = direita, y = altura, -z = para a frente, em metros.
 
 /** Ordem dos ossos em tools/pessoas.mjs. */
-const SIDES = [{ out: -1, arm: [6, 7, 8, 9] }, { out: 1, arm: [14, 15, 16, 17] }]
+const TRUNK = [1, 2, 3, 4, 5, 6, 7, 8, 9, 14, 15, 16, 17], HEAD = [5], SIDES = [{ out: -1, arm: [6, 7, 8, 9], leg: [10, 11, 12, 13] }, { out: 1, arm: [14, 15, 16, 17], leg: [18, 19, 20, 21] }]
 
 type Pose = THREE.Matrix4[]
 const v = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z)
@@ -65,6 +65,31 @@ function carrying(all: Pose[]): Pose[] {
   })
 }
 
+/** Quadros de uma volta do carinho: os mesmos do Davi parado, para a volta emendar. */
+const STROKE = 16
+/** De cócoras, com uma mão no cachorro à frente e a outra no joelho. */
+function petting(all: Pose[]): Pose[] {
+  const arms = SIDES.map(({ arm: [c, u, f, h] }) => [joint(all, c, u), joint(all, u, f), joint(all, f, h)]), legs = SIDES.map(({ leg: [t, c, f] }) => [joint(all, 0, t), joint(all, t, c), joint(all, c, f)])
+  const waist = joint(all, 0, 1), neck = joint(all, 4, 5), down = new THREE.Matrix4().makeTranslation(0, -0.4, 0.16), tilt = (angle: number) => new THREE.Quaternion().setFromAxisAngle(v(1, 0, 0), angle)
+  return all.map((from, f) => {
+    const pose = from.map((m) => m.clone()), feet = SIDES.map(({ leg }, i) => legs[i][2].clone().applyMatrix4(pose[leg[2]])), round = (f / STROKE) * Math.PI * 2
+    for (const m of pose) m.premultiply(down)
+    turn(pose, TRUNK, waist.clone().applyMatrix4(pose[0]), tilt(-0.62))
+    turn(pose, HEAD, neck.clone().applyMatrix4(pose[4]), tilt(0.12))
+    SIDES.forEach(({ out, arm, leg }, i) => {
+      // Os pés ficam onde estavam, um pouco abertos; o calcanhar de trás sai do chão.
+      const [, calf, ...foot] = leg, ankle = feet[i].clone().add(v(out * 0.05, out < 0 ? 0.05 : 0, out < 0 ? 0.16 : -0.12)), flat = foot.map((b) => pose[b].clone())
+      reach(pose, leg, legs[i], ankle, v(out * 0.35, 0.2, -1))
+      const now = legs[i][2].clone().applyMatrix4(pose[foot[0]])
+      foot.forEach((b, k) => { pose[b].copy(flat[k]).premultiply(new THREE.Matrix4().makeTranslation(now.clone().sub(legs[i][2].clone().applyMatrix4(flat[0])))) })
+      const knee = legs[i][1].clone().applyMatrix4(pose[calf])
+      const hand = out > 0 ? v(0.05 + 0.025 * Math.cos(round), 0.72 + 0.02 * Math.sin(round), -0.5 - 0.045 * Math.sin(round)) : knee.add(v(0.02, 0.07, 0.03))
+      reach(pose, arm.slice(1), arms[i], hand, v(out * 0.8, -0.5, 0.4))
+    })
+    return pose
+  })
+}
+
 function texture(all: Pose[], { image: { width, height } }: THREE.DataTexture): THREE.DataTexture {
   const data = Uint16Array.from(all.flatMap((pose) => pose.flatMap(({ elements: e }) => [0, 4, 8, 12, 1, 5, 9, 13, 2, 6, 10, 14].map((k) => THREE.DataUtils.toHalfFloat(e[k])))))
   const t = new THREE.DataTexture(data, width, height, THREE.RGBAFormat, THREE.HalfFloatType)
@@ -73,7 +98,7 @@ function texture(all: Pose[], { image: { width, height } }: THREE.DataTexture): 
   return t
 }
 
-const MAKE = { carregando: carrying }
+const MAKE = { carregando: carrying, afagando: petting }
 export type Postura = keyof typeof MAKE
 
 /** Troca os movimentos guardados do Davi pelos de outra postura. Cada uma é feita na primeira vez que faz falta. */

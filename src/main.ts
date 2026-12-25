@@ -230,8 +230,7 @@ function restart() {
 
 /** O ponto da missão no mapa e no chão; null apaga os dois. */
 function setGoal(at: Point | null) {
-  hud.goal = at
-  world.beacon.visible = !!at
+  hud.goal = at && [...at]
   if (at) world.beacon.position.set(at[0], height(...at), -at[1])
 }
 
@@ -515,10 +514,12 @@ function show(dt: number) {
     c.move = actions.machine.is('conversando') && people[i] === mission.speaker ? 'conversando' : 'parado'
     c.far = mission.present(people[i]) ? undefined : 0
   })
-  posturas.set(mission.hands ? 'carregando' : null)
+  posturas.set(player.pose)
   hud.captions(dt, mission.radio)
   const at = mission.target?.at ?? null
-  if (hud.goal !== at) setGoal(at)
+  if (hud.goal?.[0] !== at?.[0] || hud.goal?.[1] !== at?.[1]) setGoal(at)
+  // De perto, o bicho que vai na frente se vê sozinho.
+  world.beacon.visible = !!at && !(mission.guide && Math.hypot(at[0] - player.x, at[1] - player.y) < 12)
   hud.objective(at ? texto('jogo.objetivo', { objetivo: mission.objective, metros: Math.round(Math.hypot(at[0] - player.x, at[1] - player.y)) }) : mission.objective)
   const { text, hurry } = mission.countdown
   hud.countdown(text, hurry)

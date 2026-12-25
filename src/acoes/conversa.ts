@@ -93,7 +93,8 @@ export const talks: Maker = ({ player, input, mission, view, ambience }, { machi
       name: 'conversando', to: ['a pé'],
       controls: false, visible: true, afoot: true, girth: 0.3,
       buttons: { run: null, jump: null },
-      camera: () => ({ eye: 1.55, full: 5.2 }),
+      // Com um bicho a câmera desce até ele, e os dois ficam acima da caixa.
+      camera: () => who && 'bicho' in who ? { eye: -0.15, full: 3.2 } : { eye: 1.55, full: 5.2 },
       enter() {
         document.body.classList.toggle('dark', dark)
         input.reset()
@@ -116,7 +117,7 @@ export const talks: Maker = ({ player, input, mission, view, ambience }, { machi
       const { phone } = mission, talk = mission.contacts.filter((c) => mission.speaks(c))
         .map((c) => {
           const due = mission.awaits(c)
-          return { text: c.botao ?? texto('jogo.conversar'), at: c.at, reach: c.botao ? THING : 2.6, priority: due ? 11 : 10, floor: height(...c.at), due, act: () => open(c) }
+          return { text: c.botao ?? texto('jogo.conversar'), at: c.at, reach: 'modelo' in c || 'alto' in c ? THING : 2.6, priority: due ? 11 : 'who' in c ? 10 : 9, floor: height(...c.at), due, act: () => open(c) }
         })
       if (!phone || phone === 'toca') return talk
       return [{ text: fraseCom(phone, {}), at: [player.x, player.y], reach: 1, priority: 12, act: () => open(null) }, ...talk]

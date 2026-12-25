@@ -1,3 +1,4 @@
+import { Vector3 } from 'three'
 import { type Action, type Actions as Kind, type Maker } from '../src/acoes/index.ts'
 import { Walls } from '../src/collision.ts'
 import { drive } from '../src/drive.ts'
@@ -22,14 +23,14 @@ const { Actions } = await import('../src/acoes/index.ts')
 export const STILL = { x: 0, y: 0, run: false, jump: false }
 
 /** O jogo sem tela, em um descampado plano junto à orla, com um banco e um carro parados. */
-export function game(makers?: Maker[]) {
-  const at: Point = [-250, 320], walls = new Walls([]), said: string[] = [], heard: string[] = []
+export function game(makers?: Maker[], walls = new Walls([])) {
+  const at: Point = [-250, 320], said: string[] = [], heard: string[] = []
   const limit: Point[] = [[-2000, -2000], [2000, -2000], [2000, 2000], [-2000, 2000]]
   const player = new Player(...at, walls, limit)
   const car = park('popular', at[0] + 20, at[1], 0, 0)
   const bench = { x: at[0], y: at[1] + 20, angle: 0, body: null as object | null, kind: { size: [1.75, 0.6, 0.86], seat: { high: 0.47, front: -1 } } }
   const life = {
-    driving: null as typeof car | null, parked: [car], vehicles: [car], push: () => [0, 0], parking: { reset() {} }, crowd: { sitting: (): Point[] => [] },
+    driving: null as typeof car | null, parked: [car], vehicles: [car], push: () => [0, 0], parking: { reset() {} }, crowd: { sitting: (): Point[] => [], people: [], remark() {} }, still: [], join() {}, sight: { to: () => Infinity, eye: new Vector3() },
     enter(c: typeof car) { this.driving = c },
     leave() { const c = this.driving!; if (Math.abs(c.speed) > 3) return null; this.driving = null; return [c.x + 2, c.y] },
     drive(dt: number, gas: number, wheel: number) { return drive(this.driving!, gas, wheel, dt, walls, []) },

@@ -119,6 +119,20 @@ venda = [
   "Leva dois e ganha um sorriso!",
 ]
 
+# Um cachorro passa correndo.
+fuga = [
+  "Segura esse cachorro!",
+  "Passou aqui em dois toques!",
+  "Lá se foi o meu pastel!",
+]
+
+# A pessoa passa com o Pirão ao lado.
+cachorro = [
+  "Olha o Pirão! Arrumasse companhia, foi?",
+  "Esse cachorro conhece mais gente que o prefeito.",
+  "Que coza max quirida!",
+]
+
 # Dentro da Catedral.
 visita = [
   "Psiu... fala baixinho.",

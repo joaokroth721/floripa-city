@@ -1,0 +1,76 @@
+# Missão: Cadê o Pirão?
+# O cachorro do Caio cheira a jaqueta do Davi e o leva por onde o dono andava. Todos são fictícios.
+# Nas conversas, quem = "Nome" é o que aparece no alto da caixa. Cada fala tem até 140 letras.
+
+# Nomes, no alto da caixa de conversa e da legenda dos latidos.
+nome_pirao = "Pirão"
+nome_porta = "Sala 3"
+nome_armario = "Armário"
+
+# Botões de ação, na porta da Rua Trajano e no armário do Mercado.
+bater = "Bater na porta"
+abrir = "Abrir o armário"
+
+# Objetivo no alto da tela, depois do caixote.
+# {lugar}: "no vão do Mercado"
+objetivo_nilo = "Fale com Seu Nilo, {lugar}"
+
+# Ao falar com ele. O Pirão está deitado ao lado.
+cheiro = [
+  { quem = "Seu Nilo", fala = "Esse aí é o Pirão, o cachorro do teu irmão. Desde que ele sumiu, não sai daqui." },
+  { quem = "Davi", fala = "Oi, Pirão. Que foi? É a jaqueta?" },
+  { quem = "Seu Nilo", fala = "Ó-lhó-lhó, o Pirão te cheirou e endoidou! Vai atrás dele, rapaz!" },
+]
+
+# Objetivo no alto da tela, enquanto o cachorro vai na frente. O jogo põe a distância depois.
+objetivo_seguir = "Siga o Pirão"
+
+# Objetivo no alto da tela, na primeira parada, e o que ela diz. O Pirão come alguma coisa ao lado dela.
+# {lugar}: "no Largo da Alfândega"
+objetivo_zenaide = "Fale com Dona Zenaide, {lugar}"
+zenaide = [
+  { quem = "Dona Zenaide", fala = "Esse aí espera o dono todo dia. Come aqui, mas dorme com fome de gente, coitadinho." },
+]
+
+# Objetivo no alto da tela, na segunda parada, e o que ele diz. O Pirão deita aos pés dele.
+# {lugar}: "na Velha Figueira"
+objetivo_didi = "Fale com Seu Didi, {lugar}"
+didi = [
+  { quem = "Seu Didi", fala = "O dono dele joga mal, mas joga limpo. É raro." },
+]
+
+# Na porta da Rua Trajano, o cachorro arranha a madeira e chora. Por um tempo não aparece objetivo nenhum; este só vem se a pessoa demorar.
+objetivo_carinho = "Faça carinho no Pirão"
+
+# Ao fazer carinho nele, na porta.
+carinho = [{ quem = "Davi", fala = "Ele também não veio te buscar, né?" }]
+
+# Objetivo no alto da tela, diante do armário do Mercado.
+objetivo_armario = "Veja o que o Pirão achou"
+
+# Ao mexer no armário. É a última fala da missão: o armário fica fechado, e ninguém manda procurar a chave.
+armario = [
+  { quem = "Armário", fala = "Trancado. Na etiqueta, a lápis: Caio." },
+  { quem = "Davi", fala = "Então é aqui que tu ficas de guarda." },
+  { quem = "Davi", fala = "Vem, Pirão. Hoje tu andas comigo." },
+]
+
+# Ao mexer no armário antes ou depois da missão.
+# Quem fala: Armário
+armario_trancado = ["Trancado."]
+
+# Ao bater na porta da Rua Trajano, a qualquer hora.
+# Quem fala: Sala 3
+ninguem = ["Ninguém atende."]
+
+# Ao falar com ele durante a missão, quando não é a vez dele.
+# Quem fala: Seu Nilo
+nilo_espera = ["Tás esperando o quê? Vai atrás do cachorro!"]
+
+# Ao falar com ela durante a missão, quando não é a vez dela.
+# Quem fala: Dona Zenaide
+zenaide_espera = ["Se vires o Pirão, diz que tem mais aqui."]
+
+# Ao falar com ele durante a missão, quando não é a vez dele.
+# Quem fala: Seu Didi
+didi_espera = ["Cachorro bom. Não pede para voltar a jogada."]

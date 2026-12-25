@@ -1,7 +1,9 @@
+import type { Gesto } from '../bichos/corpo.ts'
+import type { Point } from '../types.ts'
 import { falasCom, fraseCom } from '../textos/index.ts'
 import type { Fala } from '../textos/compor.ts'
 import { type PlaceId, type Spot, spot } from '../places/index.ts'
-import { type Coisa, COISAS, type Quem, QUEM } from './personagens.ts'
+import { type Bicho, BICHOS, type Coisa, COISAS, type Quem, QUEM } from './personagens.ts'
 import type { Escolha, Opcao, Passo, Roteiro, Valor } from './roteiro.ts'
 
 // Executa os roteiros. Não sabe de tela, mochila nem dinheiro: avisa o que aconteceu e quem precisa reage.
@@ -26,7 +28,7 @@ const STOPPED = 1.5
 /** Todas as missões. Uma anda de cada vez; as outras esperam. A de espera pode ficar no meio enquanto outra anda. */
 export class Missions {
   readonly runs: Run[]
-  /** Quem faz parte de alguma missão, na ordem em que aparece. */
+  /** Tudo com que se pode falar ou em que se pode mexer, na ordem em que aparece. */
   readonly contacts: Quem[]
   /** Com quem é a conversa mais recente; null se foi por telefone. */
   speaker: Quem | null = null
@@ -35,6 +37,8 @@ export class Missions {
   /** Quem dirige está no carro que o passo pede? Fora dele, cab diz onde há um. Quem cuida dos carros os mantém em dia. */
   aboard = false
   cab: Spot | null = null
+  /** O bicho que guia já está no ponto deste passo? Quem cuida dele o mantém em dia. */
+  led = false
   /** Respostas dadas, por id da escolha. */
   escolhas: Record<string, string> = {}
   /** Há este dinheiro, em centavos? Quem cuida da carteira responde. */
@@ -42,11 +46,16 @@ export class Missions {
   /** A missão que espera uma resposta na conversa de agora. */
   private asking: Run | null = null
   private calm = 0
+  /** O passo que se vê e quanto falta do silêncio dele, em segundos. */
+  private quiet: { step: Passo | null; left: number } = { step: null, left: 0 }
   private ears: ((news: News) => void)[] = []
 
   constructor(roteiros: Roteiro[]) {
     this.runs = roteiros.map((roteiro) => ({ roteiro, state: 'livre', step: 0, left: 0, batidas: 0, best: null, repete: false, aberta: false }))
-    this.contacts = [...new Set(roteiros.flatMap(({ passos }) => passos.flatMap((p) => [...p.com ? [p.com] : [], ...p.embarca ?? []])))].map((id) => QUEM[id])
+    const steps = roteiros.flatMap(({ passos }) => passos.flatMap((p) => [...p.com ? [p.com] : [], ...p.embarca ?? []]))
+    // Uma coisa pode só ter o que se ler nela, sem ser de passo nenhum.
+    const things = roteiros.flatMap(({ foraDaVez }) => (Object.keys(foraDaVez) as Quem['id'][]).filter((id) => id in COISAS))
+    this.contacts = [...new Set([...steps, ...things])].map((id) => QUEM[id])
   }
 
   /** Avisa a cada passo, falha ou desistência, depois que a missão já mudou. */
@@ -63,7 +72,25 @@ export class Missions {
   private open({ roteiro: { depois }, aberta }: Run) { return aberta || (this.runs.find((r) => r.roteiro.id === depois)?.state ?? 'feita') === 'feita' }
 
   /** Com quem falar ou aonde ir agora; null se o passo se cumpre em qualquer lugar. Fora do carro que o passo pede, é o carro. */
-  get target(): Quem | Spot | null { return this.car && !this.aboard ? this.cab : this.step && where(this.step) }
+  get target(): Quem | Spot | null { return this.silent ? null : this.car && !this.aboard ? this.cab : this.guide ?? (this.step && where(this.step)) }
+
+  /** O bicho que vai na frente neste passo. */
+  get guide(): Bicho | null { return this.step?.guia ? BICHOS[this.now.roteiro.bicho!] : null }
+  /** Trecho sem objetivo nem alvo. */
+  get silent() { const { step, quiet } = this; return !!step?.silencio && (quiet.step !== step || quiet.left > 0) }
+  /** Só se pode fazer o que a missão pede: há algo nas mãos, ou é um trecho de silêncio. */
+  get strict() { return this.silent || !!this.hands }
+
+  /** O que um bicho faz agora. posto: onde fica; guia: por onde vai na frente, até o fim; espera: chama de vez em quando; solto: anda com quem joga. */
+  animal({ id, at: _, ...home }: Bicho): { faz: Gesto; posto: Spot; guia: Point[] | null; espera: boolean; solto: boolean } {
+    const mine = this.runs.filter((r) => r.roteiro.bicho === id), { now, step } = this, busy = now.roteiro.bicho === id && step
+    const stops = mine.flatMap((r) => r.roteiro.passos.filter((p, i) => p.guia && (r.state === 'feita' || (r.state === 'andando' && i < r.step)))), last = stops.at(-1)
+    const posto = last ? where(last)! : spot(home.place as 'mercado', home.meet as 'pirao'), end = busy && busy.guia ? where(busy)!.at : null
+    return {
+      posto, faz: (busy && busy.faz) || 'deitado', guia: end && [posto.at, ...(busy as Passo).guia!, end], espera: !!busy && now.state === 'andando',
+      solto: !(busy && now.state === 'andando') && mine.some((r) => r.state === 'feita' && r.roteiro.acompanha),
+    }
+  }
 
   /** O carro de que este passo precisa; null se não precisa de nenhum. */
   get car() { return this.step?.carro ? this.now.roteiro.carro! : null }
@@ -72,7 +99,7 @@ export class Missions {
   /** Está na rua? Quem embarca só aparece enquanto espera o carro. */
   present({ id }: Quem) {
     const boards = (p: Passo | null) => !!p?.embarca?.some((quem) => quem === id)
-    return boards(this.step) || !this.runs.some((r) => r.roteiro.passos.some(boards))
+    return !this.step?.fora?.some((quem) => quem === id) && (boards(this.step) || !this.runs.some((r) => r.roteiro.passos.some(boards)))
   }
 
   /** Este passo vale para as respostas dadas? */
@@ -100,8 +127,9 @@ export class Missions {
 
   get objective(): string {
     if (this.car && !this.aboard) return fraseCom(this.car.objetivo, {})
+    if (this.silent) return ''
     const { now, step } = this, chave = now.state === 'feita' ? now.roteiro.repetir : step!.objetivo
-    return chave ? fraseCom(chave, { lugar: this.target?.text ?? '' }) : ''
+    return chave ? fraseCom(chave, { lugar: (step && where(step)?.text) ?? '' }) : ''
   }
 
   /** Há telefone neste passo? 'toca' começa sozinho; um texto é o botão. */
@@ -123,6 +151,8 @@ export class Missions {
   /** Anda o relógio. Devolve o aviso, se o tempo acabou. */
   update(dt: number): string | null {
     this.calm -= dt
+    if (this.quiet.step !== this.step) this.quiet = { step: this.step, left: this.step?.silencio ?? 0 }
+    this.quiet.left -= dt
     if (!this.ticking) return null
     const { run, relogio } = this.ticking
     if ((run.left -= dt) > 0) return null
@@ -149,6 +179,7 @@ export class Missions {
   reach(x: number, y: number, speed = 0): string | null {
     const { step, target } = this
     if (!step?.ate || Math.hypot(target!.at[0] - x, target!.at[1] - y) > step.ate.raio) return null
+    if (step.guia && !this.led) return null
     if (step.carro && (!this.aboard || (step.carro === 'para' && Math.abs(speed) > STOPPED))) return null
     this.radio.push(...this.advance(this.now))
     return step.aviso ? fraseCom(step.aviso, {}) : null
@@ -197,7 +228,7 @@ export class Missions {
   }
 
   /** Esta pessoa tem o que dizer agora, ou esta coisa serve para alguma coisa? */
-  speaks(who: Quem) { return !!(this.awaits(who) || this.aside(who)) }
+  speaks(who: Quem) { return this.present(who) && !!(this.awaits(who) || this.aside(who)) }
   /** É a vez dela? */
   awaits(who: Quem) { return !!this.turn(who) }
 
@@ -251,6 +282,7 @@ export class Missions {
     const falas = (last && !run.repete ? roteiro.primeira : undefined) ?? record ?? passo.falas, lines = falas ? this.lines(run, falas, quem) : []
     run.state = last ? 'feita' : 'andando'
     run.step = last ? 0 : next
+    this.led = false
     const { relogio, batidas } = waiting(run)
     if (relogio) run.left = relogio.segundos
     this.tell(run, passo, opcao)

@@ -179,6 +179,16 @@ export class Crowd {
     this.say(voice, kind, 3)
   }
 
+  /** Quem está mais perto comenta o que vê passar, sem susto. */
+  remark(kind: Moment, x: number, y: number) {
+    let voice: Person | null = null, best = 6
+    for (const p of this.people) {
+      const d = Math.hypot(p.x - x, p.y - y)
+      if (d < best && p.state !== 'fora' && !apart(p, this.me)) [voice, best] = [p, d]
+    }
+    if (voice) this.say(voice, kind, 5)
+  }
+
   /** Buzina: quem está na frente do carro sai do caminho. */
   honk(car: Mover) {
     const sin = Math.sin(car.heading), cos = Math.cos(car.heading)

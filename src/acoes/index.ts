@@ -12,6 +12,7 @@ import { RoadSounds } from '../roadsounds.ts'
 import { onFoot } from './a-pe.ts'
 import { benches } from './banco.ts'
 import { bikes } from './bicicleta.ts'
+import { pets } from './bichos.ts'
 import { cars } from './carro.ts'
 import { carrying } from './carregar.ts'
 import { talks } from './conversa.ts'
@@ -42,7 +43,7 @@ export interface Action {
 export type Maker = (game: Game, actions: Actions) => Action
 
 /** Tudo o que se pode fazer. Ação nova: um arquivo nesta pasta e uma linha aqui. O primeiro traz o estado de repouso. */
-const ACTIONS: Maker[] = [onFoot, talks, cars, bikes, benches, carrying]
+const ACTIONS: Maker[] = [onFoot, talks, cars, bikes, benches, carrying, pets]
 
 export class Actions {
   readonly interactions = new Interactions()
@@ -71,7 +72,7 @@ export class Actions {
   get now() { return this.machine.now }
 
   /** O que dá para fazer agora, na ordem das teclas. */
-  options(): Offer[] { return (this.now.offers?.() ?? this.interactions.around(this.game.player)).slice(0, KEYS.length) }
+  options(): Offer[] { return (this.now.offers?.() ?? this.interactions.around(this.game.player, this.game.mission.strict)).slice(0, KEYS.length) }
 
   /** Aciona a opção de número n, se ainda existir. */
   use(n: number) { this.options()[n]?.act() }
