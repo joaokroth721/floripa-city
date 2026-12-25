@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import { Bag, bagPart, Wallet } from './bag/bag.ts'
-import { reward, square } from './bag/entregas.ts'
+import { reward, square } from './bag/missoes.ts'
 import { BagUi } from './bag/ui.ts'
 import { BigMap } from './bigmap.ts'
 import data from './map/base.json'
@@ -24,9 +24,10 @@ import { KEYS } from './acoes/interacoes.ts'
 import { ACTIONS, Hud } from './hud.ts'
 import { Input } from './input.ts'
 import { Life } from './life.ts'
-import { clock as asTime, Mission } from './mission.ts'
 import { Medidor } from './medidor.ts'
 import { Menu } from './menu.ts'
+import { ROTEIROS } from './missoes/index.ts'
+import { Missions } from './missoes/motor.ts'
 import { DURATION, openingKeys, sample, TITLE, type Vec3 } from './path.ts'
 import { earshot, FICHAS, furnish, locate, roofs, spot, trunks } from './places/index.ts'
 import { standing } from './pessoas/elenco.ts'
@@ -85,8 +86,8 @@ const chart = new Chart(map, tileKeys, { has: hasTile, read: readTile, wish: (li
 const hud = new Hud(map, goal, chart)
 for (const key of essential(tileKeys, start)) chart.feed(key, readTile(key))
 const market = map.buildings.find((b) => b.n === FICHAS.mercado.name)!
-const mission = new Mission()
-/** Quem faz parte da missão, no seu ponto de encontro. */
+const mission = new Missions(ROTEIROS)
+/** Quem faz parte das missões, no seu ponto de encontro. */
 const cast = mission.contacts.map((c) => standing(c.who, ...c.at, c.facing))
 const life = new Life(walls, start, touch, parkedFleet(map), (x, y) => city.ready(x, y, 30), { places, paths: [...marketPaths(market), ...cathedralPaths(FICHAS.catedral.front)], still: [...vendors(market), ...faithful(FICHAS.catedral.front), ...cast] })
 // Os bancos do começo do percurso são da base, não dos quadrados: entram com o quadrado em que estão.
@@ -506,12 +507,12 @@ function tick(dt: number) {
     away + earshot(places, 'feira', player.x, player.y))
   if (input.enabled && !arrived) elapsed += dt
 
-  if (stage === 'playing' && now.controls && mission.update(dt) === 'falhou')
-    hud.toast(texto('entregas.derreteu'), 5)
+  const failed = stage === 'playing' && now.controls ? mission.update(dt) : null
+  if (failed) hud.toast(failed, 5)
   const left = Math.hypot(goal[0] - player.x, goal[1] - player.y)
   if (!arrived && left < 2.5) {
     arrived = true
-    if (mission.state === 'livre') hud.toast(texto('avisos.chegou_alfandega'), 7)
+    if (mission.untouched) hud.toast(texto('avisos.chegou_alfandega'), 7)
   }
 }
 
@@ -521,12 +522,13 @@ function show(dt: number) {
   for (const c of cast) c.move = actions.machine.is('conversando') && Math.hypot(c.x - player.x, c.y - player.y) < 3 ? 'conversando' : 'parado'
   const left = Math.hypot(goal[0] - player.x, goal[1] - player.y)
   // Antes da missão, o primeiro destino é só um passeio até a Alfândega.
-  const walking = !arrived && mission.state === 'livre'
+  const walking = !arrived && mission.untouched
   const target = walking ? goal : mission.target.at
   if (hud.goal !== target) setGoal(target)
   hud.objective(walking ? texto('jogo.primeiro_destino', { lugar: FICHAS.alfandega.short, metros: Math.round(left) })
     : texto('jogo.objetivo', { objetivo: mission.objective, metros: Math.round(Math.hypot(target[0] - player.x, target[1] - player.y)) }))
-  hud.countdown(mission.running ? texto('entregas.relogio', { tempo: asTime(mission.left) }) : '', mission.left < 45)
+  const { text, hurry } = mission.countdown
+  hud.countdown(text, hurry)
   if ((streetTimer -= dt) <= 0) {
     streetTimer = 0.4
     hud.street(player.x, player.y, player.on ? player.on.n : places.find((p) => (p.id === 'mercado' || p.id === 'catedral') && within(p.building!.p[0], player.x, player.y))?.short ?? '', passages.over(player.x, player.y, player.floor))

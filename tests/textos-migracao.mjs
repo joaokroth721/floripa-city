@@ -28,12 +28,12 @@ try {
   for (const [caminho, quais] of [['src/speech.ts', ['LINES']], ['src/frota.ts', ['FROTA']], ['src/bag/itens.ts', ['ITENS']], ['src/bag/ui.ts', ['TEXT']], ['src/save/ui.ts', ['TEXT']], ['src/editor/painel.ts', ['COLORS', 'BAY_NAMES', 'PART_NAMES']]]) {
     const [a, b] = await par(caminho)
     for (const nome of quais) {
-      const limpa = (o) => { const t = Array.isArray(o) ? o : tudo(o); if (t.openWith) t.openWith.pop(); return t } // a mochila só conta números
+      const limpa = (o) => { const t = Array.isArray(o) ? o : tudo(o); if (t.openWith) t.openWith.pop(); delete t.states; return t } // a mochila só conta números; os estados foram para os roteiros
       igual(`${caminho}, ${nome}`, limpa(a[nome]), limpa(b[nome]))
     }
   }
-  const missao = ({ Mission, NILO, CLIENTS, TIME }) => {
-    const dito = [NILO, ...CLIENTS].map((c) => c.name), m = new Mission()
+  const missao = (m, TIME) => {
+    const [NILO, ...CLIENTS] = m.contacts, dito = m.contacts.map((c) => c.name)
     const nota = (quem) => { if (quem) dito.push(m.talk(quem)); dito.push(m.objective) }
     for (const tempo of [100, 200, 50]) {
       for (const c of CLIENTS) nota(c)
@@ -46,7 +46,9 @@ try {
     nota()
     return dito
   }
-  igual('missão, do começo ao fim, com e sem recorde', ...(await par('src/mission.ts')).map(missao))
+  const { Mission, TIME } = await import(pathToFileURL(join(velha, 'src/mission.ts')).href)
+  const { Missions } = await import('../src/missoes/motor.ts'), { ENTREGAS } = await import('../src/missoes/entregas.ts')
+  igual('missão, do começo ao fim, com e sem recorde', missao(new Mission(), TIME), missao(new Missions([ENTREGAS]), TIME))
   igual('números do medidor', ...(await par('src/peso.ts')).map(({ number }) => [0, 999, 9999, 10000, 1234567].map(number)))
 
   // 3. Todo texto que havia no código continua igual em textos/. Os que eram montados aos pedaços viraram frases inteiras, conferidas uma a uma.

@@ -41,7 +41,7 @@ for (const [name, options] of [['pc', { viewport: { width: 480, height: 270 } }]
       await shot('relogio')
     }
   }
-  assert.equal(await page.evaluate(() => window.__game.mission.state), 'feita')
+  assert.equal(await page.evaluate(() => window.__game.mission.now.state), 'feita')
   await page.waitForFunction(() => JSON.parse(localStorage.getItem('floripa-city:jogo')).partes.missoes.recordes.entregas > 0)
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
   assert.deepEqual(errors, [])

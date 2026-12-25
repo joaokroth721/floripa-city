@@ -36,6 +36,19 @@ Texto novo, para quem programa:
 
 Frases que ainda não têm lugar no jogo cabem em um arquivo com a linha `# Ainda sem uso no jogo.` no começo: entram na conferência e na folha, mas não na página. A tela de carregamento roda antes do jogo e só pode usar `textos/15-carregando.toml`.
 
+## Missões
+
+Cada missão é um roteiro: um arquivo de dados em `src/missoes/`, executado por `src/missoes/motor.ts`. Para criar uma:
+
+1. **Falas e objetivos:** um arquivo em `textos/`, como `71-recado.toml` (ver acima). As frases podem usar `{lugar}`, `{minutos}`, `{tempo}` e `{melhor}`; o jogo põe os valores.
+2. **Pessoas:** quem ainda não existe ganha uma linha em `src/missoes/personagens.ts`, com nome, corpo, lugar e ponto de encontro. O ponto fica em `spots`, em `src/places/fichas.ts`. A mesma pessoa pode estar em várias missões.
+3. **Itens e dinheiro:** item novo em `src/bag/itens.ts`, com `quest: true`; valor em `src/bag/valores.ts`; o texto de um motivo novo, em `src/bag/ui.ts`.
+4. **Roteiro:** copie `src/missoes/entregas.ts` com o nome do id, como `recado.ts`, e troque os passos. Os campos estão explicados em `src/missoes/roteiro.ts`. Falar com a pessoa do primeiro passo começa a missão; a do último termina.
+5. **Pôr no jogo:** uma linha em `src/missoes/index.ts`. A ordem da lista é a ordem em que o objetivo aparece na tela; só uma missão anda de cada vez.
+6. `npm run build` recusa id ou texto errado, e `npm test` confere o resto, dizendo o arquivo e o passo.
+
+O id da missão e os dos passos não mudam depois de publicados: os jogos salvos apontam para eles.
+
 ## Mapa
 
 ```bash
