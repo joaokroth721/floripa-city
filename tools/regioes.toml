@@ -318,6 +318,69 @@ contorno = [
   [11790, -60], [11880, 40], [11900, 130], [11790, 150], [11680, 60], [11560, -40], [11330, -60],
 ]
 
+# Do aterro à boca oeste do Túnel Antonieta de Barros, com o começo da José Mendes.
+[[bairro]]
+nome = "prainha-sul"
+titulo = "Prainha"
+lote_minimo = 6.5
+
+[[bairro.parte]]
+nome = "jose-mendes"
+kit = "residencial"
+contorno = [
+  [440, -930], [150, -960], [80, -900], [0, -760], [0, -660], [247, -660], [253, -638], [269, -621], [285, -615], [315, -615], [335,
+  -625], [346, -639], [351, -678], [420, -740], [460, -850],
+]
+
+# Da boca leste do túnel ao Pantanal: Prefeito Waldemar Vieira, João Motta Espezim e o começo da Via Expressa Sul.
+[[bairro]]
+nome = "saco-dos-limoes"
+titulo = "Saco dos Limões"
+lote_minimo = 6.5
+
+[[bairro.parte]]
+nome = "costeira"
+kit = "residencial"
+contorno = [
+  [930, -1060], [1010, -1000], [1100, -1010], [1131, -992], [1287, -864], [1331, -840], [1360, -830], [1481, -813], [1540, -810], [1563,
+  -818], [1753, -925], [1790, -960], [1848, -1043], [1955, -1132], [2009, -1199], [2116, -1285], [2189, -1361], [2263, -1423], [2320,
+  -1430], [2330, -1560], [2200, -1560], [2102, -1442], [2087, -1431], [1670, -1187], [1557, -1139], [1520, -1250], [1560, -1340], [1540,
+  -1420], [1480, -1450], [1250, -1460], [1180, -1330], [1000, -1260], [989, -1244], [961, -1244], [939, -1230], [928, -1200], [938,
+  -1171], [930, -1160],
+]
+
+# Rua Capitão Romualdo de Barros: do Saco dos Limões ao lado oeste da UFSC.
+[[bairro]]
+nome = "carvoeira"
+titulo = "Carvoeira"
+lote_minimo = 6.5
+
+[[bairro.parte]]
+nome = "capitao-romualdo"
+kit = "residencial"
+contorno = [
+  [1858, -1115], [1830, -1129], [1803, -1124], [1784, -1106], [1778, -1080], [1785, -1059], [1821, -1011], [1860, -900], [1850, -810],
+  [1867, -710], [1870, -620], [2040, -370], [2310, -229], [2332, -225], [2354, -231], [2367, -243], [2376, -264], [2373, -286], [2364,
+  -302], [2267, -391], [2120, -459], [2090, -480], [2054, -527], [2030, -583], [1972, -670], [1960, -709], [1960, -900], [1949, -945],
+  [1932, -1005], [1905, -1053], [1880, -1120],
+]
+
+# Rua Deputado Antônio Edu Vieira, da Costeira à UFSC, e a ponta sul da Avenida César Seara.
+[[bairro]]
+nome = "pantanal"
+titulo = "Pantanal"
+lote_minimo = 6.5
+
+[[bairro.parte]]
+nome = "edu-vieira"
+kit = "residencial"
+contorno = [
+  [2230, -1430], [2309, -1430], [2339, -1407], [2420, -1200], [2560, -1060], [2917, -832], [2927, -815], [2940, -786], [2750, -529],
+  [2744, -503], [2757, -475], [2785, -461], [2819, -471], [2845, -499], [3217, -480], [3227, -452], [3253, -435], [3280, -437], [3298,
+  -449], [3308, -469], [3308, -501], [3295, -541], [3275, -570], [3270, -600], [3045, -792], [3000, -900], [2882, -979], [2526, -1260],
+  [2512, -1277], [2500, -1360], [2401, -1475], [2320, -1540], [2244, -1545], [2220, -1534], [2205, -1507], [2207, -1476], [2230, -1451],
+]
+
 # Kits de fachada por rua (todos os prédios com o meio a até tantos metros dela: ate; sem ele, 35), contorno ou círculo.
 # Vale o primeiro bloco que servir; depois, o kit do bairro. tools/fachadas.toml e tools/correcoes.toml passam por cima.
 [[fachada]]
@@ -344,6 +407,9 @@ ruas = ["Rua Tenente Silveira", "Avenida Rio Branco", "Avenida Paulo Fontes", "R
 sem_rua = [
   [[-2016, 622], [-1912, 622], [-1912, 700], [-2016, 700]],
   [[-1965, 505], [-1896, 505], [-1896, 595], [-1965, 595]],
+  # As servidões que cruzam o Túnel Antonieta de Barros por cima, rente às duas bocas: na verdade, bem mais altas que o relevo daqui.
+  [[925, -1085], [950, -1070], [1008, -1085], [1008, -1112], [940, -1135]],
+  [[330, -870], [380, -870], [380, -795], [330, -795]],
 ]
 # Rodovia no dado, mas de uma faixa por sentido: a serra, a Avenida Afonso Delambert Neto e a das Rendeiras.
 pista_simples = [[5640, 700], [5640, -1500], [11300, -1500], [11300, 700]]
@@ -372,6 +438,9 @@ orla = [
     [-1935, 180], [-1990, 90], [-2060, 50], [-1600, 50], [-1600, 1010],
   ],
   [
+    [1050, -1190], [1220, -1262], [1275, -1330], [1300, -1415], [1420, -1415], [1440, -1345], [1560, -1395], [1560, -1600], [1150, -1600], [1000, -1300],
+  ],
+  [
     [440, 2310], [572, 2310], [616, 2555], [654, 2641], [725, 2740], [803, 2809], [1261, 3097], [1328, 3127], [1417, 3151], [1523, 3159],
     [1636, 3140], [2108, 2972], [2204, 2925], [2299, 2857], [2350, 2920], [2350, 3270], [877, 3300], [731, 3218], [440, 3014],
   ],
@@ -379,6 +448,11 @@ orla = [
 # Gramado de verdade, sem prédio inventado: a beira do mangue e os canteiros da Avenida Professor Henrique da Silva Fontes e do
 # trevo do CIC, a volta do Terminal da Trindade, o jardim da igreja da Trindade e as margens do Rio Itacorubi.
 vazio = [
+  # Aterro entre a Prainha e a José Mendes, e o que ficou vago entre a Waldemar Vieira e a Via Expressa Sul.
+  [[60, -660], [300, -660], [300, -780], [235, -870], [130, -900], [60, -800]],
+  [[925, -1170], [925, -1060], [1005, -1085], [1035, -1112], [1010, -1148]],
+  [[335, -775], [455, -830], [440, -905], [325, -850]],
+  [[1130, -1110], [1290, -1075], [1500, -1072], [1570, -1110], [1570, -1370], [1440, -1340], [1240, -1250], [1060, -1170]],
   [
     [2290, 2865], [2400, 2740], [2470, 2560], [2500, 2400], [2440, 2330], [2570, 2290], [2590, 2190], [2640, 2010], [2700, 1840], [2790, 1660],
     [2900, 1490], [3100, 1300], [3260, 1160], [3360, 1060], [3400, 960], [3440, 800], [3440, 650], [3390, 440], [3340, 200], [3290, 20],

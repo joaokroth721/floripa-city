@@ -50,7 +50,7 @@ test('nenhuma rua com trânsito nem rua com nome passa de 12,5%', () => {
   const [bx, by] = opening.bridge[1], [cx, cy] = opening.bend[0]
   // Por passagens a rampa é a delas, conferida em tests/passages.test.ts.
   const own = (e: { h?: (number | null)[] }) => !!e.h
-  const lines: [string, Point[]][] = [...net.roads.filter((e: Edge) => !own(e)).map((e: { p: Point[] }) => ['malha', e.p]), ...map.streets.flatMap((s) => s.l.map((l): [string, Point[]] => [s.n, l]))]
+  const lines: [string, Point[]][] = [...net.roads.filter((e: Edge) => !own(e)).map((e: { p: Point[] }) => ['malha', e.p]), ...map.streets.filter((s) => !s.n.startsWith('Túnel')).flatMap((s) => s.l.map((l): [string, Point[]] => [s.n, l]))]
   for (const [name, line] of lines) for (const [a, b] of walk(line)) {
     // Na serra da Lagoa a estrada tem perfil próprio, conferido em tests/passages.test.ts.
     if (name === 'Rodovia Admar Gonzaga' && a[0] > 6740 && a[0] < 7455) continue

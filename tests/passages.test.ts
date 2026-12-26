@@ -7,7 +7,7 @@ import { Deck } from '../src/deck.ts'
 import { drive, exitSpot, pushFromCars, settle } from '../src/drive.ts'
 import { along, type Edge, legs, rise } from '../src/network.ts'
 import { createPassages, footings, liteSpots } from '../src/overpass.ts'
-import { type Barrier, CLEAR, OPEN, outline, type Passage, passages, PARAPET, RETAINING, type Section, TUNNEL } from '../src/passages.ts'
+import { type Barrier, CLEAR, CUT, OPEN, outline, type Passage, passages, PARAPET, RETAINING, ROOF, type Section, TUNNEL } from '../src/passages.ts'
 import { ground, height } from '../src/relief.ts'
 import { Traffic } from '../src/traffic.ts'
 import { read, tiles } from './cidade.ts'
@@ -149,6 +149,36 @@ test('túnel: piso, paredes, teto e luz; em cima dele a rua continua', () => {
   for (const m of meshes) box.expandByObject(m)
   assert.ok(box.min.y > z - 1 && box.max.y < z + CLEAR + 0.1)
   assert.equal(liteSpots([8, 1, s.map((v) => [v[0], y, z]), tunnel.f, []]).length, 0)
+})
+
+test('Túnel Antonieta de Barros: piso contínuo, teto, paredes e morro inteiro por cima', () => {
+  const tubes = all.filter((p) => p.id.startsWith('antonieta'))
+  assert.deepEqual([...new Set(tubes.map((p) => p.id))].sort(), ['antonieta-ida', 'antonieta-volta'])
+  using(all, (walls) => {
+    let deep = 0, mouths = 0
+    for (const p of tubes) p.f.forEach((flag, i) => {
+      if (!(flag & TUNNEL)) return
+      const [a, b] = [p.s[i], p.s[i + 1]], [x, y] = middle([0, 1, 2, 3, 4].map((k) => (a[k] + b[k]) / 2) as Section), z = (a[4] + b[4]) / 2, top = height(x, y)
+      assert.ok(Math.abs(ground(x, y, z) - z) < 0.02, `piso em ${x}, ${y}`)
+      assert.ok(Math.abs(passages.ceiling(x, y, z) - z - CLEAR) < 0.1, `teto em ${x}, ${y}`)
+      assert.equal(passages.on(x, y, z)?.id, p.id)
+      // De lado a lado a parede segura, e no meio cabe um caminhão.
+      const [u, v] = [(a[2] - a[0]) / p.w, (a[3] - a[1]) / p.w]
+      for (const side of [-1, 1]) {
+        const [mx, my] = walls.move(x, y, u * side * 12, v * side * 12, 0.35, 0, z)
+        assert.ok(Math.hypot(mx - x, my - y) < p.w / 2, `parede em ${x}, ${y}`)
+      }
+      assert.ok(walls.clearance(x, y, 2.4, 0, z) > 2.3, `estreito em ${x}, ${y}`)
+      if (flag & CUT) mouths++
+      else if (top > z) {
+        deep++
+        assert.ok(top > z + CLEAR + ROOF, `o morro aparece dentro do túnel em ${x}, ${y}`)
+        assert.equal(ground(x, y), top)
+        assert.equal(ground(x, y, top), top)
+      }
+    })
+    assert.ok(deep > 200 && mouths > 20, `${deep} ${mouths}`)
+  })
 })
 
 test('as passagens do mapa: rampa suave, pontas no chão e bordas fechadas', () => {

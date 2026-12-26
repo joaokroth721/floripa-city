@@ -22,6 +22,7 @@ STEP = 5        # metros entre seções
 EASE = 14       # metros de concordância entre rampa e trecho plano
 ROOM = 2.6      # altura livre a partir da qual se passa por baixo
 RAIL = 0.95     # guarda-corpo
+CLEAR, ROOF = 5.2, 0.6  # altura livre de um túnel e a laje por cima dela; CLEAR é o de src/passages.ts
 FLUSH = 0.3     # diferença de nível que dispensa muro
 OPEN, CUT, TUNNEL, STAIRS = 1, 2, 4, 8  # marcas de cada trecho, as mesmas de src/passages.ts
 KEYS = {"id", "via", "nome", "tipo", "largura", "calcada", "altura", "rampa", "encontro", "perfil", "acima", "de", "ate", "suspensa",
@@ -70,6 +71,8 @@ class Plan:
         self.width, length = entry["largura"], self.line.length
         spans = flagged(props, "is_bridge", length)
         self.hung = entry.get("suspensa") or (spans[0] if spans else [0, 0])
+        # Viaduto nas duas pontas de um túnel: suspensa = [[a, b], [c, d]].
+        self.hangs = self.hung if isinstance(self.hung[0], list) else [self.hung]
         if "altura" in entry:
             slope, start = entry.get("rampa", 0.06), entry.get("encontro", 3.2)
             a, b = self.hung
@@ -184,7 +187,10 @@ class Passage:
         a, b, line = plan.start, plan.end, plan.line
         corners = [line.project(Point(c)) for c in line.coords]
         stations = set(np.linspace(a, b, max(2, math.ceil((b - a) / STEP) + 1)))
-        stations |= {s for s in [*plan.hung, *(v for pair in entry.get("degraus", []) for v in pair), *(v for v in plan.stops if v)] if a < s < b}
+        stations |= {s for s in [*(v for pair in plan.hangs for v in pair), *(v for pair in entry.get("degraus", []) + entry.get("tunel", []) for v in pair), *(v for v in plan.stops if v)] if a < s < b}
+        # Perto das bocas de um túnel as seções são curtas: é por elas que o morro se abre.
+        for m, way in [(m, way) for pair in entry.get("tunel", []) for m, way in zip(pair, (1, -1))]:
+            stations |= {m + way * 2.5 * k for k in range(1, 28)}
         stations = sorted(stations)
         # Vértice do traçado muito perto de uma seção: ela se muda para lá, em vez de nascer uma lasca.
         for c in corners:
@@ -247,6 +253,11 @@ class Passage:
             return None
         return float(np.interp(s, self.stations, self.z))
 
+    def exposed(self, i, land):
+        """Boca de túnel: aqui o morro passa pelo meio do vão, ou só cobre parte da laje, e tem de se abrir."""
+        ground = [land.at(a[0] + (a[2] - a[0]) * t, a[1] + (a[3] - a[1]) * t) - z for a, z in zip(self.sections[i:i + 2], self.z[i:i + 2]) for t in (0, 0.25, 0.5, 0.75, 1)]
+        return max(ground) > -0.4 and min(ground) < CLEAR + ROOF + 0.1
+
     def flags(self, land):
         out = []
         entry = self.plan.entry
@@ -256,7 +267,9 @@ class Passage:
             f = STAIRS if within(s, entry.get("degraus", [])) else 0
             if within(s, entry.get("tunel", [])):
                 f |= TUNNEL
-            elif within(s, [self.plan.hung]) and self.plan.hung[1] > self.plan.hung[0]:
+                if self.exposed(i, land):
+                    f |= CUT
+            elif within(s, [h for h in self.plan.hangs if h[1] > h[0]]):
                 f |= OPEN
             elif entry.get("corte"):
                 f |= CUT
@@ -326,7 +339,8 @@ def wall_at(m, beyond, z, flag, others, land, over, thick, kind, like=None):
     """Pé, topo, tipo e se é tampado neste ponto da borda, ou None se ali se passa livre. like: obriga a ser do mesmo tipo."""
     ground = land.at(*beyond)
     if flag & TUNNEL:
-        return z - 0.3, z + 5.2, 2, 0
+        # Na boca, a parede segura o morro dos dois lados e serve de guarda-corpo para quem está em cima dele.
+        return (min(ground, z) - 0.4 if flag & CUT or ground < z else z - 0.3), max(z + CLEAR + ROOF, ground + RAIL if flag & CUT else 0), 2, 0
     for other in others:
         # Rua em corte que encontra outra no mesmo nível: fica aberto. Elevados lado a lado têm cada um a sua mureta.
         there = other.inside(*beyond) if like is None and flag & CUT and other.plan.entry.get("corte") else None
@@ -348,10 +362,35 @@ def wall_at(m, beyond, z, flag, others, land, over, thick, kind, like=None):
     return z - thick, z + RAIL, kind, 0
 
 
+def gates(passage, land):
+    """Testeiras de um túnel: a da boca, por cima do vão, e a de dentro do corte, que segura o morro acima da laje."""
+    out, flags = [], passage.flags(land)
+    for i in range(1, len(flags)):
+        a, b = flags[i - 1], flags[i]
+        x, y, u, v = passage.sections[i]
+        z = passage.z[i]
+        if bool(a & TUNNEL) != bool(b & TUNNEL):
+            top = z + CLEAR + 1.8
+        elif a & b & TUNNEL and (a ^ b) & CUT:
+            top = max(land.at(x + (u - x) * t, y + (v - y) * t) for t in (0, 0.25, 0.5, 0.75, 1)) + RAIL
+            if top < z + CLEAR + ROOF:  # o corte começa com o morro ainda abaixo da laje: nada a segurar
+                continue
+        else:
+            continue
+        out.append([round(x, 2), round(y, 2), round(z + CLEAR, 2), round(top, 2), round(u, 2), round(v, 2), round(z + CLEAR, 2), round(top, 2), 2])
+    return out
+
+
 def piers(passage, land, busy):
     """Pilares: [x, y, rumo do eixo, ao longo, de través, pé, topo]. Posição estimada, sempre fora das pistas de baixo."""
     plan, entry = passage.plan, passage.plan.entry
-    a, b = plan.hung
+    if len(plan.hangs) > 1:
+        return [p for hang in plan.hangs for p in row(passage, land, busy, *hang)]
+    return row(passage, land, busy, *plan.hung)
+
+
+def row(passage, land, busy, a, b):
+    plan, entry = passage.plan, passage.plan.entry
     thick, out = entry.get("espessura", 1.0), []
     if b - a < 10:
         return out
@@ -379,7 +418,7 @@ def build(items, land):
     inside, head = bridge()
     landing = land.at(*head)
     # A pista e, nas avenidas, a calçada dela.
-    lanes = [(p["id"], g.buffer(WIDTHS.get(p["class"], 2.4) / 2 + (2 if p["class"] == "primary" else 0))) for _, p, g in load("segment")
+    lanes = [(p["id"], g.buffer(WIDTHS.get(p["class"], 2.4) / 2 + (2 if p["class"] in ("primary", "secondary") else 0))) for _, p, g in load("segment")
              if p["subtype"] == "road" and any(g.distance(i.line) < 5 for i in items)]
     result = []
     for passage in ready:
@@ -391,7 +430,7 @@ def build(items, land):
         data = {
             "id": plan.id, "n": plan.name, "k": entry["tipo"], "w": plan.width,
             "s": [[round(v, 2) for v in (*section, z)] for section, z in zip(passage.sections, passage.z)], "f": flags,
-            "walls": barriers(passage, others, land, lambda x, y: inside(x, y, landing)), "piers": piers(passage, land, busy),
+            "walls": barriers(passage, others, land, lambda x, y: inside(x, y, landing)) + gates(passage, land), "piers": piers(passage, land, busy),
             "t": entry.get("espessura", 1.0),
         }
         if entry.get("calcada"):

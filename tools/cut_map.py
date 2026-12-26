@@ -94,7 +94,7 @@ def thinned(line, flags, slack=0.6):
         while end < len(line) - 1 and flags[end] == flags[at]:
             a, b = line[at], line[end + 1]
             far = max(math.dist(p, [u + (v - u) * k / (end + 1 - at) for u, v in zip(a, b)]) for k, p in enumerate(line[at + 1:end + 1], 1))
-            if far > slack:
+            if far > (0.1 if flags[at] & passagens.TUNNEL else slack):
                 break
             end += 1
         points.append(line[end])
@@ -210,12 +210,22 @@ def wild_land(regions):
     return [[[[round(x), round(y)] for x, y in r] for r in rings] for rings in polygons(frame.difference(waters(frame)).simplify(7)) if Polygon(rings[0]).area > 3000]
 
 
+def keyhole(shape):
+    """Um contorno só para uma área com buracos: entra em cada buraco e volta pela mesma linha, sem largura nenhuma."""
+    points = [tuple(p[:2]) for p in shape.exterior.coords[:-1]]
+    for hole in sorted((h for h in shape.interiors if Polygon(h).area > 60), key=lambda h: h.distance(shape.exterior)):
+        inner = [tuple(p[:2]) for p in hole.coords[:-1]]
+        i, j = min(((i, j) for i in range(len(points)) for j in range(len(inner))), key=lambda k: math.dist(points[k[0]], inner[k[1]]))
+        points = points[:i + 1] + inner[j:] + inner[:j + 1] + points[i:]
+    return points
+
+
 def base_of(cities, regions):
     """O que o jogo precisa sempre. O percurso e o que é único vêm do Centro, o primeiro da lista."""
     first = cities[0]
     base = {k: first[k] for k in ("area", "limit", "coast", "pier", "route", "fig", "streets", "places", "canopies", "bays", "buses", "taxis", "tents")}
     if len(cities) > 1:
-        from build_map import reach  # só aqui: build_map traz junto muito mais
+        from build_map import reachable  # só aqui: build_map traz junto muito mais
         for k in ("coast", "canopies", "bays", "buses", "taxis", "tents"):
             base[k] = [v for city in cities for v in city[k]]
         lands = grounds(cities, regions)
@@ -223,8 +233,10 @@ def base_of(cities, regions):
         base["area"] = next(polygons(tied(lands)))
         # O limite passa pelos trapiches, que só estão em data/raw; correção à mão não o muda.
         kept = MAP / "base.json"
-        base["limit"] = (next(polygons(tied([Polygon(reach(land, drawn)) for land in lands])))[0]
-                         if (MAP.parent.parent / "data" / "raw" / "water.geojson").exists() or not kept.exists() else json.loads(kept.read_text())["limit"])
+        if (MAP.parent.parent / "data" / "raw" / "water.geojson").exists() or not kept.exists():
+            base["limit"] = [[round(x, 2), round(y, 2)] for x, y in keyhole(orient(tied([reachable(land, drawn) for land in lands])))]
+        else:
+            base["limit"] = json.loads(kept.read_text())["limit"]
         streets, places = {}, {}
         for city in cities:
             for s in city["streets"]:

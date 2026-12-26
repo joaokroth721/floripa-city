@@ -10,6 +10,7 @@ const PLACES: Record<string, Point> = {
   Mercado: [-183, 200], 'Beira-Mar': [-400, 1400], 'Mauro Ramos': [690, 1000], 'Hercílio Luz': [-1167, 768], 'Pedro Ivo': [-2079, 198], 'Beira-Mar Continental': [-1890, 640],
   Trindade: [2700, 1500], UFSC: [2950, 100], 'Madre Benvenuta': [4400, 1400], Centrinho: [8300, -200], Rendeiras: [9900, -1040],
   Joaquina: [10060, -3000], Dunas: [9940, -2400], 'Praia Mole': [11300, -250],
+  'José Mendes': [190, -940], 'Saco dos Limões': [1500, -860], Carvoeira: [1910, -800], Pantanal: [2700, -1050],
 }
 
 test('de qualquer bairro se chega a qualquer outro, sem contramão', () => {
@@ -25,6 +26,13 @@ test('de qualquer bairro se chega a qualquer outro, sem contramão', () => {
     while (queue.length) for (const n of next.get(queue.pop()!) ?? []) if (!seen.has(n)) { seen.add(n); queue.push(n) }
     for (const [to, id] of ids) assert.ok(seen.has(id), `de ${from} não se chega a ${to}`)
   }
+})
+
+test('Centro e Saco dos Limões se ligam pelo túnel, nos dois sentidos', () => {
+  const inside = ([x0, x1]: number[]) => all.filter((leg) => leg.heights && leg.length > 800 && Math.min(leg.points[0][0], leg.points.at(-1)![0]) > x0 && Math.max(leg.points[0][0], leg.points.at(-1)![0]) < x1)
+  const tubes = inside([0, 1400])
+  assert.equal(tubes.length, 4, 'duas galerias de duas faixas')
+  assert.equal(tubes.filter((leg) => leg.points[0][0] < leg.points.at(-1)![0]).length, 2, 'metade para cada lado')
 })
 
 test('as três pontes têm trânsito de ponta a ponta, sem degrau', () => {

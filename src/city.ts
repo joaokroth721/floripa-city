@@ -7,7 +7,7 @@ import { createLanes } from './lanes.ts'
 import { FarCity } from './longe.ts'
 import { type Report, weigh } from './peso.ts'
 import { createPassages, footings } from './overpass.ts'
-import { passages } from './passages.ts'
+import { passages, tubes, TUNNEL } from './passages.ts'
 import { putObjects } from './objetos/ruas.ts'
 import { once } from './shared.ts'
 import { Contact, contactMaterial } from './solid.ts'
@@ -232,8 +232,13 @@ export class City {
       yield
     }
     if (data.passages) {
-      group.add(...createPassages(data.passages))
-      yield
+      // As duas galerias de um túnel são desenho demais para uma etapa só.
+      const deep = data.passages.some((p) => p.f.some((flag) => flag & TUNNEL))
+      for (const some of deep ? data.passages.map((p) => [p]) : [data.passages]) {
+        group.add(...createPassages(some))
+        yield
+      }
+      for (const p of data.passages) for (const [x, y, z] of tubes(p)) patch.lights.push({ x, y, z, reach: 15, power: 0.75, hidden: true })
     }
     label(group, 'piso')
     small.push(...yield* createBuildings(data.buildings, data.rim, base.route, group, light, contact, this.faces))

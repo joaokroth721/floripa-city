@@ -8,7 +8,9 @@ import { chunks } from './chunks.ts'
 import { drape } from './drape.ts'
 import type { Ficha } from './places/ficha.ts'
 import { FICHAS, spot } from './places/index.ts'
+import { CLEAR } from './passages.ts'
 import { byTile, postsOf } from './postes.ts'
+import { height } from './relief.ts'
 import { Solid } from './solid.ts'
 import type { Patch } from './street.ts'
 import { seam, type TileData } from './tiles.ts'
@@ -36,9 +38,12 @@ function catamaran(s: Solid, x: number, y: number, dir: Point) {
 /** Diante de uma escadaria a vista fica livre: ali quem ilumina é o próprio monumento. */
 const open = (Object.values(FICHAS) as Ficha[]).flatMap(({ stairs }): [Point, number][] => stairs ? [[stairs.at, 70]] : []).concat(STANDS.map(({ at, bikes }): [Point, number] => [at, bikes * 0.5 + 1.5]))
 
+/** Rua que entra no morro: a luz dela é a do túnel, e não a de postes no alto. */
+const buried = ({ p, h }: Edge) => !!h && p.some(([x, y], i) => h[i] !== null && h[i]! < height(x, y) - CLEAR)
+
 /** Iluminação pública onde não há poste de fiação, que também ilumina; posição em src/postes.ts. */
 export function createPosts(key: string, data: TileData, route: Point[], street: Patch) {
-  const at = once('malha por quadrado', () => ({ roads: byTile(net.roads as Edge[]), walks: byTile(net.paths as Edge[]) }))
+  const at = once('malha por quadrado', () => ({ roads: byTile((net.roads as Edge[]).filter((e) => !buried(e))), walks: byTile(net.paths as Edge[]) }))
   const posts = postsOf(key, data, at.roads.get(key) ?? [], at.walks.get(key) ?? [], route, open)
   for (const { at: [x, y], to } of posts.street) street.stand('posteRua', x, y, to)
   // Rua estreita demais para um poste: a claridade das janelas e portas.

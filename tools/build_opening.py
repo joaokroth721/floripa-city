@@ -16,6 +16,7 @@ from shapely.ops import linemerge, unary_union
 from shapely.strtree import STRtree
 
 from build_map import AREA, FLOOR, KX, KY, ORIGIN, WIDTHS, load, polygons, salt
+from passagens import plans
 from regioes import MAP, run, save
 
 REGION = (-3200, -3700, 12400, 3420)  # x0, y0, x1, y1 em metros: do Estreito à Praia Mole e à Joaquina
@@ -114,12 +115,15 @@ def build_ground(water):
             color = paint.get(props["class"]) or ("#8aa65c" if props["class"] in ("grass", "park", "garden") else None)
             if color and geometry.geom_type.endswith("Polygon"):
                 fill(draw, shapely.make_valid(geometry).intersection(region), color, "#bfb4a5")
+    buried = unary_union([plan.strip(*pair, 4) for plan in plans() for pair in plan.entry.get("tunel", [])])
     for name, props, line in load("segment"):
         width = WIDTHS.get(props["class"])
         if props["subtype"] != "road" or not width or "Ponte" in name or not line.intersects(region):
             continue
-        draw.line(pixels(line.coords), fill="#d8c8a8" if props["class"] == "pedestrian" else "#6f6c6f",
-                  width=round(width / PIXEL * 2), joint="curve")
+        # O que vai por dentro do morro não se vê de cima.
+        for part in shapely.get_parts(line.difference(buried)):
+            draw.line(pixels(part.coords), fill="#d8c8a8" if props["class"] == "pedestrian" else "#6f6c6f",
+                      width=round(width / PIXEL * 2), joint="curve")
     alpha = Image.new("L", image.size, 255)
     fill(ImageDraw.Draw(alpha), water, 0, 255)
     image.putalpha(alpha)

@@ -130,6 +130,8 @@ export class Passages {
 
 /** Altura livre dentro de um túnel, a mesma de tools/passagens.py. */
 export const CLEAR = 5.2
+/** Laje por cima de um túnel, à vista nas bocas. */
+export const ROOF = 0.6
 
 /** As passagens do jogo: as que nunca saem de cena e as dos quadrados montados. */
 export const passages = new Passages()
@@ -142,6 +144,20 @@ export function outline({ s }: Pick<Passage, 's'>, inset = 0): Point[] {
     return [v[k] + (v[o] - v[k]) * t, v[k + 1] + (v[o + 1] - v[k + 1]) * t]
   })
   return [...side(0), ...side(2).reverse()]
+}
+
+/** Lâmpadas de um túnel que clareiam o piso e as paredes à noite: x, y e altura, a cada 12 m. */
+export function tubes({ s, f }: Pick<Passage, 's' | 'f'>): [number, number, number][] {
+  const out: [number, number, number][] = []
+  let since = Infinity
+  f.forEach((flag, i) => {
+    if (!(flag & TUNNEL)) return
+    since += Math.hypot(s[i + 1][0] - s[i][0], s[i + 1][1] - s[i][1])
+    if (since < 12) return
+    since = 0
+    out.push([(s[i][0] + s[i][2]) / 2, (s[i][1] + s[i][3]) / 2, s[i][4] + CLEAR - 0.3])
+  })
+  return out
 }
 
 /** Quem está acima do terreno por mais do que isto não encosta no que há no chão. */

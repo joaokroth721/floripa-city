@@ -96,6 +96,8 @@ export function pack({ tiles, far, route }: City) {
   const bounds = Object.fromEntries(Object.entries(tiles).map(([key, tile]) => [key, limits(key, tile)]))
   const cuts = Object.values(far).flatMap(({ decks = [] }) => decks).flatMap(([w, , line, flags]) => flags.flatMap((flag, i) => {
     const [a, b] = [line[i], line[i + 1]], r = w / 2 + 1
+    // Boca de túnel: o recorte exato, pelo eixo e pela meia largura. O resto do túnel fica embaixo do morro inteiro.
+    if (flag & TUNNEL) return flag & CUT ? [[a[0], a[1], b[0], b[1], w / 2]] : []
     return flag & (CUT | TUNNEL) ? [[Math.min(a[0], b[0]) - r, Math.min(a[1], b[1]) - r, Math.max(a[0], b[0]) + r, Math.max(a[1], b[1]) + r].map(Math.round)] : []
   }))
   // O que a primeira cena usa: o chão, as ruas, os quadrados do começo do percurso e a cidade em volta, em vulto.

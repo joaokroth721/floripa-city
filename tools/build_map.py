@@ -437,12 +437,16 @@ def jetties():
     return unary_union(out)
 
 
-def reach(area, regions):
-    """Até onde se anda: um pouco antes da água e da borda do que é desenhado, e por cima dos trapiches da lagoa."""
+def reachable(area, regions):
     inside = area.buffer(-1.2)
     if area.distance(jetties()) < 5:
         inside = inside.union(jetties())
-    return ring(max(polygons(inside.intersection(regions.buffer(-32).union(doors())).simplify(0.3)), key=lambda p: p.area).exterior.coords)
+    return max(polygons(inside.intersection(regions.buffer(-32).union(doors())).simplify(0.3)), key=lambda p: p.area)
+
+
+def reach(area, regions):
+    """Até onde se anda: um pouco antes da água e da borda do que é desenhado, e por cima dos trapiches da lagoa."""
+    return ring(reachable(area, regions).exterior.coords)
 
 
 def main_street(mafra, buildings):
