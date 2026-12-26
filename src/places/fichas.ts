@@ -154,6 +154,9 @@ export const FICHAS = {
     // Meio do catamarã atracado e o rumo da proa.
     spots: { atracadouro: { at: [-690.5, 1484], facing: -0.36825, text: 'no Trapiche' } },
   },
+  // Villa Romana e CIC: o nome no mapa vem de PLACES.
+  'villa-romana': { name: 'Villa Romana', short: 'Villa Romana', model: 'villa', sign: 26, plot: { p: [[[3377.93, 1187.96], [3484.86, 979.67], [3539.13, 1007.53], [3432.2, 1215.83]]], h: 20 } },
+  cic: { name: 'Centro Integrado de Cultura', short: 'CIC', at: [2333, 2418.5], model: 'cic', trunk: 2, sign: 31 },
   // Trindade e UFSC: o dado aberto traz os prédios; o desenho, de src/ufsc.ts, entra no lugar deles. O nome no mapa vem de PLACES.
   reitoria: {
     name: 'Reitoria da UFSC', short: 'Reitoria da UFSC', model: 'reitoria',

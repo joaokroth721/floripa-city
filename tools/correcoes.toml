@@ -101,12 +101,14 @@ remover = true
 nota = "marquise da igreja da Trindade, que já vem no modelo de src/ufsc.ts (foto 19/03)"
 
 [[predio]]
-id = "3147c20d-da55-4d9b-9c93-181f2fbad1ff"
-cor = "#e6dfd0"
+id = "476c1564-cd0e-4a7c-b434-75d601aa331f"
+altura = 11
+cor = "#c9cccb"
 telhado = "laje"
-janelas = ["liso", "faixa"]
-terreo = ["lojaModerna", "liso"]
-nota = "Villa Romana: parede cega de shopping, em vez de apartamento; vãos estimados"
+janelas = ["faixa", "faixa"]
+terreo = ["aluminio", "liso"]
+sem_loja = true
+nota = "Hospital Universitário: chapa clara e janelas em fila (foto 36/04); altura estimada"
 
 [[predio]]
 id = "b9141162-9b3c-471b-9da6-ed3d97a64364"

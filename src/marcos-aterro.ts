@@ -114,3 +114,46 @@ export function mall(L: number, W: number, H: number): THREE.Mesh {
   }
   return kit.mesh()
 }
+
+/** Villa Romana: dois andares claros de garagem, o corpo ocre com janelas miúdas em fila e, na ponta da avenida, a quina de vidro azul. */
+export function villa(L: number, W: number, H: number): THREE.Mesh {
+  const kit = new Kit(), x = L / 2, z = W / 2, OCHRE = 0xc98f5a, LIGHT = 0xe6dfd0
+  kit.box(-x, x, 0, 7.4, -z, z, LIGHT)
+  kit.box(-x + 0.6, x - 26, 7.4, H, -z + 0.4, z - 0.4, OCHRE)
+  kit.box(-x + 0.3, x - 25.7, H - 0.5, H + 0.3, -z + 0.1, z - 0.1, LIGHT)
+  for (const s of [-1, 1]) {
+    const flat = (a: number, b: number, y0: number, y1: number, o: number, color: number, base = z) => kit.box(a, b, y0, y1, Math.min(s * base, s * (base + o)), Math.max(s * base, s * (base + o)), color)
+    // Térreo: vãos escuros de garagem e vitrines, um a cada 9 m.
+    for (let a = -x + 5; a < x - 8; a += 9) { flat(a, a + 6, 0.3, 3, 0.05, 0x33363a); flat(a, a + 6, 4.4, 5.8, 0.05, GLASS) }
+    flat(-x, x, 3.4, 3.8, 0.25, PALE)
+    // Fileiras de janelas do corpo ocre, e a faixa inclinada clara que corta a fachada.
+    for (const y of [9.4, 13, 16.4]) if (y < H - 2.5) for (let a = -x + 6; a < x - 32; a += 6.5) flat(a, a + 3, y, y + 1.1, 0.06, GLASS, z - 0.4)
+    prism(kit, [[-x * 0.2, 7.4], [-x * 0.2 + 2.4, 7.4], [x * 0.12 + 2.4, H], [x * 0.12, H]], Math.min(s * (z - 0.4), s * (z - 0.1)), Math.max(s * (z - 0.4), s * (z - 0.1)), LIGHT)
+  }
+  // Quina de vidro, arredondada em oito faces.
+  const r = Math.min(z - 1, 24)
+  kit.add(new THREE.CylinderGeometry(r, r, H + 1.5, 24).translate(x - r - 1, (H + 1.5) / 2, 0), 0x41668a)
+  for (const y of [4, 7.6, 11.2, 14.8, 18.4]) if (y < H) kit.add(new THREE.CylinderGeometry(r + 0.08, r + 0.08, 0.22, 24, 1, true).translate(x - r - 1, y, 0), 0x9fb4c4)
+  kit.add(new THREE.CylinderGeometry(r + 0.5, r + 0.5, 0.7, 24).translate(x - r - 1, H + 1.7, 0), LIGHT)
+  return kit.mesh()
+}
+
+/** CIC: a torre-d'água cor de ouro na beira da rua e, em cima do prédio, a caixa de concreto da caixa cênica do teatro. */
+export function culture(at: [number, number], ground: number): THREE.Mesh {
+  const kit = new Kit(), GOLD = 0xd0a45c, high = 27
+  kit.add(new THREE.CylinderGeometry(1.9, 1.9, high, 20).translate(0, high / 2, 0), GOLD)
+  for (let y = 1.4; y < high; y += 1.4) kit.add(new THREE.CylinderGeometry(1.93, 1.93, 0.07, 20, 1, true).translate(0, y, 0), 0xa77f42)
+  kit.add(new THREE.SphereGeometry(1.9, 20, 5, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, 0.4, 1).translate(0, high, 0), GOLD)
+  // Escada de marinheiro.
+  for (const s of [-0.25, 0.25]) kit.box(-2.15, -2.05, 1, high, s - 0.04, s + 0.04, 0xb3542f)
+  for (let y = 1.4; y < high; y += 0.7) kit.box(-2.14, -2.06, y, y + 0.05, -0.25, 0.25, 0xb3542f)
+  const turn = new THREE.Matrix4().makeRotationY(0.248).setPosition(2385 - at[0], 0, -(2455 - at[1]))
+  const box = (w: number, h: number, d: number, x: number, y: number, z: number, color: number) => kit.add(new THREE.BoxGeometry(w, h, d).translate(x, y + h / 2, z), color, turn)
+  box(28, 17, 21, 0, 0, 0, 0x9a9992)
+  for (const s of [-1, 1]) for (let i = 0; i < 6; i++) box(0.5, 9, 0.3, -12 + i * 4.8, 5, s * 10.6, 0x86857e)
+  // Friso vazado no alto.
+  for (const s of [-1, 1]) for (let i = 0; i < 18; i++) for (const y of [14.4, 15.7]) box(0.9, 0.7, 0.12, -13 + i * 1.53, y, s * 10.56, 0x6f6e68)
+  const mesh = kit.mesh()
+  mesh.position.set(at[0], 0.09 + ground, -at[1])
+  return mesh
+}

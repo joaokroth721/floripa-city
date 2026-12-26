@@ -4,7 +4,7 @@ import { BOTTOM, REACH, RISE, STEP, toe, TOP } from './stairs.ts'
 import { floodlit } from './glow.ts'
 import { body, furniture, interior as nave } from './cathedral.ts'
 import { clutter, interior, shell } from './market.ts'
-import { assembly, busStation, conventions, mall } from './marcos-aterro.ts'
+import { assembly, busStation, conventions, culture, mall, villa } from './marcos-aterro.ts'
 import { lagoonChurch, lookout } from './lagoa.ts'
 import { footing, height } from './relief.ts'
 import { outward, Solid } from './solid.ts'
@@ -724,6 +724,8 @@ const MODELS: Record<string, (place: Place, street: Patch) => THREE.Object3D> = 
   centrosul: (place) => fitted(place, conventions),
   assembleia: (place) => fitted(place, assembly),
   shopping: (place) => fitted(place, mall),
+  villa: (place) => fitted(place, villa),
+  cic: (place) => culture(place.at, level(place)),
   'igreja-lagoa': (place) => fitted(place, lagoonChurch),
   mirante: lookout(-1.95, 0.55),
   'mirante-mole': lookout(-1.45, 0.95),

@@ -25,7 +25,8 @@ test('lugares: valem o mesmo que antes das fichas', () => {
   assert.deepEqual(places.filter((p) => p.map).map((p) => p.short), ['Mercado Público', 'Casa da Alfândega', 'Palácio Cruz e Sousa', 'Catedral', 'Teatro (TAC)', 'Ponte Hercílio Luz', 'Rodoviária', 'CentroSul', 'Assembleia', 'Beiramar Shopping', 'Igreja da Lagoa', 'Joaquina', 'Praia Mole', 'Dunas', 'Mirante da Mole', 'Mirante da Lagoa'])
   assert.deepEqual(['mercado', 'alfandega', 'palacio', 'catedral', 'teatro', 'ponte', 'figueira', 'trajano', 'trapiche'].map((id) => signOf(of(id))), [20, 18.5, 19.5, 37, 20, null, null, null, null])
   assert.deepEqual(roofs(places), [of('mercado').building!.p[0], of('catedral').building!.p[0]])
-  assert.deepEqual(trunks(places), [{ at: base.fig, r: 1.7 }])
+  // A figueira e a torre-d'água do CIC.
+  assert.deepEqual(trunks(places), [{ at: base.fig, r: 1.7 }, { at: [2333, 2418.5], r: 2 }])
   assert.ok(earshot(places, 'feira', -273.285, 295.955) < 0.01)
   assert.deepEqual(Object.values(PERSONAGENS).map((c) => [c.at, c.facing]), [[[-97.9, 289.5], -1.01], [[-271.4, 298.8], 2.6], [[-186, 246], 0.55], [[22, 263.5], -0.6], [[50, 359.5], 3.55],
     [[-171.8, 197.2], 0.58], [[-426.9, 390.3], 0.59], [[278.1, 729.3], -1.22], [[-272.2, 1453.2], -0.33], [[-271.2, 1453.5], -0.5], [[-283, 309.6], -2.55], [[72.2, 332], -2.606], [[43.6, 518.4], -2.673], [[-163.5, 190.2], 0.58], [[-1169.9, 766.5], 1.34]])

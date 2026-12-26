@@ -221,7 +221,10 @@ def base_of(cities, regions):
         lands = grounds(cities, regions)
         drawn = shapely.unary_union([r.shape for r in regions])
         base["area"] = next(polygons(tied(lands)))
-        base["limit"] = next(polygons(tied([Polygon(reach(land, drawn)) for land in lands])))[0]
+        # O limite passa pelos trapiches, que só estão em data/raw; correção à mão não o muda.
+        kept = MAP / "base.json"
+        base["limit"] = (next(polygons(tied([Polygon(reach(land, drawn)) for land in lands])))[0]
+                         if (MAP.parent.parent / "data" / "raw" / "water.geojson").exists() or not kept.exists() else json.loads(kept.read_text())["limit"])
         streets, places = {}, {}
         for city in cities:
             for s in city["streets"]:
