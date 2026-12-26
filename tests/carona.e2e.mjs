@@ -213,7 +213,7 @@ for (const [name, options] of [['pc', { viewport: { width: 960, height: 540 } }]
     // A pergunta, as respostas e os botões cabem juntos, na letra do jogo e em uma mais larga. No arquivo guardado a pergunta já tinha resposta.
     await page.evaluate(() => { const { mission } = window.__game; mission.escolhas = {}; mission.now.step = 4 })
     await page.waitForFunction(() => document.getElementById('action-3-label').textContent === 'Só o recibo.')
-    for (const [width, height, font] of [[360, 640, ''], [320, 568, ''], [320, 568, 'DejaVu Sans'], [640, 360, '']]) {
+    for (const [width, height, font] of [[360, 640, ''], [320, 568, ''], [320, 568, 'DejaVu Sans'], [640, 360, ''], [640, 360, 'DejaVu Sans']]) {
       await page.setViewportSize({ width, height })
       await page.evaluate((font) => {
         document.body.style.fontFamily = font
