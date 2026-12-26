@@ -413,10 +413,14 @@ def city(area, garden=False, slim=3):
     return buildings if garden else buildings + infill(area, buildings, slim=slim)
 
 
+def reachable(area, regions):
+    inside = area.buffer(-1.2)
+    return max(polygons(inside.intersection(regions.buffer(-32).union(doors())).simplify(0.3)), key=lambda p: p.area)
+
+
 def reach(area, regions):
     """Até onde se anda: um pouco antes da água e da borda do que é desenhado."""
-    inside = area.buffer(-1.2)
-    return ring(max(polygons(inside.intersection(regions.buffer(-32).union(doors())).simplify(0.3)), key=lambda p: p.area).exterior.coords)
+    return ring(reachable(area, regions).exterior.coords)
 
 
 def main_street(mafra, buildings):

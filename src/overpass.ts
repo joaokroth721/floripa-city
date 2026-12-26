@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import { BULB, paintMaterial } from './glow.ts'
-import { type Passage, CLEAR, CUT, OPEN, PARAPET, RETAINING, type Section, STAIRS, TUNNEL } from './passages.ts'
+import { type Passage, CLEAR, CUT, OPEN, PARAPET, RETAINING, ROOF, type Section, STAIRS, TUNNEL } from './passages.ts'
 import { height } from './relief.ts'
 import { once } from './shared.ts'
 import { type P3, Solid } from './solid.ts'
@@ -51,7 +51,13 @@ function floor({ tar, slab, plain: s }: Floors, p: Passage) {
     }
     if (flag & TUNNEL) {
       const top = (v: Section, k: 0 | 2): P3 => [v[k], v[k + 1], v[4] + CLEAR]
-      s.face([top(a, 0), top(b, 0), top(b, 2), top(a, 2)], UNDER)
+      s.face([top(a, 0), top(b, 0), top(b, 2), top(a, 2)], WHITE)
+      // A laje vista de cima, na boca; e, por dentro, a barra clara das paredes.
+      const over = (v: Section, k: 0 | 2): P3 => [v[k], v[k + 1], v[4] + CLEAR + ROOF]
+      if (flag & CUT) s.face([over(a, 0), over(a, 2), over(b, 2), over(b, 0)], CONCRETE)
+      const wall = (v: Section, t: number, up: number): P3 => [...across(v, t < 0 ? wide(v) + t : t), v[4] + up]
+      s.face([wall(a, 0.26, 0.1), wall(b, 0.26, 0.1), wall(b, 0.26, 2.6), wall(a, 0.26, 2.6)], WHITE)
+      s.face([wall(a, -0.26, 0.1), wall(b, -0.26, 0.1), wall(b, -0.26, 2.6), wall(a, -0.26, 2.6)].reverse() as P3[], WHITE)
     }
     along += length
   })
@@ -149,10 +155,18 @@ export function createPassages(list: Passage[]): THREE.Mesh[] {
     edges(body, p)
     columns(body, p)
     posts(body, p)
+    // Duas fileiras de luminárias, a cada 6 m.
+    let since = Infinity
     p.f.forEach((flag, i) => {
       if (!(flag & TUNNEL)) return
-      const [a, b] = [p.s[i], p.s[i + 1]], [x, y] = across(a, wide(a) / 2), dir: Point = [b[0] - a[0], b[1] - a[1]], l = Math.hypot(...dir)
-      lamps.box(x, y, [dir[0] / l, dir[1] / l], 1.4, 0.3, a[4] + CLEAR - 0.14, a[4] + CLEAR - 0.02, 0xffe9c0)
+      since += Math.hypot(p.s[i + 1][0] - p.s[i][0], p.s[i + 1][1] - p.s[i][1])
+      if (since < 6) return
+      since = 0
+      const [a, b] = [p.s[i], p.s[i + 1]], dir: Point = [b[0] - a[0], b[1] - a[1]], l = Math.hypot(...dir)
+      for (const side of [0.24, 0.76]) {
+        const [x, y] = across(a, wide(a) * side)
+        lamps.box(x, y, [dir[0] / l, dir[1] / l], 1.6, 0.3, a[4] + CLEAR - 0.14, a[4] + CLEAR - 0.02, 0xffe9c0)
+      }
     })
   }
   const paint = once('pintura', paintMaterial)
@@ -188,6 +202,8 @@ export function liteSpots([w, t, line, flags, piers]: Lite): { at: THREE.Matrix4
     out.push({ at: m.setPosition((a[0] + b[0]) / 2, (a[2] + b[2]) / 2 + (top + bottom) / 2, -(a[1] + b[1]) / 2), tint })
   }
   flags.forEach((flag, i) => {
+    // Do túnel só a boca aparece: um bloco de concreto encravado no morro.
+    if (flag & TUNNEL && flag & CUT) box(line[i], line[i + 1], w, CLEAR + ROOF, -0.6, SIDE)
     if (flag & (CUT | TUNNEL)) return
     const a = line[i], b = line[i + 1], mid = (a[2] + b[2]) / 2
     if (Math.hypot(a[0] - b[0], a[1] - b[1]) < 0.1) return

@@ -236,7 +236,10 @@ def main():
     # Ruas com trânsito e todas as que têm nome, calçadões inclusive. A Almirante Lamego corta o barranco da ponte: ali não.
     away = np.hypot(xs[:-1, :-1] + CELL / 2 - island[0], ys[:-1, :-1] + CELL / 2 - island[1])
     street = crossed(wide(rest, 4))
-    street |= crossed(wide([l for s in city["streets"] for l in s["l"]], 4)) & (away > 130)
+    # Rua que entra num túnel não alisa o morro por cima dele.
+    under = unary_union([plan.strip(*pair, 24) for plan in plans() for pair in plan.entry.get("tunel", [])])
+    above = lambda l: [list(part.coords) for part in shapely.get_parts(LineString(l).difference(under)) if part.length > 1] if len(l) > 1 else []
+    street |= crossed(wide([part for s in city["streets"] for l in s["l"] for part in above(l)], 4)) & (away > 130)
     asphalt = crossed([shapely.make_valid(Polygon(p[0], p[1:])) for p in city["roads"]]) | crossed(wide([p["p"] for p in net["paths"]], 1))
     steep = np.where(street, STREET, np.where(asphalt, LANE, HILL)) * CELL
     # Na serra a estrada fica no limite por centenas de metros: a folga é para o arredondamento da grade.

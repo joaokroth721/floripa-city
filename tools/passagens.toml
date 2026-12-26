@@ -18,7 +18,8 @@
 #                            e encontro (altura do aterro onde começa a parte suspensa, 3.2)
 #     perfil = [[metro, nível], ...]   nível do jogo (0 = orla) ao longo da via; com  acima = true, altura sobre o chão
 #   de, ate                  onde começa e acaba, em metros pela via; sem eles, sai das rampas ou do perfil
-#   suspensa = [a, b]        parte sem apoio no chão; sem ela, vale a do dado aberto
+#   suspensa = [a, b]        parte sem apoio no chão; sem ela, vale a do dado aberto. Duas: [[a, b], [c, d]]
+#   tunel = [[a, b]]         trecho dentro do morro; nas bocas, o terreno se abre sozinho
 #   degraus = [[a, b]]       trechos em escada
 #   corte = true             abre o chão onde a passagem fica abaixo dele
 #   apoio = true             o relevo em volta procura acompanhar o perfil desta rua, em toda a extensão do perfil
@@ -237,6 +238,30 @@ encontro = 0.6
 estimada = true
 nota = "A outra pista, de 194 a 241 m."
 
+[[passagem]]
+id = "antonieta-ida"
+via = "3ab78789"
+nome = "Túnel Antonieta de Barros"
+tipo = "carro"
+largura = 10.5
+perfil = [[0, 0], [100, 6.6], [140, 7], [203, 7.4], [899, 9.6], [985, 9.1], [1120, 1.6]]
+suspensa = [[60, 203], [905, 1010]]
+tunel = [[203, 905]]
+estimada = true
+nota = "Sentido Saco dos Limões: viadutos de 72 a 174 m, sobre a Silva Jardim, e de 899 a 989 m, sobre a Jerônimo José Dias; túnel entre eles. A boca oeste está uns 25 m para dentro da do dado, onde o relevo suavizado alcança a pista. Altura pelo vão livre dos viadutos; dentro, quase plano. Largura para duas faixas e acostamento."
+
+[[passagem]]
+id = "antonieta-volta"
+via = "83396e2d"
+nome = "Túnel Antonieta de Barros"
+tipo = "carro"
+largura = 10.5
+perfil = [[20, 1.7], [165, 9.3], [258, 9.9], [952, 7.4], [1060, 6.8], [1165, 0]]
+suspensa = [[115, 252], [952, 1105]]
+tunel = [[252, 952]]
+estimada = true
+nota = "Sentido Centro: viadutos de 172 a 262 m e de 985 a 1079 m; túnel de 262 a 970 m no dado; a boca do Centro foi ajustada ao relevo suavizado."
+
 [[ignorar]]
 via = ["992d7faa", "6f62ffc1", "7d3375e9"]
 motivo = "Ponte Hercílio Luz: src/deck.ts"
@@ -252,10 +277,6 @@ motivo = "rampas de garagem particular, sem saída do outro lado: não há túne
 [[ignorar]]
 via = ["690100ce"]
 motivo = "passarela de pedestres pendurada embaixo da Ponte Pedro Ivo: falta foto de como ela é"
-
-[[ignorar]]
-via = ["3ab78789", "83396e2d"]
-motivo = "acessos do Túnel Antonieta de Barros: entram quando o mapa chegar ao Saco dos Limões; até lá, a avenida acaba antes"
 
 [[ignorar]]
 via = ["805d4965", "eee32390"]
@@ -321,3 +342,7 @@ motivo = "passarelas do trevo do CIC: o dado não traz as escadas, que não cabe
 [[ignorar]]
 via = ["c8132f5d"]
 motivo = "Rua Joe Collaço ao sul da Praça Donato da Silva: sai da área desenhada logo depois"
+
+[[ignorar]]
+via = ["4f091e41"]
+motivo = "ciclovia da Via Expressa Sul: as pontes dela sobre os canais ficam depois da borda do mapa"

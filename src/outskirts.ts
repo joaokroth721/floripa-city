@@ -6,7 +6,7 @@ import { carga } from './baixados.ts'
 import { chunks } from './chunks.ts'
 import { LIGHT } from './daylight.ts'
 import { type Bay, bayTexture, layer } from './facades.ts'
-import { outside } from './drape.ts'
+import { outside, upward } from './drape.ts'
 import { FOLD, height } from './relief.ts'
 import { once } from './shared.ts'
 import { roofTile } from './textures.ts'
@@ -18,11 +18,66 @@ const [X0, Y0, X1, Y1] = opening.region
 /** Sorteio de sequência fixa: a cidade é sempre igual. */
 const dice = (seed: number) => () => (seed = (seed * 16807) % 2147483647) / 2147483647
 
+/** Contorno anti-horário de uma boca de túnel: eixo e meia largura. */
+function mouth([x, y, x1, y1, r]: number[]): Point[] {
+  const l = Math.hypot(x1 - x, y1 - y), [u, v] = [((x1 - x) / l), ((y1 - y) / l)]
+  return [[x + v * r, y - u * r], [x1 + v * r, y1 - u * r], [x1 - v * r, y1 + u * r], [x - v * r, y + u * r]]
+}
+
+/** O que sobra de um polígono convexo fora de outro, em pedaços convexos; os dois em sentido anti-horário. */
+export function without(shape: Point[], hole: Point[]): Point[][] {
+  const out: Point[][] = []
+  let rest = shape
+  for (let i = 0; i < hole.length && rest.length; i++) {
+    const [a, b] = [hole[i], hole[(i + 1) % hole.length]], side = (p: Point) => (b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0])
+    const inner: Point[] = [], outer: Point[] = []
+    rest.forEach((p, k) => {
+      const q = rest[(k + 1) % rest.length], [d, e] = [side(p), side(q)]
+      if (d >= 0) inner.push(p)
+      if (d <= 0) outer.push(p)
+      if (d * e < 0) {
+        const t = d / (d - e), cross: Point = [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t]
+        inner.push(cross)
+        outer.push(cross)
+      }
+    })
+    if (outer.length > 2) out.push(outer)
+    rest = inner.length > 2 ? inner : []
+  }
+  return rest.length ? out : [shape]
+}
+
 /** O terreno todo, também embaixo da área jogável: é o chão dos quadrados que estão longe ou ainda não chegaram. */
 function land(map: THREE.Texture, cuts: number[][]): THREE.Object3D {
-  // Onde há rua em corte ou túnel fica um buraco, do tamanho de uma célula da grade: o chão taparia o caminho.
-  const half = FOLD / 2, hole = (x: number, y: number) => cuts.some(([w, s, e, n]) => x + half > w && x - half < e && y + half > s && y - half < n)
-  const { position, normal, index } = outside(hole), uv: number[] = []
+  // Onde há rua em corte fica um buraco, do tamanho de uma célula da grade: o chão taparia o caminho.
+  const half = FOLD / 2, wide = cuts.filter((c) => c.length === 4), mouths = cuts.filter((c) => c.length === 5).map(mouth)
+  const buried = (x: number, y: number) => wide.some(([w, s, e, n]) => x + half > w && x - half < e && y + half > s && y - half < n)
+  // Na boca de um túnel o buraco é exato: a célula sai inteira e volta recortada.
+  const split = (x: number, y: number) => mouths.filter((ring) => ring.some(([a]) => a > x - half) && ring.some(([a]) => a < x + half) && ring.some(([, b]) => b > y - half) && ring.some(([, b]) => b < y + half))
+  const pieces: Point[][] = []
+  const { position, normal, index } = outside((x, y) => {
+    if (buried(x, y)) return true
+    return split(x, y).length > 0
+  }), uv: number[] = []
+  const seen = new Set<string>()
+  for (const ring of mouths) {
+    const xs = ring.map((p) => p[0]), ys = ring.map((p) => p[1]), low = (v: number[]) => Math.floor(Math.min(...v) / FOLD), high = (v: number[]) => Math.floor(Math.max(...v) / FOLD)
+    for (let i = low(xs); i <= high(xs); i++) for (let j = low(ys); j <= high(ys); j++) {
+      const [x, y] = [i * FOLD, j * FOLD], around = split(x + half, y + half)
+      if (seen.has(`${i} ${j}`) || !around.length || buried(x + half, y + half)) continue
+      seen.add(`${i} ${j}`)
+      const [a, b, c, d]: Point[] = [[x, y], [x + FOLD, y], [x, y + FOLD], [x + FOLD, y + FOLD]]
+      for (const face of [[a, b, c], [c, b, d]]) pieces.push(...around.reduce<Point[][]>((left, hole) => left.flatMap((p) => without(p, hole)), [face]))
+    }
+  }
+  for (const piece of pieces) {
+    const first = position.length / 3
+    for (const [x, y] of piece) {
+      position.push(x, height(x, y), -y)
+      normal.push(...upward(x, y))
+    }
+    for (let k = 1; k < piece.length - 1; k++) index.push(first, first + k, first + k + 1)
+  }
   for (let i = 0; i < position.length; i += 3) uv.push((position[i] - X0) / (X1 - X0), (-position[i + 2] - Y0) / (Y1 - Y0))
   const g = new THREE.BufferGeometry()
   g.setAttribute('position', new THREE.Float32BufferAttribute(position, 3))

@@ -130,6 +130,8 @@ export class Passages {
 
 /** Altura livre dentro de um túnel, a mesma de tools/passagens.py. */
 export const CLEAR = 5.2
+/** Laje por cima de um túnel, à vista nas bocas. */
+export const ROOF = 0.6
 
 /** As passagens do jogo: as que nunca saem de cena e as dos quadrados montados. */
 export const passages = new Passages()
