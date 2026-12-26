@@ -87,7 +87,8 @@ for (const [name, options] of [['pc', { viewport: { width: 960, height: 540 } }]
     })
     return text
   }
-  const legenda = (text) => page.waitForFunction((text) => !document.getElementById('caption').hidden && document.getElementById('caption-text').textContent.includes(text), text)
+  /** Espera uma fala. A fila anda em tempo de jogo: em máquina lenta, 15 s dela levam bem mais que 30 de relógio. */
+  const legenda = (text) => page.waitForFunction((text) => !document.getElementById('caption').hidden && document.getElementById('caption-text').textContent.includes(text), text, { timeout: 120000 })
   /** Põe o carro a tantos metros de um ponto do caminho e dirige até o passo mudar, sem trânsito. */
   const drive = async (points, from) => {
     const passo = await step()
