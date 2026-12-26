@@ -115,7 +115,8 @@ export const talks: Maker = ({ player, input, mission, view, ambience, veil }, {
       controls: false, visible: true, afoot: true, girth: 0.3,
       buttons: { run: null, jump: null },
       // Com um bicho a câmera desce até ele, e os dois ficam acima da caixa.
-      camera: () => who && 'bicho' in who ? { eye: -0.15, full: 3.2 } : { eye: 1.55, full: 5.2 },
+      // A caixa com respostas é alta: a câmera olha mais para baixo, e quem pergunta fica acima dela. No banco, também.
+      camera: () => stood ? { eye: -0.1, full: 3.4 } : asking ? { eye: 0.1, full: 4.6 } : who && 'bicho' in who ? { eye: -0.15, full: 3.2 } : { eye: 1.55, full: 5.2 },
       enter() {
         document.body.classList.toggle('dark', dark)
         input.reset()
