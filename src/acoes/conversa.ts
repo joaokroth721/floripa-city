@@ -157,7 +157,7 @@ export const talks: Maker = ({ player, input, mission, view, ambience, veil }, {
         })
       if (!phone || phone === 'toca') return talk
       // Enquanto há de quem se despedir, a ligação, que se faz em qualquer lugar, dá a vez.
-      return [{ text: fraseCom(phone, {}), at: [player.x, player.y], reach: 1, priority: mission.extras.length ? 4 : 12, act: () => open(null) }, ...talk]
+      return [{ text: fraseCom(phone, {}), at: [player.x, player.y], reach: 1, priority: mission.opcionais.length ? 4 : 12, act: () => open(null) }, ...talk]
     },
     update() { if (mission.phone === 'toca' && input.enabled && machine.is('a pé')) open(null) },
   }

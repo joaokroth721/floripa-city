@@ -7,6 +7,7 @@ import { Player } from '../src/player.ts'
 import { Weather } from '../src/weather.ts'
 import { ROTEIROS } from '../src/missoes/index.ts'
 import { Missions } from '../src/missoes/motor.ts'
+import { type Figure, standing } from '../src/pessoas/elenco.ts'
 import type { Point } from '../src/types.ts'
 import { read } from './cidade.ts'
 
@@ -38,9 +39,11 @@ export function game(makers?: Maker[], walls = new Walls([])) {
   const input = { buttons: null as object | null, yaw: 0, pitch: 0, enabled: false, assign(b: object) { this.buttons = b }, follow() {}, loosen() {}, walk() {}, reset() {}, capture() {} }
   const ambience = new Proxy({ out: null } as Record<string, unknown>, { get: (it, name) => name in it ? it[String(name)] : (value: unknown) => { heard.push(`${String(name)} ${value}`) } })
   const street = { present: [bench], strike: () => 0, bump: () => false }
+  const cast: Record<string, Figure> = {}
   const actions = new Actions({
     player, life, input, walls, street, ambience, limit, light: true,
-    mission: new Missions(ROTEIROS), weather: new Weather(), scene: { add() {} }, view: element('view'), toast: (t: string) => { said.push(t) }, veil() {},
+    mission: new Missions(ROTEIROS), weather: new Weather(), scene: { add() {} }, view: element('view'), toast: (t: string) => { said.push(t) },
+    veil() {}, figure: (id: string) => cast[id] ??= standing('rui', 0, 0, 0),
   } as unknown as Kind['game'], () => {}, makers)
   return { at, player, car, bench, life, input, walls, street, actions, said, heard, machine: actions.machine }
 }

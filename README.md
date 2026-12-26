@@ -54,6 +54,7 @@ Cada missão é um roteiro: um arquivo de dados em `src/missoes/`, executado por
    - `ate` com `carro: 'para'`: chegar dirigindo o carro do roteiro e parar no ponto; com `carro: 'passa'`, basta passar. As falas viram legenda. O tipo do carro, ou os tipos que servem, e os textos de quem está fora dele ficam em `carro`, no roteiro; `vaga` é onde ele espera enquanto alguém embarca. `embarca` são as pessoas que esperam ali e somem ao entrar.
    - Mudança de destino: dois passos seguidos, o primeiro com `carro: 'passa'` e um raio grande.
    - Prazo de um passo só: `relogio` no próprio passo. `batidas` conta as batidas do carro, cada uma com a sua fala, e pode ter `limite`. `recomeca` diz a que passo se volta quando um dos dois falha. `paga.porBatida` desconta do pagamento.
+   - `corrida`, junto de `ate`, no último passo: chegar a pé antes de alguém. `caminho` são os pontos da largada à chegada, `ritmo`, a velocidade do adversário no começo e no fim (quem joga corre a 6,5 m/s), e `folga`, quanto se pode desviar para cada lado. Contagem, largada queimada, recorde e o botão de correr de novo já vêm prontos. O corpo do adversário precisa ser de homem adulto (`src/atleta.ts`). Exemplo: `src/missoes/cabeca.ts`.
    - `escolha: { id, opcoes }`: duas ou três respostas no fim das falas. A resposta fica no jogo salvo e se lê em `mission.escolhas[id]`. Os ids não mudam depois de publicados. `custa` cobra pela opção; sem dinheiro, ela aparece apagada, com o motivo.
      Em um passo com `carro`, as respostas são botões ao volante, junto da última legenda, e responder não é preciso.
    - `se: { escolha, opcao }`: o passo só existe para quem deu aquela resposta. Exemplo: `src/missoes/valmor.ts`.
@@ -62,7 +63,8 @@ Cada missão é um roteiro: um arquivo de dados em `src/missoes/`, executado por
    - `cena: { voo, legenda, title }`: a câmera sai de trás de quem joga, passa pelos pontos de `voo` e mostra um título; as falas do passo entram como legenda no segundo `legenda`. Dá para pular, e quem pediu menos movimento vê só o último ponto, parado. Ao terminar, o jogo volta para onde estava.
    - `fora: ['duda']`: quem saiu do próprio ponto de encontro naquele passo. Não some na frente de quem acabou de falar com ela.
    - Conversa entre várias pessoas: cada fala diz quem fala: `{ quem = "Duda", fala = "Oi!" }`. Exemplos completos: `src/missoes/chegada.ts` e `textos/68-chegada.toml`; com carro, prazo e escolha, `src/missoes/taxi.ts` e `textos/72-taxi.toml`; com conversas opcionais e cena final, `src/missoes/carona.ts`.
-   - Missão que acontece uma vez só: sem `repetir`. Que abre depois de outra: `depois: 'chegada'`. Falas só da primeira vez que termina: `primeira`.
+   - Missão que acontece uma vez só: sem `repetir`. Que abre depois de outra: `depois: 'chegada'`. Falas só da primeira vez que termina: `primeira`; do primeiro passo, ao repetir: `outraVez`. Pagamento só da primeira vez: `paga.umaVez`.
+   - Missão fora da história: `extra: true`. O objetivo dela só aparece depois de começar; antes, o mapa grande mostra um anel com o objetivo do primeiro passo. Se ela se repete, `repetir: true`.
 5. **Pôr no jogo:** uma linha em `src/missoes/index.ts`. A ordem da lista é a ordem em que o objetivo aparece na tela; só uma missão anda de cada vez. Com `espera`, a missão fica no meio enquanto outra anda, e volta depois.
 6. `npm run build` recusa id ou texto errado, e `npm test` confere o resto, dizendo o arquivo e o passo.
 

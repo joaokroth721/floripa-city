@@ -27,6 +27,29 @@ export interface Opcao { id: string; texto: FraseCom<never>; falas?: Falas; cust
 /** Pergunta no fim das falas do passo. A resposta fica no jogo salvo, pelo id da escolha e o da opção: os dois não mudam mais. */
 export interface Escolha { id: string; opcoes: Opcao[] }
 
+/** Corrida a pé até o ponto de ate: ganha quem cruza primeiro. Quem perde pode tentar de novo na hora. */
+export interface Corrida {
+  /** O adversário. Sai do ponto de encontro dele, que fica no começo do caminho, e volta para lá depois. */
+  contra: PersonagemId
+  /** Meio do caminho, da largada até o ponto de ate, e quanto se pode desviar para cada lado, em metros. */
+  caminho: Point[]
+  folga: number
+  /** Passo dele no começo e no fim, em m/s; no meio, vai mudando aos poucos. Quem joga corre a 6,5. */
+  ritmo: [number, number]
+  /** No relógio da tela: segundos até a largada e tempo de corrida. */
+  contagem: FraseCom<'tempo'>
+  tempo: FraseCom<'tempo'>
+  /** Avisos passageiros: a largada, quem saiu antes dela e quem usou carro ou bicicleta. */
+  ja: FraseCom<never>
+  queimou: FraseCom<never>
+  so_a_pe: FraseCom<never>
+  /** Legendas: o que ele diz ao largar e ao vencer. Se quem joga vence, são as falas do passo. */
+  largada: Falas
+  perdeu: Falas
+  /** Botão que leva de volta à largada, sem repetir a conversa. */
+  denovo: FraseCom<never>
+}
+
 /**
  * Uma cena sem controles, que dá para pular. voo: por onde a câmera passa depois de sair de trás de quem joga, em segundos e metros (src/path.ts);
  * no último ponto a cena acaba. legenda: o segundo em que entram as falas do passo. title: o título e a linha de baixo, de from a to.
@@ -61,7 +84,7 @@ export interface Passo {
   senta?: CoisaId
   /** A figura deste item toma a tela durante a primeira fala, que é a legenda dela. */
   mostra?: ItemId
-  /** Chegar a este ponto, de qualquer jeito. Sem carro, não tem falas. */
+  /** Chegar a este ponto, de qualquer jeito. Sem carro nem corrida, não tem falas. */
   ate?: Ponto
   /** Só com ate: o bicho do roteiro vai na frente até o ponto, passando por aqui, e o passo se cumpre quando os dois chegam. Ele é o alvo na tela. */
   guia?: Point[]
@@ -71,6 +94,8 @@ export interface Passo {
   silencio?: number
   /** Só com ate: vale ao volante do carro do roteiro, parando no ponto ou só passando por ele. As falas viram legenda, sem interromper a direção. */
   carro?: 'para' | 'passa'
+  /** Só com ate: chegar lá correndo, antes de alguém. As falas viram legenda. */
+  corrida?: Corrida
   /** Quem espera no próprio ponto de encontro até este passo ser cumprido, e então some para dentro do carro. */
   embarca?: PersonagemId[]
   /** Quem saiu do próprio ponto de encontro enquanto este passo espera. Se acabou de falar com quem joga, só some quando ele se afasta. */
@@ -105,7 +130,7 @@ export interface Passo {
   entram?: Itens
   saem?: Itens
   /** Em centavos; motivo é o de src/bag/ui.ts. */
-  paga?: { valor: number; motivo: string; porBatida?: { menos: number; minimo: number } }
+  paga?: { valor: number; motivo: string; /** Só na primeira vez que a missão termina. */ umaVez?: true; porBatida?: { menos: number; minimo: number } }
   /** Paga também pelo tempo que sobrou no relógio. */
   gorjeta?: true
   /** Como o menu resume um jogo guardado neste passo. */
@@ -117,6 +142,8 @@ export interface Roteiro {
   id: string
   /** Id da missão que precisa terminar antes de esta abrir. */
   depois?: string
+  /** Fora da história: não aparece como objetivo antes de começar. O mapa grande mostra onde ela espera, com o objetivo do primeiro passo. */
+  extra?: true
   /** Enquanto anda, deixa outra missão começar, e fica à espera dela. */
   espera?: true
   /** Um só para a missão toda, nos passos com corre. */
@@ -133,10 +160,12 @@ export interface Roteiro {
   foraDaVez: Partial<Record<QuemId, { parada?: Falas; durante?: Falas; depois?: Falas }>>
   /** Conversas que se podem fazer ou pular, nos passos com opcionais: uma vez só cada uma, antes de qualquer outra com a mesma pessoa. As feitas ficam no jogo salvo. */
   opcionais?: Partial<Record<PersonagemId, Falas>>
+  /** Falas do primeiro passo quando a missão se repete. */
+  outraVez?: Falas
   /** Falas do último passo na primeira vez que a missão termina, no lugar das outras. */
   primeira?: Falas
   /** Guarda o melhor tempo. São as falas do último passo quando ele é batido. */
   recorde?: Falas
-  /** Objetivo depois de terminar: falar de novo com a pessoa do primeiro passo recomeça a missão. Sem isto, ela acontece uma vez só. */
-  repetir?: FraseCom<'lugar'>
+  /** Objetivo depois de terminar: falar de novo com a pessoa do primeiro passo recomeça a missão. Sem isto, ela acontece uma vez só. true: sem objetivo, nas extras. */
+  repetir?: FraseCom<'lugar'> | true
 }

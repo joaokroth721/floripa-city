@@ -28,7 +28,7 @@ const gapTo = (com: keyof typeof QUEM, { place, meet }: { place: string; meet: s
 }
 
 /** Tudo o que impede um roteiro de funcionar, dizendo o arquivo e o passo. */
-function conferir({ id, depois, passos, relogio, foraDaVez, primeira, recorde, repetir, carro, bicho, acompanha, opcionais }: Roteiro): string[] {
+function conferir({ id, depois, passos, relogio, foraDaVez, primeira, recorde, repetir, outraVez, extra, carro, bicho, acompanha, opcionais }: Roteiro): string[] {
   const erros: string[] = [], arquivo = `src/missoes/${id}.ts`
   const erro = (onde: string, oque: string) => { erros.push(`${arquivo}, ${onde}: ${oque}`) }
   const texto = (onde: string, campo: string, chave: string | undefined, lista: boolean, valores: string[]) => {
@@ -48,7 +48,8 @@ function conferir({ id, depois, passos, relogio, foraDaVez, primeira, recorde, r
     const { place, meet } = QUEM[quem as PersonagemId]
     ponto(onde, place, meet)
   }
-  const valores = ['lugar', ...relogio ? ['minutos', 'tempo'] : [], ...recorde ? ['melhor'] : []]
+  const corre = passos.some((p) => p.corrida)
+  const valores = ['lugar', ...relogio ? ['minutos', 'tempo'] : corre ? ['tempo'] : [], ...recorde ? ['melhor'] : []]
 
   const prazo = (onde: string, { segundos, alerta, texto: chave, acabou }: Relogio) => {
     if (!(segundos > 0 && alerta < segundos)) erro(onde, 'segundos pede mais que zero e mais que alerta')
@@ -77,8 +78,8 @@ function conferir({ id, depois, passos, relogio, foraDaVez, primeira, recorde, r
     if (silencio !== undefined && !(com && silencio > 0 && silencio <= 60)) erro(onde, 'silencio pede com quem mexer, e de 1 a 60 segundos')
     for (const quem of passo.fora ?? []) pessoa(onde, quem)
     if (com && com === bicho && !passo.falas) erro(onde, 'falta falas')
-    const { embarca, recomeca, batidas, escolha, paga } = passo
-    if (ate && !passo.carro ? passo.falas : passo.aviso) erro(onde, ate ? 'falas não aparecem em um passo de ate; use aviso' : 'aviso só aparece em um passo de ate')
+    const { embarca, recomeca, batidas, escolha, paga, corrida } = passo
+    if (ate && !passo.carro && !corrida ? passo.falas : passo.aviso) erro(onde, ate ? 'falas não aparecem em um passo de ate; use aviso' : 'aviso só aparece em um passo de ate')
     if (passo.aviso) texto(onde, 'aviso', passo.aviso, false, [])
     texto(onde, 'objetivo', passo.objetivo, false, telefone || cena ? [] : passo.grupo || passo.batidas?.limite ? ['lugar', 'conta', 'total'] : ['lugar'])
     const { grupo, apos, pega, larga, senta, mostra, procura } = passo
@@ -98,7 +99,7 @@ function conferir({ id, depois, passos, relogio, foraDaVez, primeira, recorde, r
     if (passo.abre && !(coisa(com) && COISAS[com as keyof typeof COISAS].aberto)) erro(onde, 'abre pede uma coisa com o desenho de aberta')
     if (senta && (coisa(com) || !COISAS[senta]?.modelo)) erro(onde, 'senta pede uma pessoa e um banco com desenho')
     if (mostra && !(passo.falas && (ITENS[mostra] as { figure?: string }).figure)) erro(onde, 'mostra pede falas e um item com figura')
-    if ((!ate || passo.carro) && !(coisa(com) && !passo.falas)) texto(onde, 'falas', passo.falas, true, telefone || cena ? valores.slice(1) : valores)
+    if ((!ate || passo.carro || corrida) && !(coisa(com) && !passo.falas)) texto(onde, 'falas', passo.falas, true, telefone || cena ? valores.slice(1) : valores)
     if (cena) {
       const { voo, legenda, title } = cena, fim = voo.at(-1)?.t ?? 0
       if (!i) erro(onde, 'o primeiro passo não pode ser uma cena')
@@ -108,6 +109,18 @@ function conferir({ id, depois, passos, relogio, foraDaVez, primeira, recorde, r
       texto(onde, 'title', title.linha, false, [])
     }
     if (passo.opcionais && !opcionais) erro(onde, 'opcionais sem haver conversas opcionais na missão')
+    if (corrida) {
+      const { contra, caminho, folga, ritmo } = corrida, fim = caminho.at(-1)!, chegada = ate && (FICHAS as Fichas)[ate.place]?.spots?.[ate.meet]?.at
+      pessoa(onde, contra)
+      if (!ate || passo.carro) erro(onde, 'corrida pede ate, e não vai de carro')
+      if (!i || i < passos.length - 1) erro(onde, 'corrida é o último passo, depois de uma conversa: quem perde refaz só ela')
+      if (caminho.length < 2 || !chegada || Math.hypot(fim[0] - chegada[0], fim[1] - chegada[1]) > 0.5) erro(onde, 'o caminho da corrida acaba no ponto de ate')
+      if (Math.hypot(caminho[0][0] - PERSONAGENS[contra].at[0], caminho[0][1] - PERSONAGENS[contra].at[1]) > folga) erro(onde, 'o adversário espera no começo do caminho')
+      if (!(folga > 0 && ritmo.every((v) => v > 0))) erro(onde, 'corrida pede folga e ritmo acima de zero')
+      for (const campo of ['contagem', 'tempo'] as const) texto(onde, campo, corrida[campo], false, ['tempo'])
+      for (const campo of ['ja', 'queimou', 'so_a_pe', 'denovo'] as const) texto(onde, campo, corrida[campo], false, [])
+      for (const campo of ['largada', 'perdeu'] as const) texto(onde, campo, corrida[campo], true, [])
+    }
     if (passo.carro && !(ate && carro)) erro(onde, 'carro pede ate, e o tipo do carro no roteiro')
     if (embarca && !passo.carro) erro(onde, 'embarca só vale em um passo com carro')
     if (batidas && !passo.carro && !(larga && batidas.limite)) erro(onde, 'batidas sem carro pedem limite e algo nas mãos')
@@ -156,7 +169,7 @@ function conferir({ id, depois, passos, relogio, foraDaVez, primeira, recorde, r
       if (tem.get(item)! < 0) erro(onde, `sai mais "${item}" do que entrou`)
     }
     // Quem não é da vez não pode ficar mudo.
-    if (i) for (const quem of gente) if (quem !== passo.com && !foraDaVez[quem]?.durante) erro(onde, `falta foraDaVez.${quem}.durante: a pessoa não teria o que dizer`)
+    if (i) for (const quem of gente) if (quem !== passo.com && quem !== corrida?.contra && !foraDaVez[quem]?.durante) erro(onde, `falta foraDaVez.${quem}.durante: a pessoa não teria o que dizer`)
   })
   // As mãos, em cada caminho possível: uma coisa de cada vez, e nenhuma no fim.
   for (const opcao of [null, ...passos.flatMap((p) => p.escolha?.opcoes.map((o) => o.id) ?? [])]) {
@@ -193,8 +206,11 @@ function conferir({ id, depois, passos, relogio, foraDaVez, primeira, recorde, r
   if (opcionais && !passos.some((p) => p.opcionais)) erro('opcionais', 'nenhum passo deixa que aconteçam')
   if (primeira) texto('primeira', 'primeira', primeira, true, valores)
   if (recorde) texto('recorde', 'recorde', recorde, true, valores)
-  if (recorde && !relogio) erro('recorde', 'não há relogio para medir o tempo')
-  if (repetir) texto('repetir', 'repetir', repetir, false, ['lugar'])
+  if (recorde && !relogio && !corre) erro('recorde', 'não há relogio nem corrida para medir o tempo')
+  if (outraVez) texto('outraVez', 'outraVez', outraVez, true, valores)
+  if (outraVez && !repetir) erro('outraVez', 'a missão não se repete')
+  if (repetir === true ? !extra : extra) erro('repetir', 'true é das extras, que não têm objetivo depois de terminar')
+  if (repetir && repetir !== true) texto('repetir', 'repetir', repetir, false, ['lugar'])
   return erros
 }
 
@@ -221,7 +237,7 @@ function jogar(missions: Missions, { id, passos }: Roteiro, resposta = 0) {
       missions.radio.length = 0
       missions.reply(resposta % passo.escolha.opcoes.length)
     }
-    if (passo.ate) {
+    if (passo.ate && !passo.corrida) {
       assert.equal(missions.reach(alvo!.at[0] + passo.ate.raio + 0.1, alvo!.at[1]), null)
       assert.equal(run.step, i, 'ainda não chegou')
       assert.equal(missions.reach(alvo!.at[0] + passo.ate.raio - 0.1, alvo!.at[1]), passo.aviso ? fraseCom(passo.aviso, {}) : null)
@@ -231,6 +247,9 @@ function jogar(missions: Missions, { id, passos }: Roteiro, resposta = 0) {
       missions.cue()
       dito.push([...missions.radio])
       missions.seen()
+    } else if (passo.corrida) {
+      missions.finish(100)
+      dito.push(missions.radio.splice(0))
     } else if (passo.falas) dito.push(passo.com ? missions.talk(QUEM[passo.com]) : missions.call())
     else assert.deepEqual(missions.talk(QUEM[passo.com!]), [])
     if (passo.escolha && !passo.carro) dito.push(missions.answer(resposta % passo.escolha.opcoes.length))

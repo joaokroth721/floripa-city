@@ -56,7 +56,12 @@ export const FICHAS = {
   // A ponte tem desenho próprio em src/bridge.ts; aqui, o ponto do vão em que o nome aparece no mapa.
   ponte: { name: 'Ponte Hercílio Luz', short: 'Ponte Hercílio Luz', at: [-1326.28, 730.58], map: true,
     // Onde a rua chega à ponte: daqui para a frente, só a pé.
-    spots: { cabeceira: { at: [-1148.2, 773.4], facing: -1.8, text: 'na cabeceira da Ponte Hercílio Luz' } },
+    spots: {
+      cabeceira: { at: [-1148.2, 773.4], facing: -1.8, text: 'na cabeceira da Ponte Hercílio Luz' },
+      // Já no tabuleiro, do lado esquerdo de quem vai para o continente.
+      largada: { at: [-1169.9, 766.5], facing: 1.34, text: 'na cabeceira da Ponte Hercílio Luz' },
+      continente: { at: [-1938.7, 597.4], facing: -1.53, text: 'na cabeceira do continente', floor: 30 },
+    },
   },
   figueira: {
     name: 'Velha Figueira', short: 'Velha Figueira', at: [18.3, 269.2], model: 'figueira', trunk: 1.7,

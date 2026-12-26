@@ -12,6 +12,8 @@ const HOLD = { up: 0.92, out: 0.4 }
 
 /** Correndo, em m/s: a carga frágil não aguenta. */
 const RUSH = 4
+/** De mãos ocupadas não se corre nem se pula; com carga frágil dá, e é aí que ela entorta. */
+const FULL: Buttons = { run: null, jump: null }
 /** Quanto a carga entorta a cada descuido, em radianos. */
 const TILT = 0.13
 
@@ -84,7 +86,7 @@ export const carrying: Maker = ({ player, input, life, mission, walls, scene, to
     states: [{
       name: 'carregando', to: ['a pé'],
       controls: true, visible: true, afoot: true, girth: 0.5,
-      get buttons(): Buttons { return mission.slips === null ? { run: null, jump: null } : machine.get('a pé')!.buttons },
+      get buttons(): Buttons { return mission.slips === null ? FULL : machine.get('a pé')!.buttons },
       camera: () => ({ eye: 1.55, full: 5.2 }),
       step(dt, intent) {
         const fragile = mission.slips !== null

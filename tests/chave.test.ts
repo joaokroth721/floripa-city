@@ -326,14 +326,15 @@ test('quem já terminou a carona em um jogo de antes não a perde, e ainda pode 
 })
 
 test('o capítulo inteiro, da missão 1 à 7: cada uma abre a seguinte, e tudo o que se ganha fica certo', () => {
-  assert.deepEqual(ROTEIROS.map((r) => r.id), ['chegada', 'entregas', 'taxi', 'valmor', 'pirao', 'chave', 'carona'])
+  const historia = ROTEIROS.filter((r) => !r.extra)
+  assert.deepEqual(historia.map((r) => r.id), ['chegada', 'entregas', 'taxi', 'valmor', 'pirao', 'chave', 'carona'])
   for (const resposta of [0, 1, 2]) {
     const m = new Missions(ROTEIROS), bag = new Bag(), wallet = new Wallet()
     reward(m, bag, wallet)
     wallet.set(400_00, [])
-    ROTEIROS.forEach((roteiro, i) => {
+    historia.forEach((roteiro, i) => {
       assert.deepEqual([m.now.roteiro.id, m.now.state], [roteiro.id, 'livre'])
-      for (const depois of ROTEIROS.slice(i + 1)) assert.ok(m.runs[ROTEIROS.indexOf(depois)].state === 'livre' && !m.contacts.some((c) => m.awaits(c) === depois.passos[0]), `${depois.id} antes de ${roteiro.id}`)
+      for (const depois of historia.slice(i + 1)) assert.ok(m.runs[ROTEIROS.indexOf(depois)].state === 'livre' && !m.contacts.some((c) => m.awaits(c) === depois.passos[0]), `${depois.id} antes de ${roteiro.id}`)
       for (let n = 0; m.runs[i].state !== 'feita' && n < 30; n++) {
         const passo = m.now.roteiro.passos[m.now.step]
         assert.equal(m.now.roteiro, roteiro)

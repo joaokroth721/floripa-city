@@ -9,6 +9,8 @@ import type { Part } from './session.ts'
 
 /** Longe demais para ser um lugar de verdade, em metros. */
 const FAR = 1e5
+/** Recorde de corrida maior que isto não é de verdade, em segundos. */
+const LONG = 3600
 const near = (v: unknown): v is number => isNumber(v) && Math.abs(v) < FAR
 
 /** ponte: em cima do tabuleiro, que passa por cima de outras ruas. piso: altura dele, em qualquer passagem; falta em quem está na rua e nos jogos antigos. */
@@ -42,7 +44,7 @@ export function missionPart(missions: Missions): Part<any> {
   let outras: Missoes['outras'] = { recordes: {}, andamento: {}, abertas: [] }
 
   function read({ roteiro: { id, passos, relogio, opcionais = {} } }: Run, recordes: Dict, andamento: Dict, abertas: unknown[]): Progress {
-    const top = relogio?.segundos ?? 0, best = recordes[id], now = andamento[id]
+    const top = relogio?.segundos ?? (passos.some((p) => p.corrida) ? LONG : 0), best = recordes[id], now = andamento[id]
     const out: Progress = { state: 'livre', step: 0, left: 0, batidas: 0, best: isNumber(best) && best > 0 && best <= top ? best : null, repete: false, aberta: abertas.includes(id), ditas: [], feitos: [], falhou: isDict(now) && now.falhou === true }
     if (!isDict(now)) return out
     if (Array.isArray(now.ditas)) out.ditas = (Object.keys(opcionais) as PersonagemId[]).filter((quem) => (now.ditas as unknown[]).includes(quem))

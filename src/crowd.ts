@@ -3,7 +3,7 @@ import { dice, rise, wrap, type Edge, type Leg } from './network.ts'
 import type { Place } from './places/index.ts'
 import { ground, height } from './relief.ts'
 import { ACTIVITIES, type Activity, DUSK, favor, type Move, presence, PROFILES, type Profile } from './routines.ts'
-import { LINES, type Moment } from './speech.ts'
+import { LINES, type Moment, suits, TALKED } from './speech.ts'
 import { type Slot, type Source, type Spot, Spots } from './spots.ts'
 import type { Point } from './types.ts'
 import { type Route, walkTo, Ways } from './ways.ts'
@@ -19,6 +19,10 @@ const AWAY = 1e6
 const FEET = 0.62
 /** Passo mais rápido de um pedestre com pressa, em m/s. */
 const HURRY = 2.7
+/** Mais curto que isto é bicicleta, em metros. */
+const BIKE = 2.5
+/** Quantas frases outras precisam passar antes de uma se repetir, e até onde de um lugar se fala dele, em metros. */
+const FRESH = 8, NEAR = 45
 /** Quanto a fase do passo avança por metro andado. */
 export const STRIDE = 3.6
 
@@ -71,6 +75,8 @@ export interface Scene {
   mine?: Mover | null
   /** Quem joga não está na calçada: vai sobre rodas. */
   absent?: boolean
+  /** Quem joga está sentado em um banco. */
+  seated?: boolean
 }
 /** Uma frase no ar. */
 export interface Voice { who: Person | null; text: string; left: number }
@@ -114,13 +120,18 @@ export class Crowd {
   private census = 0
   private quiet = 6
   private chatter = 12
-  private said: Partial<Record<Moment, number>> = {}
+  /** As últimas frases ditas, e quanto falta para alguém comentar que a chuva parou. */
+  private recent: string[] = []
+  private cleared = 0
+  private seated = false
+  private places: Place[]
 
   constructor(paths: Edge[], walls: Walls, count: number, x: number, y: number, { roads = [], places = [], indoor = [] }: { roads?: Edge[]; places?: Place[]; indoor?: Edge[] } = {}) {
     this.ways = new Ways([...paths, ...indoor.map((e) => ({ ...e, i: 1 }))], roads)
     this.spots = new Spots(this.ways, places)
     this.spots.lost = (spot) => { for (const id of [...spot.taken]) if (id >= 0) this.drop(this.people[id].party[0]) }
     this.walls = walls
+    this.places = places.filter((p) => (TALKED as readonly string[]).includes(p.id))
     this.me.x = x
     this.me.y = y
     this.me.z = height(x, y)
@@ -171,7 +182,7 @@ export class Crowd {
       else if (!p.seat && !this.ways.crosses(p.party[0].leg) && this.random() < 0.75) p.stare = 1.6 + this.random() * 2.4
       p.tx = x
       p.ty = y
-      if (d < best) [voice, best] = [p, d]
+      if (d < best && this.line(p, kind)) [voice, best] = [p, d]
     }
     if (!voice) return
     // Pelo menos o mais próximo olha.
@@ -208,7 +219,7 @@ export class Crowd {
       this.startle(p, cos * (side < 0 ? -1 : 1), -sin * (side < 0 ? -1 : 1), 3)
       if (ahead < best) [first, best] = [p, ahead]
     }
-    if (first) this.say(first, 'buzina', 3)
+    if (first) this.say(first, car.length < BIKE ? 'bicicleta' : 'buzina', 3)
   }
 
   private startle(p: Person, dx: number, dy: number, speed: number) {
@@ -222,17 +233,25 @@ export class Crowd {
     p.seat = 0
   }
 
-  /** Solta uma frase, se há quem escute e se já faz tempo da última. pause: silêncio mínimo desde a anterior, em segundos. */
-  private say(p: Person, moment: Moment, pause = 0) {
-    if (this.quiet > pause || Math.hypot(p.x - this.me.x, p.y - this.me.y) > 14) return
-    const lines = LINES[moment], voice = this.voices.find((v) => v.left <= 0)
-    if (!voice || this.voices.some((v) => v.left > 0 && v.who === p)) return
-    const n = this.said[moment] ??= Math.floor(this.random() * lines.length)
-    this.said[moment] = n + 1
+  /** O que esta pessoa diria agora; undefined se tudo o que combina com ela foi dito há pouco. */
+  private line({ profile }: Person, moment: Moment): string | undefined {
+    const lines = LINES[moment].filter((text) => suits(text, profile) && !this.recent.includes(text))
+    return lines[Math.floor(this.random() * lines.length)]
+  }
+
+  /** Solta uma frase, se há quem escute e se já faz tempo da última. pause: silêncio mínimo desde a anterior, em segundos. Devolve se falou. */
+  private say(p: Person, moment: Moment, pause = 0): boolean {
+    if (this.quiet > pause || Math.hypot(p.x - this.me.x, p.y - this.me.y) > 14) return false
+    const voice = this.voices.find((v) => v.left <= 0)
+    if (!voice || this.voices.some((v) => v.left > 0 && v.who === p)) return false
+    const text = this.line(p, moment)
+    if (!text) return false
+    this.recent = [text, ...this.recent].slice(0, FRESH)
     voice.who = p
-    voice.text = lines[n % lines.length]
-    voice.left = 1.6 + voice.text.length * 0.055
+    voice.text = text
+    voice.left = 1.6 + text.length * 0.055
     this.quiet = 9 + this.random() * 7
+    return true
   }
 
   // ---- onde se nasce e se some
@@ -453,7 +472,7 @@ export class Crowd {
   // ---- um passo
 
   /** x, y, z: quem joga. */
-  update(dt: number, x: number, y: number, cars: Mover[], { hour = DUSK, rain = 0, mine = null, absent = false }: Scene = NOTHING, z = height(x, y)) {
+  update(dt: number, x: number, y: number, cars: Mover[], { hour = DUSK, rain = 0, mine = null, absent = false, seated = false }: Scene = NOTHING, z = height(x, y)) {
     const { me, people, random } = this, hop = Math.hypot(x - me.x, y - me.y)
     me.speed = hop > 30 ? 0 : me.speed + (hop / Math.max(dt, 1e-3) - me.speed) * Math.min(1, dt * 12)
     me.x = x
@@ -461,6 +480,7 @@ export class Crowd {
     me.z = z
     this.hour = hour
     this.rain = rain
+    this.seated = seated
     this.cars = cars
     this.budget = 1
     this.quiet -= dt
@@ -471,6 +491,7 @@ export class Crowd {
       this.wet = rain > 0.3
       // Cada um percebe a chuva a seu tempo.
       if (this.wet) for (const p of this.leaders) p.nerve = random() * 7
+      else this.cleared = 12
     }
     if ((this.census -= dt) <= 0) {
       this.census = 0.25
@@ -499,6 +520,8 @@ export class Crowd {
       this.lead(p, dt, hop > 30)
       for (const m of p.party) this.step(m, dt, cars, mine, absent)
     }
+    // Parou de chover: alguém por perto comenta, assim que houver silêncio.
+    if (this.cleared > 0 && ((this.cleared -= dt) <= 0 || close.some((p) => p.state !== 'fora' && !apart(p, me) && this.say(p, 'estiagem', 3)))) this.cleared = 0
     this.gossip(dt)
   }
 
@@ -620,7 +643,7 @@ export class Crowd {
           this.startle(p, ax, ay, 2.6)
           this.say(p, 'esbarrao', 2)
         }
-      }
+      } else if (d < 2.2 && me.speed > 4 && p.calm <= 0) this.say(p, 'correndo', 2)
     }
     if (!p.seat) { tx += p.nx * 0.8; ty += p.ny * 0.8 }
     let ox = 0, oy = 0, nearest = Infinity, cx = 0, cy = 0
@@ -660,7 +683,7 @@ export class Crowd {
         this.startle(p, cos * side, -sin * side, 3.8)
         p.tx = c.x
         p.ty = c.y
-        this.say(p, 'carro', 2)
+        this.say(p, c.length < BIKE ? 'bicicleta' : 'carro', 2)
       }
       // Ninguém fica dentro de um carro.
       const inside = wide - Math.abs(lateral), deep = long - Math.abs(ahead)
@@ -802,7 +825,18 @@ export class Crowd {
     p.move = p.activity === 'foto' && p.slot > 0 ? 'acenando' : moves[Math.floor(this.random() * moves.length)]
   }
 
-  /** De vez em quando, alguém por perto comenta o que está fazendo. */
+  /** Do que mais se pode falar aqui e agora, além do que se está fazendo. */
+  private topics(p: Person): Moment[] {
+    const { hour, places } = this, near = places.find(({ at, spots }) => [at, ...Object.values(spots ?? {}).map((s) => s.at)].some((q) => Math.hypot(q[0] - p.x, q[1] - p.y) < NEAR))?.id as Moment | undefined
+    if (this.seated) return near === 'figueira' ? ['sentado', 'didi'] : ['sentado']
+    const out: Moment[] = near ? [near] : []
+    if (p.state === 'caminho') out.push('passando')
+    // Ninguém elogia a tarde debaixo de chuva.
+    if (this.rain < 0.1) out.push(...hour >= 5 && hour < 11 ? ['manha' as const] : hour >= 13 && hour < 18.5 ? ['tarde' as const] : hour >= 19 || hour < 4 ? ['noite' as const] : [])
+    return out
+  }
+
+  /** De vez em quando, alguém por perto comenta o que está fazendo, a hora ou o lugar. */
   private gossip(dt: number) {
     if ((this.chatter -= dt) > 0) return
     this.chatter = 4
@@ -811,8 +845,10 @@ export class Crowd {
     const start = Math.floor(this.random() * close.length)
     for (let i = 0; i < close.length; i++) {
       const p = close[(start + i) % close.length], d = Math.hypot(p.x - this.me.x, p.y - this.me.y)
-      if (d > 10 || d < 1.5 || this.quiet > 0 || (p.state !== 'ficando' && p.activity !== 'trabalho' && p.activity !== 'passeio')) continue
-      this.say(p, p.activity)
+      if (d > 10 || d < 1.5 || this.quiet > 0 || p.state === 'fora' || apart(p, this.me)) continue
+      const more = this.topics(p), busy = p.state === 'ficando' || p.activity === 'trabalho' || p.activity === 'passeio'
+      if (!busy && !more.length) continue
+      if (!this.say(p, more.length && (this.seated || !busy || this.random() < 0.6) ? more[Math.floor(this.random() * more.length)] : p.activity)) continue
       this.chatter = 20 + this.random() * 22
       return
     }

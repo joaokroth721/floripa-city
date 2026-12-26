@@ -31,6 +31,7 @@ const FICHAS = {
   igreja: waits(texto('chave.nome_igreja'), 'dora', 'rosario', 'entrada'),
   // A Duda junto ao carro: as duas nunca estão na rua ao mesmo tempo.
   duda2: waits(texto('chegada.nome_duda'), 'lia', 'pontotaxi', 'carona'),
+  cabeca: waits(texto('cabeca.nome'), 'rui', 'ponte', 'largada'),
 }
 export type PersonagemId = keyof typeof FICHAS
 export const PERSONAGENS = Object.fromEntries(Object.entries(FICHAS).map(([id, ficha]) => [id, { id, ...ficha }])) as Record<PersonagemId, Personagem>

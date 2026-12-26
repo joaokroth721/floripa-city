@@ -47,12 +47,12 @@ function carona(roteiros = [ENTREGAS, CARONA]) {
 
 test('despedidas: uma vez cada, em qualquer ordem, antes de as entregas se repetirem, e nenhuma é obrigatória', () => {
   const { m, now, cumpre } = carona()
-  assert.deepEqual([m.phone, m.extras.length, m.target], ['carona.ligar', 5, null])
+  assert.deepEqual([m.phone, m.opcionais.length, m.target], ['carona.ligar', 5, null])
   assert.match(m.talk(marlene)[0].fala, /^Chegar é fácil, Davi\./)
   assert.equal(m.talk(nilo).length, 2)
   assert.deepEqual([now(), m.now.state, m.runs[0].state], ['ligar', 'livre', 'feita'], 'despedir-se não começa nada')
   m.talk(nilo)
-  assert.deepEqual([m.now.roteiro, m.extras], [ENTREGAS, []], 'depois do adeus, ele volta a dar trabalho')
+  assert.deepEqual([m.now.roteiro, m.opcionais], [ENTREGAS, []], 'depois do adeus, ele volta a dar trabalho')
   m.cancel()
   cumpre()
   assert.match(m.talk(tainha)[0].fala, /^O sofá fica/)
@@ -60,7 +60,7 @@ test('despedidas: uma vez cada, em qualquer ordem, antes de as entregas se repet
   assert.deepEqual(m.now.ditas, ['marlene', 'nilo', 'tainha'])
   cumpre()
   cumpre()
-  assert.deepEqual([now(), m.extras], ['pergunta', []], 'com o carro andando não há mais despedida')
+  assert.deepEqual([now(), m.opcionais], ['pergunta', []], 'com o carro andando não há mais despedida')
 
   const outra = carona()
   while (outra.m.now.roteiro === CARONA) outra.cumpre()
