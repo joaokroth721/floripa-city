@@ -190,7 +190,7 @@ class Passage:
         stations |= {s for s in [*(v for pair in plan.hangs for v in pair), *(v for pair in entry.get("degraus", []) + entry.get("tunel", []) for v in pair), *(v for v in plan.stops if v)] if a < s < b}
         # Perto das bocas de um túnel as seções são curtas: é por elas que o morro se abre.
         for m, way in [(m, way) for pair in entry.get("tunel", []) for m, way in zip(pair, (1, -1))]:
-            stations |= {m + way * 1.5 * k for k in range(1, 40)}
+            stations |= {m + way * 2.5 * k for k in range(1, 28)}
         stations = sorted(stations)
         # Vértice do traçado muito perto de uma seção: ela se muda para lá, em vez de nascer uma lasca.
         for c in corners:

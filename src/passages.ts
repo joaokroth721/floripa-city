@@ -146,6 +146,20 @@ export function outline({ s }: Pick<Passage, 's'>, inset = 0): Point[] {
   return [...side(0), ...side(2).reverse()]
 }
 
+/** Lâmpadas de um túnel que clareiam o piso e as paredes à noite: x, y e altura, a cada 12 m. */
+export function tubes({ s, f }: Pick<Passage, 's' | 'f'>): [number, number, number][] {
+  const out: [number, number, number][] = []
+  let since = Infinity
+  f.forEach((flag, i) => {
+    if (!(flag & TUNNEL)) return
+    since += Math.hypot(s[i + 1][0] - s[i][0], s[i + 1][1] - s[i][1])
+    if (since < 12) return
+    since = 0
+    out.push([(s[i][0] + s[i][2]) / 2, (s[i][1] + s[i][3]) / 2, s[i][4] + CLEAR - 0.3])
+  })
+  return out
+}
+
 /** Quem está acima do terreno por mais do que isto não encosta no que há no chão. */
 export const LOFT = 2
 export const aloft = (x: number, y: number, z: number) => z - height(x, y) > LOFT
