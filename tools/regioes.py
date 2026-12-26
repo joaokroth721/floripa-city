@@ -29,6 +29,9 @@ class Region:
     old: bool  # sorteio antigo, do Centro
     parts: dict  # nome -> polígono
     before: object  # o que já é dos bairros de cima
+    apart: bool = False  # ilha = true: só se chega por ponte
+    garden: bool = False  # quintal = true: nada de prédio inventado; o que sobra é jardim e mata
+    slim: float = 3  # lote_minimo: largura, em metros, do menor prédio inventado
 
     @property
     def shape(self):
@@ -93,7 +96,7 @@ def read_regions(path=ROOT / "tools" / "regioes.toml"):
         if repeated:
             raise MapError(f"{path.name}: nome repetido em {entry['nome']}: {repeated}")
         names |= {entry["nome"], *parts}
-        region = Region(entry["nome"], entry.get("titulo", entry["nome"]), entry.get("sorteio") == "antigo", parts, before)
+        region = Region(entry["nome"], entry.get("titulo", entry["nome"]), entry.get("sorteio") == "antigo", parts, before, entry.get("ilha", False), entry.get("quintal", False), entry.get("lote_minimo", 3))
         regions.append(region)
         before = unary_union([before, region.shape]) if not before.is_empty else region.shape
     return regions, {name: Polygon(ring) if not isinstance(ring[0][0], list) else unary_union([Polygon(r) for r in ring])

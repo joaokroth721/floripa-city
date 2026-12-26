@@ -22,7 +22,7 @@ test('lugares: fichas e mapa combinam', () => {
 })
 
 test('lugares: valem o mesmo que antes das fichas', () => {
-  assert.deepEqual(places.filter((p) => p.map).map((p) => p.short), ['Mercado Público', 'Casa da Alfândega', 'Palácio Cruz e Sousa', 'Catedral', 'Teatro (TAC)', 'Ponte Hercílio Luz'])
+  assert.deepEqual(places.filter((p) => p.map).map((p) => p.short), ['Mercado Público', 'Casa da Alfândega', 'Palácio Cruz e Sousa', 'Catedral', 'Teatro (TAC)', 'Ponte Hercílio Luz', 'Rodoviária', 'CentroSul', 'Assembleia', 'Beiramar Shopping', 'Igreja da Lagoa', 'Mirante da Lagoa'])
   assert.deepEqual(['mercado', 'alfandega', 'palacio', 'catedral', 'teatro', 'ponte', 'figueira', 'trajano', 'trapiche'].map((id) => signOf(of(id))), [20, 18.5, 19.5, 37, 20, null, null, null, null])
   assert.deepEqual(roofs(places), [of('mercado').building!.p[0], of('catedral').building!.p[0]])
   assert.deepEqual(trunks(places), [{ at: base.fig, r: 1.7 }])
@@ -45,7 +45,7 @@ test('lugares: um lugar novo é só uma ficha', () => {
   // E outro que é só um ponto com nome.
   const fichas: Fichas = { ...FICHAS, coreto, mirante: { name: 'Mirante', short: 'Mirante', at: [10, 20], map: true, sign: 12 } }
   const map = furnish(base, fichas), list = locate(map, fichas), novo = list.find((p) => p.id === 'coreto')!
-  assert.equal(map.buildings.length, base.buildings.length + 1, 'entra nas paredes e no mapa da tela')
+  assert.equal(map.buildings.length, furnish(base).buildings.length + 1, 'entra nas paredes e no mapa da tela')
   assert.equal(signOf(novo), 18)
   assert.equal(signOf(list.at(-1)!), 12)
   assert.deepEqual(list.filter((p) => p.map).slice(-2).map((p) => p.short), ['Coreto', 'Mirante'])

@@ -31,7 +31,7 @@ for (const [name, options] of Object.entries({
   await ouvir(page)
   await page.evaluate(() => document.querySelector('#radar').click())
   // Aberto, o mapa se completa sozinho, com o jogo parado.
-  await page.waitForFunction(() => { const { lidos, total } = window.__game.hud.chart.info(); return lidos === total })
+  await page.waitForFunction(() => { const { lidos, total } = window.__game.hud.chart.info(); return lidos === total }, null, { timeout: 120000 })
   await page.waitForTimeout(300)
   await page.screenshot({ path: `test-output/map/${name}.png` })
   const reads = await page.evaluate(() => window.__reads)

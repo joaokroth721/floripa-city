@@ -3,6 +3,7 @@ import test from 'node:test'
 import * as THREE from 'three'
 import { Walls } from '../src/collision.ts'
 import { apart, Crowd } from '../src/crowd.ts'
+import { Deck } from '../src/deck.ts'
 import { drive, exitSpot, pushFromCars, settle } from '../src/drive.ts'
 import { along, type Edge, legs, rise } from '../src/network.ts'
 import { createPassages, footings, liteSpots } from '../src/overpass.ts'
@@ -11,6 +12,7 @@ import { ground, height } from '../src/relief.ts'
 import { Traffic } from '../src/traffic.ts'
 import { read, tiles } from './cidade.ts'
 
+const far = read('abertura.json'), deck = new Deck(far.bridge, far.bend)
 const all: Passage[] = [...tiles.values()].flatMap((t) => t.passages ?? []), net = read('malha.json') as { roads: Edge[]; paths: Edge[] }
 const middle = ([lx, ly, rx, ry]: Section) => [(lx + rx) / 2, (ly + ry) / 2] as const
 
@@ -169,7 +171,7 @@ test('as passagens do mapa: rampa suave, pontas no chão e bordas fechadas', () 
 })
 
 test('a malha passa pelas passagens na altura delas, livre de muros', () => {
-  using(all, (walls) => {
+  using([...all, deck.passage()], (walls) => {
     let raised = 0
     for (const [kind, edges] of [['carro', net.roads], ['pé', net.paths]] as const) for (const e of edges) {
       const [leg] = legs([e]), wide = kind === 'carro' ? 0.95 : 0.25

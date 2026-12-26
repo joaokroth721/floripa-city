@@ -13,6 +13,8 @@ import json
 import math
 
 import shapely
+from shapely import affinity
+from shapely.ops import nearest_points
 from shapely.geometry import LineString, MultiPolygon, Polygon, box
 from shapely.geometry.polygon import orient
 
@@ -27,7 +29,7 @@ SPOTS = ("bays", "zebras", "stops", "buses", "taxis", "tents", "trees", "royal",
 
 
 def ring(coords):
-    points = [[round(x, 2), round(y, 2)] for x, y in coords][:-1]
+    points = [[round(x, 2) + 0.0, round(y, 2) + 0.0] for x, y in coords][:-1]  # sem -0.0
     return [p for i, p in enumerate(points) if p != points[i - 1]]
 
 
@@ -84,6 +86,23 @@ def mend(pieces, key):
     return list(polygons(whole.intersection(cell_of(key))))
 
 
+def thinned(line, flags, slack=0.6):
+    """Eixo de uma passagem visto de longe: trechos retos seguidos, com a mesma marca, viram um só."""
+    points, marks, at = line[:1], [], 0  # um quadrado pode ter só os pilares dela
+    while at < len(line) - 1:
+        end = at + 1
+        while end < len(line) - 1 and flags[end] == flags[at]:
+            a, b = line[at], line[end + 1]
+            far = max(math.dist(p, [u + (v - u) * k / (end + 1 - at) for u, v in zip(a, b)]) for k, p in enumerate(line[at + 1:end + 1], 1))
+            if far > slack:
+                break
+            end += 1
+        points.append(line[end])
+        marks.append(flags[at])
+        at = end
+    return points, marks
+
+
 def cut(cities, passages=()):
     """O conteúdo de cada quadrado e a versão leve dele."""
     tiles, far = {}, {}
@@ -137,9 +156,10 @@ def cut(cities, passages=()):
         for m in near.query(boxes[n].buffer(0.7)):
             if homes[m] != home:
                 tile(home)["rim"].append({"p": common[m]["p"][:1], "h": common[m]["h"]})
-    for city in cities:
-        for x, y in city["trees"] + city["shade"] + city["royal"]:
-            blank(tile_of(x, y))["trees"] += [round(x), round(y)]
+    for name in ("trees", "shade", "royal"):  # na ordem dos quadrados, que juntam os bairros por espécie
+        for city in cities:
+            for x, y in city[name]:
+                blank(tile_of(x, y))["trees"] += [round(x), round(y)]
     # Cada quadrado sabe dos postes com luz logo depois da divisa, para não pôr outro ao lado (src/postes.ts).
     for city in cities:
         for spots, reach in ((city.get("objetos", {}).get("posteFiacao", []), WIRED), (city["globes"] + city["orla"]["lamps"], LIT)):
@@ -149,10 +169,45 @@ def cut(cities, passages=()):
                         tiles[k].setdefault("nearby", []).append([x, y, reach])
     for k, found in passagens.pieces(passages).items():
         tile(k)["passages"] = found
-        blank(k)["decks"] = [[p["w"], p["t"], [[round((a + c) / 2, 1), round((b + d) / 2, 1), z] for a, b, c, d, z in p["s"]], p["f"], p["piers"]] for p in found]
+        blank(k)["decks"] = [[p["w"], p["t"], *thinned([[round((a + c) / 2, 1), round((b + d) / 2, 1), z] for a, b, c, d, z in p["s"]], p["f"]), p["piers"]] for p in found]
     for data in tiles.values():
         data["rim"] = list({json.dumps(r): r for r in data["rim"]}.values())
     return tiles, far
+
+
+def grounds(cities, regions):
+    """Terra firme do mapa: a principal, da maior para a menor as que só se alcançam por ponte (ilha = true)."""
+    lands = []
+    for apart in (False, True):
+        whole = shapely.unary_union([Polygon(c["area"][0], c["area"][1:]).buffer(0) for c, r in zip(cities, regions) if r.apart == apart])
+        whole = whole.buffer(0.4, join_style="mitre").buffer(-0.4, join_style="mitre")
+        parts = sorted((Polygon(rings[0], rings[1:]) for rings in polygons(whole)), key=lambda p: -p.area)
+        parts = [p for n, p in enumerate(parts) if n == 0 or p.area > 500]
+        if not apart and len(parts) > 1:
+            raise MapError("há bairro que não encosta em nenhum outro: ninguém chegaria lá; reveja o contorno em tools/regioes.toml")
+        lands += parts
+    return lands
+
+
+def tied(lands):
+    """Um contorno só para terras separadas pela água, costuradas por um fio de 10 cm: é fino demais para alguém andar nele."""
+    whole = lands[0]
+    for land in lands[1:]:
+        a, b = nearest_points(whole, land)
+        way = LineString([a, b])
+        whole = shapely.unary_union([whole, land, affinity.scale(way, 1 + 4 / way.length, 1 + 4 / way.length).buffer(0.05, cap_style="flat")])
+    if whole.geom_type != "Polygon":
+        raise MapError("não consegui juntar as terras do mapa em um contorno só")
+    return whole
+
+
+def wild_land(regions):
+    """A ilha e o continente em volta do que é desenhado, em linhas grossas. Sem data/raw, fica o que já estava no disco."""
+    if not (MAP.parent.parent / "data" / "raw" / "water.geojson").exists():
+        return json.loads((MAP / "base.json").read_text()).get("wild", [])
+    from build_opening import waters  # só aqui, como reach
+    frame = box(*shapely.unary_union([r.shape for r in regions]).bounds).buffer(700, join_style="mitre")
+    return [[[[round(x), round(y)] for x, y in r] for r in rings] for rings in polygons(frame.difference(waters(frame)).simplify(7)) if Polygon(rings[0]).area > 3000]
 
 
 def base_of(cities, regions):
@@ -163,13 +218,10 @@ def base_of(cities, regions):
         from build_map import reach  # só aqui: build_map traz junto muito mais
         for k in ("coast", "canopies", "bays", "buses", "taxis", "tents"):
             base[k] = [v for city in cities for v in city[k]]
-        whole = shapely.unary_union([Polygon(c["area"][0], c["area"][1:]).buffer(0) for c in cities])
-        whole = whole.buffer(0.4, join_style="mitre").buffer(-0.4, join_style="mitre")
-        parts = sorted(polygons(whole), key=lambda r: -Polygon(r[0]).area)
-        if len(parts) > 1 and Polygon(parts[1][0]).area > 500:
-            raise MapError("há bairro que não encosta em nenhum outro: ninguém chegaria lá; reveja o contorno em tools/regioes.toml")
-        base["area"] = parts[0]
-        base["limit"] = reach(Polygon(parts[0][0], parts[0][1:]), shapely.unary_union([r.shape for r in regions]))
+        lands = grounds(cities, regions)
+        drawn = shapely.unary_union([r.shape for r in regions])
+        base["area"] = next(polygons(tied(lands)))
+        base["limit"] = next(polygons(tied([Polygon(reach(land, drawn)) for land in lands])))[0]
         streets, places = {}, {}
         for city in cities:
             for s in city["streets"]:
@@ -178,6 +230,9 @@ def base_of(cities, regions):
                 places.setdefault(place["n"], place)
         base["streets"] = [{"n": n, "l": l} for n, l in sorted(streets.items())]
         base["places"] = [p for _, p in sorted(places.items())]
+        # Contorno grosso de cada bairro, só para dizer o nome dele onde não há rua por perto.
+        base["zones"] = [{"n": r.title, "r": [[round(x), round(y)] for x, y in Polygon(c["area"][0]).simplify(4).exterior.coords[:-1]]} for c, r in zip(cities, regions)]
+        base["wild"] = wild_land(regions)
     # Bordas em metros inteiros e pares: o mapa da tela, a 1,5 ponto por metro, não mostra emenda entre quadrados.
     even = lambda v, up: (math.ceil if up else math.floor)(v / 2) * 2
     bounds = [pick(c["bounds"][i] for c in cities) for i, pick in enumerate((min, min, max, max))]
@@ -280,7 +335,11 @@ def finished():
     cities, regions = surveyed()
     fixes, crossings = read_fixes(), passagens.finished()
     objects = {"objeto": fixes.pop("objeto", [])}
-    cities = [furnish(c, crossings) for c in apply_fixes(cities, fixes)]
+    cities = apply_fixes(cities, fixes)
+    ready = []
+    for n, city in enumerate(cities):  # cada bairro vê os prédios de todos e os postes de quem veio antes
+        ready.append(furnish(city, crossings, cities[:n] + cities[n + 1:], ready))
+    cities = ready
     return [string(c, crossings) for c in apply_fixes(cities, objects)], regions
 
 

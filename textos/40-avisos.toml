@@ -10,9 +10,6 @@ sem_espaco = "Não há espaço para descer aqui."
 # Ao pedir outro carro durante uma missão, onde não há vaga por perto.
 sem_vaga = "Nenhuma vaga por perto. Ande até uma rua e peça de novo."
 
-# Ao tentar entrar de carro na ponte.
-ponte_a_pe = "A ponte é só para quem está a pé."
-
 # Ao tentar entrar de carro em uma passarela.
 passarela_a_pe = "Aqui só passa quem está a pé."
 

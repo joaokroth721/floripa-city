@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import opening from './map/abertura.json'
 import { createSky } from './atmosphere.ts'
-import { concreteBridge, hercilioLuz } from './bridge.ts'
+import { hercilioLuz } from './bridge.ts'
 import type { Lamp } from './glow.ts'
 import { createHarbor } from './harbor.ts'
 import { createOutskirts } from './outskirts.ts'
@@ -31,7 +31,7 @@ export function createScenery(scene: THREE.Scene, area: Point[], light: boolean,
     solid.traverse((o) => { if (o instanceof THREE.InstancedMesh && !o.userData.flat) o.castShadow = on })
   }
   const city = createOutskirts(area, light, () => { cast(casting); ready() })
-  solid.add(city, hercilioLuz(opening.bridge as Point[], opening.bend as Point[]), ...opening.decks.map((d) => concreteBridge(d as Point[])))
+  solid.add(city, hercilioLuz(opening.bridge as Point[], opening.bend as Point[]))
   distant.add(sky.sea, solid, harbor.group)
   scene.add(sky.backdrop, distant)
   harbor.update(0)

@@ -26,7 +26,7 @@ interface Block { tiles: Map<string, Parts>; sheets: Sheet[]; hidden: Set<string
 const FULL = 0, LIGHT = 1, SHAPE = 2
 const PLACE = ['', 'leve', 'vulto'], SPAN = [1, LEAN, SHADE]
 /** Até onde vai a versão leve e até onde vai o vulto, em metros. */
-export const RANGE = { touch: [0, 900, 4000], desk: [0, 1300, 6000] }
+export const RANGE = { touch: [0, 650, 3400], desk: [0, 1300, 6000] }
 
 class Pile {
   private at: number[] = []; private tint: number[] = []; private look: number[] = []
@@ -56,8 +56,11 @@ function parts({ boxes, trees, looks, feet, decks }: Light): Parts {
       roofs.add(matrix(x, y, base + h - 0.05, long ? angle : angle + Math.PI / 2, a + eave, Math.min(4.5, b * (style.roof === 'telha' ? 0.27 : 0.15)), b + eave), [0xffffff, 0xf0ded2, 0xe2cfc6][luck % 3])
     }
   }
+  // Em mata fechada, de longe, uma copa em cada três se perde entre as vizinhas: as outras crescem um pouco no lugar dela.
+  const dense = trees.length > 120
   for (let i = 0; i < trees.length; i += 2) {
-    const [x, y] = [trees[i], trees[i + 1]], id = Math.abs(x * 7 + y * 13), s = 2.1 + (id % 5) * 0.15
+    const [x, y] = [trees[i], trees[i + 1]], id = Math.abs(x * 7 + y * 13), s = (2.1 + (id % 5) * 0.15) * (dense ? 1.15 : 1)
+    if (dense && id % 3 === 0) continue
     crowns.add(matrix(x, y, height(x, y) + 3.2, id, s, s, s), [0x7faa50, 0x6b9a4c, 0x94ad55, 0x5f8e4c][id % 4])
   }
   for (const { at, tint } of (decks ?? []).flatMap(liteSpots)) spans.add(at, tint)
@@ -73,7 +76,7 @@ export class FarCity {
   readonly group = new THREE.Group()
   /** Algo mudou: as sombras do voo precisam ser refeitas. */
   fresh = false
-  private shapes = [unitBox(), hip(), crownShape(1), new THREE.BoxGeometry()]
+  private shapes: THREE.BufferGeometry[]
   private materials: THREE.Material[]
   private fades: Dissolve
   /** Blocos em cena e os que existem, por jeito. */
@@ -90,6 +93,8 @@ export class FarCity {
 
   constructor(light: boolean) {
     this.range = light ? RANGE.touch : RANGE.desk
+    // No celular a copa ao longe tem oito faces: a mais de 200 m, em tela pequena, não se nota.
+    this.shapes = [unitBox(), hip(), crownShape(1, light), new THREE.BoxGeometry()]
     this.materials = [wallMaterial(light), roofMaterial(1), once('copas ao longe', () => new THREE.MeshLambertMaterial({ vertexColors: true })), liteMaterial()]
     this.fades = new Dissolve(this.shapes, [makeWall(light), roofMaterial(1), new THREE.MeshLambertMaterial({ vertexColors: true }), new THREE.MeshLambertMaterial({ name: 'viaduto' })].map(dissolving))
     this.group.add(this.fades.group)

@@ -15,11 +15,11 @@ from shapely.geometry import LineString, Point, box
 from shapely.ops import linemerge, unary_union
 from shapely.strtree import STRtree
 
-from build_map import AREA, FLOOR, KX, KY, ORIGIN, WIDTHS, load, polygons
+from build_map import AREA, FLOOR, KX, KY, ORIGIN, WIDTHS, load, polygons, salt
 from regioes import MAP, run, save
 
-REGION = (-3200, -1300, 2200, 2100)  # x0, y0, x1, y1 em metros
-PIXEL = 2
+REGION = (-3200, -1620, 11000, 3420)  # x0, y0, x1, y1 em metros: do Estreito à Joaquina
+PIXEL = 3.5  # a imagem fica com até 4096 pontos de lado, o que todo celular aceita
 BRIDGE = "Ponte Hercílio Luz"
 DECKS = ("Ponte Governador Pedro Ivo Campos", "Ponte Governador Colombo Machado Salles")
 EYE = (-1400, 900)
@@ -88,6 +88,12 @@ def build_boxes(axis):
     return rows
 
 
+def waters(region):
+    """O mar e a Lagoa da Conceição (salt, em build_map.py): onde a imagem do solo é transparente e o relevo fica em 0."""
+    return unary_union([shapely.make_valid(g).intersection(region) for n, p, g in load("water")
+                        if g.geom_type.endswith("Polygon") and salt(n, p)])
+
+
 def build_ground(water):
     x0, y0, x1, y1 = REGION
     size = round((x1 - x0) / PIXEL), round((y1 - y0) / PIXEL)
@@ -109,7 +115,7 @@ def build_ground(water):
             if color and geometry.geom_type.endswith("Polygon"):
                 fill(draw, shapely.make_valid(geometry).intersection(region), color, "#bfb4a5")
     for name, props, line in load("segment"):
-        width = {**WIDTHS, "motorway": 14}.get(props["class"])
+        width = WIDTHS.get(props["class"])
         if props["subtype"] != "road" or not width or "Ponte" in name or not line.intersects(region):
             continue
         draw.line(pixels(line.coords), fill="#d8c8a8" if props["class"] == "pedestrian" else "#6f6c6f",
@@ -156,9 +162,7 @@ def main():
     axis = max(lines[BRIDGE], key=lambda l: l.length)
     decks = [max(getattr(m, "geoms", [m]), key=lambda l: l.length)
              for m in (linemerge(unary_union(lines[n])) if len(lines[n]) > 1 else lines[n][0] for n in DECKS)]
-    region = box(*REGION)
-    water = unary_union([shapely.make_valid(g).intersection(region) for _, p, g in load("water")
-                         if g.geom_type.endswith("Polygon") and p["class"] == "ocean"])
+    water = waters(box(*REGION))
     boxes = build_boxes(axis)
     size = build_ground(water)
     result = {

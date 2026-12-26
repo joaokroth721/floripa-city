@@ -44,7 +44,7 @@ export class Deck {
     this.head = b
     const { start, off } = curve(ends, bend)
     this.off = off
-    this.last = this.length - start - 8
+    this.last = this.length - start
   }
   private head: Point
 
@@ -61,12 +61,12 @@ export class Deck {
     return [this.head[0] - left * i - side * j, this.head[1] - left * j + side * i]
   }
 
-  /** Ponto mais longe da ilha a que se chega: depois da curva do continente o mapa acaba. */
+  /** A cabeceira do continente, onde a rua chega no nível do tabuleiro. */
   get stop(): Point { return this.at(this.last, 0) }
 
-  /** A ponte como passagem: só para quem está a pé, aberta na cabeceira e fechada no continente. */
+  /** A ponte como passagem, aberta nas duas cabeceiras, para quem está a pé, de bicicleta ou de carro. */
   passage(): Passage {
-    const s: Section[] = [], f: number[] = [], walls: Barrier[] = [], round = this.last + 8
+    const s: Section[] = [], f: number[] = [], walls: Barrier[] = [], round = this.last
     for (let left = 0; left < round + 5; left += left < ABUTMENT ? ABUTMENT : 6) {
       const at = Math.min(left, round), [a, b] = [this.at(at, -FLOOR), this.at(at, FLOOR)]
       s.push([...a, ...b, rise(at)])
@@ -76,7 +76,6 @@ export class Deck {
       f.push(open ? OPEN : 0)
       for (const k of [0, 2]) walls.push([a[k], a[k + 1], a[4] - (open ? 1 : 9), a[4] + 1.3, b[k], b[k + 1], b[4] - (open ? 1 : 9), b[4] + 1.3, RAILING])
     }
-    const { stop } = this, [bx, by] = this.at(this.last - 1, 0)
-    return { id: 'ponte', n: FICHAS.ponte.short, k: 'pe', w: FLOOR * 2, t: 1, s, f, walls, piers: [], end: [[...stop, stop[0] - bx, stop[1] - by]] }
+    return { id: 'ponte', n: FICHAS.ponte.short, k: 'carro', w: FLOOR * 2, t: 1, s, f, walls, piers: [] }
   }
 }

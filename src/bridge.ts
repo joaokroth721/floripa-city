@@ -148,7 +148,8 @@ export function hercilioLuz([from, to]: Point[], bend: Point[]): THREE.Group {
   }
 
   // Na ilha, os apoios deixam livres as pistas da avenida, de 57 a 80 m da cabeceira.
-  const piers = [...Array.from({ length: 7 }, (_, i) => start + ((west - start) * i) / 7), ...[225, 192, 158, 125, 94, 50, 30].map((d) => length - d)]
+  // No continente é igual: a Beira-Mar Continental passa entre 49 e 76 m da ponta oeste do eixo.
+  const piers = [start + 1, 20, 43, 82, 117, 152, 187, ...[225, 192, 158, 125, 94, 50, 30].map((d) => length - d)]
   for (const s of piers) {
     const top = deck(s) - under(s)
     for (const side of [-1, 1]) steel.add([s, -2, side * (HALF + 2)], [s, top, side * HALF], 0.8)
@@ -157,7 +158,7 @@ export function hercilioLuz([from, to]: Point[], bend: Point[]): THREE.Group {
       steel.add([s, h, HALF + 1.6], [s, h + 8, -HALF - 1], 0.25)
     }
   }
-  stone.add([start - 6, DECK - 3.4, 0], [start + 2, DECK - 3.4, 0], 13, 7)
+  stone.add([start - 2, DECK - 3.9, 0], [start + 4, DECK - 3.9, 0], HALF * 2, 7)
   // Encontro com o morro: muro de pedra que acompanha a subida. A Almirante Lamego passa entre ele e o apoio do outro lado.
   const foot = Math.min(land(length - 19), land(length - 21)) - 2, shelf = deck(length - 20) - 0.85
   stone.add([length - 21, (shelf + foot) / 2, 0], [length - 19, (shelf + foot) / 2, 0], HALF * 2, shelf - foot)
@@ -170,35 +171,5 @@ export function hercilioLuz([from, to]: Point[], bend: Point[]): THREE.Group {
   group.add(steel.mesh(SILVER, false, 1), stone.mesh(CONCRETE), road.mesh(0x6c6a6d), paint.mesh(0xe9e6df), lamps.mesh(0xffe2a8, true))
   place(group, from, to)
   shine(group, lamps, 13)
-  return group
-}
-
-/** Altura do tabuleiro de concreto a d metros do começo. */
-export const deckHeight = (d: number, total: number) => 1.5 + 13 * Math.min(1, d / 260, (total - d) / 260)
-
-/** As duas pontes de concreto ao sul, só como pano de fundo. */
-export function concreteBridge(line: Point[]): THREE.Object3D {
-  const bars = new Bars(), road = new Bars(), lamps = new Bars()
-  const total = line.slice(1).reduce((sum, p, i) => sum + Math.hypot(p[0] - line[i][0], p[1] - line[i][1]), 0)
-  let gone = 0
-  for (let i = 1; i < line.length; i++) {
-    const [a, b] = [line[i - 1], line[i]]
-    const length = Math.hypot(b[0] - a[0], b[1] - a[1]), pieces = Math.ceil(length / 45)
-    const at = (k: number): P3 => [a[0] + ((b[0] - a[0]) * k) / pieces, deckHeight(gone + (length * k) / pieces, total), -(a[1] + ((b[1] - a[1]) * k) / pieces)]
-    for (let k = 0; k < pieces; k++) {
-      const p = at(k), q = at(k + 1), n: Point = [-(b[1] - a[1]) / length, -(b[0] - a[0]) / length]
-      const side = ([x, h, z]: P3, by: number, up: number): P3 => [x + n[0] * by, h + up, z + n[1] * by]
-      road.add(side(p, 0, 1.2), side(q, 0, 1.2), 14, 0.12)
-      for (const by of [-7.7, 7.7]) bars.add(side(p, by, 1.7), side(q, by, 1.7), 0.35, 1.1)
-      bars.add(side(p, 7.4, 1.2), side(p, 7.4, 9.5), 0.2)
-      lamps.add(side(p, 6.2, 9.5), side(p, 5.2, 9.5), 0.5, 0.25)
-      bars.add(p, q, 16, 2.4)
-      bars.add([p[0], -3, p[2]], p, 7, 3)
-    }
-    gone += length
-  }
-  const group = new THREE.Group()
-  group.add(bars.mesh(CONCRETE), road.mesh(0x5d5a5d), lamps.mesh(0xffe2a8, true))
-  shine(group, lamps, 16)
   return group
 }
