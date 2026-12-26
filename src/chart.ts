@@ -14,7 +14,7 @@ export const KEEP = { touch: 28, desk: 48 }
 /** Teto de pixels da versão reduzida do mapa inteiro; se a cidade crescer, ela perde detalhe em vez de crescer junto. */
 export const SMALL_BUDGET = 2.6e6
 /** Quadrados com os contornos guardados; com a cidade maior, os lidos há mais tempo saem e são lidos de novo se preciso. */
-const SHAPES = 320
+const SHAPES = 480
 
 const WATER = '#4d8fa3', DECK = '#bcb7ba', EDGE = '#6d686c', WALKWAY = '#fff6e0'
 type Box = [west: number, south: number, east: number, north: number]
