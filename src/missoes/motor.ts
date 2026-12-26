@@ -416,6 +416,7 @@ export class Missions {
     run.falhou = this.led = false
     const { relogio, batidas } = waiting(run)
     if (relogio) run.left = relogio.segundos
+    this.focus()
     this.tell(run, passo, opcao)
     if (!batidas) run.batidas = 0
     return lines

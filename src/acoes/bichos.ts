@@ -137,7 +137,7 @@ function pet(who: Bicho, { player, mission, life, walls, input, scene, light, am
 
   /** Senta ao lado do que achou, olhando para ele, e late. */
   function point(dt: number, at: Point) {
-    const away = dog.away(at) || 1, side = 0.65 / away, left = dog.go(dt, [at[0] + (dog.x - at[0]) * side, at[1] + (dog.y - at[1]) * side], 4.5, 0.15)
+    const away = dog.away(at) || 1, side = 0.65 / away, left = dog.go(dt, [at[0] + (dog.x - at[0]) * side, at[1] + (dog.y - at[1]) * side], FAST, 0.15)
     gesto = left < 0.4 ? 'sentado' : 'parado'
     if (left < 0.4) dog.face(dt, Math.atan2(at[0] - dog.x, at[1] - dog.y))
     if (left < 0.4 || dog.stuck > 1) calls(dt, CALL)
