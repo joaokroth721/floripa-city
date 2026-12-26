@@ -110,36 +110,56 @@ def touched(shape, xs, ys):
 
 
 def settle(height, limits, fixed, plateaus, passes=3000, street=STREET * CELL):
-    """Reparte o excesso entre vizinhos até nenhuma rua passar do limite street. fixed: nós que não se mexem."""
-    free = ~fixed
-    across, up = limits
-    before = height.copy()
+    """Reparte o excesso entre vizinhos até nenhuma rua passar do limite street. fixed: nós que não se mexem.
+
+    Quase todo o terreno se ajeita nas primeiras voltas; depois delas só se refaz a conta em volta do que ainda se mexe."""
+    flat, free, wide = height.ravel(), (~fixed).ravel().astype(float), height.shape[1]
+    number = np.arange(flat.size).reshape(height.shape)
+    # Quatro grupos de pares, dois por eixo, alternados: cada nó entra em um só por vez.
+    groups = []
+    for axis, limit in ((1, limits[0]), (0, limits[1])):
+        for start in (0, 1):
+            low = [slice(None), slice(None)]
+            low[axis] = slice(start, height.shape[axis] - 1, 2)
+            low = number[tuple(low)].ravel()
+            cap = limit[tuple(slice(start, None, 2) if k == axis else slice(None) for k in (0, 1))].ravel()
+            able = free[low] + free[low + (1 if axis else wide)] > 0
+            groups.append((low[able], low[able] + (1 if axis else wide), cap[able]))
+    whole, before, worst = groups, flat.copy(), 0
     for turn in range(passes):
-        # Onde os limites se contradizem o excesso não acaba: quando nada mais se mexe, está pronto.
         if turn % 40 == 39:
-            if np.abs(height - before).max() < 0.0008:
+            moved = np.abs(flat - before).reshape(height.shape)
+            # Onde os limites se contradizem o excesso não acaba: quando nada mais se mexe, está pronto.
+            if moved.max() < 0.0008 and groups is whole:
                 break
-            before = height.copy()
+            before = flat.copy()
+            # A cada tantas voltas tudo é conferido outra vez.
+            if turn % 400 == 399 or moved.max() < 0.0008:
+                groups = whole
+            else:
+                live = moved > 1e-5
+                for _ in range(3):
+                    grown = live.copy()
+                    grown[1:] |= live[:-1]; grown[:-1] |= live[1:]; grown[:, 1:] |= live[:, :-1]; grown[:, :-1] |= live[:, 1:]
+                    live = grown
+                live = live.ravel()
+                groups = [(low[k], high[k], cap[k]) for low, high, cap in whole for k in [live[low] | live[high]]]
         worst = 0
-        for axis, limit in ((1, across), (0, up)):
-            for start in (0, 1):  # pares alternados: cada nó entra em um só por vez
-                a = [slice(None), slice(None)]
-                b = [slice(None), slice(None)]
-                a[axis], b[axis] = slice(start, height.shape[axis] - 1, 2), slice(start + 1, None, 2)
-                a, b = tuple(a), tuple(b)
-                low, high = height[a], height[b]
-                c = limit[tuple(slice(start, None, 2) if k == axis else slice(None) for k in (0, 1))]
-                gap = high - low
-                excess = np.sign(gap) * np.clip(np.abs(gap) - c, 0, None)
-                fa, fb = free[a].astype(float), free[b].astype(float)
-                total = np.maximum(fa + fb, 1)
-                height[a] = low + excess * fa / total
-                height[b] = high - excess * fb / total
-                worst = max(worst, float(np.abs(excess[((fa + fb) > 0) & (c <= street + 1e-9)]).max(initial=0)))
+        for low, high, cap in groups:
+            gap = flat[high] - flat[low]
+            excess = np.sign(gap) * np.maximum(np.abs(gap) - cap, 0)
+            fa, fb = free[low], free[high]
+            share = excess / np.maximum(fa + fb, 1)
+            flat[low] += share * fa
+            flat[high] -= share * fb
+            worst = max(worst, float(np.abs(excess[cap <= street + 1e-9]).max(initial=0)))
         for nodes in plateaus:
             height[nodes] = height[nodes].mean()
-        if worst < 0.004:
+        if worst < 0.004 and groups is whole:
             break
+        if worst < 0.004:
+            groups = whole
+    height[:] = flat.reshape(height.shape)
     return worst
 
 
@@ -205,12 +225,19 @@ def main():
         fixed |= near
 
     cells = shapely.box(xs[:-1, :-1], ys[:-1, :-1], xs[1:, 1:], ys[1:, 1:])
+
+    def crossed(shapes):
+        """Células tocadas por alguma destas formas."""
+        out = np.zeros(cells.size, bool)
+        out[shapely.STRtree(shapes).query(cells.ravel(), "intersects")[0]] = True
+        return out.reshape(cells.shape)
+
+    wide = lambda lists, by: [LineString(l).buffer(by) for l in lists if len(l) > 1]
     # Ruas com trânsito e todas as que têm nome, calçadões inclusive. A Almirante Lamego corta o barranco da ponte: ali não.
     away = np.hypot(xs[:-1, :-1] + CELL / 2 - island[0], ys[:-1, :-1] + CELL / 2 - island[1])
-    street = shapely.intersects(lines(rest, 4), cells)
-    street |= shapely.intersects(lines([l for s in city["streets"] for l in s["l"]], 4), cells) & (away > 130)
-    asphalt = unary_union([whole(p[0]) - unary_union([whole(h) for h in p[1:]]) for p in city["roads"]])
-    asphalt = shapely.intersects(asphalt, cells) | shapely.intersects(lines([p["p"] for p in net["paths"]], 1), cells)
+    street = crossed(wide(rest, 4))
+    street |= crossed(wide([l for s in city["streets"] for l in s["l"]], 4)) & (away > 130)
+    asphalt = crossed([shapely.make_valid(Polygon(p[0], p[1:])) for p in city["roads"]]) | crossed(wide([p["p"] for p in net["paths"]], 1))
     steep = np.where(street, STREET, np.where(asphalt, LANE, HILL)) * CELL
     # Na serra a estrada fica no limite por centenas de metros: a folga é para o arredondamento da grade.
     steep[street & (xs[:-1, :-1] > 4900)] = (STREET - 0.0025) * CELL

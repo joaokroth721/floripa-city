@@ -14,7 +14,7 @@ import pyarrow.parquet as pq
 import shapely
 
 RELEASE = "2026-12-16.0"
-BBOX = (-48.600, -27.632, -48.436, -27.560)  # oeste, sul, leste, norte: do Estreito à Joaquina
+BBOX = (-48.600, -27.645, -48.420, -27.560)  # oeste, sul, leste, norte: do Estreito à Praia Mole e à Joaquina
 RAW = Path(__file__).resolve().parent.parent / "data" / "raw"
 COMMON = ["id", "bbox", "geometry", "names", "subtype", "class", "sources"]
 TYPES = {

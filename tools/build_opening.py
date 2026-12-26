@@ -18,8 +18,8 @@ from shapely.strtree import STRtree
 from build_map import AREA, FLOOR, KX, KY, ORIGIN, WIDTHS, load, polygons, salt
 from regioes import MAP, run, save
 
-REGION = (-3200, -1620, 11000, 3420)  # x0, y0, x1, y1 em metros: do Estreito à Joaquina
-PIXEL = 3.5  # a imagem fica com até 4096 pontos de lado, o que todo celular aceita
+REGION = (-3200, -3700, 12400, 3420)  # x0, y0, x1, y1 em metros: do Estreito à Praia Mole e à Joaquina
+PIXEL = 3.85  # a imagem fica com até 4096 pontos de lado, o que todo celular aceita
 BRIDGE = "Ponte Hercílio Luz"
 DECKS = ("Ponte Governador Pedro Ivo Campos", "Ponte Governador Colombo Machado Salles")
 EYE = (-1400, 900)
