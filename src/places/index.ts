@@ -31,7 +31,7 @@ export function furnish<M extends Pick<MapData, 'buildings'>>(map: M, fichas: Fi
 /** Encaixa as fichas no mapa, na ordem delas. */
 export function locate(map: Pick<MapData, 'buildings'>, fichas: Fichas = FICHAS): Place[] {
   return Object.entries(fichas).map(([id, ficha]) => {
-    const building = map.buildings.find((b) => b.n === ficha.name) ?? null, at = ficha.at ?? (building && middle(building.p[0]))
+    const building = map.buildings.find((b) => b.n === ficha.name) ?? (ficha.plot ? { ...ficha.plot, k: 1, n: ficha.name } : null), at = ficha.at ?? (building && middle(building.p[0]))
     if (!at) throw new Error(`Lugar ${id}: nenhum prédio chamado "${ficha.name}" no mapa; a ficha precisa de at ou plot`)
     return { ...ficha, id, at, building }
   })

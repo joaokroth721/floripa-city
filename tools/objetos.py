@@ -45,7 +45,7 @@ def deck(passage):
 class Ground:
     """O que há no chão de um bairro: onde se pode pôr um objeto sem atrapalhar ninguém."""
 
-    def __init__(self, city, passages=()):
+    def __init__(self, city, passages=(), others=(), ready=()):
         poly = lambda rings: Polygon(rings[0], rings[1:]).buffer(0)
         whole = lambda *names: unary_union([poly(r) for n in names for r in city[n]])
         self.city = city
@@ -53,7 +53,12 @@ class Ground:
         self.roads = whole("roads")
         self.houses = [poly(b["p"]) for b in city["buildings"]]
         self.near = shapely.STRtree(self.houses)
-        self.walls = unary_union(self.houses)
+        # Na divisa contam também os prédios, as ruas e os postes dos outros bairros.
+        close = self.area.buffer(20).envelope
+        beyond = lambda rows: [s for s in rows if s.intersects(close)]
+        self.walls = unary_union(self.houses + beyond(poly(b["p"]) for c in others for b in c["buildings"]))
+        if others:
+            self.roads = unary_union([self.roads, *(s.intersection(close) for c in others for s in beyond(poly(r) for r in c["roads"]))])
         zebras = []
         for x, y, a, width in city["zebras"]:
             fx, fy, rx, ry = math.sin(a), math.cos(a), math.cos(a), -math.sin(a)
@@ -62,6 +67,8 @@ class Ground:
         spots = [Point(p[:2]).buffer(r) for name, r in (("trees", 1), ("shade", 1.6), ("royal", 1), ("globes", 1), ("tents", 2.6), ("taxis", 2.6), ("stops", 2.9), ("buses", 6))
                  for p in city[name]] + [Point(p[:2]).buffer(1.2) for spots in city["orla"].values() for p in spots]
         spots += [Point(x, y).buffer(n * 0.5 + 1.5) for x, y, n in STANDS]
+        spots += beyond(Point(p[:2]).buffer(13 if name == "posteFiacao" else 3) for c in ready for name, posts in c["objetos"].items() if name != "fios" for p in posts)
+        spots += beyond(Point(p[:2]).buffer(7) for c in others for p in c["globes"] + c["orla"]["lamps"])
         # Viaduto, rampa, túnel e escada, com folga para os pilares e os muros.
         spots += [deck(p).buffer(1.6) for p in passages]
         route = [LineString(city["route"]).buffer(8)] if len(city["route"]) > 1 else []
@@ -338,9 +345,9 @@ def racks(ground):
     return out
 
 
-def furnish(city, passages=()):
+def furnish(city, passages=(), others=(), ready=()):
     """O bairro com os objetos por regra, em city["objetos"]."""
-    ground = Ground(city, passages)
+    ground = Ground(city, passages, others, ready)
     corners = crossings(ground)
     # A ordem é a de quem tem menos escolha de lugar.
     things = {"semaforo": lights(ground, corners), "placa": signs(ground, corners), "posteFiacao": poles(ground),

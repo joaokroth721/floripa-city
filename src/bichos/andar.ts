@@ -23,6 +23,8 @@ export class Andarilho {
   private up = 0
   /** Segundos querendo andar sem sair do lugar. */
   stuck = 0
+  /** O caminho escolhido passa por cima do que é baixo, como uma cerca. */
+  climbs = false
   /** Segundos em que ainda se espreme entre carros parados um atrás do outro, sem volta possível. */
   private slip = 0
 
@@ -105,6 +107,6 @@ export class Andarilho {
   }
 
   /** Cansou de esperar passagem: sobe no banco ou no caixote que está na frente. Parede ele nunca atravessa. */
-  private get above() { return this.stuck > TIRED ? 9 : this.up + (this.on ? Math.max(0, this.z - height(this.x, this.y)) : 0) }
+  private get above() { return this.climbs || this.stuck > TIRED ? 9 : this.up + (this.on ? Math.max(0, this.z - height(this.x, this.y)) : 0) }
   private shift(dx: number, dy: number) { [this.x, this.y] = this.walls.move(this.x, this.y, dx, dy, RADIUS, this.above, this.on ? this.z : undefined) }
 }

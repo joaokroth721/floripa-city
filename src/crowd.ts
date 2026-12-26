@@ -260,9 +260,9 @@ export class Crowd {
   private hidden(x: number, y: number) {
     const d = Math.hypot(x - this.me.x, y - this.me.y)
     if (d > SHOWN || d < 12) return d > SHOWN
-    // O corpo inteiro atrás da parede, e não só o meio dele.
-    const ox = ((y - this.me.y) / d) * 0.5, oy = ((this.me.x - x) / d) * 0.5
-    for (let k = -1; k < 2; k++) if (this.walls.sight(this.me.x, this.me.y, x + ox * k, y + oy * k) === 1) return false
+    // O corpo inteiro atrás da parede, e não só o meio dele: uma fresta entre dois prédios já o mostra.
+    const ox = ((y - this.me.y) / d) * 0.25, oy = ((this.me.x - x) / d) * 0.25
+    for (let k = -2; k < 3; k++) if (this.walls.sight(this.me.x, this.me.y, x + ox * k, y + oy * k) === 1) return false
     return true
   }
 

@@ -1,7 +1,8 @@
 import * as THREE from 'three'
 import opening from './map/abertura.json'
 import { SEA } from './atmosphere.ts'
-import { deckHeight } from './bridge.ts'
+import { type Edge, legs, rise as level } from './network.ts'
+import net from './map/malha.json'
 import { curve, Deck, rise } from './deck.ts'
 import { shadowy } from './glow.ts'
 import { type P3, Solid } from './solid.ts'
@@ -83,7 +84,14 @@ export function createHarbor(light: boolean): { group: THREE.Group; update(time:
   steel.push(old.at(whole - until, 0), old.at(0, 0))
   add(steel, (d, total) => rise(total - d) + 0.1, 1, -2)
   add(steel, (d, total) => rise(total - d) + 0.1, -1, 2)
-  opening.decks.forEach((deck, i) => { for (const side of [-4.5, 0, 4.5]) add(deck as Point[], (d, total) => deckHeight(d, total) + 1.25, i ? -1 : 1, side) })
+  // Pedro Ivo e Colombo Salles: o traçado, a mão e as alturas são os da malha de ruas.
+  const seen = new Set<string>()
+  for (const leg of legs((net.roads as Edge[]).filter((e) => e.h && e.p.length > 40))) {
+    const ends = leg.points[0].join()
+    if (leg.length < 1000 || seen.has(ends)) continue
+    seen.add(ends)
+    for (const side of [-6, -2, 2, 6]) add(leg.points, (d) => (level(leg, d) ?? 0) + 0.1, 1, side)
+  }
   const each = light ? 5 : 11, cars = new THREE.InstancedMesh(car(), paint, lanes.length * each)
   cars.frustumCulled = false
   const color = new THREE.Color(), tones = [0xf2f2f0, 0xd5d8da, 0x34383c, 0x8d9296, 0xb03a2e, 0xf2f2f0, 0x2d4f7c]

@@ -14,7 +14,7 @@ export const KEEP = { touch: 28, desk: 48 }
 /** Teto de pixels da versão reduzida do mapa inteiro; se a cidade crescer, ela perde detalhe em vez de crescer junto. */
 export const SMALL_BUDGET = 2.6e6
 /** Quadrados com os contornos guardados; com a cidade maior, os lidos há mais tempo saem e são lidos de novo se preciso. */
-const SHAPES = 160
+const SHAPES = 320
 
 const WATER = '#4d8fa3', DECK = '#bcb7ba', EDGE = '#6d686c', WALKWAY = '#fff6e0'
 type Box = [west: number, south: number, east: number, north: number]
@@ -98,6 +98,8 @@ export class Chart {
   /** Quadrados onde há algo além de água. */
   private cells: Set<string>
   private land: Layer
+  /** Terra firme onde ainda não há bairro. */
+  private wild: Layer
   private marks: Layer[]
   private tiles: Recent<Cell>
   /** Versão reduzida do mapa inteiro; só existe depois que o mapa grande é aberto. */
@@ -119,6 +121,7 @@ export class Chart {
     this.unread = new Set([...keys].sort((a, b) => distance(a, x, y) - distance(b, x, y)))
     this.tiles = new Recent(keep)
     this.land = layer('#e9dcc6', [map.area])
+    this.wild = layer('#b9c49a', map.wild ?? [])
     // Onde há passagem, só as paredes reais: o vão do Mercado aparece aberto.
     const marks: [string, Rings[]][] = [['#a9795a', map.pier], ['#e0962a', map.buildings.flatMap((b) => b.c ?? [b.p])], [DECK, [spans]]]
     this.marks = marks.map(([color, areas]) => layer(color, areas))
@@ -232,6 +235,7 @@ export class Chart {
     c.fillRect(x - gutter, y - gutter, w + gutter * 2, h + gutter * 2)
     c.setTransform(density, 0, 0, -density, left, top)
     const fill = ([color, path, rule]: Layer) => { c.fillStyle = color; c.fill(path, rule) }
+    fill(this.wild)
     fill(this.land)
     const sets = around(key).map((k) => this.shapes.get(k)).filter((v) => v !== undefined)
     for (let i = 0; i < (sets[0]?.length ?? 0); i++) for (const set of sets) fill(set[i])
@@ -239,11 +243,22 @@ export class Chart {
     c.restore()
   }
 
+  /** Fundo do mapa: água e, onde ainda não há bairro, a terra firme em verde. */
+  private back(c: CanvasRenderingContext2D, width: number, height: number, density: number, left: number, top: number) {
+    c.fillStyle = WATER
+    c.fillRect(0, 0, width, height)
+    c.save()
+    c.setTransform(density, 0, 0, -density, left, top)
+    c.fillStyle = this.wild[0]
+    c.fill(this.wild[1], this.wild[2])
+    c.restore()
+  }
+
   /** Terra e marcos direto na tela, para o que ainda não foi desenhado. */
   private outline(c: CanvasRenderingContext2D, density: number, left: number, top: number) {
     c.save()
     c.setTransform(density, 0, 0, -density, left, top)
-    for (const [color, path, rule] of [this.land, ...this.marks]) { c.fillStyle = color; c.fill(path, rule) }
+    for (const [color, path, rule] of [this.wild, this.land, ...this.marks]) { c.fillStyle = color; c.fill(path, rule) }
     c.restore()
   }
 
@@ -252,8 +267,7 @@ export class Chart {
     const { width, height } = c.canvas
     c.save()
     c.setTransform(1, 0, 0, 1, 0, 0)
-    c.fillStyle = WATER
-    c.fillRect(0, 0, width, height)
+    this.back(c, width, height, density, left, top)
     c.imageSmoothingQuality = 'high'
     this.want = this.visible([-left / density, (top - height) / density, (width - left) / density, top / density])
     const small = this.small ??= this.reduced()
@@ -291,8 +305,7 @@ export class Chart {
     const reach = width / 2 / SCALE + 60
     this.want = this.visible([x - reach, y - reach, x + reach, y + reach])
     this.wantSmall = false
-    c.fillStyle = WATER
-    c.fillRect(0, 0, width, height)
+    this.back(c, width, height, SCALE, left, top)
     if (this.want.some((key) => !this.tiles.peek(key))) this.outline(c, SCALE, left, top)
     for (const key of this.want) {
       const cell = this.tiles.get(key)

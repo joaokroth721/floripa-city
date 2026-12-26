@@ -80,6 +80,8 @@ export function paredes(): Walls {
 export function volante(car: { x: number; y: number; heading: number; speed: number }, points: Point[], i: number, calma = 1) {
   const last = points.length - 1, away = (k: number) => Math.hypot(points[k][0] - car.x, points[k][1] - car.y), turn = (a: number) => Math.atan2(Math.sin(a), Math.cos(a))
   while (i < last && away(i + 1) <= away(i) + 0.01) i++
+  // Retorno fechado: quem já está mais perto do que vem logo depois da curva segue dali, em vez de dar voltas.
+  for (let k = Math.min(last, i + 12); k > i + 1; k--) if (away(k) < away(i)) { i = k; break }
   const way = (k: number) => { const a = points[Math.min(last - 1, k)], b = points[Math.min(last, k + 3)]; return Math.atan2(b[0] - a[0], b[1] - a[1]) }
   let top = Math.min(19 * calma, Math.sqrt(10 * Math.max(0, (last - i) * STEP - 2)) + 0.6)
   for (let k = 0; k < 30 && i + k < last; k++) top = Math.min(top, Math.sqrt(Math.min(400, (4 * calma ** 2) / Math.max(0.01, Math.abs(turn(way(i + k + 3) - way(i + k))) / (3 * STEP))) + 10 * k * STEP))

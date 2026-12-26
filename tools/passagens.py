@@ -378,13 +378,15 @@ def build(items, land):
     ready = prepare(items, land)
     inside, head = bridge()
     landing = land.at(*head)
-    lanes = [(p["id"], g.buffer(WIDTHS.get(p["class"], 2.4) / 2)) for _, p, g in load("segment")
+    # A pista e, nas avenidas, a calçada dela.
+    lanes = [(p["id"], g.buffer(WIDTHS.get(p["class"], 2.4) / 2 + (2 if p["class"] == "primary" else 0))) for _, p, g in load("segment")
              if p["subtype"] == "road" and any(g.distance(i.line) < 5 for i in items)]
     result = []
     for passage in ready:
         plan, entry = passage.plan, passage.plan.entry
         others = [p for p in ready if p is not passage]
-        busy = unary_union([shape for i, shape in lanes if i != plan.props["id"]])
+        # A alça que passa por baixo dela mesma também é pista: onde a própria via está no chão não se põe pilar.
+        busy = unary_union([shape for i, shape in lanes if i != plan.props["id"]] + [part.buffer(plan.width / 2) for part in grounded(plan)])
         flags = passage.flags(land)
         data = {
             "id": plan.id, "n": plan.name, "k": entry["tipo"], "w": plan.width,

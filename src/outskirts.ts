@@ -276,10 +276,20 @@ function settle(image: CanvasImageSource, area: Point[], known: Box[], light: bo
     c.restore()
   }
   const { data } = c.getImageData(0, 0, w, h)
+  // Mata, só no entorno da área jogável e no que o voo da abertura mostra: o mapa tem 14 km, e o resto a neblina cobre.
+  c.setTransform(1 / scale, 0, 0, -1 / scale, -X0 / scale, Y1 / scale)
+  c.clearRect(X0, Y0, X1 - X0, Y1 - Y0)
+  c.fillRect(-3200, -1300, 5400, 3400)
+  c.lineWidth = light ? 500 : 900
+  c.lineJoin = 'round'
+  c.strokeStyle = '#f00'
+  c.stroke()
+  const seen = c.getImageData(0, 0, w, h).data
   const next = dice(97), trees: Spot[] = [], homes: Box[] = [], step = light ? 19 : 12
   for (let y = Y0 + step; y < Y1 - step; y += step) for (let x = X0 + step; x < X1 - step; x += step) {
     const px = x + (next() - 0.5) * step, py = y + (next() - 0.5) * step, luck = next(), size = next()
     const k = (Math.floor((Y1 - py) / scale) * w + Math.floor((px - X0) / scale)) * 4
+    if (!seen[k + 3]) continue
     const [r, g, a] = [data[k], data[k + 1], data[k + 3]]
     if (a < 250 || r > 245 || (r < 140 && g - r < 8)) continue // água, prédio ou rua
     const up = height(px, py), leaf = g - r > 10, wood = leaf && r < 125

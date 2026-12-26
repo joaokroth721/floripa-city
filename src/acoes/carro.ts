@@ -108,7 +108,7 @@ export const cars: Maker = ({ player, life, input, street, ambience, mission, ro
           ;[car.x, car.y, car.z] = before
           car.speed *= -0.2
           car.side = 0
-          toast(way?.id === 'ponte' ? texto('avisos.ponte_a_pe') : way ? texto('avisos.passarela_a_pe') : texto('avisos.fim_do_mapa'), 2)
+          toast(way ? texto('avisos.passarela_a_pe') : texto('avisos.fim_do_mapa'), 2)
         }
         player.ride(car.x, car.y, car.heading, car.z)
         input.follow(car.heading, Math.abs(car.speed) > 1 ? dt * 2.6 : 0)

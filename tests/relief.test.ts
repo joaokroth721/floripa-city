@@ -47,7 +47,7 @@ test('slope é a inclinação de height', () => {
 })
 
 test('nenhuma rua com trânsito nem rua com nome passa de 12,5%', () => {
-  const [bx, by] = opening.bridge[1]
+  const [bx, by] = opening.bridge[1], [cx, cy] = opening.bend[0]
   // Por passagens a rampa é a delas, conferida em tests/passages.test.ts.
   const own = (e: { h?: (number | null)[] }) => !!e.h
   const lines: [string, Point[]][] = [...net.roads.filter((e: Edge) => !own(e)).map((e: { p: Point[] }) => ['malha', e.p]), ...map.streets.flatMap((s) => s.l.map((l): [string, Point[]] => [s.n, l]))]
@@ -55,10 +55,13 @@ test('nenhuma rua com trânsito nem rua com nome passa de 12,5%', () => {
     // Embaixo da ponte ela segue em corte, com piso próprio.
     if (name === 'Rua Almirante Lamego' && Math.hypot(a[0] - bx, a[1] - by) < 140) continue
     const climb = Math.abs(height(...b) - height(...a)) / Math.hypot(b[0] - a[0], b[1] - a[1])
-    assert.ok(climb < 0.125, `${name}: ${(climb * 100).toFixed(1)}% em ${a.map(Math.round)}`)
+    // A Fúlvio Aducci, na cabeceira do continente, desce 28 m em pouca distância, como de verdade.
+    const cap = Math.hypot(a[0] - cx, a[1] - cy) < 160 ? 0.15 : 0.125
+    assert.ok(climb < cap, `${name}: ${(climb * 100).toFixed(1)}% em ${a.map(Math.round)}`)
   }
   for (const e of (net.paths as Edge[]).filter((e) => !own(e))) for (const [a, b] of walk(e.p)) {
-    if (Math.hypot(a[0] - bx, a[1] - by) < 140) continue
+    // Barrancos das duas cabeceiras.
+    if (Math.hypot(a[0] - bx, a[1] - by) < 140 || Math.hypot(a[0] - cx, a[1] - cy) < 100) continue
     assert.ok(Math.abs(height(...b) - height(...a)) / Math.hypot(b[0] - a[0], b[1] - a[1]) < 0.3, `caminho em ${a.map(Math.round)}`)
   }
 })

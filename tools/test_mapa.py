@@ -417,7 +417,7 @@ class Regions(unittest.TestCase):
         self.assertIn("-3_6", mapa.targets(regions, "beira-mar", None)["centro"])
         self.assertEqual(mapa.targets(regions, "beira-mar,centro", None), {"centro": None})
         chosen = mapa.options(["--quadras", "-2_5,-1_5"])
-        self.assertEqual(mapa.targets(regions, None, chosen.quadras), {"centro": ["-2_5", "-1_5"]})
+        self.assertEqual(mapa.targets(regions, None, chosen.quadras), {"centro": ["-2_5", "-1_5"], "bocaiuva": ["-1_5"]})
         for names, keys in (("bocaiuva-que-nao-existe", None), (None, "99_99"), (None, "2,5")):
             with self.assertRaises(MapError):
                 mapa.targets(regions, names, keys)

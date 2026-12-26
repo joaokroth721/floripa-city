@@ -143,6 +143,7 @@ function pet(who: Bicho, { player, mission, life, walls, input, scene, light, am
       if (Math.hypot(now[0] - x, now[1] - y) < 0.7) {
         const way: Point[] = []
         for (let p: Point | null = now; p; p = from.get(p.join())!) way.unshift(p)
+        dog.climbs = up > 0
         return way
       }
       for (const [a, b] of [[cell, 0], [0, cell], [-cell, 0], [0, -cell]]) {
@@ -162,8 +163,12 @@ function pet(who: Bicho, { player, mission, life, walls, input, scene, light, am
     // Em linha reta enquanto chega mais perto; se não chega, há algo no meio.
     if (trace.length || away < best - 0.3) [best, lag] = [trace.length ? Infinity : away, 0]
     else if ((lag += dt) > 0.8 && away > 1) [trace, lag] = [detour(at), -3]
-    while (trace.length && dog.away(trace[0]) < 0.7) trace.shift()
+    // Encostou em uma quina no meio da volta: traça outra, de onde está.
+    if (trace.length && dog.stuck > 1) [trace, dog.stuck] = [detour(at), 0]
+    // De perto, para não cortar a quina.
+    while (trace.length && dog.away(trace[0]) < 0.35) trace.shift()
     const to = trace[0] ?? spot
+    if (!trace.length) dog.climbs = false
     dog.go(dt, to, FAST, to === spot ? 0.15 : 0)
     const left = dog.away(spot)
     gesto = left < 0.4 ? 'sentado' : 'parado'
@@ -183,6 +188,7 @@ function pet(who: Bicho, { player, mission, life, walls, input, scene, light, am
     if (gap > GONE && !seen(dog.x, dog.y, dog.z)) return show(false)
     const find = mission.finds.find((c) => between(player, c.at) < NOSE)
     if (find) return point(dt, find.at)
+    dog.climbs = false
     const last = trail[trail.length - 1]
     if (!last || between(player, last) > 0.7) {
       if (last && between(player, last) > 6) trail.length = 0 // um salto não é caminho
@@ -230,6 +236,7 @@ function pet(who: Bicho, { player, mission, life, walls, input, scene, light, am
   function settle(plan: ReturnType<typeof mission.animal>) {
     placed = true
     trail.length = trace.length = 0
+    dog.climbs = false
     goal = null
     retry = 0
     if (plan.solto) return show(false)

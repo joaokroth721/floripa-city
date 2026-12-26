@@ -43,7 +43,8 @@ export const SEEN: Record<Device, number | null> = { pc: null, celular: 0.7 }
 
 /**
  * Tetos do que se desenha de uma vez à noite, que pesa um pouco mais que o dia, com as sombras e sem gente nem carros, em lugares conhecidos: x, y, rumo em graus e, por aparelho,
- * triângulos e desenhos. São os pontos mais cheios da cidade; a folga é de uns 12%.
+ * triângulos e desenhos. São os pontos mais cheios da cidade; a folga é de uns 12%. A Beira-Mar subiu quando a cidade passou a seguir
+ * até a Trindade (antes, dali só se via mata), e continua bem abaixo do vão do Mercado, que é o que manda no aparelho.
  */
 export const SCENES: Record<string, { at: [number, number, number]; pc: [number, number]; celular: [number, number] }> = {
   'rua do Mercado': { at: [-262, 330, 121], pc: [575000, 500], celular: [405000, 360] },
@@ -51,8 +52,8 @@ export const SCENES: Record<string, { at: [number, number, number]; pc: [number,
   'dentro do Mercado': { at: [-299.3, 291.7, 121], pc: [480000, 440], celular: [415000, 390] },
   'dentro da Catedral': { at: [62.7, 383.4, 24], pc: [490000, 330], celular: [320000, 230] },
   'Praça XV': { at: [30, 270, 200], pc: [465000, 390], celular: [285000, 240] },
-  'Felipe Schmidt': { at: [-150, 349, 304], pc: [420000, 340], celular: [290000, 250] },
-  'Beira-Mar': { at: [-400, 1436, 65], pc: [315000, 300], celular: [205000, 260] },
+  'Felipe Schmidt': { at: [-150, 349, 304], pc: [420000, 340], celular: [300000, 250] },
+  'Beira-Mar': { at: [-400, 1436, 65], pc: [385000, 340], celular: [250000, 285] },
 }
 
 const NAMES: Record<Measure, [string, string]> = {
