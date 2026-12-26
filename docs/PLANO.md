@@ -246,6 +246,8 @@ Fora do escopo por enquanto: multiplayer, polícia, Lagoa, praias, monetização
   - Os caminhos saem da malha (`src/ways.ts`), que liga na carga as calçadas soltas de cada quadra, sempre em esquinas e nunca cortando avenida.
   - **Criar uma rotina:** uma linha em `ACTIVITIES`, em `src/routines.ts` (onde se faz, quanto dura, movimentos, pressa, horário), e o peso dela em `likes`, nos perfis de `PROFILES`. Lugar de outro tipo: mais um `SpotKind` e um `yield` em `drafts`, em `src/spots.ts`.
   - **Criar uma fala:** uma frase de até 60 letras em `textos/75-pedestres.toml`, na situação certa. As regras estão no começo do arquivo.
+  - Além do que a pessoa está fazendo, há falas para a hora, a chuva que começa e para, os lugares de `TALKED` (`src/speech.ts`), quem joga correndo, sentado, de bicicleta, batendo o carro ou o táxi. Quem é turista não diz as listas `_ilha`, com manezês; quem mora aqui não diz as `_turista`. Nenhuma frase volta antes de outras oito.
+  - Do banco de falas (`docs/FALAS.md`, em outra branch) faltam as do Pirão, que ainda não existe, e as conversas ouvidas, que pedem dois pedestres falando um com o outro.
   - Cada pessoa traz `move` (andar, correr, parado, sentado, conversando, acenando, susto, olhando) e `seat`, a altura do assento (0 em pé); `Habit`, em `src/pessoas/ler.ts`, escolhe o movimento do corpo.
   - **Ligar o relógio:** escrever `life.hour`, de 0 a 24. Sem isso vale 17,5 (fim de tarde). A chuva vem de `life.rain`.
   - **Assustar ou chamar a atenção:** `life.crowd.event('tombo', x, y)`; a buzina vai em `life.rolling.horn`.
@@ -280,6 +282,23 @@ Fora do escopo por enquanto: multiplayer, polícia, Lagoa, praias, monetização
   - A resposta à Dona Lurdes fica no jogo salvo, em `missoes.escolhas`, com o id `lurdes-1`: `mentira`, `atraso` ou `verdade`. Ainda não muda nada.
   - Pontos que mudaram em relação ao roteiro: o Instituto recuou para dentro do mapa, em [437,6; 8,9], o casal embarca uma quadra adiante de onde desce o Seu Ademar, em [-273,8; 1457,7], e desce na cabeceira da ponte, em [-1148,2; 773,4], porque do fim da Avenida Paulo Fontes ela não aparece.
   - `tests/estrada.ts` acha o caminho pelas ruas e dirige por ele: serve para conferir qualquer corrida nova.
+- **Capítulo 1, missão 4, "O nome errado": pronta para avaliação** (`src/missoes/valmor.ts`). Abre depois do turno do Tainha e acontece uma vez só: o caixote do Seu Nilo, a dívida do Caio com Seu Valmor e três respostas (pagar R$ 150, trabalhar, virar as costas).
+  - A resposta fica em `escolhas.valmor` (`pagar`, `trabalhar` ou `problema-dele`), para as missões 6 e do fim do jogo. Quem vira as costas não fica sabendo da família que o Caio ajudou.
+  - Os caixotes já estão na banca antes da missão e ficam onde foram largados depois dela. O que está nas mãos sai do passo da missão, não de um campo no jogo salvo: a versão do formato continua a 4.
+  - O Davi segura o caixote com os movimentos de sempre, só com os braços trocados (`src/postura.ts`).
+- **Capítulo 1, missão 5, "Cadê o Pirão?": pronta para avaliação** (`src/missoes/pirao.ts`). Abre depois da 4 e acontece uma vez só: o cachorro do Caio leva o Davi ao Largo, à Figueira, à porta da Rua Trajano e a um armário trancado no Mercado, cerca de 700 m. Depois ele acompanha o Davi.
+  - O modelo é próprio, feito por código em `src/bichos/modelo.ts`, sem arquivo nem licença de fora. `corpo.ts` faz as posturas, `andar.ts` anda pela rua e `src/acoes/bichos.ts` decide o que fazer.
+  - Ele corre a 5,7 m/s (o Davi, a 6,5), vai mais devagar a partir de 11 m e, a mais de 35 m, para e late: som do lado certo e legenda com a direção. O lugar dele não vai no jogo salvo: ao continuar, ele está no trecho do caminho mais perto de quem joga.
+  - Na porta da Trajano são até 25 s sem objetivo nem alvo; depois o objetivo volta, para ninguém ficar sem saída. A Duda sai da rua durante esse trecho.
+  - Solto, some quando o Davi entra em um carro ou fica a mais de 45 m sem vê-lo, e volta por trás da câmera.
+  - Pontos que mudaram em relação ao roteiro: a porta é a da Duda, em [-97,9; 289,5]; o armário foi para a falha entre as mesas do vão, em [-254,4; 293,9], porque em [-250; 287] há mesas; Seu Valmor fica em [-283; 309,6], pelo mesmo motivo.
+  - Por fazer: a chave da Marlene (missão 6). Até lá o armário fica trancado.
+- **Missão extra "O mais rápido da ilha": pronta para avaliação** (`src/missoes/cabeca.ts`). Abre depois do turno do Tainha: corrida a pé contra o Cabeça, de uma cabeceira à outra da Ponte Hercílio Luz (787 m).
+  - Quem corre sem parar leva 121 a 122 s e ganha por uns 3 s: ele sai na frente a 7,2 m/s, cansa e é alcançado perto do fim. Perder ou queimar a largada não custa nada, e "Correr de novo" leva os dois de volta à largada.
+  - As contas da corrida estão em `src/missoes/corrida.ts` e a ligação com o jogo, em `src/acoes/corrida.ts`. O adversário desvia ou freia, e nunca encosta em ninguém. Jogo salvo no meio volta à largada.
+  - Só o Davi tem o movimento de correr. `src/atleta.ts` o empresta ao Cabeça na hora de carregar; se `tools/pessoas.mjs` passar a gravar a corrida nos outros corpos, esse arquivo some.
+  - O prêmio é de R$ 20,00, uma vez só, e o recorde. O roteiro prevê um tênis, que espera a troca de roupa.
+  - Se a ponte mudar, `caminho` e os pontos `largada` e `continente`, em `src/places/fichas.ts`, mudam junto: `tests/corrida.test.ts` acusa.
 - Falta medir os quadros por segundo em aparelhos reais: os testes automáticos rodam sem placa de vídeo. O resumo com "Copiar medidas" já serve para isso.
 - Cores, janelas e alturas dos prédios que não aparecem nas fotos continuam provisórias.
 

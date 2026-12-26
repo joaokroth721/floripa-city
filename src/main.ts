@@ -6,6 +6,7 @@ import { BigMap } from './bigmap.ts'
 import data from './map/base.json'
 import opening from './map/abertura.json'
 import { Chart, KEEP } from './chart.ts'
+import { Atleta } from './atleta.ts'
 import { Ambience } from './audio.ts'
 import { Walls } from './collision.ts'
 import { bringTiles, hasTile, readTile, tileKeys, wishTiles } from './quadras.ts'
@@ -34,6 +35,7 @@ import { standing } from './pessoas/elenco.ts'
 import { Davi } from './pessoas/index.ts'
 import { complaints, heaviest, LIMITS, SCENES, SEEN } from './peso.ts'
 import { Player } from './player.ts'
+import { Posturas } from './postura.ts'
 import { Governor, ladder, type Level } from './quality.ts'
 import { missionPart, playerPart, type Stand, timePart, worldPart } from './save/parts.ts'
 import { settle } from './save/place.ts'
@@ -80,7 +82,7 @@ const dry = [...roofs(places), ...map.canopies.map(({ p }) => p[0])]
 const ground = (x: number, y: number) => 0.09 + floorAt(x, y)
 world.street.settle(walls, ground)
 const player = new Player(start[0], start[1], walls, map.limit)
-const davi = new Davi(player)
+const davi = new Davi(player), posturas = new Posturas(davi, player)
 const input = new Input(view)
 const chart = new Chart(map, tileKeys, { has: hasTile, read: readTile, wish: (list) => wishTiles('mapa', list) }, start, touch ? KEEP.touch : KEEP.desk, [outline(bridge)])
 const hud = new Hud(map, chart)
@@ -88,14 +90,18 @@ for (const key of essential(tileKeys, start)) chart.feed(key, readTile(key))
 const market = map.buildings.find((b) => b.n === FICHAS.mercado.name)!
 const mission = new Missions(ROTEIROS)
 /** Quem faz parte das missões, no seu ponto de encontro. */
-const cast = mission.contacts.map((c) => standing(c.who, ...c.at, c.facing))
-const life = new Life(walls, start, touch, parkedFleet(map), (x, y) => city.ready(x, y, 30), { places, paths: [...marketPaths(market), ...cathedralPaths(FICHAS.catedral.front)], still: [...vendors(market), ...faithful(FICHAS.catedral.front), ...cast] })
+const people = mission.contacts.flatMap((c) => 'who' in c ? [c] : []), cast = people.map((c) => standing(c.who, ...c.at, c.facing))
+/** Quem corre tem desenho próprio. */
+const figure = (id: string) => cast[people.findIndex((c) => c.id === id)], runners = mission.rivals.map(figure)
+const life = new Life(walls, start, touch, parkedFleet(map), (x, y) => city.ready(x, y, 30), { places, paths: [...marketPaths(market), ...cathedralPaths(FICHAS.catedral.front)], still: [...vendors(market), ...faithful(FICHAS.catedral.front), ...cast.filter((f) => !runners.includes(f))] })
 // Os bancos do começo do percurso são da base, não dos quadrados: entram com o quadrado em que estão.
 const own = benches(world.street.items)
 world.lived = (key, data, patch) => life.settle(key, data && { ...data, benches: [...benches(patch.items), ...own.filter((b) => tileAt(b.x, b.y) === key)] })
 world.street.struck = (x, y) => life.crowd.event('tombo', x, y)
 const ambience = new Ambience()
 input.yaw = player.heading = Math.atan2(next[0] - start[0], next[1] - start[1])
+const athletes = runners.map((f) => new Atleta(f, touch))
+life.group.add(...athletes.map((a) => a.mesh))
 world.scene.add(player.body, life.group)
 world.beacon.visible = false
 const surfaces = new Surfaces(world.scene, touch), effects = new Effects(renderer), rain = createRain(touch ? 1400 : 2600), weather = new Weather(), time = new DayClock()
@@ -191,7 +197,7 @@ addEventListener('keydown', (e) => {
 /** Tudo o que se pode fazer na rua e o estado de quem joga: a pé, sentado, dirigindo (src/acoes). */
 const actions = new Actions({
   player, life, input, walls, street: world.street, ambience, mission, weather, scene: world.scene, limit: map.limit, light: touch, view,
-  toast: (text, seconds) => hud.toast(text, seconds),
+  toast: (text, seconds) => hud.toast(text, seconds), veil, figure,
 }, () => { input.enabled = steering() })
 /** Os controles valem agora? */
 const steering = () => stage === 'playing' && !menu.isOpen && actions.now.controls
@@ -229,9 +235,8 @@ function restart() {
 
 /** O ponto da missão no mapa e no chão; null apaga os dois. */
 function setGoal(at: Point | null) {
-  hud.goal = at
-  world.beacon.visible = !!at
-  if (at) world.beacon.position.set(at[0], height(...at), -at[1])
+  hud.goal = at && [...at]
+  if (at) world.beacon.position.set(at[0], mission.target?.floor ?? height(...at), -at[1])
 }
 
 const suns: THREE.DirectionalLight[] = []
@@ -304,7 +309,7 @@ function apply(settings: Settings) {
 }
 
 const bigmap = new BigMap(map, places, chart,
-  () => ({ x: player.x, y: player.y, heading: player.heading, goal: hud.goal, marker: hud.marker }),
+  () => ({ x: player.x, y: player.y, heading: player.heading, goal: hud.goal, marker: hud.marker, extras: mission.extras }),
   (point) => { hud.marker = point })
 const menu = new Menu({
   playing: () => stage === 'playing',
@@ -511,12 +516,16 @@ function tick(dt: number) {
 function show(dt: number) {
   // Quem está falando com o Davi gesticula.
   cast.forEach((c, i) => {
-    c.move = actions.machine.is('conversando') && mission.contacts[i] === mission.speaker ? 'conversando' : 'parado'
-    c.far = mission.present(mission.contacts[i]) ? undefined : 0
+    c.move = actions.machine.is('conversando') && people[i] === mission.speaker ? 'conversando' : 'parado'
+    c.far = mission.present(people[i]) ? undefined : 0
   })
+  posturas.set(player.pose)
+  for (const a of athletes) a.update(dt, player.x, player.y)
   hud.captions(dt, mission.radio)
   const at = mission.target?.at ?? null
-  if (hud.goal !== at) setGoal(at)
+  if (hud.goal?.[0] !== at?.[0] || hud.goal?.[1] !== at?.[1]) setGoal(at)
+  // De perto, o bicho que vai na frente se vê sozinho.
+  world.beacon.visible = !!at && !(mission.guide && Math.hypot(at[0] - player.x, at[1] - player.y) < 12)
   hud.objective(at ? texto('jogo.objetivo', { objetivo: mission.objective, metros: Math.round(Math.hypot(at[0] - player.x, at[1] - player.y)) }) : mission.objective)
   const { text, hurry } = mission.countdown
   hud.countdown(text, hurry)

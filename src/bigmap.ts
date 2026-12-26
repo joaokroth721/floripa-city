@@ -9,7 +9,9 @@ import type { MapData, Point } from './types.ts'
 const FONT = '"Trebuchet MS", "Segoe UI", system-ui, sans-serif'
 const TAP = 8 // até quantos pixels de tremida ainda contam como toque
 
-export interface Whereabouts { x: number; y: number; heading: number; goal: Point | null; marker: Point | null }
+export interface Whereabouts { x: number; y: number; heading: number; goal: Point | null; marker: Point | null
+  /** Missões extras que esperam: nome e lugar. */
+  extras: { name: string; at: Point }[] }
 
 /** Mapa em tela cheia, com o norte para cima. */
 export class BigMap {
@@ -185,6 +187,14 @@ export class BigMap {
 
     this.names(c, me)
 
+    // Um anel, para não parecer o destino da história.
+    for (const { at } of me.extras) {
+      const [x, y] = v.toScreen(at)
+      c.strokeStyle = '#17323d'; c.lineWidth = 9
+      c.beginPath(); c.arc(x, y, 8, 0, 7); c.stroke()
+      c.strokeStyle = '#ffd23f'; c.lineWidth = 5
+      c.stroke()
+    }
     if (me.goal) {
       const [x, y] = v.toScreen(me.goal)
       c.fillStyle = '#ffd23f'; c.strokeStyle = '#17323d'; c.lineWidth = 3
@@ -228,11 +238,11 @@ export class BigMap {
       c.fillStyle = color; c.fillText(text, 0, 0)
       c.restore()
     }
-    for (const spot of [[me.x, me.y] as Point, me.goal, me.marker]) if (spot) crowd.claim(...v.toScreen(spot), 0, 26, 26)
+    for (const spot of [[me.x, me.y] as Point, me.goal, me.marker, ...me.extras.map((e) => e.at)]) if (spot) crowd.claim(...v.toScreen(spot), 0, 26, 26)
     // Os botões de zoom ficam por cima do canto direito.
     crowd.claim(v.width - 36, v.height - 92, Math.PI / 2, 168, 80)
     c.font = `700 16px ${FONT}`
-    for (const { short: name, at } of this.landmarks) {
+    for (const { short: name, at } of [...this.landmarks, ...me.extras.map(({ name, at }) => ({ short: name, at }))]) {
       const [x, y] = v.toScreen(at), width = c.measureText(name).width
       // Desvia do personagem, do destino e do marcador.
       const free = [0, 26, -26, 44, -44].find((shift) => crowd.claim(x, y + shift, 0, width, 20))

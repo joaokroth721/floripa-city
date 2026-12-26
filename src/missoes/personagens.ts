@@ -1,9 +1,13 @@
 import type { Modelo } from '../pessoas/elenco.ts'
+import type { ModeloCoisa } from '../coisas.ts'
 import { type PlaceId, type Spot, spot, type SpotName } from '../places/index.ts'
 import { texto } from '../textos/index.ts'
+import type { Point } from '../types.ts'
 
-/** who: o corpo, entre os de src/pessoas; place e meet: id do lugar e ponto de encontro; a posição e o rumo vêm da ficha. */
-interface Ficha extends Spot { name: string; who: Modelo; place: PlaceId; meet: string }
+/** place e meet: id do lugar e ponto de encontro; a posição e o rumo vêm da ficha. botao: o que se faz ali; sem ele, se conversa. */
+interface Encontro extends Spot { name: string; place: PlaceId; meet: string; botao?: string }
+/** who: o corpo, entre os de src/pessoas. */
+interface Ficha extends Encontro { who: Modelo }
 export interface Personagem extends Ficha { id: PersonagemId }
 
 /** Alguém que espera em um ponto de encontro de um lugar. */
@@ -22,6 +26,43 @@ const FICHAS = {
   ademar: waits(texto('taxi.nome_ademar'), 'helio', 'ouropreto', 'parada'),
   turista: waits(texto('taxi.nome_turista'), 'fabio', 'beiramar', 'parada'),
   turista2: waits(texto('taxi.nome_turista'), 'ana', 'beiramar', 'parada2'),
+  valmor: waits(texto('valmor.nome_valmor'), 'gil', 'mercado', 'valmor'),
+  cabeca: waits(texto('cabeca.nome'), 'rui', 'ponte', 'largada'),
 }
 export type PersonagemId = keyof typeof FICHAS
 export const PERSONAGENS = Object.fromEntries(Object.entries(FICHAS).map(([id, ficha]) => [id, { id, ...ficha }])) as Record<PersonagemId, Personagem>
+
+/** Uma coisa em que se mexe: porta, armário, caixote. modelo: o desenho dela, em src/coisas.ts; sem ele, ela já faz parte da cidade. alto: metros acima do chão. */
+interface FichaCoisa extends Encontro { botao: string; modelo?: ModeloCoisa; alto?: number }
+export interface Coisa extends FichaCoisa { id: CoisaId }
+
+const thing = <K extends PlaceId>(name: string, botao: string, place: K, meet: SpotName<K>, modelo?: ModeloCoisa, alto = 0): FichaCoisa =>
+  ({ name, botao, modelo, alto, place, meet, ...spot(place, meet) })
+const caixote = (meet: SpotName<'mercado'>, alto = 0) => thing(texto('valmor.nome_caixote'), texto('valmor.pegar'), 'mercado', meet, 'caixote', alto)
+const pilha = (meet: SpotName<'mercado'>, alto = 0) => thing(texto('valmor.nome_caixote'), texto('valmor.largar'), 'mercado', meet, undefined, alto)
+
+/** Com as coisas a missão lida como com as pessoas: têm a vez delas e o que se lê ao mexer. A chave é o id, que não muda mais. */
+const COISA = {
+  caixote1: caixote('caixote1', 0.38), caixote2: caixote('caixote1'), caixote3: caixote('caixote3'),
+  pilha1: pilha('pilha1'), pilha2: pilha('pilha2'), pilha3: pilha('pilha1', 0.38),
+  encomenda: caixote('encomenda'), entregue: pilha('entregue'),
+  sala3: thing(texto('pirao.nome_porta'), texto('pirao.bater'), 'trajano', 'batente'),
+  armario: thing(texto('pirao.nome_armario'), texto('pirao.abrir'), 'mercado', 'armario', 'armario'),
+}
+export type CoisaId = keyof typeof COISA
+export const COISAS = Object.fromEntries(Object.entries(COISA).map(([id, ficha]) => [id, { id, ...ficha }])) as Record<CoisaId, Coisa>
+
+/** Um bicho que anda pela cidade. O ponto de encontro é onde ele fica antes da missão dele; at muda enquanto ele anda (src/acoes/bichos.ts). */
+export interface Bicho extends Encontro { id: BichoId; botao: string; bicho: true }
+const pet = <K extends PlaceId>(id: string, name: string, place: K, meet: SpotName<K>) => {
+  const home = spot(place, meet)
+  return { id, name, botao: texto('bichos.afagar'), bicho: true as const, place, meet, ...home, at: [...home.at] as Point }
+}
+const BICHO = { pirao: pet('pirao', texto('pirao.nome_pirao'), 'mercado', 'pirao') }
+export type BichoId = keyof typeof BICHO
+export const BICHOS = BICHO as Record<BichoId, Bicho>
+
+export type Quem = Personagem | Coisa | Bicho
+export type QuemId = Quem['id']
+/** Tudo com que uma missão pode pedir que se fale ou se mexa. */
+export const QUEM = { ...PERSONAGENS, ...COISAS, ...BICHOS } as Record<QuemId, Quem>

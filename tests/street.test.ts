@@ -4,35 +4,18 @@ import * as THREE from 'three'
 import { Body } from '../src/bodies.ts'
 import { Walls } from '../src/collision.ts'
 import { drive } from '../src/drive.ts'
-import { landmark } from '../src/landmarks.ts'
 import { Crowd } from '../src/crowd.ts'
 import { PERSONAGENS } from '../src/missoes/personagens.ts'
 import type { Edge } from '../src/network.ts'
 import { locate, spot } from '../src/places/index.ts'
-import { putObjects } from '../src/objetos/ruas.ts'
-import { createProps } from '../src/props.ts'
-import { createSeafront } from '../src/seafront.ts'
 import { Street } from '../src/street.ts'
 import type { MapData, Point } from '../src/types.ts'
 import { read, wholeCity } from './cidade.ts'
-import { createYards, parkedWalls } from '../src/yards.ts'
+import { city } from './rua.ts'
 
 const map: MapData = wholeCity(), net: { paths: Edge[] } = read('malha.json')
 
-/** A cidade inteira, sem tela. */
-function city() {
-  const street = new Street(), scene = new THREE.Scene()
-  for (const place of locate(map)) landmark(place, street)
-  putObjects(map, street)
-  createProps(map, street)
-  createSeafront(map, scene, street)
-  // Os pátios vêm em etapas.
-  for (const _ of createYards(map, scene, street)) { /* até o fim */ }
-  const walls = new Walls([...parkedWalls(map), ...map.buildings.flatMap((b) => b.c ?? [b.p])])
-  street.settle(walls, () => 0.09)
-  return { street, walls }
-}
-const { street, walls } = city()
+const { street, walls } = city(map)
 const some = (tall: number) => street.items.filter((i) => i.kind.tall === tall)
 
 test('rua: tudo o que se vê tem corpo', () => {

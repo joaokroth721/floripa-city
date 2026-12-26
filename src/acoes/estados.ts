@@ -4,7 +4,7 @@ import type { Point } from '../types.ts'
 import type { Offer } from './interacoes.ts'
 
 /** Acrescentar aqui o nome de um estado novo, como 'no barco' ou 'nadando'. */
-export type StateName = 'a pé' | 'conversando' | 'sentado' | 'dirigindo' | 'pedalando'
+export type StateName = 'a pé' | 'conversando' | 'sentado' | 'dirigindo' | 'pedalando' | 'carregando'
 
 /** Um jeito de estar no jogo, com todas as suas regras. */
 export interface State {

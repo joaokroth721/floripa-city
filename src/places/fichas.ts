@@ -11,12 +11,28 @@ export const FICHAS = {
     spots: {
       vao: { at: [-271.4, 298.8], facing: 2.6, text: 'no vão do Mercado' },
       caixotes: { at: [-268.6, 296.85], facing: 0.55, text: 'junto aos caixotes do Mercado' },
+      // Na falha entre as mesas, ao lado da porta que dá na ala da peixaria.
+      valmor: { at: [-283, 309.6], facing: -2.55, text: 'na outra ponta do vão do Mercado' },
+      caixote1: { at: [-284.75, 311.75], facing: -2.6, text: 'na banca do Seu Valmor' },
+      caixote3: { at: [-284.1, 311.3], facing: -2.56, text: 'na banca do Seu Valmor' },
+      encomenda: { at: [-283.45, 310.8], facing: -2.62, text: 'na banca do Seu Valmor' },
+      // Do outro lado do vão, encostada na parede.
+      pilha1: { at: [-292, 298.6], facing: 0.55, text: 'do outro lado do vão' },
+      pilha2: { at: [-291.3, 298.15], facing: 0.6, text: 'do outro lado do vão' },
+      // O Pirão, deitado ao lado do Seu Nilo; e o armário, na última falha entre as mesas.
+      pirao: { at: [-272.9, 299.1], facing: 2.1, text: 'no vão do Mercado' },
+      armario: { at: [-254.4, 293.9], facing: -2.594, text: 'no vão do Mercado' },
+      piraoArmario: { at: [-254.9, 292.6], facing: 0.55, text: 'no vão do Mercado' },
+      entregue: { at: [-270.2, 298.1], facing: 0.55, text: 'ao lado do Seu Nilo' },
     },
   },
   alfandega: {
     name: 'Casa da Alfândega', short: 'Casa da Alfândega',
     model: 'alfandega', map: true,
-    spots: { largo: { at: [-186, 246], facing: 0.55, text: 'no Largo da Alfândega' } },
+    spots: {
+      largo: { at: [-186, 246], facing: 0.55, text: 'no Largo da Alfândega' },
+      pirao: { at: [-184.8, 246], facing: -1.4, text: 'no Largo da Alfândega' },
+    },
   },
   palacio: {
     name: 'Palácio Cruz e Sousa', short: 'Palácio Cruz e Sousa',
@@ -36,16 +52,28 @@ export const FICHAS = {
   // A ponte tem desenho próprio em src/bridge.ts; aqui, o ponto do vão em que o nome aparece no mapa.
   ponte: { name: 'Ponte Hercílio Luz', short: 'Ponte Hercílio Luz', at: [-1326.28, 730.58], map: true,
     // Onde a rua chega à ponte: daqui para a frente, só a pé.
-    spots: { cabeceira: { at: [-1148.2, 773.4], facing: -1.8, text: 'na cabeceira da Ponte Hercílio Luz' } },
+    spots: {
+      cabeceira: { at: [-1148.2, 773.4], facing: -1.8, text: 'na cabeceira da Ponte Hercílio Luz' },
+      // Já no tabuleiro, do lado esquerdo de quem vai para o continente.
+      largada: { at: [-1169.9, 766.5], facing: 1.34, text: 'na cabeceira da Ponte Hercílio Luz' },
+      continente: { at: [-1938.7, 597.4], facing: -1.53, text: 'na cabeceira do continente', floor: 30 },
+    },
   },
   figueira: {
     name: 'Velha Figueira', short: 'Velha Figueira', at: [18.3, 269.2], model: 'figueira', trunk: 1.7,
-    spots: { banco: { at: [22, 263.5], facing: -0.6, text: 'na Velha Figueira' } },
+    spots: {
+      banco: { at: [22, 263.5], facing: -0.6, text: 'na Velha Figueira' },
+      pirao: { at: [22.1, 264.5], facing: 0.7, text: 'na Velha Figueira' },
+    },
   },
   // O endereço que o Caio mandou: uma porta fechada, onde nenhuma marquise do outro lado da rua tapa a conversa.
   trajano: {
     name: 'Rua Trajano', short: 'Rua Trajano', at: [-97.9, 289.5],
-    spots: { porta: { at: [-97.9, 289.5], facing: -1.01, text: 'na Rua Trajano' } },
+    spots: {
+      porta: { at: [-97.9, 289.5], facing: -1.01, text: 'na Rua Trajano' },
+      batente: { at: [-97, 288.9], facing: -1.01, text: 'na Rua Trajano' },
+      pirao: { at: [-97.6, 289.3], facing: 2.13, text: 'na Rua Trajano' },
+    },
   },
   // Ao lado da fila de táxis.
   pontotaxi: {

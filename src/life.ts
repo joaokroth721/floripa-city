@@ -27,6 +27,8 @@ export class Life {
   driving: Parked | null = null
   /** Quem joga sobre rodas: os pedestres saem da frente. Com a buzina, a velocidade daqui é maior e eles saem antes. */
   rolling: Mover | null = null
+  /** Quem joga está sentado em um banco. */
+  seated = false
   /** Hora do dia, de 0 a 24, e força da chuva, postas por main.ts a cada passo: mudam o que as pessoas fazem e quantas há na rua. */
   hour = GOLDEN
   rain = 0
@@ -37,6 +39,8 @@ export class Life {
   private walls: Walls
   /** Quem anda pela rua e quem não sai do lugar. */
   readonly people: PeopleView
+  /** Gente parada nos lugares, como quem é das missões. */
+  readonly still: Figure[]
   /** Listas fixas, para não montar outras a cada passo: todos os carros e quem o trânsito precisa respeitar. */
   readonly vehicles: Mover[]
   private me = { x: 0, y: 0, z: 0, length: undefined as number | undefined }
@@ -53,6 +57,7 @@ export class Life {
     this.traffic = new Traffic(net.roads as Edge[], light ? 16 : 26, ...start)
     this.vehicles = [...this.traffic.cars]
     this.afoot = [...this.crowd.people, this.me]
+    this.still = inside.still
     this.people = new PeopleView([...cast(this.crowd.people), ...inside.still], light)
     this.parking = new Parking(net.roads as Edge[], light, walls, ready, (car, entered) => {
       if (entered) {
@@ -66,6 +71,9 @@ export class Life {
     this.cars = new CarsView(this.traffic.cars, still, !light, this.parking.max)
     this.group.add(this.people.group, this.cars.group)
   }
+
+  /** Mais alguém na rua, por quem os carros freiam. */
+  join(walker: { x: number; y: number; z: number }) { this.afoot.push(walker) }
 
   get parked() { return this.parking.cars }
 
@@ -114,6 +122,7 @@ export class Life {
     scene.rain = this.rain
     scene.mine = mine
     scene.absent = !!mine
+    scene.seated = this.seated
     this.crowd.update(dt, x, y, wheels, scene, z)
   }
 

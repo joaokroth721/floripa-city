@@ -140,6 +140,11 @@ export class Oranges {
 }
 
 const WOOD = 0xa9794a, DARK = 0x7a5432
+/** As ripas de um caixote, com o fundo no chão: medidas, centro e cor. */
+export const SLATS: [w: number, h: number, d: number, x: number, y: number, z: number, color: number][] = [
+  [0.7, 0.03, 0.5, 0, 0.02, 0, DARK],
+  ...[-1, 1].flatMap((s) => [0, 1, 2].flatMap((k): typeof SLATS => [[0.74, 0.09, 0.025, 0, 0.07 + k * 0.12, s * 0.25, WOOD], [0.025, 0.09, 0.5, s * 0.36, 0.07 + k * 0.12, 0, WOOD]])),
+]
 
 /** Caixotes de laranja empilhados: quem esbarra derruba, e elas rolam pelo chão. */
 export class Crates {
@@ -154,16 +159,11 @@ export class Crates {
     this.at = at
     this.oranges = new Oranges(walls, ground)
     const wood = new THREE.MeshLambertMaterial({ color: WOOD }), dark = new THREE.MeshLambertMaterial({ color: DARK })
-    const box = (to: THREE.Group, w: number, h: number, d: number, x: number, y: number, z: number, m = wood) => {
-      const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d).translate(x, y, z), m)
-      mesh.castShadow = mesh.receiveShadow = true
-      to.add(mesh)
-    }
-    const crate = (to: THREE.Group, y: number) => {
-      box(to, 0.7, 0.03, 0.5, 0, y + 0.02, 0, dark)
-      for (const s of [-1, 1]) for (const k of [0, 1, 2]) {
-        box(to, 0.74, 0.09, 0.025, 0, y + 0.07 + k * 0.12, s * 0.25)
-        box(to, 0.025, 0.09, 0.5, s * 0.36, y + 0.07 + k * 0.12, 0)
+    const crate = (to: THREE.Group, up: number) => {
+      for (const [w, h, d, x, y, z, color] of SLATS) {
+        const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d).translate(x, up + y, z), color === WOOD ? wood : dark)
+        mesh.castShadow = mesh.receiveShadow = true
+        to.add(mesh)
       }
     }
     crate(this.group, 0)

@@ -4,6 +4,8 @@ import type { Walls } from '../collision.ts'
 import type { Input } from '../input.ts'
 import type { Life } from '../life.ts'
 import type { Missions } from '../missoes/motor.ts'
+import type { PersonagemId } from '../missoes/personagens.ts'
+import type { Figure } from '../pessoas/elenco.ts'
 import type { Intent, Player } from '../player.ts'
 import type { Street } from '../street.ts'
 import type { Point } from '../types.ts'
@@ -12,8 +14,11 @@ import { RoadSounds } from '../roadsounds.ts'
 import { onFoot } from './a-pe.ts'
 import { benches } from './banco.ts'
 import { bikes } from './bicicleta.ts'
+import { pets } from './bichos.ts'
 import { cars } from './carro.ts'
+import { carrying } from './carregar.ts'
 import { talks } from './conversa.ts'
+import { races } from './corrida.ts'
 import { Machine, type State } from './estados.ts'
 import { Interactions, KEYS, type Offer, type Source } from './interacoes.ts'
 
@@ -25,6 +30,10 @@ export interface Game {
   light: boolean
   view: HTMLElement
   toast(text: string, seconds?: number): void
+  /** Clarão curto, em vez de um salto seco. */
+  veil(): void
+  /** O corpo de quem faz parte das missões, para quem precisa movê-lo. */
+  figure(who: PersonagemId): Figure
   /** Sons de quem anda sobre rodas. */
   road: RoadSounds
 }
@@ -41,7 +50,7 @@ export interface Action {
 export type Maker = (game: Game, actions: Actions) => Action
 
 /** Tudo o que se pode fazer. Ação nova: um arquivo nesta pasta e uma linha aqui. O primeiro traz o estado de repouso. */
-const ACTIONS: Maker[] = [onFoot, talks, cars, bikes, benches]
+const ACTIONS: Maker[] = [onFoot, talks, cars, bikes, benches, carrying, pets, races]
 
 export class Actions {
   readonly interactions = new Interactions()
@@ -70,7 +79,7 @@ export class Actions {
   get now() { return this.machine.now }
 
   /** O que dá para fazer agora, na ordem das teclas. */
-  options(): Offer[] { return (this.now.offers?.() ?? this.interactions.around(this.game.player)).slice(0, KEYS.length) }
+  options(): Offer[] { return (this.now.offers?.() ?? this.interactions.around(this.game.player, this.game.mission.strict)).slice(0, KEYS.length) }
 
   /** Aciona a opção de número n, se ainda existir. */
   use(n: number) { this.options()[n]?.act() }

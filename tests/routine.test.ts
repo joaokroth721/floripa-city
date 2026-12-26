@@ -4,7 +4,7 @@ import { Walls } from '../src/collision.ts'
 import type { Crowd, Person } from '../src/crowd.ts'
 import type { Edge } from '../src/network.ts'
 import { ACTIVITIES, favor, presence, PROFILES } from '../src/routines.ts'
-import { LINES } from '../src/speech.ts'
+import { LINES, suits } from '../src/speech.ts'
 import type { Spot } from '../src/spots.ts'
 import { Traffic } from '../src/traffic.ts'
 import { type Point, within } from '../src/types.ts'
@@ -240,6 +240,51 @@ test('falas: raras, uma de cada vez por pessoa', () => {
     assert.ok(crowd.voices.filter((v) => v.left > 0).length < 3)
   })
   assert.ok(count >= 4 && count < 40, `${count} falas em dez minutos`)
+})
+
+test('falas: combinam com quem as diz e não se repetem uma perto da outra', () => {
+  for (const [m, lines] of Object.entries(LINES)) if (m !== 'didi') assert.ok(lines.some((l) => suits(l, 'morador')), m)
+  for (const l of Object.values(LINES).flat()) {
+    assert.ok(suits(l, 'morador') || suits(l, 'turista'), l)
+    assert.doesNotMatch(l, /\b(bah|guri|piá|tchê)\b/i)
+    if (/istepô|tanso|mandrião|abobado|dijahoje|não tem\?|lhó|tax |mofas|tás |dizque|conduto|intizicado/i.test(l)) assert.ok(!suits(l, 'turista'), l)
+  }
+  const at = PLACES['Praça XV'], crowd = crowdAt(...at), said: string[] = []
+  const heard = new Set<string>()
+  run(crowd, 1800, at, { hour: 9 }, () => {
+    for (const v of crowd.voices) if (v.left > 0 && v.text !== said.at(-1) && !said.slice(-3).includes(v.text)) {
+      assert.ok(suits(v.text, v.who!.profile), `${v.who!.profile}: ${v.text}`)
+      assert.ok(!said.slice(-8).includes(v.text), v.text)
+      said.push(v.text)
+      heard.add(v.text)
+    }
+  })
+  const of = (...m: (keyof typeof LINES)[]) => m.flatMap((k) => LINES[k]).filter((l) => heard.has(l)).length
+  assert.ok(of('manha') && of('figueira') && of('passando') && !of('noite', 'tarde', 'ponte'), [...heard].join(' | '))
+})
+
+test('falas: corrida, bicicleta, banco e fim da chuva têm quem comente', () => {
+  const talk = (moment: keyof typeof LINES, seconds: number, scene: object, before = {}) => {
+    const at = PLACES['Praça XV'], crowd = crowdAt(...at), heard = new Set<string>()
+    run(crowd, 25, at, before)
+    run(crowd, seconds, at, scene, () => { for (const v of crowd.voices) if (v.left > 0) heard.add(v.text) })
+    assert.ok(LINES[moment].some((l) => heard.has(l)), `${moment}: ${[...heard].join(' | ')}`)
+  }
+  talk('estiagem', 40, { rain: 0 }, { rain: 1 })
+  talk('sentado', 120, { seated: true })
+  // Passa a um metro e meio de alguém, a pé e correndo; depois de bicicleta.
+  for (const [moment, bike] of [['correndo', false], ['bicicleta', true]] as const) {
+    const { crowd, p } = victim(), side = bike ? 0.4 : 1.5
+    crowd['quiet'] = 0 // ninguém falou há pouco
+    let heard = false
+    for (let i = -40; i < 40; i++) {
+      const a = p.heading, x = p.x + Math.cos(a) * side + Math.sin(a) * i * 0.2, y = p.y - Math.sin(a) * side + Math.cos(a) * i * 0.2
+      const mine = bike ? { x, y, z: p.z, heading: a, speed: 6, length: 1.7, width: 0.6 } : null
+      crowd.update(1 / 30, x, y, mine ? [mine] : [], { mine, absent: bike })
+      heard ||= crowd.voices.some((v) => v.left > 0 && LINES[moment].includes(v.text))
+    }
+    assert.ok(heard, moment)
+  }
 })
 
 test('quadrado que sai leva os lugares, e quem estava neles segue andando', () => {

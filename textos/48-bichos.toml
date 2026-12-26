@@ -1,0 +1,10 @@
+# Bichos
+
+# Botão de ação, perto do cachorro.
+afagar = "Fazer carinho"
+
+# Legenda de cada latido que chama quem joga, conforme o lado de que ele vem. O nome do bicho aparece antes.
+late_frente = "Au! Au! (à frente)"
+late_direita = "Au! Au! (à direita)"
+late_esquerda = "Au! Au! (à esquerda)"
+late_atras = "Au! Au! (atrás de ti)"
