@@ -9,6 +9,7 @@ const roads = read('malha.json').roads as Edge[], all = legs(roads)
 const PLACES: Record<string, Point> = {
   Mercado: [-183, 200], 'Beira-Mar': [-400, 1400], 'Mauro Ramos': [690, 1000], 'Hercílio Luz': [-1167, 768], 'Pedro Ivo': [-2079, 198], 'Beira-Mar Continental': [-1890, 640],
   Trindade: [2700, 1500], UFSC: [2950, 100], 'Madre Benvenuta': [4400, 1400], Centrinho: [8300, -200], Rendeiras: [9900, -1040],
+  Joaquina: [10060, -3000], Dunas: [9940, -2400], 'Praia Mole': [11300, -250],
 }
 
 test('de qualquer bairro se chega a qualquer outro, sem contramão', () => {

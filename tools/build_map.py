@@ -281,7 +281,7 @@ def build_buildings(area):
         if item["height"]:
             continue
         # Quiosques de praça e do aterro são baixos, não acompanham os prédios em volta.
-        if parks.contains(item["geom"].centroid) or (SHORE.contains(item["geom"].centroid) and item["geom"].area < 400):
+        if parks.contains(item["geom"].centroid) or (SHORE.contains(item["geom"].centroid) and item["geom"].area < 400) or GROUND["bares"].contains(item["geom"].centroid):
             item["height"] = 3.8
             continue
         around = [known[i]["height"] for r in (45, 110) for i in tree.query(item["geom"].buffer(r), "intersects")]
@@ -413,9 +413,35 @@ def city(area, garden=False, slim=3):
     return buildings if garden else buildings + infill(area, buildings, slim=slim)
 
 
+@lru_cache(None)
+def jetties():
+    """Trapiches da Lagoa da Conceição, por onde se anda: os mesmos de src/lagoa.ts, um pouco mais estreitos e entrando em terra."""
+    lagoon, out = next(shapely.make_valid(g) for n, _, g in load("water") if n == LAGOON), []
+    shapely.prepare(lagoon)
+    for _, props, g in load("infrastructure"):
+        if props["class"] != "pier" or not g.geom_type.endswith("Polygon") or not lagoon.intersects(g):
+            continue
+        a, b, c, d = shapely.oriented_envelope(g).exterior.coords[:4]
+        if math.dist(a, b) < math.dist(b, c):
+            a, b, c, d = b, c, d, a
+        long, wide = math.dist(a, b), max(1.2, min(3, math.dist(b, c)))
+        if 4 < long < 60:
+            way, half = ((b[0] - a[0]) / long, (b[1] - a[1]) / long), long / 2
+            line = LineString([(g.centroid.x - way[0] * half, g.centroid.y - way[1] * half), (g.centroid.x + way[0] * half, g.centroid.y + way[1] * half)])
+            # A ponta de terra avança até encontrar o chão firme.
+            if lagoon.boundary.distance(Point(line.coords[0])) > lagoon.boundary.distance(Point(line.coords[1])):
+                line = line.reverse()
+                way = (-way[0], -way[1])
+            x, y = line.coords[0]
+            out.append(LineString([(x - way[0] * 4, y - way[1] * 4), line.coords[1]]).buffer(wide / 2 - 0.3, cap_style="flat"))
+    return unary_union(out)
+
+
 def reach(area, regions):
-    """Até onde se anda: um pouco antes da água e da borda do que é desenhado."""
+    """Até onde se anda: um pouco antes da água e da borda do que é desenhado, e por cima dos trapiches da lagoa."""
     inside = area.buffer(-1.2)
+    if area.distance(jetties()) < 5:
+        inside = inside.union(jetties())
     return ring(max(polygons(inside.intersection(regions.buffer(-32).union(doors())).simplify(0.3)), key=lambda p: p.area).exterior.coords)
 
 
@@ -572,6 +598,8 @@ def build(region):
     # Praia de lagoa não vem no dado: é a faixa de [terreno].areia rente à água.
     if area.intersects(GROUND["areia"]):
         sand = sand.union(GROUND["areia"].intersection(ocean.buffer(9)))
+    if area.intersects(GROUND["praia"]):
+        sand = sand.union(GROUND["praia"].intersection(ocean.buffer(60)))
     sand = sand.intersection(area).difference(unary_union([solid, roads, paved]))
     cycle = unary_union([g.buffer(1.3) for _, p, g in load("segment") if p["class"] == "cycleway" and g.intersects(area)])
     cycle = cycle.intersection(area).difference(unary_union([solid, roads, pier]))
@@ -602,13 +630,15 @@ def build(region):
                 shade.append(spot)
     # Praças arborizadas: os dados têm poucas árvores, o resto é preenchimento.
     lawn = parks.union(unary_union(woods)).difference(square).union(garden).intersection(area).difference(unary_union([solid.buffer(3), paved.buffer(1.2), roads.buffer(1.5), fig.buffer(15)]))
+    if region.garden:
+        lawn = lawn.difference(sand)
     shapely.prepare(lawn)
     for spot in grid(area, 9, (7, 5, 3, 11, 4), old):
         if lawn.contains(spot) and all(spot.distance(t) > 6 for t in trees):
             trees.append(spot)
     # Nos quintais, uma árvore aqui e outra ali.
     if region.garden:
-        yard = green.difference(unary_union([lawn, seafront, solid.buffer(3), roads.buffer(3.5)]))
+        yard = green.difference(unary_union([lawn, sand, seafront, solid.buffer(3), roads.buffer(3.5)]))
         shapely.prepare(yard)
         trees += [spot for spot in grid(area, 15, (7, 5, 3, 11, 9), old) if yard.contains(spot)]
 
@@ -648,7 +678,9 @@ def build(region):
 
     # Orla: postes e bancos ao longo da ciclovia, palmeiras no gramado, tudo de preenchimento.
     coast = area.boundary.intersection(ocean.buffer(0.6))
-    coast = [part.simplify(0.4) for part in getattr(linemerge(coast) if coast.geom_type == "MultiLineString" else coast, "geoms", [coast]) if part.length > 2]
+    if coast.geom_type == "GeometryCollection":  # onde a divisa só encosta na água sobra um ponto
+        coast = shapely.multilinestrings([g for g in shapely.get_parts(shapely.get_parts(coast)) if g.geom_type == "LineString"])
+    coast = [part.simplify(0.4) for part in shapely.get_parts(linemerge(coast) if coast.geom_type == "MultiLineString" else coast) if part.length > 2]
     clear = unary_union([solid.buffer(1), roads.buffer(0.8), pier.buffer(1)])
     beach = seafront.intersection(ocean.buffer(160))
     clear = clear.union(cycle).intersection(beach)

@@ -94,6 +94,10 @@ export const FICHAS = {
     name: 'Igreja de Nossa Senhora da Conceição', short: 'Igreja da Lagoa', model: 'igreja-lagoa', map: true, sign: 17,
     plot: { p: [[[8129.2, 187.6], [8156.2, 208.1], [8149.1, 217.8], [8122, 197.3]]], h: 7.5 },
   },
+  joaquina: { name: 'Praia da Joaquina', short: 'Joaquina', at: [10010, -3180], map: true },
+  praiaMole: { name: 'Praia Mole', short: 'Praia Mole', at: [11560, -225], map: true },
+  dunas: { name: 'Dunas da Lagoa da Conceição', short: 'Dunas', at: [9760, -2300], map: true },
+  miranteMole: { name: 'Mirante da Praia Mole', short: 'Mirante da Mole', at: [11362, -232], model: 'mirante-mole', map: true, sign: false },
   miranteLagoa: { name: 'Mirante do Morro da Lagoa', short: 'Mirante da Lagoa', at: [6776, -101], model: 'mirante', map: true, sign: false },
   // O endereço que o Caio mandou: uma porta fechada, onde nenhuma marquise do outro lado da rua tapa a conversa.
   trajano: {
