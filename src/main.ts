@@ -29,7 +29,8 @@ import { Medidor } from './medidor.ts'
 import { Menu } from './menu.ts'
 import { ROTEIROS } from './missoes/index.ts'
 import { Missions } from './missoes/motor.ts'
-import { DURATION, openingKeys, sample, TITLE, type Vec3 } from './path.ts'
+import type { Cena } from './missoes/roteiro.ts'
+import { OPENING, sample, type Shot } from './path.ts'
 import { earshot, FICHAS, furnish, locate, roofs, spot, trunks } from './places/index.ts'
 import { standing } from './pessoas/elenco.ts'
 import { Davi } from './pessoas/index.ts'
@@ -49,11 +50,12 @@ import { Effects } from './effects.ts'
 import { Crates } from './oranges.ts'
 import { cathedralPaths, faithful } from './cathedral.ts'
 import { marketPaths, vendors } from './market.ts'
+import { SEATED } from './coisas.ts'
 import { createRain } from './rain.ts'
 import { shared, Surfaces } from './surfaces.ts'
 import { Weather } from './weather.ts'
 import { type MapData, type Point, within } from './types.ts'
-import { texto } from './textos/index.ts'
+import { fraseCom, texto } from './textos/index.ts'
 
 /** O mapa e os lugares com ficha (src/places). */
 const map = furnish(data as unknown as MapData), places = locate(map)
@@ -116,7 +118,10 @@ world.changed = (group, entered) => {
 let open = 1, detail: Level
 
 type Stage = 'menu' | 'opening' | 'playing'
-let stage: Stage = 'menu', flight = 0, clock = 0
+/** opening: a câmera voa sozinha, na abertura do jogo ou em uma cena de missão. film diz qual. */
+let stage: Stage = 'menu', film = OPENING, flight = 0, clock = 0
+/** A hora, a chuva e o que se guarda já são os do jogo? Na abertura, não. */
+const live = () => stage === 'playing' || film !== OPENING
 let stale = true
 /** Segura quem chega antes da rua. */
 const wait = new Wait(city)
@@ -175,14 +180,40 @@ function veil() {
   requestAnimationFrame(() => requestAnimationFrame(() => cover.classList.remove('on')))
 }
 
-function skip() {
-  if (stage !== 'opening') return
-  veil()
-  time.settle()
+/** O texto do título e o do botão que pula. */
+function card(title: string, line: string, pass: string) {
+  const box = byId('title'), [b, span] = box.children
+  b.textContent = title
+  span.textContent = line
+  // O nome do jogo já foi lido no painel; o título de uma cena, não.
+  box.ariaHidden = String(film === OPENING)
+  box.classList.toggle('long', film !== OPENING)
+  byId('skip').textContent = pass
+}
+
+/** Cena de missão: sai de trás de quem joga e segue o voo do roteiro. */
+function play({ voo, title }: Cena) {
+  film = { keys: (now) => [{ t: 0, ...now }, ...voo], duration: voo.at(-1)!.t, title }
+  flight = 0
+  card(fraseCom(title.texto, {}), fraseCom(title.linha, {}), texto('jogo.pular_cena'))
+  input.reset()
+  if (calm) veil()
+  setStage('opening')
+}
+
+function land(skipped: boolean) {
+  if (film !== OPENING) mission.seen()
+  else if (skipped) time.settle()
+  if (skipped || film !== OPENING) veil()
   setStage('playing')
 }
 
-// Quem pediu menos movimento ao sistema começa direto na rua.
+function skip() {
+  // Quem chega freando com o espaço não pula a cena sem querer.
+  if (stage === 'opening' && (film === OPENING || flight > 1)) land(true)
+}
+
+// Quem pediu menos movimento ao sistema começa direto na rua e vê as cenas de missão paradas, no último ponto do voo.
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches
 byId('play').addEventListener('click', () => saves.begin(() => enter(!calm)))
 byId('direct').addEventListener('click', () => saves.begin(() => enter(false)))
@@ -190,7 +221,7 @@ byId('skip').addEventListener('click', skip)
 addEventListener('keydown', (e) => {
   if (stage === 'opening' && ['Space', 'Enter', 'Escape'].includes(e.code)) {
     e.preventDefault()
-    skip()
+    if (!e.repeat) skip()
   }
 })
 
@@ -309,7 +340,7 @@ function apply(settings: Settings) {
 }
 
 const bigmap = new BigMap(map, places, chart,
-  () => ({ x: player.x, y: player.y, heading: player.heading, goal: hud.goal, marker: hud.marker, extras: mission.extras }),
+  () => ({ x: player.x, y: player.y, heading: player.heading, goal: hud.goal, others: hud.others, marker: hud.marker, extras: mission.extras }),
   (point) => { hud.marker = point })
 const menu = new Menu({
   playing: () => stage === 'playing',
@@ -333,7 +364,9 @@ const menu = new Menu({
   replay() {
     // O voo termina atrás de quem joga: só há caminho livre conferido até o começo do percurso.
     restart()
+    film = OPENING
     flight = 0
+    card(texto('inicio.titulo'), texto('inicio.subtitulo'), texto('inicio.pular_abertura'))
     enter(true)
   },
   apply,
@@ -377,7 +410,7 @@ const session = new Session([
   worldPart(() => ({ marcador: hud.marker }), ({ marcador }) => {
     hud.marker = marcador && within(map.limit, ...marcador) ? marcador : null
   }),
-], store, () => stage === 'playing')
+], store, live)
 session.lost = () => hud.toast(SAVED.lost, 5)
 mission.listen(() => session.ask())
 const saves = new SaveUi(session, store, {
@@ -403,7 +436,7 @@ addEventListener('pagehide', () => session.now())
 const slant = new THREE.Vector3()
 
 /** Câmera do jogo, atrás de quem joga. */
-function gameView(dt: number): { eye: Vec3; look: Vec3 } {
+function gameView(dt: number): Shot {
   const want = actions.now.camera(), ease = Math.min(1, dt * 6)
   eyes += (want.eye - eyes) * ease
   span += (want.full - span) * ease
@@ -437,10 +470,10 @@ function headlights() {
 function placeCamera(dt: number) {
   let shot = gameView(dt), mood = 0
   if (stage !== 'playing') {
-    // O último ponto é a própria câmera do jogo: a passagem não tem corte.
-    shot = sample(openingKeys(shot), flight)
+    // O último ponto da abertura e o primeiro de uma cena são a própria câmera do jogo: a passagem não tem corte.
+    shot = sample(film.keys(shot), calm && film !== OPENING ? film.duration : flight)
     if (stage === 'menu') shot.eye[2] += Math.sin(clock * 0.7) * 0.35
-    mood = 1 - THREE.MathUtils.smoothstep(flight, DURATION - 7, DURATION)
+    if (film === OPENING) mood = 1 - THREE.MathUtils.smoothstep(flight, film.duration - 7, film.duration)
   }
   camera.position.set(shot.eye[0], shot.eye[2], -shot.eye[1])
   camera.lookAt(shot.look[0], shot.look[2], -shot.look[1])
@@ -452,7 +485,7 @@ function placeCamera(dt: number) {
     camera.far = world.far
     camera.updateProjectionMatrix()
   }
-  const falling = stage === 'playing' ? weather.rain : 0
+  const falling = live() ? weather.rain : 0
   headlights()
   world.update(player.x, player.y, camera.position, clock, mood, daylight(time.hour, falling))
   const covered = camera.position.y - low < 9 && (dry.some((roof) => within(roof, camera.position.x, -camera.position.z)) || passages.ceiling(shot.eye[0], shot.eye[1], shot.eye[2] - 1.2) < Infinity)
@@ -472,9 +505,11 @@ function tick(dt: number) {
   clock += dt
   if (stage === 'playing') city.ensure(player.x, player.y)
   if (stage === 'opening') {
+    const { scene } = mission, { title, duration } = film
     flight += dt
-    byId('title').classList.toggle('on', flight > TITLE.from && flight < TITLE.to)
-    if (flight >= DURATION) setStage('playing')
+    if (film !== OPENING && scene && flight >= scene.legenda && flight - dt < scene.legenda) mission.cue()
+    byId('title').classList.toggle('on', flight > title.from && flight < title.to)
+    if (flight >= duration) land(false)
   }
   const intent = input.enabled ? input.read() : { x: 0, y: 0, run: false, jump: false }
   const moving = Math.hypot(intent.x, intent.y) > 0.1
@@ -489,7 +524,7 @@ function tick(dt: number) {
   const { now } = actions
   davi.update(dt)
   life.hour = time.hour
-  life.rain = stage === 'playing' ? weather.rain : 0
+  life.rain = live() ? weather.rain : 0
   life.update(dt, player.x, player.y, player.floor)
   ambience.knock(world.street.update(dt, !now.afoot || player.aloft ? null : [player.x, player.y], life.vehicles), world.street.sound)
   if (stage === 'playing') {
@@ -504,12 +539,13 @@ function tick(dt: number) {
   hud.action(stage === 'playing' && now.controls ? actions.options() : [], now.speed?.() ?? null)
   ambience.night(time.hush)
   // Na abertura a câmera está longe: o movimento do Mercado só aparece na chegada.
-  const away = stage === 'playing' ? 0 : Math.max(0, DURATION - flight) * 12
+  const away = stage === 'playing' ? 0 : Math.max(0, film.duration - flight) * 12
   ambience.update(dt, !now.afoot ? 0 : Math.hypot(player.x - from[0], player.y - from[1]), player.grounded, intent.run,
     away + earshot(places, 'feira', player.x, player.y))
 
   const news = stage === 'playing' && now.controls ? mission.update(dt) ?? mission.reach(player.x, player.y, life.driving?.speed) : null
   if (news) hud.toast(news, 5)
+  if (mission.scene && steering()) play(mission.scene)
 }
 
 /** O que só precisa acontecer uma vez por quadro, por mais passos que a física dê. */
@@ -517,6 +553,12 @@ function show(dt: number) {
   // Quem está falando com o Davi gesticula.
   cast.forEach((c, i) => {
     c.move = actions.machine.is('conversando') && people[i] === mission.speaker ? 'conversando' : 'parado'
+    const seat = people[i] === mission.speaker ? mission.seat : null
+    if (!!seat !== !!c.seat) {
+      const { at: [x, y], facing: heading } = seat ?? people[i]
+      Object.assign(c, { x, y, heading, seat: seat ? SEATED : 0 })
+    }
+    if (seat) c.move = 'sentado'
     c.far = mission.present(people[i]) ? undefined : 0
   })
   posturas.set(player.pose)
@@ -524,8 +566,9 @@ function show(dt: number) {
   hud.captions(dt, mission.radio)
   const at = mission.target?.at ?? null
   if (hud.goal?.[0] !== at?.[0] || hud.goal?.[1] !== at?.[1]) setGoal(at)
-  // De perto, o bicho que vai na frente se vê sozinho.
-  world.beacon.visible = !!at && !(mission.guide && Math.hypot(at[0] - player.x, at[1] - player.y) < 12)
+  // De perto, o bicho que vai na frente se vê sozinho; e a coluna de luz não fica na frente de quem espera uma resposta.
+  world.beacon.visible = !!at && !mission.choice && !(mission.guide && Math.hypot(at[0] - player.x, at[1] - player.y) < 12)
+  hud.others = mission.others
   hud.objective(at ? texto('jogo.objetivo', { objetivo: mission.objective, metros: Math.round(Math.hypot(at[0] - player.x, at[1] - player.y)) }) : mission.objective)
   const { text, hurry } = mission.countdown
   hud.countdown(text, hurry)
@@ -553,8 +596,8 @@ function stream(now: number) {
       city.focus([here], wait.ahead(player, now))
       world.landmarks.focus([here])
     } else {
-      const keys = openingKeys(gameView(0)), path: Focus[] = []
-      for (let t = Math.max(0, flight - 1.5); t < DURATION; t += 1.5) {
+      const keys = film.keys(gameView(0)), path: Focus[] = []
+      for (let t = Math.max(0, flight - 1.5); t < film.duration; t += 1.5) {
         const [x, y] = sample(keys, t).eye
         path.push({ x, y, reach: touch ? 170 : 260 })
       }

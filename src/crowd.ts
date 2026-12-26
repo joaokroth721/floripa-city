@@ -200,6 +200,15 @@ export class Crowd {
     if (voice) this.say(voice, kind, 5)
   }
 
+  /** Quem joga, andando neste rumo, encostou em alguém que já estava parado? Quem vem andando desvia sozinho e não conta. */
+  bumped(heading: number) {
+    const { me } = this, sin = Math.sin(heading), cos = Math.cos(heading)
+    return this.people.some((p) => {
+      const dx = p.x - me.x, dy = p.y - me.y, d = Math.hypot(dx, dy)
+      return d < 0.6 && p.state === 'ficando' && !p.seat && !apart(p, me) && dx * sin + dy * cos > d * 0.6
+    })
+  }
+
   /** Buzina: quem está na frente do carro sai do caminho. */
   honk(car: Mover) {
     const sin = Math.sin(car.heading), cos = Math.cos(car.heading)

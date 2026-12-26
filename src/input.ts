@@ -69,6 +69,9 @@ export class Input {
     }
   }
 
+  /** Desliga a corrida que o botão de toque deixou ligada. */
+  walk() { this.lock(false) }
+
   /** Leva a câmera para trás de quem se move, a não ser que alguém esteja mexendo nela. */
   follow(heading: number, rate: number) {
     if (performance.now() / 1000 - this.lastLook > 1) this.yaw += Math.sin(heading - this.yaw) * Math.min(1, rate)

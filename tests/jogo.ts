@@ -31,12 +31,12 @@ export function game(makers?: Maker[], walls = new Walls([])) {
   const car = park('popular', at[0] + 20, at[1], 0, 0)
   const bench = { x: at[0], y: at[1] + 20, angle: 0, body: null as object | null, kind: { size: [1.75, 0.6, 0.86], seat: { high: 0.47, front: -1 } } }
   const life = {
-    driving: null as typeof car | null, parked: [car], vehicles: [car], push: () => [0, 0], parking: { reset() {} }, crowd: { sitting: (): Point[] => [], people: [], remark() {} }, still: [], join() {}, sight: { to: () => Infinity, eye: new Vector3() },
+    driving: null as typeof car | null, parked: [car], vehicles: [car], push: () => [0, 0], parking: { reset() {} }, crowd: { sitting: (): Point[] => [], people: [], remark() {}, bumped: (_: number) => false }, still: [], join() {}, sight: { to: () => Infinity, eye: new Vector3() },
     enter(c: typeof car) { this.driving = c },
     leave() { const c = this.driving!; if (Math.abs(c.speed) > 3) return null; this.driving = null; return [c.x + 2, c.y] },
     drive(dt: number, gas: number, wheel: number) { return drive(this.driving!, gas, wheel, dt, walls, []) },
   }
-  const input = { buttons: null as object | null, yaw: 0, pitch: 0, enabled: false, assign(b: object) { this.buttons = b }, follow() {}, loosen() {}, reset() {}, capture() {} }
+  const input = { buttons: null as object | null, yaw: 0, pitch: 0, enabled: false, assign(b: object) { this.buttons = b }, follow() {}, loosen() {}, walk() {}, reset() {}, capture() {} }
   const ambience = new Proxy({ out: null } as Record<string, unknown>, { get: (it, name) => name in it ? it[String(name)] : (value: unknown) => { heard.push(`${String(name)} ${value}`) } })
   const street = { present: [bench], strike: () => 0, bump: () => false }
   const cast: Record<string, Figure> = {}

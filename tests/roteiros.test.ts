@@ -21,8 +21,14 @@ import type { Fala } from '../src/textos/compor.ts'
 import { TEXTOS } from '../src/textos/gerado.ts'
 import { fraseCom } from '../src/textos/index.ts'
 
+/** Metros da coisa ou pessoa até um ponto de encontro. */
+const gapTo = (com: keyof typeof QUEM, { place, meet }: { place: string; meet: string }) => {
+  const { at: [x, y] } = (FICHAS as Fichas)[place].spots![meet], [a, b] = QUEM[com].at
+  return Math.hypot(a - x, b - y)
+}
+
 /** Tudo o que impede um roteiro de funcionar, dizendo o arquivo e o passo. */
-function conferir({ id, depois, passos, relogio, foraDaVez, primeira, recorde, repetir, outraVez, extra, carro, bicho, acompanha }: Roteiro): string[] {
+function conferir({ id, depois, passos, relogio, foraDaVez, primeira, recorde, repetir, outraVez, extra, carro, bicho, acompanha, opcionais }: Roteiro): string[] {
   const erros: string[] = [], arquivo = `src/missoes/${id}.ts`
   const erro = (onde: string, oque: string) => { erros.push(`${arquivo}, ${onde}: ${oque}`) }
   const texto = (onde: string, campo: string, chave: string | undefined, lista: boolean, valores: string[]) => {
@@ -60,8 +66,8 @@ function conferir({ id, depois, passos, relogio, foraDaVez, primeira, recorde, r
     const onde = `passo ${i + 1} ("${passo.id}")`
     if (!/^[a-z][a-z0-9-]*$/.test(passo.id ?? '')) erro(onde, 'o id pede letras minúsculas sem acento, números e traço')
     if (passos.findIndex((p) => p.id === passo.id) < i) erro(onde, 'outro passo já tem este id')
-    const { com, ate, telefone } = passo
-    if ([com, ate, telefone].filter(Boolean).length !== 1) erro(onde, 'pede um destes, e só um: com, ate ou telefone')
+    const { com, ate, telefone, cena } = passo
+    if ([com, ate, telefone, cena].filter(Boolean).length !== 1) erro(onde, 'pede um destes, e só um: com, ate, telefone ou cena')
     if (com) pessoa(onde, com)
     if (ate) ponto(onde, ate.place, ate.meet)
     if (ate && !(ate.raio >= 3)) erro(onde, 'ate pede um raio de 3 metros ou mais')
@@ -75,8 +81,34 @@ function conferir({ id, depois, passos, relogio, foraDaVez, primeira, recorde, r
     const { embarca, recomeca, batidas, escolha, paga, corrida } = passo
     if (ate && !passo.carro && !corrida ? passo.falas : passo.aviso) erro(onde, ate ? 'falas não aparecem em um passo de ate; use aviso' : 'aviso só aparece em um passo de ate')
     if (passo.aviso) texto(onde, 'aviso', passo.aviso, false, [])
-    texto(onde, 'objetivo', passo.objetivo, false, telefone ? [] : ['lugar'])
-    if ((!ate || passo.carro || corrida) && !(coisa(com) && !passo.falas)) texto(onde, 'falas', passo.falas, true, telefone ? valores.slice(1) : valores)
+    texto(onde, 'objetivo', passo.objetivo, false, telefone || cena ? [] : passo.grupo || passo.batidas?.limite ? ['lugar', 'conta', 'total'] : ['lugar'])
+    const { grupo, apos, pega, larga, senta, mostra, procura } = passo
+    if (grupo && !i) erro(onde, 'o primeiro passo não pode ser de um grupo')
+    if (grupo && passos[i - 1]?.grupo !== grupo && passos.slice(0, i).some((p) => p.grupo === grupo)) erro(onde, `os passos do grupo "${grupo}" precisam vir seguidos`)
+    if (grupo && (!com || passo.se || passo.relogio || passo.silencio)) erro(onde, 'um passo de grupo pede com, sem se, relogio nem silencio')
+    if (apos && !(grupo && apos.every((a) => passos.slice(0, i).some((p) => p.id === a && p.grupo === grupo)))) erro(onde, 'apos pede passos anteriores do mesmo grupo')
+    if (grupo && passo.recomeca && !apos?.includes(passo.recomeca)) erro(onde, 'em um grupo, recomeca pede um passo que este espera')
+    if (typeof pega === 'string' ? coisa(com) || !coisa(pega) || !COISAS[pega].modelo : pega && !coisa(com)) erro(onde, 'pega pede a coisa, ou a pessoa e o id do que ela entrega')
+    if (larga === true && coisa(com)) erro(onde, 'larga: true pede uma pessoa')
+    if (passo.botao) texto(onde, 'botao', passo.botao, false, [])
+    if (passo.refaz) texto(onde, 'refaz', passo.refaz, true, [])
+    if (passo.refaz && !passos.some((p) => p.recomeca === passo.id)) erro(onde, 'refaz: nenhum passo volta a este')
+    if (passo.acha && !(coisa(com) && COISAS[com as keyof typeof COISAS].modelo)) erro(onde, 'acha pede uma coisa com desenho')
+    if (procura) ponto(onde, procura.place, procura.meet)
+    if (procura && !(passo.acha && procura.raio >= gapTo(com!, procura))) erro(onde, 'procura pede acha, e um raio em que a coisa caiba')
+    if (passo.abre && !(coisa(com) && COISAS[com as keyof typeof COISAS].aberto)) erro(onde, 'abre pede uma coisa com o desenho de aberta')
+    if (senta && (coisa(com) || !COISAS[senta]?.modelo)) erro(onde, 'senta pede uma pessoa e um banco com desenho')
+    if (mostra && !(passo.falas && (ITENS[mostra] as { figure?: string }).figure)) erro(onde, 'mostra pede falas e um item com figura')
+    if ((!ate || passo.carro || corrida) && !(coisa(com) && !passo.falas)) texto(onde, 'falas', passo.falas, true, telefone || cena ? valores.slice(1) : valores)
+    if (cena) {
+      const { voo, legenda, title } = cena, fim = voo.at(-1)?.t ?? 0
+      if (!i) erro(onde, 'o primeiro passo não pode ser uma cena')
+      if (!voo.length || voo.some((k, n) => !(k.t > (voo[n - 1]?.t ?? 0)))) erro(onde, 'voo pede pontos com tempos crescentes, depois de zero')
+      if (!(legenda < title.from && title.from < title.to && title.to <= fim)) erro(onde, 'na cena vêm a legenda, o título e o fim, nesta ordem')
+      texto(onde, 'title', title.texto, false, [])
+      texto(onde, 'title', title.linha, false, [])
+    }
+    if (passo.opcionais && !opcionais) erro(onde, 'opcionais sem haver conversas opcionais na missão')
     if (corrida) {
       const { contra, caminho, folga, ritmo } = corrida, fim = caminho.at(-1)!, chegada = ate && (FICHAS as Fichas)[ate.place]?.spots?.[ate.meet]?.at
       pessoa(onde, contra)
@@ -90,7 +122,8 @@ function conferir({ id, depois, passos, relogio, foraDaVez, primeira, recorde, r
       for (const campo of ['largada', 'perdeu'] as const) texto(onde, campo, corrida[campo], true, [])
     }
     if (passo.carro && !(ate && carro)) erro(onde, 'carro pede ate, e o tipo do carro no roteiro')
-    if ((embarca || batidas) && !passo.carro) erro(onde, 'embarca e batidas só valem em um passo com carro')
+    if (embarca && !passo.carro) erro(onde, 'embarca só vale em um passo com carro')
+    if (batidas && !passo.carro && !(larga && batidas.limite)) erro(onde, 'batidas sem carro pedem limite e algo nas mãos')
     if (passo.carro && !i) erro(onde, 'o primeiro passo não pode pedir carro: ele só vem com a missão andando')
     for (const quem of embarca ?? []) pessoa(onde, quem)
     const volta = passos.findIndex((p) => p.id === recomeca)
@@ -105,7 +138,7 @@ function conferir({ id, depois, passos, relogio, foraDaVez, primeira, recorde, r
     if (paga?.porBatida && !(batidas && Number.isInteger(paga.porBatida.menos) && paga.porBatida.menos > 0 && paga.porBatida.minimo > 0 && paga.porBatida.minimo <= paga.valor)) erro(onde, 'porBatida pede batidas no passo, e centavos inteiros entre zero e o valor')
     if (escolha) {
       const { opcoes } = escolha
-      if (ate) erro(onde, 'escolha pede uma conversa ou um telefonema')
+      if ((ate && !passo.carro) || cena) erro(onde, 'escolha pede uma conversa, um telefonema ou um passo com carro')
       if ([...ROTEIROS.filter((r) => r.id !== id).flatMap((r) => r.passos), ...passos].filter((p) => p.escolha?.id === escolha.id).length > 1) erro(onde, `outra escolha já tem o id "${escolha.id}"`)
       if (opcoes.length < 2 || opcoes.length > 3 || new Set(opcoes.map((o) => o.id)).size < opcoes.length) erro(onde, 'escolha pede duas ou três opções, com ids diferentes')
       for (const o of opcoes) {
@@ -121,7 +154,7 @@ function conferir({ id, depois, passos, relogio, foraDaVez, primeira, recorde, r
     if (se && !passos.slice(0, i).some((p) => p.escolha?.id === se.escolha && p.escolha.opcoes.some((o) => o.id === se.opcao))) erro(onde, `se: nenhum passo anterior tem a escolha "${se.escolha}" com a opção "${se.opcao}"`)
     if (se && i === passos.length - 1) erro(onde, 'o último passo não pode ter se: a missão ficaria sem fim')
     if (se && (passo.entram || passo.saem)) erro(onde, 'entram e saem não valem em um passo com se: a mochila conta todos os passos')
-    if (passo.pega && !(coisa(com) && COISAS[com as keyof typeof COISAS].modelo)) erro(onde, 'pega pede uma coisa com desenho')
+    if (passo.pega === true && !(coisa(com) && COISAS[com as keyof typeof COISAS].modelo)) erro(onde, 'pega pede uma coisa com desenho')
     if (passo.salvo) texto(onde, 'salvo', passo.salvo, false, [])
     if (passo.corre && !relogio) erro(onde, 'corre sem haver relogio na missão')
     if (passo.corre && !i) erro(onde, 'o relógio não anda antes de a missão começar')
@@ -148,12 +181,13 @@ function conferir({ id, depois, passos, relogio, foraDaVez, primeira, recorde, r
     }
     if (cheia) erro('passos', 'a missão termina com as mãos ocupadas')
   }
-  for (const [item, n] of tem) if (n > 0) erro(`passo ${passos.length} ("${passos.at(-1)!.id}")`, `a missão termina com ${n} "${item}" que ninguém recebeu`)
+  for (const [item, n] of tem) if (n > 0 && !(ITENS[item as keyof typeof ITENS] as { keep?: boolean }).keep) erro(`passo ${passos.length} ("${passos.at(-1)!.id}")`, `a missão termina com ${n} "${item}" que ninguém recebeu`)
   for (const quem of gente) if (quem !== passos[0].com && !foraDaVez[quem]?.parada) erro(`foraDaVez.${quem}`, 'falta parada: a pessoa não teria o que dizer')
-  for (const [quem, { parada, durante }] of Object.entries(foraDaVez)) {
+  for (const [quem, { parada, durante, depois: feita }] of Object.entries(foraDaVez)) {
     pessoa(`foraDaVez.${quem}`, quem)
     if (parada) texto(`foraDaVez.${quem}`, 'parada', parada, true, ['lugar'])
     if (durante) texto(`foraDaVez.${quem}`, 'durante', durante, true, valores)
+    if (feita) texto(`foraDaVez.${quem}`, 'depois', feita, true, [])
   }
   if (acompanha && !bicho) erro('acompanha', 'pede o bicho no roteiro')
   if (relogio) {
@@ -161,9 +195,15 @@ function conferir({ id, depois, passos, relogio, foraDaVez, primeira, recorde, r
     if (!passos.some((p) => p.corre)) erro('relogio', 'nenhum passo corre')
   }
   if (carro) {
-    if (!Object.hasOwn(FROTA, carro.tipo)) erro('carro', `"${carro.tipo}" não está em src/frota.ts`)
+    for (const tipo of [carro.tipo].flat()) if (!Object.hasOwn(FROTA, tipo)) erro('carro', `"${tipo}" não está em src/frota.ts`)
+    if (carro.vaga) ponto('carro', carro.vaga.place, carro.vaga.meet)
     for (const campo of ['objetivo', 'chamar', 'aviso'] as const) texto('carro', campo, carro[campo], false, [])
   }
+  for (const [quem, falas] of Object.entries(opcionais ?? {})) {
+    pessoa(`opcionais.${quem}`, quem)
+    texto('opcionais', quem, falas, true, valores)
+  }
+  if (opcionais && !passos.some((p) => p.opcionais)) erro('opcionais', 'nenhum passo deixa que aconteçam')
   if (primeira) texto('primeira', 'primeira', primeira, true, valores)
   if (recorde) texto('recorde', 'recorde', recorde, true, valores)
   if (recorde && !relogio && !corre) erro('recorde', 'não há relogio nem corrida para medir o tempo')
@@ -174,7 +214,7 @@ function conferir({ id, depois, passos, relogio, foraDaVez, primeira, recorde, r
   return erros
 }
 
-/** Joga a missão do começo ao fim: fala com quem o objetivo manda, vai aonde ele manda, no carro pedido, atende o telefone e responde, sempre com a opção de número tal. */
+/** Joga a missão do começo ao fim: fala com quem o objetivo manda, vai aonde ele manda, no carro pedido, atende o telefone, assiste às cenas e responde, sempre com a opção de número tal. */
 function jogar(missions: Missions, { id, passos }: Roteiro, resposta = 0) {
   const run = missions.runs.find((r) => r.roteiro.id === id)!, dito: Fala[][] = []
   for (const [i, passo] of passos.entries()) {
@@ -186,24 +226,33 @@ function jogar(missions: Missions, { id, passos }: Roteiro, resposta = 0) {
       missions.update(passo.silencio)
     }
     assert.ok(missions.objective, `src/missoes/${id}.ts, passo ${i + 1} ("${passo.id}"): sem objetivo na tela`)
-    const alvo = passo.com ? QUEM[passo.com] : passo.ate ? (FICHAS as Fichas)[passo.ate.place].spots![passo.ate.meet] : null
+    const alvo = passo.procura ? (FICHAS as Fichas)[passo.procura.place].spots![passo.procura.meet] : passo.com ? QUEM[passo.com] : passo.ate ? (FICHAS as Fichas)[passo.ate.place].spots![passo.ate.meet] : null
     assert.equal(missions.target, passo.guia ? BICHOS.pirao : alvo, `src/missoes/${id}.ts, passo ${i + 1} ("${passo.id}"): o mapa aponta para outro lugar`)
     if (passo.guia) {
       assert.equal(missions.reach(...alvo!.at), null, 'o bicho ainda não chegou')
       missions.led = true
       Object.assign(BICHOS.pirao, { at: [...alvo!.at] })
     }
+    if (passo.carro && passo.escolha) {
+      missions.radio.length = 0
+      missions.reply(resposta % passo.escolha.opcoes.length)
+    }
     if (passo.ate && !passo.corrida) {
       assert.equal(missions.reach(alvo!.at[0] + passo.ate.raio + 0.1, alvo!.at[1]), null)
       assert.equal(run.step, i, 'ainda não chegou')
       assert.equal(missions.reach(alvo!.at[0] + passo.ate.raio - 0.1, alvo!.at[1]), passo.aviso ? fraseCom(passo.aviso, {}) : null)
       if (passo.carro) dito.push(missions.radio.splice(0))
+    } else if (passo.cena) {
+      assert.equal(missions.scene, passo.cena)
+      missions.cue()
+      dito.push([...missions.radio])
+      missions.seen()
     } else if (passo.corrida) {
       missions.finish(100)
       dito.push(missions.radio.splice(0))
     } else if (passo.falas) dito.push(passo.com ? missions.talk(QUEM[passo.com]) : missions.call())
     else assert.deepEqual(missions.talk(QUEM[passo.com!]), [])
-    if (passo.escolha) dito.push(missions.answer(resposta))
+    if (passo.escolha && !passo.carro) dito.push(missions.answer(resposta % passo.escolha.opcoes.length))
   }
   assert.equal(run.state, 'feita', `src/missoes/${id}.ts: a missão não termina`)
   return dito
@@ -246,8 +295,8 @@ test('erro em um roteiro aparece em português, com o arquivo e o passo', () => 
 test('passo com dois jeitos, ou nenhum, e ponto que não existe são recusados', () => {
   const com = (n: number, troca: object) => conferir({ ...CHEGADA, passos: CHEGADA.passos.map((p, i) => i === n ? { ...p, ...troca } : p) } as Roteiro)
   const onde = (n: number, id: string) => `src/missoes/chegada.ts, passo ${n} ("${id}"): `
-  assert.deepEqual(com(0, { ate: { place: 'mercado', meet: 'vao', raio: 9 } })[0], `${onde(1, 'audio')}pede um destes, e só um: com, ate ou telefone`)
-  assert.deepEqual(com(0, { telefone: undefined })[0], `${onde(1, 'audio')}pede um destes, e só um: com, ate ou telefone`)
+  assert.deepEqual(com(0, { ate: { place: 'mercado', meet: 'vao', raio: 9 } })[0], `${onde(1, 'audio')}pede um destes, e só um: com, ate, telefone ou cena`)
+  assert.deepEqual(com(0, { telefone: undefined })[0], `${onde(1, 'audio')}pede um destes, e só um: com, ate, telefone ou cena`)
   assert.deepEqual(com(1, { ate: { place: 'trajano', meet: 'janela', raio: 9 } }), [`${onde(2, 'trajano')}o ponto trajano/janela não está em src/places/fichas.ts`])
   assert.deepEqual(com(1, { falas: 'chegada.audio' }), [`${onde(2, 'trajano')}falas não aparecem em um passo de ate; use aviso`])
   assert.deepEqual(com(3, { objetivo: 'chegada.objetivo_ir' }), [`${onde(4, 'ligar')}"chegada.objetivo_ir" pede {lugar}, que objetivo não tem nesta missão`])

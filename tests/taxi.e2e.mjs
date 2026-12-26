@@ -51,6 +51,11 @@ for (const [name, options] of [['pc', { viewport: { width: 960, height: 540 } }]
     return { missao: roteiro.id, passo: roteiro.passos[step].id, batidas, estado: state, saldo: wallet.balance, dirigindo: life.driving?.ficha.name ?? null, escolhas: mission.escolhas }
   })
   const goal = (text) => page.waitForFunction((text) => document.getElementById('goal').textContent.startsWith(text), text)
+  /** O turno acabou, e o objetivo já é o da missão seguinte ou o passeio livre. */
+  const acabou = () => page.waitForFunction(() => {
+    const { runs, now, objective } = window.__game.mission
+    return runs.find((r) => r.roteiro.id === 'taxi').state === 'feita' && now.roteiro.id !== 'taxi' && objective && document.getElementById('goal').textContent.startsWith(objective)
+  })
   const act = async (label) => {
     await page.waitForFunction((label) => document.getElementById('action-label').textContent === label, label)
     await (pc ? page.keyboard.press('KeyE') : page.tap('#action'))

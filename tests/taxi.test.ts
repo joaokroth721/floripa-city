@@ -24,6 +24,9 @@ import { element, game, STILL } from './jogo.ts'
 const { tainha } = PERSONAGENS, passo = (id: string) => TAXI.passos.find((p) => p.id === id)!
 const ponto = (id: string): Point => { const { place, meet } = passo(id).ate!; return (spot as (p: string, m: string) => { at: Point })(place, meet).at }
 
+/** As missões até esta: o que vem depois não muda o que se confere aqui. */
+const ATE_AQUI = ROTEIROS.slice(0, ROTEIROS.indexOf(TAXI) + 2)
+
 function turno() {
   const m = new Missions([TAXI]), wallet = new Wallet()
   reward(m, new Bag(), wallet)
@@ -121,7 +124,7 @@ test('jogo salvo em cada passo continua dali; com passageiro a bordo, do embarqu
   const cases = JSON.parse(readFileSync(new URL('./salvos/v4-taxi.json', import.meta.url), 'utf8'))
   assert.deepEqual(cases.map((c: any) => c.passo), [...TAXI.passos.map((p) => p.id), 'fim'])
   for (const { passo: id, salvo, volta, saldo } of cases) {
-    const m = new Missions(ROTEIROS), wallet = new Wallet(), bag = new Bag(), found = open(JSON.stringify(salvo))
+    const m = new Missions(ATE_AQUI), wallet = new Wallet(), bag = new Bag(), found = open(JSON.stringify(salvo))
     reward(m, bag, wallet)
     const session = new Session([missionPart(m), bagPart(bag, wallet)], new Store())
     assert.ok(found.ok)

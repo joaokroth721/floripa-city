@@ -46,7 +46,11 @@ export const FICHAS = {
       // Alpendre, porta, entrada, nave, transepto e capela-mor: as medidas de src/cathedral.ts.
       hall: [[4, 29.4, 38, 0.3], [4, 28.5, 29.4, 0.15], [11, 0, 28.5], [16.6, 14.4, 27]] },
     cover: true,
-    spots: { frente: { at: [50, 359.5], facing: 3.55, text: 'em frente à Catedral' } },
+    spots: {
+      frente: { at: [50, 359.5], facing: 3.55, text: 'em frente à Catedral' },
+      // Fora do caminho de quem passa, virado para a praça.
+      banco: { at: [52.5, 355.8], facing: 3.6, text: 'em frente à Catedral' },
+    },
   },
   teatro: { name: 'Teatro Álvaro de Carvalho', short: 'Teatro (TAC)', model: 'teatro', map: true },
   // A ponte tem desenho próprio em src/bridge.ts; aqui, o ponto do vão em que o nome aparece no mapa.
@@ -64,7 +68,20 @@ export const FICHAS = {
     spots: {
       banco: { at: [22, 263.5], facing: -0.6, text: 'na Velha Figueira' },
       pirao: { at: [22.1, 264.5], facing: 0.7, text: 'na Velha Figueira' },
+      volta: { at: [18.3, 269.2], facing: 0, text: 'em volta da Velha Figueira' },
+      pedra1: { at: [10, 280], facing: 0.5, text: 'em volta da Velha Figueira' },
+      pedra2: { at: [30, 250], facing: 2, text: 'em volta da Velha Figueira' },
+      pedra3: { at: [-5, 255], facing: -0.8, text: 'em volta da Velha Figueira' },
     },
+  },
+  tendas: {
+    name: 'Tendas da Praça XV', short: 'Tendas da Praça XV', at: [73.3, 333.8],
+    spots: { frente: { at: [72.2, 332], facing: -2.606, text: 'nas tendas da Praça XV' } },
+  },
+  // O ponto do roteiro, [42; 525], fica dentro de um prédio: aqui é a entrada do adro, com a igreja atrás.
+  rosario: {
+    name: 'Igreja do Rosário', short: 'Igreja do Rosário', at: [54, 538],
+    spots: { entrada: { at: [43.6, 518.4], facing: -2.673, text: 'na Igreja do Rosário' } },
   },
   // O endereço que o Caio mandou: uma porta fechada, onde nenhuma marquise do outro lado da rua tapa a conversa.
   trajano: {
@@ -78,7 +95,11 @@ export const FICHAS = {
   // Ao lado da fila de táxis.
   pontotaxi: {
     name: 'Ponto de táxi', short: 'Ponto de táxi', at: [-183.2, 200.1],
-    spots: { calcada: { at: [-171.8, 197.2], facing: 0.58, text: 'no ponto de táxi da Avenida Paulo Fontes' } },
+    spots: {
+      calcada: { at: [-171.8, 197.2], facing: 0.58, text: 'no ponto de táxi da Avenida Paulo Fontes' },
+      carona: { at: [-163.5, 190.2], facing: 0.58, text: 'no ponto de táxi da Avenida Paulo Fontes' },
+      rua: { at: [-174, 189.5], facing: -1, text: 'no ponto de táxi da Avenida Paulo Fontes' },
+    },
   },
   // Onde alguém espera um táxi ou desce dele: parada é na calçada, e rua, onde o carro encosta.
   tolentino: {
@@ -103,6 +124,8 @@ export const FICHAS = {
       parada: { at: [-272.2, 1453.2], facing: -0.33, text: 'na Avenida Beira-Mar Norte' },
       parada2: { at: [-271.2, 1453.5], facing: -0.5, text: 'na Avenida Beira-Mar Norte' },
       rua2: { at: [-273.8, 1457.7], facing: -0.33, text: 'na Avenida Beira-Mar Norte' },
+      // Depois da curva, vindo do Centro: mais adiante, os prédios tapam a ponte até para a câmera no alto.
+      vista: { at: [-749, 1315.7], facing: -1.9, text: 'na Avenida Beira-Mar Norte' },
     },
   },
   // Até onde o mapa deixa ir de carro na frente do Instituto Estadual de Educação.

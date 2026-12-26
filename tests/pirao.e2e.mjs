@@ -121,7 +121,7 @@ await jogar('pirao', async (t) => {
   assert.ok((await dog()).gap < 1.1)
   assert.deepEqual(await t.hear(), ['Davi: Ele também não veio te buscar, né?'])
 
-  // Até o armário, que não abre. A missão acaba sem mandar a lugar nenhum.
+  // Até o armário, que não abre. Ninguém fala da chave; o objetivo já é o da missão seguinte.
   await t.goal('Siga o Pirão (')
   if (!t.pc) await t.open(salvo('armario'))
   else await chase()
@@ -132,7 +132,7 @@ await jogar('pirao', async (t) => {
   await t.act('Abrir o armário')
   const fim = await t.hear()
   assert.ok(/Trancado/.test(fim[0]) && !/chave|Marlene/.test(fim.join()), fim.join())
-  await t.goal('Passeio livre. Seu Nilo tem mais entregas')
+  await t.goal('Fale com Dona Marlene, em frente à Catedral')
   await t.page.waitForFunction(() => JSON.parse(localStorage.getItem('floripa-city:jogo')).partes.missoes.andamento.pirao.estado === 'feita')
 
   // Solto: continua depois de sair e voltar, chega por fora da vista e anda ao lado.

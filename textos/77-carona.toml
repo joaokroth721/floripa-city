@@ -1,0 +1,126 @@
+# Missão: Carona
+# As despedidas do Centro, a carona com a Duda e o fim do capítulo 1. Todos são fictícios.
+# Nas conversas, quem = "Nome" é o que aparece no alto da caixa. Cada fala tem até 140 letras.
+
+# Objetivo no alto da tela, antes de ligar para a Duda. As despedidas podem ser puladas.
+objetivo_ligar = "Despeça-se do Nilo, do Tainha e da Marlene, se quiser, e ligue para a Duda"
+
+# Despedidas, ao falar com cada um antes de sair com o carro. Uma vez só.
+# Quem fala: Seu Nilo
+adeus_nilo = ["Leva este peixe. Não é presente, é pra não chegares de mão vazia.", "E volta, istepô. O gelo sente falta."]
+
+# Despedida opcional.
+# Quem fala: Tainha
+adeus_tainha = ["O sofá fica. A mola também. Se a vida apertar, segue reto toda vida e bate aqui."]
+
+# Despedida opcional.
+# Quem fala: Dona Marlene
+adeus_marlene = ["Chegar é fácil, Davi. Difícil é ter pra quem voltar."]
+
+# Despedida opcional.
+# Quem fala: Seu Didi
+adeus_didi = ["Vais embora? Agora que eu ia te ensinar a perder?"]
+
+# Despedida opcional.
+# Quem fala: Dona Zenaide
+adeus_zenaide = ["Toma esse paninho de renda. Quando tiveres mesa, tu pões em cima."]
+
+# Ao falar com cada um de novo, depois de ligar para a Duda.
+# Quem fala: Seu Nilo
+nilo_espera = ["Ainda aqui? Olha que o peixe não espera, meu querido."]
+
+# Ao falar de novo, depois de ligar para a Duda.
+# Quem fala: Tainha
+tainha_espera = ["Vai pela sombra. E pela direita, que é mão."]
+
+# Ao falar de novo, depois de ligar para a Duda.
+# Quem fala: Dona Marlene
+marlene_espera = ["Vai com calma. E come alguma coisa no caminho."]
+
+# Ao falar de novo, depois de ligar para a Duda.
+# Quem fala: Seu Didi
+didi_espera = ["Vai, vai. Despedida comprida é coisa de quem está perdendo."]
+
+# Ao falar de novo, depois de ligar para a Duda.
+# Quem fala: Dona Zenaide
+zenaide_espera = ["Vai com Deus, estimado."]
+
+# Botão de ação, em qualquer lugar.
+ligar = "Ligar para a Duda"
+
+# O telefonema.
+telefonema = [
+  { quem = "Davi", fala = "Duda? É o da sala 3. Tu disseste pra te procurar." },
+  { quem = "Duda", fala = "Claro que eu lembro! Estou aqui na Trajano, na mesma porta. Vem, que a gente conversa." },
+]
+
+# Objetivo no alto da tela, depois do telefonema.
+# {lugar}: "na Rua Trajano"
+objetivo_encontrar = "Encontre a Duda {lugar}"
+
+# Ao encontrar a Duda na porta.
+encontro = [
+  { quem = "Davi", fala = "Preciso de uma carona. É longe, do outro lado da ilha." },
+  { quem = "Duda", fala = "Então vamos! Meu carro está junto ao ponto de táxi. Vai indo, que eu tranco aqui e te encontro lá." },
+]
+
+# Ao falar com ela de novo, ainda na porta.
+# Quem fala: Duda
+duda_espera = ["Vai indo! Eu só tranco aqui e já chego lá."]
+
+# Objetivo no alto da tela, quando a pessoa está fora do carro.
+objetivo_carro = "Entre no carro"
+
+# Botão de ação, a pé durante a carona, e o aviso passageiro ao apertar.
+chamar = "Pedir outro carro"
+outro_carro = "Tem outro carro parado ali perto. A Duda espera no ponto de táxi."
+
+# Objetivo no alto da tela, já no carro, se ele estiver longe dela.
+# {lugar}: "no ponto de táxi da Avenida Paulo Fontes"
+objetivo_buscar = "Busque a Duda {lugar}"
+
+# Legenda quando ela entra no carro.
+no_carro = [
+  { quem = "Davi", fala = "É no Rio Vermelho. Fica muito fora de mão?" },
+  { quem = "Duda", fala = "Rio Vermelho? É caminho meu! Dirige tu, que eu tenho umas mensagens." },
+  { quem = "Duda", fala = "E o Pirão, vai atrás? Que fofo." },
+  { quem = "Davi", fala = "Vai. Ele não desgruda mais." },
+]
+
+# Objetivo no alto da tela, com a Duda a bordo.
+# {lugar}: "na Avenida Beira-Mar Norte"
+objetivo_levar = "Pare o carro {lugar}"
+
+# Legenda no meio do caminho. O Davi nunca falou do armário nem do nome do cachorro: é uma pista, e nada no jogo chama a atenção para ela.
+armario = [
+  { quem = "Duda", fala = "E no armário, só tinha o recibo? Nada escrito?" },
+]
+
+# Botões ao volante, junto da pergunta. Dá para não responder.
+resposta_desconfiou = "Como sabes disso?"
+resposta_respondeu = "Só o recibo."
+
+# Legenda com o que ela diz depois de cada resposta, na mesma ordem.
+duda_desconversa = [{ quem = "Duda", fala = "O Mercado inteiro sabe, amor." }]
+duda_entende = [{ quem = "Duda", fala = "Ah, está bem. Achei que ele tivesse deixado um bilhete." }]
+
+# Legenda ao parar na Beira-Mar. Em seguida a câmera sobe e mostra a ponte.
+parada = [
+  { quem = "Duda", fala = "Para um minutinho? Gosto de olhar a ponte antes de sair do Centro." },
+]
+
+# Objetivo do último passo. Só aparece por um instante, ao continuar um jogo guardado ali.
+objetivo_ponte = "Olhe a ponte"
+
+# Legenda da cena final: a mensagem que acende no celular.
+celular = [
+  { quem = "No painel, acende o celular da Duda", fala = "“Está contigo?”" },
+]
+
+# Título na tela, no fim da cena, e a linha embaixo dele.
+titulo = "Capítulo 2: O quarto dos fundos"
+continua = "Continua"
+
+# Menu inicial, logo depois da data do jogo salvo: em que pé está a missão.
+salvo_partida = "de carona com a Duda"
+salvo_fim = "fim do capítulo 1"

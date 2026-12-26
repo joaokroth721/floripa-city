@@ -47,6 +47,9 @@ levantar = "Levantar"
 correr = "Correr"
 pular = "Pular"
 
+# Botão durante uma cena de missão, em que a câmera anda sozinha.
+pular_cena = "Pular cena"
+
 # Os mesmos dois botões do celular, dentro do carro.
 buzina = "Buzina"
 freio = "Freio"

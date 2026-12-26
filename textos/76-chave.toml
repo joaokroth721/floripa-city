@@ -1,0 +1,150 @@
+# Missão: A chave da Marlene
+# Três favores, em qualquer ordem, uma pergunta sem resposta errada, e o armário do Caio. Todos são fictícios.
+# Nas conversas, quem = "Nome" é o que aparece no alto da caixa. Cada fala tem até 140 letras.
+
+# Nomes, no alto da caixa de conversa.
+nome_tenda = "Moça da tenda"
+nome_igreja = "Moça da igreja"
+
+# Nomes de coisas; aparecem só para quem escreve, na folha de textos.
+nome_bolo = "Bolo"
+nome_pedra = "Pedra de dominó"
+nome_banco = "Banco"
+
+# Botões de ação, junto de uma pedra do dominó e da Dona Marlene.
+pegar_pedra = "Pegar a pedra"
+sentar = "Sentar com ela"
+
+# Objetivo no alto da tela, no começo da missão.
+# {lugar}: "em frente à Catedral"
+objetivo_marlene = "Fale com Dona Marlene, {lugar}"
+
+# Ao falar com ela. Os três favores se fazem em qualquer ordem.
+pedido = [
+  { quem = "Davi", fala = "O armário do meu irmão, no Mercado, está trancado. Disseram que a senhora conhece todo mundo." },
+  { quem = "Dona Marlene", fala = "A chave está comigo, sim. O Caio pediu que eu só entregasse a quem merecesse." },
+  { quem = "Davi", fala = "E como é que se merece?" },
+  { quem = "Dona Marlene", fala = "Ajudando sem perguntar quanto paga." },
+  { quem = "Dona Marlene", fala = "Tem um bolo nas tendas, para levar à Igreja do Rosário. O vento levou as pedras do Didi, lá na Figueira." },
+  { quem = "Dona Marlene", fala = "E eu, quando puderes, queria um minuto de conversa. Começa por onde quiseres." },
+]
+
+# Objetivos no alto da tela, durante os favores. Aparece o que estiver mais perto.
+# {lugar}: onde está a pessoa, como "nas tendas da Praça XV"
+objetivo_bolo = "Favor da igreja: pegue o bolo {lugar}"
+objetivo_didi = "Favor do Didi: fale com ele {lugar}"
+objetivo_devolver = "Devolva as pedras ao Seu Didi, {lugar}"
+objetivo_conversa = "Favor da Marlene: sente-se com ela {lugar}"
+objetivo_voltar = "Volte à Dona Marlene, {lugar}"
+
+# Objetivo no alto da tela, com o bolo nas mãos.
+# {lugar}: "na Igreja do Rosário"
+# {conta}: quantas vezes o Davi se descuidou
+# {total}: com quantos descuidos o bolo se perde
+objetivo_igreja = "Entregue o bolo {lugar}, sem correr. Descuidos: {conta} de {total}"
+
+# Objetivo no alto da tela, enquanto se procuram as pedras.
+# {conta}: quantas já foram achadas
+# {total}: quantas são
+objetivo_pedras = "Ache as pedras em volta da Figueira: {conta} de {total}"
+
+# Ao pegar o bolo. O nome da rua é o que aparece na placa, no alto da tela, na porta da igreja.
+# Quem fala: Moça da tenda
+bolo = [
+  "Leva retinho, estimado. Esse bolo tem mais promessa que ovo.",
+  "É a Igreja do Rosário, na Rua Presidente Nereu Ramos. Sem correr, sem pular e sem esbarrar em ninguém!",
+]
+
+# Legenda a cada descuido com o bolo: correr, pular ou esbarrar em alguém parado. No terceiro, vem o aviso.
+descuidos = [
+  { quem = "Davi", fala = "Capaz que entortou. Não, tá bom. Tá bom." },
+  { quem = "Davi", fala = "Bah. Agora entortou. Mais uma dessas e vira pudim." },
+]
+
+# Aviso passageiro, no terceiro descuido.
+bolo_perdido = "O bolo desmanchou. Volte às tendas e peça outro."
+
+# Ao voltar às tendas depois de estragar o bolo.
+# Quem fala: Moça da tenda
+outro_bolo = ["Isso era bolo, criatura! Virou pirão! Toma outro.", "Igreja do Rosário, na Presidente Nereu Ramos. Devagar, que a santa espera."]
+
+# Ao entregar o bolo.
+# Quem fala: Moça da igreja
+igreja = ["Que coza max quirida! Nem parece que veio a pé."]
+
+# Ao falar com ele, na Velha Figueira.
+didi = [
+  { quem = "Seu Didi", fala = "O vento me levou três pedras. Sem elas não tem jogo, e sem jogo eu fico insuportável." },
+  { quem = "Davi", fala = "Mais?" },
+  { quem = "Seu Didi", fala = "Ó-lhó-lhó, o Serrano tem língua! Procura, vai." },
+  { quem = "Seu Didi", fala = "Leva o cachorro. Onde ele parar e latir, tem pedra." },
+]
+
+# Ao devolver as três pedras.
+# Quem fala: Seu Didi
+pedras = ["A dupla de seis! Essa eu tava pra chorar. Mas não conta pra ninguém, não tem?"]
+
+# Os dois sentados no banco, em frente à Catedral.
+conversa = [
+  { quem = "Dona Marlene", fala = "Senta. Todo mundo me cumprimenta, e ninguém se senta." },
+  { quem = "Davi", fala = "Lá em casa era a mãe que sentava comigo, no degrau da cozinha." },
+  { quem = "Dona Marlene", fala = "E do que falavam?" },
+  { quem = "Davi", fala = "De nada. Do tempo. Se ia gear." },
+  { quem = "Dona Marlene", fala = "Pois é disso que se sente falta. Do teu irmão eu também ouvi muito sobre geada." },
+  { quem = "Davi", fala = "Ele falava de lá?" },
+  { quem = "Dona Marlene", fala = "Falava. E ficava quieto depois, igual a ti agora. Pronto, já me fizeste o favor." },
+]
+
+# Depois dos três favores.
+# Quem fala: Dona Marlene
+pergunta = ["Se descobrires que o Caio fez algo ruim, o que vais fazer?"]
+
+# Botões de resposta. Nenhuma é errada; o jogo guarda qual foi.
+resposta_ouvir = "Ouvir o lado dele"
+resposta_ir = "Ir embora"
+resposta_nao_sei = "Não sei"
+
+# Depois da resposta, seja qual for. Daqui em diante, só ela no Centro chama o Davi pelo nome.
+entrega = [
+  { quem = "Dona Marlene", fala = "Ele deu dinheiro a uma família que nem conhecia. Quem rouba não faz isso. Toma a chave." },
+  { quem = "Dona Marlene", fala = "E Serrano é apelido. Qual é o teu nome?" },
+  { quem = "Davi", fala = "Davi." },
+  { quem = "Dona Marlene", fala = "Então vai lá, Davi. O armário é logo ali, no Mercado." },
+]
+
+# Objetivo no alto da tela, com a chave.
+# {lugar}: "no vão do Mercado"
+objetivo_armario = "Abra o armário do Caio, {lugar}"
+
+# Ao abrir o armário. A primeira é a legenda da foto, que toma a tela inteira.
+armario = [
+  { quem = "Foto", fala = "Dois guris na porteira da fazenda. Atrás, a lápis: “Davi e Caio”." },
+  { quem = "Davi", fala = "Ele guardou. Eu achei que ele não tinha levado nada de lá." },
+  { quem = "Armário", fala = "Um avental, a guia do Pirão e um recibo de aluguel no Rio Vermelho, pago até dezembro." },
+  { quem = "Davi", fala = "Em nome de “Caio e família”. Que família?" },
+  { quem = "Davi", fala = "Rio Vermelho. É do outro lado da ilha, Pirão. Vamos precisar de carona." },
+]
+
+# Ao mexer no armário depois da missão.
+# Quem fala: Armário
+armario_vazio = ["Só ficou o avental."]
+
+# Ao falar com ela durante os favores, quando não é a vez dela.
+# Quem fala: Dona Marlene
+marlene_espera = ["Sem pressa. A chave não sai daqui."]
+
+# Ao falar com ela depois da missão.
+# Quem fala: Dona Marlene
+marlene_davi = ["Tás comendo direito, Davi?"]
+
+# Ao falar com ela fora da vez dela, nas tendas.
+# Quem fala: Moça da tenda
+tenda_parada = ["Bolo é só por encomenda, estimado. E este mês é tudo da igreja."]
+
+# Ao falar com ela fora da vez dela, na porta da igreja.
+# Quem fala: Moça da igreja
+igreja_parada = ["Hoje tem festa no salão. Se sobrar bolo, eu te chamo."]
+
+# Ao falar com ele durante a missão, quando não é a vez dele.
+# Quem fala: Seu Didi
+didi_espera = ["Esse cachorro tem mais faro que o meu parceiro."]

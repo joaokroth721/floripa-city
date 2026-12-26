@@ -14,6 +14,8 @@ const LOST = 35, FOUND = 18, LAG = 11, RUN = 5.7
 const GONE = 45, FAST = 7.4
 /** Segundos entre um latido e outro, e de um carinho. */
 const CALL = 5, PET = 2.6
+/** Solto, vai até o que há para achar a esta distância de quem joga. */
+const NOSE = 14
 /** De tanto em tanto tempo alguém comenta. */
 const TALK = { fuga: 13, cachorro: 50 }
 /** Fora de cena: longe de tudo. */
@@ -41,7 +43,7 @@ function pet(who: Bicho, { player, mission, life, walls, input, scene, light, am
   scene.add(body.group)
   life.join(dog)
   /** placed: já está no lugar que a missão manda; shown: em cena. */
-  let placed = false, shown = true, gesto: Gesto = 'deitado', leg = 1, goal: Point | null = null, waiting = false, call = 0, bark = 0, petting = 0, still = 0, side = 1, retry = 0, chat = 0
+  let placed = false, shown = true, gesto: Gesto = 'deitado', leg = 1, goal: Point | null = null, waiting = false, call = 0, bark = 0, petting = 0, still = 0, side = 1, trace: Point[] = [], traced: Point | null = null, best = Infinity, lag = 0, retry = 0, chat = 0
 
   const show = (on: boolean) => {
     shown = on
@@ -133,6 +135,42 @@ function pet(who: Bicho, { player, mission, life, walls, input, scene, light, am
     }
   }
 
+  /** A volta pelo que está no meio até perto de um ponto, de meio em meio metro; vazia se não houver passagem por aqui. up: 9 passa também por cima do que é baixo, como ele faz quando cansa de esperar. */
+  function detour([x, y]: Point, up = 0): Point[] {
+    const cell = 0.5, start: Point = [Math.round(dog.x / cell) * cell, Math.round(dog.y / cell) * cell], from = new Map<string, Point | null>([[start.join(), null]]), list = [start]
+    // A lista cresce enquanto se anda por ela: do mais perto ao mais longe.
+    for (const now of list) {
+      if (Math.hypot(now[0] - x, now[1] - y) < 0.7) {
+        const way: Point[] = []
+        for (let p: Point | null = now; p; p = from.get(p.join())!) way.unshift(p)
+        return way
+      }
+      for (const [a, b] of [[cell, 0], [0, cell], [-cell, 0], [0, -cell]]) {
+        const next: Point = [now[0] + a, now[1] + b]
+        if (from.has(next.join()) || dog.away(next) > NOSE * 2 || walls.clearance(...next, 0.3, up) < 0.3) continue
+        from.set(next.join(), now)
+        list.push(next)
+      }
+    }
+    return up ? [] : detour([x, y], 9)
+  }
+
+  /** Senta ao lado do que achou, olhando para ele, e late. */
+  function point(dt: number, at: Point) {
+    const away = dog.away(at) || 1, side = 0.65 / away, spot: Point = [at[0] + (dog.x - at[0]) * side, at[1] + (dog.y - at[1]) * side]
+    if (traced !== at) [traced, trace, best, lag] = [at, [], Infinity, 0]
+    // Em linha reta enquanto chega mais perto; se não chega, há algo no meio.
+    if (trace.length || away < best - 0.3) [best, lag] = [trace.length ? Infinity : away, 0]
+    else if ((lag += dt) > 0.8 && away > 1) [trace, lag] = [detour(at), -3]
+    while (trace.length && dog.away(trace[0]) < 0.7) trace.shift()
+    const to = trace[0] ?? spot
+    dog.go(dt, to, FAST, to === spot ? 0.15 : 0)
+    const left = dog.away(spot)
+    gesto = left < 0.4 ? 'sentado' : 'parado'
+    if (left < 0.4) dog.face(dt, Math.atan2(at[0] - dog.x, at[1] - dog.y))
+    if (left < 0.4 || dog.stuck > 4) calls(dt, CALL)
+  }
+
   /** Anda ao lado; parado, senta e depois deita. */
   function follow(dt: number, gap: number) {
     if (life.driving) {
@@ -143,6 +181,8 @@ function pet(who: Bicho, { player, mission, life, walls, input, scene, light, am
     }
     if (!shown) return appear(dt)
     if (gap > GONE && !seen(dog.x, dog.y, dog.z)) return show(false)
+    const find = mission.finds.find((c) => between(player, c.at) < NOSE)
+    if (find) return point(dt, find.at)
     const last = trail[trail.length - 1]
     if (!last || between(player, last) > 0.7) {
       if (last && between(player, last) > 6) trail.length = 0 // um salto não é caminho
@@ -189,7 +229,7 @@ function pet(who: Bicho, { player, mission, life, walls, input, scene, light, am
 
   function settle(plan: ReturnType<typeof mission.animal>) {
     placed = true
-    trail.length = 0
+    trail.length = trace.length = 0
     goal = null
     retry = 0
     if (plan.solto) return show(false)

@@ -27,13 +27,17 @@ const FICHAS = {
   turista: waits(texto('taxi.nome_turista'), 'fabio', 'beiramar', 'parada'),
   turista2: waits(texto('taxi.nome_turista'), 'ana', 'beiramar', 'parada2'),
   valmor: waits(texto('valmor.nome_valmor'), 'gil', 'mercado', 'valmor'),
+  tenda: waits(texto('chave.nome_tenda'), 'carla', 'tendas', 'frente'),
+  igreja: waits(texto('chave.nome_igreja'), 'dora', 'rosario', 'entrada'),
+  // A Duda junto ao carro: as duas nunca estão na rua ao mesmo tempo.
+  duda2: waits(texto('chegada.nome_duda'), 'lia', 'pontotaxi', 'carona'),
   cabeca: waits(texto('cabeca.nome'), 'rui', 'ponte', 'largada'),
 }
 export type PersonagemId = keyof typeof FICHAS
 export const PERSONAGENS = Object.fromEntries(Object.entries(FICHAS).map(([id, ficha]) => [id, { id, ...ficha }])) as Record<PersonagemId, Personagem>
 
-/** Uma coisa em que se mexe: porta, armário, caixote. modelo: o desenho dela, em src/coisas.ts; sem ele, ela já faz parte da cidade. alto: metros acima do chão. */
-interface FichaCoisa extends Encontro { botao: string; modelo?: ModeloCoisa; alto?: number }
+/** Uma coisa em que se mexe: porta, armário, caixote. modelo: o desenho dela, em src/coisas.ts; sem ele, ela já faz parte da cidade. aberto: o desenho dela depois de aberta. alto: metros acima do chão. */
+interface FichaCoisa extends Encontro { botao: string; modelo?: ModeloCoisa; aberto?: ModeloCoisa; alto?: number }
 export interface Coisa extends FichaCoisa { id: CoisaId }
 
 const thing = <K extends PlaceId>(name: string, botao: string, place: K, meet: SpotName<K>, modelo?: ModeloCoisa, alto = 0): FichaCoisa =>
@@ -41,13 +45,18 @@ const thing = <K extends PlaceId>(name: string, botao: string, place: K, meet: S
 const caixote = (meet: SpotName<'mercado'>, alto = 0) => thing(texto('valmor.nome_caixote'), texto('valmor.pegar'), 'mercado', meet, 'caixote', alto)
 const pilha = (meet: SpotName<'mercado'>, alto = 0) => thing(texto('valmor.nome_caixote'), texto('valmor.largar'), 'mercado', meet, undefined, alto)
 
+const pedra = (meet: SpotName<'figueira'>) => thing(texto('chave.nome_pedra'), texto('chave.pegar_pedra'), 'figueira', meet, 'domino')
+
 /** Com as coisas a missão lida como com as pessoas: têm a vez delas e o que se lê ao mexer. A chave é o id, que não muda mais. */
 const COISA = {
   caixote1: caixote('caixote1', 0.38), caixote2: caixote('caixote1'), caixote3: caixote('caixote3'),
   pilha1: pilha('pilha1'), pilha2: pilha('pilha2'), pilha3: pilha('pilha1', 0.38),
   encomenda: caixote('encomenda'), entregue: pilha('entregue'),
   sala3: thing(texto('pirao.nome_porta'), texto('pirao.bater'), 'trajano', 'batente'),
-  armario: thing(texto('pirao.nome_armario'), texto('pirao.abrir'), 'mercado', 'armario', 'armario'),
+  armario: { ...thing(texto('pirao.nome_armario'), texto('pirao.abrir'), 'mercado', 'armario', 'armario'), aberto: 'armarioAberto' },
+  bolo: thing(texto('chave.nome_bolo'), texto('jogo.conversar'), 'tendas', 'frente', 'bolo'),
+  pedra1: pedra('pedra1'), pedra2: pedra('pedra2'), pedra3: pedra('pedra3'),
+  banco: thing(texto('chave.nome_banco'), texto('jogo.sentar'), 'catedral', 'banco', 'banco'),
 }
 export type CoisaId = keyof typeof COISA
 export const COISAS = Object.fromEntries(Object.entries(COISA).map(([id, ficha]) => [id, { id, ...ficha }])) as Record<CoisaId, Coisa>
