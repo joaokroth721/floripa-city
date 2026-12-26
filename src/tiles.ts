@@ -24,7 +24,7 @@ export function distance(key: string, x: number, y: number, side = SIZE): number
 }
 
 /** Quadrados por lado em cada bloco da versão leve e do vulto. */
-export const LEAN = 3, SHADE = 12
+export const LEAN = 3, SHADE = 4
 /** Bloco de span x span quadrados em que um quadrado está. */
 export const group = (key: string, span: number) => key.split('_').map((v) => Math.floor(Number(v) / span)).join('_')
 
