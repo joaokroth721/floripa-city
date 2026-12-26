@@ -148,7 +148,8 @@ await jogar('pirao', async (t) => {
     input.read = read
   })
   // Ele vem atrás, senta ao lado e aparece na tela.
-  for (let i = 0; i < 30 && ((await dog()).gap > 2 || i < 3); i++) await t.page.waitForTimeout(1000)
+  // O salto até a rua o deixou longe: são uns 15 s de jogo, que em máquina lenta levam bem mais.
+  for (let i = 0; i < 120 && ((await dog()).gap > 2 || i < 3); i++) await t.page.waitForTimeout(1000)
   const lado = await dog()
   assert.ok(lado.gap <= 2 && lado.visto, JSON.stringify(lado))
   await t.shot('8-ao-lado')
