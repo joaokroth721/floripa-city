@@ -144,9 +144,11 @@ for (const [name, options] of [['pc', { viewport: { width: 960, height: 540 } }]
         g.actions.use(n)
         const inside = g.life.driving === c && !g.player.body.visible
         g.press({ y: 1 })
-        g.run(1.5)
+        // Pode haver um muro ou outro carro alguns metros adiante: vale a maior velocidade.
+        let fast = 0
+        for (let k = 0; k < 15; k++) { g.run(0.1); fast = Math.max(fast, c.speed) }
         g.press(null)
-        return { n, inside, fast: c.speed, floor: Math.abs(g.player.floor - g.ground(c.x, c.y)), at: [c.x, c.y, c.heading], livre: g.walls?.clearance?.(c.x + Math.sin(c.heading) * 3, c.y + Math.cos(c.heading) * 3, 2), perto: [...g.life.parked, ...g.life.traffic.cars].filter((o) => o !== c && Math.hypot(o.x - c.x, o.y - c.y) < 8).map((o) => [o.x - c.x, o.y - c.y].map(Math.round)) }
+        return { n, inside, fast, floor: Math.abs(g.player.floor - g.ground(c.x, c.y)) }
       }, i)
       assert.ok(ride.n >= 0 && ride.inside && ride.fast > 1.5 && ride.floor < 0.3, `${kind}: ${JSON.stringify(ride)}`)
       await shot(`8-${kind.toLowerCase().normalize('NFD').replace(/[^a-z]/g, '')}`)
