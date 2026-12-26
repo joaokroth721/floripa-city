@@ -116,7 +116,7 @@ export const talks: Maker = ({ player, input, mission, view, ambience, veil }, {
       buttons: { run: null, jump: null },
       // Com um bicho a câmera desce até ele, e os dois ficam acima da caixa.
       // A caixa com respostas é alta: a câmera olha mais para baixo, e quem pergunta fica acima dela. No banco, também.
-      camera: () => stood ? { eye: -0.1, full: 3.4 } : asking ? { eye: 0.1, full: 4.6 } : who && 'bicho' in who ? { eye: -0.15, full: 3.2 } : { eye: 1.55, full: 5.2 },
+      camera: () => stood ? { eye: -0.1, full: 3.9 } : asking ? { eye: 0.1, full: 4.6 } : who && 'bicho' in who ? { eye: -0.15, full: 3.2 } : { eye: 1.55, full: 5.2 },
       enter() {
         document.body.classList.toggle('dark', dark)
         input.reset()
@@ -124,8 +124,8 @@ export const talks: Maker = ({ player, input, mission, view, ambience, veil }, {
           stood = { x: player.x, y: player.y, yaw: input.yaw }
           mission.seat = seat(-1)
           sit()
-          // De frente para os dois.
-          input.yaw = mission.bench.facing + Math.PI - 0.45
+          // De frente, pelo lado de quem joga: assim os dois cabem em uma tela em pé.
+          input.yaw = mission.bench.facing + Math.PI + 0.75
           veil()
         } else if (who) player.heading = Math.atan2(who.at[0] - player.x, who.at[1] - player.y)
         else ambience.ring()
