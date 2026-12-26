@@ -85,7 +85,7 @@ await jogar('chave', async (t) => {
     await t.goal('Ache as pedras em volta da Figueira: 0 de 3')
     for (const n of [1, 2, 3]) {
       await t.page.evaluate((n) => { const { mission, player, input } = window.__game, { at: [x, y] } = mission.contacts.find((c) => c.id === `pedra${n}`); player.stand(x - 1.5, y - 0.7); input.yaw = 0; input.pitch = 0.3 }, n)
-      await t.page.waitForFunction((n) => { const { mission } = window.__game, [a, b] = ['pirao', `pedra${n}`].map((id) => mission.contacts.find((c) => c.id === id).at); return Math.hypot(a[0] - b[0], a[1] - b[1]) < 1.2 }, n)
+      await t.page.waitForFunction((n) => { const { mission } = window.__game, [a, b] = ['pirao', `pedra${n}`].map((id) => mission.contacts.find((c) => c.id === id).at); return Math.hypot(a[0] - b[0], a[1] - b[1]) < 1.2 }, n, { timeout: 120000 }) // tempo de jogo: em máquina lenta leva bem mais
       if (n === 1) {
         await t.page.waitForFunction(() => /^Au! Au!/.test(document.getElementById('caption-text').textContent) && !document.getElementById('caption').hidden)
         await t.shot('3-pedra')

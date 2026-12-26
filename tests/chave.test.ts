@@ -264,6 +264,28 @@ test('o Pirão vai até a pedra, também com a Figueira no meio, senta e late, e
   assert.equal(mission.finds.length, 0)
 })
 
+test('na praça de verdade, de onde quer que saia, o Pirão chega às pedras: cerca, quina e tronco não o prendem', () => {
+  const g = game(undefined, walls), { mission, player } = g.actions.game, { pirao } = BICHOS, [cx, cy] = spot('figueira', 'volta').at
+  mission.runs.forEach((r, i) => { if (i < N) r.state = 'feita' })
+  mission.talk(marlene)
+  mission.talk(didi)
+  g.life.sight.to = () => Infinity // ninguém olha: ele aparece logo
+  for (let k = 0; k < 36; k++) {
+    const a = k * 0.7, r = 3 + (k % 6) * 2
+    player.stand(cx + Math.cos(a) * r, cy + Math.sin(a) * r)
+    g.actions.reset()
+    for (let i = 0; i < 20; i++) g.actions.step(1 / 30, STILL)
+    if (Math.hypot(pirao.at[0] - player.x, pirao.at[1] - player.y) > 30) continue // sem lugar para aparecer aqui
+    for (const pedra of [pedra1, pedra2, pedra3]) {
+      player.stand(pedra.at[0] - 1.5, pedra.at[1] - 0.7)
+      let t = 0
+      const away = () => Math.hypot(pirao.at[0] - pedra.at[0], pirao.at[1] - pedra.at[1])
+      for (; t < 30 && away() > 1.2; t += 1 / 30) g.actions.step(1 / 30, STILL)
+      assert.ok(t < 30, `saída ${k}, ${pedra.id}: parou em ${pirao.at.map((v) => v.toFixed(1))}, a ${away().toFixed(1)} m`)
+    }
+  }
+})
+
 /** Todas as situações possíveis dos favores: os passos feitos, um a um, em qualquer ordem. */
 function situacoes() {
   const vistas = new Map<string, string[]>(), abertas: string[][] = [[]]
