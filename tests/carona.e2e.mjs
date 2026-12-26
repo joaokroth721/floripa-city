@@ -153,6 +153,12 @@ for (const [name, options] of [['pc', { viewport: { width: 960, height: 540 } }]
     await page.waitForTimeout(3000)
     await shot('3-carro')
     await act(entrar)
+    await page.waitForFunction(() => window.__game.mission.aboard)
+    // Com alguém passando na vaga, o carro espera um pouco adiante: aí se vai buscar a Duda.
+    if (await page.evaluate(() => { const { life: { driving: car }, mission } = window.__game, { roteiro, step } = mission.now; return roteiro.passos[step].id === 'embarque' && Math.hypot(car.x + 174, car.y - 189.5) > 14 })) {
+      await goal('Busque a Duda no ponto de táxi')
+      await page.evaluate(() => { const { life: { driving: car }, input } = window.__game; Object.assign(car, { x: -174, y: 189.5, z: undefined, tilt: undefined, heading: 0.58, speed: 0, side: 0, steer: 0 }); input.yaw = car.heading })
+    }
     await legenda('É no Rio Vermelho')
     assert.deepEqual([await step(), await present('duda2')], ['pergunta', false])
     await goal('Pare o carro na Avenida Beira-Mar Norte')
