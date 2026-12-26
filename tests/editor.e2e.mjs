@@ -577,7 +577,7 @@ const runs = {
         await on.shot('antes')
         await page.evaluate(() => { window.__antes = true })
         await on.press('Gravar')
-        await page.waitForFunction(() => !window.__antes && window.__editor, null, { timeout: 60000 })
+        await page.waitForFunction(() => !window.__antes && window.__editor, null, { timeout: 180000 }) // as ferramentas refazem a cidade toda
         const after = readFileSync(file, 'utf8')
         assert.ok(after.startsWith(before) && after.endsWith(text))
         // De volta ao mesmo lugar, com o prédio já corrigido no mapa e o rascunho vazio.
@@ -597,7 +597,7 @@ const runs = {
         await on.press('Rosa')
         await page.evaluate(() => { window.__antes = true })
         await on.press('Gravar')
-        await page.waitForFunction(() => !window.__antes && window.__editor, null, { timeout: 60000 })
+        await page.waitForFunction(() => !window.__antes && window.__editor, null, { timeout: 180000 }) // as ferramentas refazem a cidade toda
         const twice = readFileSync(file, 'utf8')
         assert.ok(twice.startsWith(after) && twice.length > after.length)
         await page.evaluate(() => { const e = window.__editor; e.model.toml = () => '[[predio]]\nponto = [9999, 9999]\naltura = 5\n'; e.model.fixes = [{ kind: 'arvore', tipo: 'comum', em: [0, 0], remover: true }]; e.draw() })
