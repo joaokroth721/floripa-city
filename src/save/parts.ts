@@ -71,7 +71,7 @@ export function missionPart(missions: Missions): Part<any> {
       for (const { roteiro: { id, passos, relogio }, state, step, left, batidas, best, repete, aberta, ditas, feitos, falhou } of missions.runs) {
         if (aberta) abertas.push(id)
         if (best !== null) recordes[id] = round(best)
-        andamento[id] = { estado: state, ...state === 'andando' ? { passo: passos[step].id, ...relogio ? { resta: round(left) } : {}, ...repete ? { repete } : {}, ...feitos.length ? { feitos: [...feitos] } : {}, ...batidas && !passos[step].carro ? { descuidos: batidas } : {}, ...falhou ? { falhou } : {} } : {}, ...ditas.length ? { ditas: [...ditas] } : {} }
+        andamento[id] = { estado: state, ...state === 'andando' ? { passo: passos[step].id, ...relogio ? { resta: round(left) } : {}, ...repete ? { repete } : {}, ...feitos.length ? { feitos: passos.flatMap((p) => feitos.includes(p.id) ? [p.id] : []) } : {}, ...batidas && !passos[step].carro ? { descuidos: batidas } : {}, ...falhou ? { falhou } : {} } : {}, ...ditas.length ? { ditas: [...ditas] } : {} }
       }
       return { recordes, andamento, ...abertas.length ? { abertas } : {}, ...Object.keys(missions.escolhas).length ? { escolhas: { ...missions.escolhas } } : {} }
     },
