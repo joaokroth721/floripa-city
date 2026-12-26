@@ -86,16 +86,24 @@ Fora do escopo por enquanto: multiplayer, polícia, praias, monetização.
 - **Beira-Mar Norte, Trindade e UFSC: pronto para avaliação** (298 hectares: `beiramar-norte`, `trindade`, `madre-benvenuta`).
   - Marcos: Reitoria com mosaico abstrato próprio, igreja da Trindade, Centro de Cultura e Eventos e Biblioteca (`src/ufsc.ts`). Elevado Vilson Kleinübing e a ponte do Rio Itacorubi.
   - Estimado: medidas dos marcos e do elevado; o exterior da Biblioteca é quase todo inventado, porque só há foto de dentro.
-  - Falta: CIC, Villa Romana, Hospital Universitário e Iguatemi com volume próprio; o piso da Praça da Cidadania; passarelas do trevo e as pontezinhas do campus.
+  - Falta: o piso da Praça da Cidadania; passarelas do trevo e as pontezinhas do campus.
 - **Morro da Lagoa, Centrinho e Rendeiras: pronto para avaliação** (180 hectares: `morro-da-lagoa`, `lagoa`, `rendeiras`).
   - Marcos: Igreja da Lagoa, Mirante do Morro, 39 trapiches e baleeiras (`src/lagoa.ts`), Ponte da Lagoa.
   - `salt()`, em `tools/build_map.py`, é o único lugar que diz o que é água no nível 0: mar e lagoa.
-  - Falta: nas curvas fechadas da serra a grade de 20 m mistura as pernas da estrada, que sobe e desce mais do que devia perto de (7000, -150); as dunas são só terreno ao longe; trapiches ainda não se pisam.
-- **Um mapa só, do Estreito às Rendeiras.** São 208 km de ruas, 16,6 km de carro do Mercado às Rendeiras. `tests/ligacao.test.ts` confere que, pela mão certa, se vai e volta entre todos os bairros.
+- **Praias: pronto para avaliação** (199 hectares: `joaquina`, `dunas`, `praia-mole`).
+  - `src/praias.ts` monta onda, areia molhada, guarda-sóis, cadeiras, pranchas, postos de guarda-vidas e pedras a partir da linha da costa. Praia nova pede uma zona em `BEACHES` e, onde houver pedras, outra em `ROCKS`.
+  - Nas dunas vale o relevo quase cru, e se sobe a pé. Areia a mais de 45 m da água mantém o relevo. Em 26 dos 39 trapiches da Lagoa se anda até a ponta (`jetties`, em `build_map.py`).
+  - Estimado: largura da areia da Mole, posição de postos, guarda-sóis e pedras. Falta: banhistas, bares com modelo próprio, a Galheta e a areia do lado leste das dunas, que o dado não marca.
+- **Volta pelo sul: pronta para avaliação** (88 hectares: `prainha-sul`, `saco-dos-limoes`, `carvoeira`, `pantanal`), com o Túnel Antonieta de Barros.
+  - Outro túnel: uma `[[passagem]]` com `tunel = [[a, b]]`, com a boca onde o terreno alcança a pista; o corte do morro sai sozinho. O limite de passeio pode ter buracos no meio (`keyhole`, em `cut_map.py`).
+  - Estimado: alturas e larguras do túnel e dos viadutos, sem foto. Falta: som próprio dentro do túnel.
+- **Serra da Lagoa refeita:** a descida tem perfil próprio (`serra-alta` e `serra-baixa`, em `tools/passagens.toml`), com muros entre as curvas; antes subia 9 m no meio do caminho. `tests/serra.e2e.mjs` desce e sobe de carro.
+- **Villa Romana, CIC e Hospital Universitário** têm cara própria. Falta o Iguatemi e os supermercados.
+- **Um mapa só, do Estreito à Praia Mole.** São 238 km de ruas em 17 bairros. `tests/ligacao.test.ts` confere que, pela mão certa, se vai e volta entre todos eles.
   - Prédio do dado que invade a pista é aparado na beira do asfalto; rua fechada só aos domingos (Beira-Mar) conta como aberta.
   - Chaves novas de `tools/regioes.toml`: `ilha`, `quintal`, `lote_minimo` e, em `[terreno]`, `vazio`, `sem_rua`, `pista_simples`, `orla_lagoa`, `areia`, `plano` e `vista`.
   - O contorno de um bairro deve passar uns 46 m do eixo da rua principal: só se anda até 32 m da borda.
-  - Gerar tudo leva uns 6 minutos, 4 deles no relevo. A página tem 12 MB.
+  - Gerar tudo leva uns 3 minutos. A página tem 14 MB; o relevo e a malha de ruas são os próximos a repartir.
 - **Marcos e pisos refeitos com as fotos de `docs/referencias-street-view`.** As fotos são só referência visual: nenhuma vira textura do jogo, e letreiros de lojas não são copiados.
   - Mercado: torres com mirante escuro, andar de janelas sobre a boca larga com pilar, ameias, cobertura de ripas, mesas com toalha e bandeirinhas. Alfândega: óculos e portas com moldura de pedra, sete janelas com sacada, pilastras e vasos.
   - Catedral: creme e branca, arco e relógio entre as torres, campanários de oito lados, no alto de uma escadaria em leque que se sobe a pé. Palácio: balaustrada com estátuas, esquadrias de madeira e ornamentos brancos.

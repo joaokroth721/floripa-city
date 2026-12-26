@@ -78,7 +78,7 @@ export class Parking {
 
   private fits(slot: Slot): boolean {
     const bus = slot.kind === 'onibus', need = bus ? 1.55 : 1.3
-    return (bus ? [-4.4, -2.9, -1.5, 0, 1.5, 2.9, 4.4] : [-1.5, 0, 1.5]).every((d) => this.walls.clearance(slot.x + Math.sin(slot.heading) * d, slot.y + Math.cos(slot.heading) * d, need) >= need)
+    return (bus ? [-4.4, -2.9, -1.5, 0, 1.5, 2.9, 4.4] : [-1.5, 0, 1.5, 3.2]).every((d) => this.walls.clearance(slot.x + Math.sin(slot.heading) * d, slot.y + Math.cos(slot.heading) * d, need) >= need)
   }
 
   /** traffic: quem está andando, para nenhum carro nascer em cima dele. */
