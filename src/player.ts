@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import type { Walls } from './collision.ts'
 import { type Passage, passages } from './passages.ts'
 import { ground, height } from './relief.ts'
+import type { Postura } from './postura.ts'
 import { BACK, SEAT, type Stance } from './pessoas/ler.ts'
 import { type Point, within } from './types.ts'
 
@@ -16,6 +17,8 @@ export class Player {
   readonly body = new THREE.Group()
   /** O que o corpo está fazendo. */
   readonly stance: Stance = { kind: 'pé', speed: 0, turn: 0 }
+  /** Postura que uma ação pede ao corpo, por cima dos movimentos de sempre. */
+  pose: Postura | null = null
   heading = 0
   /** Altura do pulo, a partir do piso. */
   height = 0

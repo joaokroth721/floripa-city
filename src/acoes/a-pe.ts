@@ -4,7 +4,7 @@ import { texto } from '../textos/index.ts'
 /** Andar, correr e pular: o estado de repouso, para onde todos os outros voltam. */
 export const onFoot: Maker = ({ player, life, street, ambience, toast }) => ({
   states: [{
-    name: 'a pé', to: ['conversando', 'sentado', 'dirigindo', 'pedalando'],
+    name: 'a pé', to: ['conversando', 'sentado', 'dirigindo', 'pedalando', 'carregando'],
     controls: true, visible: true, afoot: true, girth: 0.3,
     buttons: { run: [texto('jogo.correr'), 'correr'], jump: [texto('jogo.pular'), 'pular'] },
     camera: () => ({ eye: 1.55, full: 5.2 }),

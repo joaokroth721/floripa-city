@@ -78,7 +78,7 @@ export interface Voice { who: Person | null; text: string; left: number }
 const NOTHING: Scene = {}, target: Point = [0, 0], center: Point = [0, 0]
 
 /** A linha de quem anda até o destino passa por dentro da caixa de um carro? Visto dele: a = para a frente, b = para a direita. */
-function blocks(a: number, b: number, ta: number, tb: number, long: number, wide: number): boolean {
+export function blocks(a: number, b: number, ta: number, tb: number, long: number, wide: number): boolean {
   let from = 0, to = 1
   for (let k = 0; k < 2; k++) {
     const p = k ? b : a, d = (k ? tb : ta) - p, half = (k ? wide : long) - 0.02
@@ -177,6 +177,16 @@ export class Crowd {
     // Pelo menos o mais próximo olha.
     if (voice.scare <= 0 && !voice.seat) voice.stare = Math.max(voice.stare, 2)
     this.say(voice, kind, 3)
+  }
+
+  /** Quem está mais perto comenta o que vê passar, sem susto. */
+  remark(kind: Moment, x: number, y: number) {
+    let voice: Person | null = null, best = 6
+    for (const p of this.people) {
+      const d = Math.hypot(p.x - x, p.y - y)
+      if (d < best && p.state !== 'fora' && !apart(p, this.me)) [voice, best] = [p, d]
+    }
+    if (voice) this.say(voice, kind, 5)
   }
 
   /** Buzina: quem está na frente do carro sai do caminho. */

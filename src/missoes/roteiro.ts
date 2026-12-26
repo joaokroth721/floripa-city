@@ -2,7 +2,9 @@ import type { ItemId } from '../bag/itens.ts'
 import type { Kind } from '../frota.ts'
 import type { PlaceId, SpotName } from '../places/index.ts'
 import type { FalasCom, FraseCom } from '../textos/index.ts'
-import type { PersonagemId } from './personagens.ts'
+import type { Gesto } from '../bichos/corpo.ts'
+import type { Point } from '../types.ts'
+import type { BichoId, CoisaId, PersonagemId, QuemId } from './personagens.ts'
 
 // O formato de um roteiro. São dados em TypeScript, sem funções: a compilação confere cada id e cada chave de texto.
 
@@ -17,17 +19,33 @@ export type Ponto = { [K in PlaceId]: { place: K; meet: SpotName<K>; raio: numbe
 /** Se acabar, a missão falha. alerta: segundos finais em destaque. */
 export interface Relogio { segundos: number; alerta: number; texto: FraseCom<'tempo'>; acabou: FraseCom<never> }
 
+/** custa: a opção tira este valor, em centavos, de quem a escolhe; sem dinheiro para isso ela aparece apagada, com o motivo escrito em falta. */
+export interface Opcao { id: string; texto: FraseCom<never>; falas?: Falas; custa?: { valor: number; motivo: string; falta: FraseCom<never> } }
 /** Pergunta no fim das falas do passo. A resposta fica no jogo salvo, pelo id da escolha e o da opção: os dois não mudam mais. */
-export interface Escolha { id: string; opcoes: { id: string; texto: FraseCom<never>; falas?: Falas }[] }
+export interface Escolha { id: string; opcoes: Opcao[] }
 
 /** Um passo. O que se faz nele é um destes campos, e só um: com, ate ou telefone. */
 export interface Passo {
   /** Não muda mais: os jogos salvos apontam para ele. */
   id: string
-  /** Conversar com esta pessoa. */
-  com?: PersonagemId
+  /** Só existe para quem deu esta resposta; para os outros, passa-se ao seguinte. */
+  se?: { escolha: string; opcao: string }
+  /** Conversar com esta pessoa, ou mexer nesta coisa. Com uma coisa, as falas podem faltar. */
+  com?: QuemId
+  /** Só com uma coisa que tem desenho: ela sai do lugar e vai nas mãos, até um passo com larga. */
+  pega?: true
+  /** O que está nas mãos fica no lugar desta coisa. */
+  larga?: CoisaId
   /** Chegar a este ponto, de qualquer jeito. Sem carro, não tem falas. */
   ate?: Ponto
+  /** Só com ate: o bicho do roteiro vai na frente até o ponto, passando por aqui, e o passo se cumpre quando os dois chegam. Ele é o alvo na tela. */
+  guia?: Point[]
+  /** O que o bicho do roteiro faz enquanto este passo espera. Sentado, também chama. */
+  faz?: Gesto
+  /** Pelos primeiros segundos não há objetivo nem alvo na tela, e só se pode fazer o que o passo pede. */
+  silencio?: number
+  /** Quem não está na rua enquanto este passo espera. */
+  fora?: PersonagemId[]
   /** Só com ate: vale ao volante do carro do roteiro, parando no ponto ou só passando por ele. As falas viram legenda, sem interromper a direção. */
   carro?: 'para' | 'passa'
   /** Quem espera no próprio ponto de encontro até este passo ser cumprido, e então some para dentro do carro. */
@@ -72,10 +90,13 @@ export interface Roteiro {
   relogio?: Relogio
   /** O carro dos passos com carro; qualquer um do tipo serve. O que se lê fora dele, o botão que traz outro e o aviso de que ele vem. */
   carro?: { tipo: Kind; objetivo: FraseCom<never>; chamar: FraseCom<never>; aviso: FraseCom<never> }
+  /** O bicho desta missão. acompanha: depois dela, ele anda com quem joga. */
+  bicho?: BichoId
+  acompanha?: true
   /** Cumprir o primeiro passo começa a missão; cumprir o último termina. */
   passos: Passo[]
-  /** O que se ouve de cada um fora da vez dele: com a missão parada ou durante. {lugar} é o do passo atual. */
-  foraDaVez: Partial<Record<PersonagemId, { parada?: Falas; durante?: Falas }>>
+  /** O que se ouve de cada um, ou se lê em uma coisa, fora da vez dele: com a missão parada ou durante. {lugar} é o do passo atual. */
+  foraDaVez: Partial<Record<QuemId, { parada?: Falas; durante?: Falas }>>
   /** Falas do último passo na primeira vez que a missão termina, no lugar das outras. */
   primeira?: Falas
   /** Guarda o melhor tempo. São as falas do último passo quando ele é batido. */

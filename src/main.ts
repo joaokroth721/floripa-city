@@ -34,6 +34,7 @@ import { standing } from './pessoas/elenco.ts'
 import { Davi } from './pessoas/index.ts'
 import { complaints, heaviest, LIMITS, SCENES, SEEN } from './peso.ts'
 import { Player } from './player.ts'
+import { Posturas } from './postura.ts'
 import { Governor, ladder, type Level } from './quality.ts'
 import { missionPart, playerPart, type Stand, timePart, worldPart } from './save/parts.ts'
 import { settle } from './save/place.ts'
@@ -80,7 +81,7 @@ const dry = [...roofs(places), ...map.canopies.map(({ p }) => p[0])]
 const ground = (x: number, y: number) => 0.09 + floorAt(x, y)
 world.street.settle(walls, ground)
 const player = new Player(start[0], start[1], walls, map.limit)
-const davi = new Davi(player)
+const davi = new Davi(player), posturas = new Posturas(davi, player)
 const input = new Input(view)
 const chart = new Chart(map, tileKeys, { has: hasTile, read: readTile, wish: (list) => wishTiles('mapa', list) }, start, touch ? KEEP.touch : KEEP.desk, [outline(bridge)])
 const hud = new Hud(map, chart)
@@ -88,7 +89,7 @@ for (const key of essential(tileKeys, start)) chart.feed(key, readTile(key))
 const market = map.buildings.find((b) => b.n === FICHAS.mercado.name)!
 const mission = new Missions(ROTEIROS)
 /** Quem faz parte das missões, no seu ponto de encontro. */
-const cast = mission.contacts.map((c) => standing(c.who, ...c.at, c.facing))
+const people = mission.contacts.flatMap((c) => 'who' in c ? [c] : []), cast = people.map((c) => standing(c.who, ...c.at, c.facing))
 const life = new Life(walls, start, touch, parkedFleet(map), (x, y) => city.ready(x, y, 30), { places, paths: [...marketPaths(market), ...cathedralPaths(FICHAS.catedral.front)], still: [...vendors(market), ...faithful(FICHAS.catedral.front), ...cast] })
 // Os bancos do começo do percurso são da base, não dos quadrados: entram com o quadrado em que estão.
 const own = benches(world.street.items)
@@ -229,8 +230,7 @@ function restart() {
 
 /** O ponto da missão no mapa e no chão; null apaga os dois. */
 function setGoal(at: Point | null) {
-  hud.goal = at
-  world.beacon.visible = !!at
+  hud.goal = at && [...at]
   if (at) world.beacon.position.set(at[0], height(...at), -at[1])
 }
 
@@ -511,12 +511,15 @@ function tick(dt: number) {
 function show(dt: number) {
   // Quem está falando com o Davi gesticula.
   cast.forEach((c, i) => {
-    c.move = actions.machine.is('conversando') && mission.contacts[i] === mission.speaker ? 'conversando' : 'parado'
-    c.far = mission.present(mission.contacts[i]) ? undefined : 0
+    c.move = actions.machine.is('conversando') && people[i] === mission.speaker ? 'conversando' : 'parado'
+    c.far = mission.present(people[i]) ? undefined : 0
   })
+  posturas.set(player.pose)
   hud.captions(dt, mission.radio)
   const at = mission.target?.at ?? null
-  if (hud.goal !== at) setGoal(at)
+  if (hud.goal?.[0] !== at?.[0] || hud.goal?.[1] !== at?.[1]) setGoal(at)
+  // De perto, o bicho que vai na frente se vê sozinho.
+  world.beacon.visible = !!at && !(mission.guide && Math.hypot(at[0] - player.x, at[1] - player.y) < 12)
   hud.objective(at ? texto('jogo.objetivo', { objetivo: mission.objective, metros: Math.round(Math.hypot(at[0] - player.x, at[1] - player.y)) }) : mission.objective)
   const { text, hurry } = mission.countdown
   hud.countdown(text, hurry)

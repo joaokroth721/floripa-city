@@ -126,7 +126,7 @@ test('jogo salvo em cada passo continua dali; com passageiro a bordo, do embarqu
     const session = new Session([missionPart(m), bagPart(bag, wallet)], new Store())
     assert.ok(found.ok)
     assert.deepEqual(session.resume(found.file), [])
-    if (id === 'fim') assert.deepEqual([m.now.roteiro, m.objective], [ENTREGAS, 'Passeio livre. Seu Nilo tem mais entregas'])
+    if (id === 'fim') assert.deepEqual([m.now.roteiro.id, m.objective], ['valmor', 'Fale com Seu Nilo, no vão do Mercado'])
     else assert.deepEqual([m.now.roteiro, m.now.roteiro.passos[m.now.step].id], [TAXI, volta], id)
     // Dali até o fim, sem pagar de novo o que já foi pago.
     for (const p of id === 'fim' ? [] : TAXI.passos.slice(TAXI.passos.findIndex((p) => p.id === volta))) {
@@ -136,7 +136,7 @@ test('jogo salvo em cada passo continua dali; com passageiro a bordo, do embarqu
       else if (p.escolha) m.call(), m.answer(0)
       else m.call()
     }
-    assert.ok(m.runs.every((r) => r.state === 'feita'), id)
+    assert.ok(m.runs.slice(0, 3).every((r) => r.state === 'feita'), id)
     assert.equal(wallet.balance, saldo, id)
     assert.equal(m.escolhas['lurdes-1'], ['sono', 'fim'].includes(id) ? 'verdade' : 'mentira')
   }

@@ -4,16 +4,24 @@ import type { StateName } from '../src/acoes/estados.ts'
 import { Machine, type State } from '../src/acoes/estados.ts'
 import { CRUISE, FAST, LIMIT, pedal, STANDS } from '../src/bikes.ts'
 import type { Bike } from '../src/bikes.ts'
-import { PERSONAGENS } from '../src/missoes/personagens.ts'
+import { COISAS, PERSONAGENS } from '../src/missoes/personagens.ts'
 import { element, game, STILL } from './jogo.ts'
 
-const NAMES: StateName[] = ['a pé', 'conversando', 'sentado', 'dirigindo', 'pedalando']
+const NAMES: StateName[] = ['a pé', 'conversando', 'sentado', 'dirigindo', 'pedalando', 'carregando']
 type Play = ReturnType<typeof game>
 
 /** Leva quem joga até a coisa certa e aciona a opção, como faria o botão. */
 function put(g: Play, name: StateName) {
   const { player, actions, bench, car, machine } = g
   if (name === 'a pé') return
+  if (name === 'carregando') {
+    const { runs } = actions.game.mission, run = runs.find((r) => r.roteiro.id === 'valmor')!
+    actions.game.mission.escolhas.valmor = 'trabalhar'
+    Object.assign(run, { state: 'andando', step: run.roteiro.passos.findIndex((p) => p.id === 'leva-1') })
+    player.stand(COISAS.pilha1.at[0], COISAS.pilha1.at[1] + 1)
+    actions.step(1 / 30, STILL)
+    return assert.ok(machine.is(name))
+  }
   const { nilo } = PERSONAGENS
   if (name === 'conversando') actions.game.mission.call() // o áudio do começo já foi ouvido
   const [text, x, y] = ({

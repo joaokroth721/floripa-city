@@ -25,10 +25,12 @@ export const pay = ({ valor, porBatida }: NonNullable<Passo['paga']>, batidas: n
 
 /** Liga as missões à mochila e ao dinheiro. O motor não sabe de nenhum dos dois. */
 export function reward(missions: Missions, bag: Bag, wallet: Wallet) {
-  missions.listen(({ passo, left, batidas }) => {
+  missions.afford = (valor) => wallet.balance >= valor
+  missions.listen(({ passo, left, batidas, opcao }) => {
     square(missions, bag)
     // O que já foi pago fica, mesmo se a missão falhar depois.
     if (passo?.paga) wallet.move(pay(passo.paga, batidas), passo.paga.motivo)
+    if (opcao?.custa) wallet.move(-opcao.custa.valor, opcao.custa.motivo)
     if (passo?.gorjeta && bonus(left)) wallet.move(bonus(left), 'bonus')
   })
 }

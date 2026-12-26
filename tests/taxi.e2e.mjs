@@ -258,7 +258,7 @@ for (const [name, options] of [['pc', { viewport: { width: 960, height: 540 } }]
     await shot('7-escuro')
     assert.match((await hear()).at(-1), /Dorme, Serrano! Amanhã a cidade te conhece\.$/)
     await page.waitForFunction(() => getComputedStyle(document.getElementById('dark')).opacity === '0')
-    await goal('Passeio livre. Seu Nilo tem mais entregas')
+    await goal('Fale com Seu Nilo, no vão do Mercado')
     await page.waitForFunction(() => JSON.parse(localStorage.getItem('floripa-city:jogo')).partes.missoes.escolhas?.['lurdes-1'] === 'atraso')
     const ajudas = await page.evaluate(() => window.__ajudas ?? 0)
     console.log(`  preso no caminho: ${ajudas}`)
@@ -322,7 +322,7 @@ for (const [name, options] of [['pc', { viewport: { width: 960, height: 540 } }]
     await page.waitForFunction(() => document.body.classList.contains('dark'))
     assert.deepEqual(await page.evaluate(() => { const s = getComputedStyle(document.getElementById('dark')); return [s.transitionProperty, s.opacity] }), ['none', '1'])
     await hear()
-    await goal('Passeio livre')
+    await goal('Fale com Seu Nilo')
     assert.equal(await page.isVisible('#talk'), false)
   }
   assert.deepEqual(errors, [])
