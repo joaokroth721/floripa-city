@@ -489,7 +489,10 @@ def build(region):
     lane = unary_union([p.line.buffer(WIDTHS[p.props["class"]] / 2) for p in above.values() if p.entry.get("apoio")]
                        # Onde os muros vão até a beira da estrada, a casa que o dado põe na pista cortaria a rua ao meio.
                        + [g.buffer(WIDTHS[p["class"]] / 2 + 0.6) for _, p, g in load("segment") if region.garden and g.intersects(area)
-                          and p["class"] in WIDTHS and p["class"] not in ("service", "pedestrian")])
+                          and p["class"] in WIDTHS and p["class"] not in ("service", "pedestrian")]
+                       # Nas ruas de trânsito, o contorno que invade a pista fecharia a passagem. No Centro, só o que fecha mesmo.
+                       + [g.buffer(WIDTHS[p["class"]] * (0.32 if old else 0.5), cap_style="flat") for n, p, g in load("segment") if not region.garden and g.intersects(area)
+                          and p["class"] in ("motorway", "trunk", "primary", "secondary", "tertiary") and "Ponte" not in n])
     for b in buildings:
         if lane.intersects(b["geom"]):
             b["geom"] = max(polygons(b["geom"].difference(lane), 0) or [Point(b["geom"].centroid).buffer(0.1)], key=lambda p: p.area)

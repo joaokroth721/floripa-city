@@ -317,3 +317,7 @@ motivo = "passarela do Santa Mônica: o dado diz que está abandonada"
 [[ignorar]]
 via = ["dd399ddd", "546c6e10"]
 motivo = "passarelas do trevo do CIC: o dado não traz as escadas, que não cabem antes das pistas, e uma cruza o elevado no mesmo nível"
+
+[[ignorar]]
+via = ["c8132f5d"]
+motivo = "Rua Joe Collaço ao sul da Praça Donato da Silva: sai da área desenhada logo depois"

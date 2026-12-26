@@ -17,6 +17,8 @@ from regioes import MAP, run, save
 DRIVE = {"motorway": 13, "trunk": 13, "primary": 11, "secondary": 9, "tertiary": 8, "residential": 6.5, "unclassified": 6.5}  # largura
 SPEED = {"motorway": 16, "trunk": 14, "primary": 12, "secondary": 9, "tertiary": 8, "residential": 6, "unclassified": 6}  # m/s
 OLD_BRIDGE = "992d7faa"
+FOUR = ("Ponte Governador Pedro Ivo Campos", "Ponte Governador Colombo Machado Salles")  # quatro faixas
+name_of = lambda props: (props.get("names") or {}).get("primary") or ""
 WALK = {"pedestrian", "footway", "living_street"}
 
 
@@ -25,6 +27,9 @@ def denied(props, heading):
     for rule in props.get("access_restrictions") or []:
         when = rule.get("when") or {}
         modes = when.get("mode")
+        # Rua de lazer só no domingo, ou limite de altura e peso: nos outros dias, e para carro, está aberta.
+        if heading is None and (when.get("during") or when.get("vehicle")):
+            continue
         if rule["access_type"] == "denied" and when.get("heading") == heading and (not modes or "motor_vehicle" in modes):
             return True
     return False
@@ -36,7 +41,7 @@ def network(classes, area, keep, above):
     above: passagens que saem da área desenhada; o trecho de fora é cortado, em vez de sumir."""
     lines = []
     for name, props, line in load("segment"):
-        if props["subtype"] != "road" or props["class"] not in classes or not line.intersects(area) or "Ponte" in name and name != "Nova Ponte da Lagoa" and props["id"] not in above:
+        if props["subtype"] != "road" or props["class"] not in classes or not line.intersects(area) or props["id"].startswith(OLD_BRIDGE):
             continue
         if keep == "drive" and denied(props, None):
             continue
@@ -58,7 +63,8 @@ def network(classes, area, keep, above):
             elif keep == "drive" or props["id"] in above:
                 # Avenida que sai do mapa: fica a parte de dentro.
                 cut = whole.intersection(area)
-                edges += [(props, [(round(x, 1), round(y, 1)) for x, y in part.coords])
+                # dict: o corte pode cair em cima de um vértice, e ponto repetido não tem direção.
+                edges += [(props, list(dict.fromkeys((round(x, 1), round(y, 1)) for x, y in part.coords)))
                           for part in getattr(cut, "geoms", [cut]) if part.geom_type == "LineString" and part.length > 25]
     return edges
 
@@ -67,7 +73,7 @@ def main():
     passages = plans()
     above, decks = {p.props["id"]: p.id for p in passages}, {p.props["id"]: p for p in passages}
     # Os elevados seguem um pouco além da área desenhada, até onde se pode ir neles.
-    area = unary_union([AREA.buffer(-5), *[p.reach() for p in passages if any(p.stops)]])
+    area = unary_union([AREA.buffer(-5), *[p.reach() for p in passages if any(p.stops) or not AREA.contains(p.line)]])
     cities, _ = finished()
     walls = [Polygon(r[0], r[1:]).buffer(0) for c in cities for b in c["buildings"] for r in b.get("c", [b["p"]])]
     solid = unary_union(walls + [RAMP, cathedral_steps()] + [Point(x, y).buffer(1.6) for c in cities for x, y, _ in c["tents"]])
@@ -89,11 +95,12 @@ def main():
         # Mão única anda no meio; mão dupla, à direita do eixo.
         both = forward and backward
         # Avenida larga de mão única tem duas faixas.
-        offsets = [DRIVE[kind] / 4] if both else [-5.7, -1.9, 1.9, 5.7] if kind != "secondary" and "Ponte" in ((props["names"] or {}).get("primary") or "") else [-2.7, 2.7] if DRIVE[kind] >= 11 else [0]
+        offsets = [DRIVE[kind] / 4] if both else [-5.7, -1.9, 1.9, 5.7] if name_of(props) in FOUR else [-2.7, 2.7] if DRIVE[kind] >= 11 else [0]
         line = LineString(points)
         for offset in offsets:
             lanes = [line.parallel_offset(offset, side) for side in ("left", "right")] if offset else [line]
-            if all(lane.is_empty or lane.distance(solid) >= 1.15 for lane in lanes):
+            # A rua curta de cada cabeceira começa encostada no muro da ponte.
+            if line.length < 60 and name_of(props) == "Ponte Hercílio Luz" or all(lane.is_empty or lane.distance(solid) >= 1.15 for lane in lanes):
                 roads.append({"a": node(points[0]), "b": node(points[-1]), "p": points, "v": SPEED[kind],
                               "o": offset, "f": int(forward), "r": int(backward), **mark(props)})
     walkable = solid.buffer(0.45)
@@ -108,7 +115,7 @@ def main():
     crossed = lambda way: sum(1 for t in (0.2, 0.35, 0.5, 0.65, 0.8) if lanes.geometries[lanes.nearest(p := way.interpolate(t, normalized=True))].distance(p) < 3.2) >= 4
     for props, points in network({"residential", "tertiary", "secondary", "primary"}, area, "drive", above):
         line = LineString(points)
-        if line.length < 18 or (line.centroid.y < 600 and CORE.contains(line.centroid)):
+        if line.length < 18 or name_of(props) == "Ponte Hercílio Luz" or (line.centroid.y < 600 and CORE.contains(line.centroid)):
             continue
         for side in ("left", "right"):
             walkway = line.parallel_offset(WIDTHS[props["class"]] / 2 + 1.2, side)
