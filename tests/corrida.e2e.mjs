@@ -113,9 +113,9 @@ for (const [name, options] of [['pc', { viewport: { width: 960, height: 540 } }]
   await go()
   const from = (await state()).tempo, won = await finish()
   await stop()
-  // Ele também chega, para perto de quem joga e descansa ali.
-  const { me, rival } = await pass(6)
-  assert.ok(Math.hypot(me[0] - rival[0], me[1] - rival[1]) < 9, JSON.stringify({ me, rival }))
+  // Ele também cruza a linha e descansa ali. Quem joga pode ter passado dela enquanto a tecla não era solta.
+  const { rival } = await pass(6), fim = await page.evaluate(() => window.__game.mission.runs.find((r) => r.roteiro.id === 'cabeca').roteiro.passos.at(-1).corrida.caminho.at(-1))
+  assert.ok(Math.hypot(fim[0] - rival[0], fim[1] - rival[1]) < 5, JSON.stringify({ fim, rival }))
   await page.waitForFunction(() => /vento|Matasse/.test(document.getElementById('caption-text').textContent))
   await shot('vitoria')
   console.log(`${name}: ${won.melhor.toFixed(1)} s, largando ${from.toFixed(1)} s depois do já; o Cabeça nunca a menos de ${won.near.toFixed(2)} m`)

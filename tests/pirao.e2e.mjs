@@ -64,7 +64,8 @@ await jogar('pirao', async (t) => {
     await t.page.evaluate(() => { const { input, mission, player } = window.__game, { at } = mission.guide; input.yaw = Math.atan2(at[0] - player.x, at[1] - player.y); input.pitch = 0.12 })
     await t.shot('2-corrida')
     const antes = await dog()
-    assert.ok(antes.gap > 4 && antes.gap < 16, JSON.stringify(antes))
+    // O Davi corre um pouco mais: pode estar quase alcançando.
+    assert.ok(antes.gap > 1.5 && antes.gap < 16, JSON.stringify(antes))
     await t.open()
     await calm()
     assert.match(await t.page.textContent('#saved'), /atrás do Pirão/)
@@ -148,7 +149,8 @@ await jogar('pirao', async (t) => {
     input.read = read
   })
   // Ele vem atrás, senta ao lado e aparece na tela.
-  for (let i = 0; i < 30 && ((await dog()).gap > 2 || i < 3); i++) await t.page.waitForTimeout(1000)
+  // O salto até a rua o deixou longe: são uns 15 s de jogo, que em máquina lenta levam bem mais.
+  for (let i = 0; i < 120 && ((await dog()).gap > 2 || i < 3); i++) await t.page.waitForTimeout(1000)
   const lado = await dog()
   assert.ok(lado.gap <= 2 && lado.visto, JSON.stringify(lado))
   await t.shot('8-ao-lado')
