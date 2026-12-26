@@ -9,7 +9,7 @@ import type { MapData, Point } from './types.ts'
 const FONT = '"Trebuchet MS", "Segoe UI", system-ui, sans-serif'
 const TAP = 8 // até quantos pixels de tremida ainda contam como toque
 
-export interface Whereabouts { x: number; y: number; heading: number; goal: Point | null; marker: Point | null }
+export interface Whereabouts { x: number; y: number; heading: number; goal: Point | null; others: Point[]; marker: Point | null }
 
 /** Mapa em tela cheia, com o norte para cima. */
 export class BigMap {
@@ -185,10 +185,9 @@ export class BigMap {
 
     this.names(c, me)
 
-    if (me.goal) {
-      const [x, y] = v.toScreen(me.goal)
+    for (const [at, size] of [...me.others.map((o) => [o, 6] as const), ...me.goal ? [[me.goal, 9] as const] : []]) {
       c.fillStyle = '#ffd23f'; c.strokeStyle = '#17323d'; c.lineWidth = 3
-      c.beginPath(); c.arc(x, y, 9, 0, 7); c.fill(); c.stroke()
+      c.beginPath(); c.arc(...v.toScreen(at), size, 0, 7); c.fill(); c.stroke()
     }
     if (me.marker) this.place(c, me.marker, () => drawPin(c, 1))
     this.place(c, [me.x, me.y], () => { c.rotate(me.heading); drawArrow(c, 0.85) })

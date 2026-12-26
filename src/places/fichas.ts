@@ -46,7 +46,11 @@ export const FICHAS = {
       // Alpendre, porta, entrada, nave, transepto e capela-mor: as medidas de src/cathedral.ts.
       hall: [[4, 29.4, 38, 0.3], [4, 28.5, 29.4, 0.15], [11, 0, 28.5], [16.6, 14.4, 27]] },
     cover: true,
-    spots: { frente: { at: [50, 359.5], facing: 3.55, text: 'em frente à Catedral' } },
+    spots: {
+      frente: { at: [50, 359.5], facing: 3.55, text: 'em frente à Catedral' },
+      // Fora do caminho de quem passa, virado para a praça.
+      banco: { at: [52.5, 355.8], facing: 3.6, text: 'em frente à Catedral' },
+    },
   },
   teatro: { name: 'Teatro Álvaro de Carvalho', short: 'Teatro (TAC)', model: 'teatro', map: true },
   // A ponte tem desenho próprio em src/bridge.ts; aqui, o ponto do vão em que o nome aparece no mapa.
@@ -59,7 +63,20 @@ export const FICHAS = {
     spots: {
       banco: { at: [22, 263.5], facing: -0.6, text: 'na Velha Figueira' },
       pirao: { at: [22.1, 264.5], facing: 0.7, text: 'na Velha Figueira' },
+      volta: { at: [18.3, 269.2], facing: 0, text: 'em volta da Velha Figueira' },
+      pedra1: { at: [10, 280], facing: 0.5, text: 'em volta da Velha Figueira' },
+      pedra2: { at: [30, 250], facing: 2, text: 'em volta da Velha Figueira' },
+      pedra3: { at: [-5, 255], facing: -0.8, text: 'em volta da Velha Figueira' },
     },
+  },
+  tendas: {
+    name: 'Tendas da Praça XV', short: 'Tendas da Praça XV', at: [73.3, 333.8],
+    spots: { frente: { at: [72.2, 332], facing: -2.606, text: 'nas tendas da Praça XV' } },
+  },
+  // O ponto do roteiro, [42; 525], fica dentro de um prédio: aqui é a entrada do adro, com a igreja atrás.
+  rosario: {
+    name: 'Igreja do Rosário', short: 'Igreja do Rosário', at: [54, 538],
+    spots: { entrada: { at: [43.6, 518.4], facing: -2.673, text: 'na Igreja do Rosário' } },
   },
   // O endereço que o Caio mandou: uma porta fechada, onde nenhuma marquise do outro lado da rua tapa a conversa.
   trajano: {

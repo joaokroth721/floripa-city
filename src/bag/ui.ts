@@ -1,4 +1,5 @@
 import type { Bag, Wallet } from './bag.ts'
+import { drawing } from './lembrancas.ts'
 import { texto } from '../textos/index.ts'
 
 /** Textos da mochila e do dinheiro; as frases estão em textos/. */
@@ -8,6 +9,8 @@ export const TEXT = {
   empty: texto('mochila.vazia'),
   used: (used: number, all: number) => texto('mochila.lugares', { usados: used, total: all }),
   quest: texto('mochila.de_missao'),
+  keep: texto('mochila.lembranca'),
+  look: texto('mochila.ver'),
   reasons: { entrega: texto('mochila.motivo_entrega'), bonus: texto('mochila.motivo_bonus'), corrida: texto('mochila.motivo_corrida'), divida: texto('mochila.motivo_divida') } as Record<string, string>,
   other: texto('mochila.motivo_outros'),
 }
@@ -72,12 +75,18 @@ export class BagUi {
     const { bag, wallet } = this, list = byId('bag-list'), money = byId('bag-history')
     byId('bag-balance').textContent = reais(wallet.balance)
     byId('bag-room').textContent = TEXT.used(bag.used, bag.slots)
-    list.replaceChildren(...bag.list().map(({ count, item }) => {
+    list.replaceChildren(...bag.list().map(({ id, count, item }) => {
       const row = make('li'), art = make('span', '', 'art'), about = make('div')
       art.innerHTML = `<svg viewBox="0 0 48 48" aria-hidden="true">${item.art}</svg>`
       about.append(make('strong', item.name), make('p', item.about))
-      if (item.quest) about.append(make('small', TEXT.quest))
+      if (item.quest) about.append(make('small', item.keep ? TEXT.keep : TEXT.quest))
       row.append(art, about, make('b', `× ${count}`))
+      if (item.figure) {
+        const closer = make('details')
+        closer.innerHTML = drawing(id)
+        closer.prepend(make('summary', TEXT.look))
+        row.append(closer)
+      }
       return row
     }))
     if (!list.children.length) list.append(make('li', TEXT.empty, 'none'))

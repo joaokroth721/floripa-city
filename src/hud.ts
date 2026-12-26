@@ -41,6 +41,8 @@ export class Hud {
   private drawn = -Infinity
   /** Para onde a missão manda ir; null se não há aonde. */
   goal: Point | null = null
+  /** Outros alvos que servem agora, menores. */
+  others: Point[] = []
   marker: Point | null = null
   private mini = byId<HTMLCanvasElement>('minimap')
   private timer = 0
@@ -137,6 +139,10 @@ export class Hud {
       c.beginPath(); c.roundRect(-6, -10, 12, 20, 4); c.fill(); c.stroke()
       c.restore()
     })
+    for (const at of this.others) {
+      c.fillStyle = '#ffd23f'; c.strokeStyle = '#17323d'; c.lineWidth = 3
+      c.beginPath(); c.arc(...spot(at), 6, 0, 7); c.fill(); c.stroke()
+    }
     if (this.goal) {
       c.fillStyle = '#ffd23f'; c.strokeStyle = '#17323d'; c.lineWidth = 4
       c.beginPath(); c.arc(...spot(this.goal), 11, 0, 7); c.fill(); c.stroke()

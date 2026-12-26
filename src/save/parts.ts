@@ -1,4 +1,4 @@
-import { current, type Missions, type Run } from '../missoes/motor.ts'
+import { current, type Missions, pending, type Run } from '../missoes/motor.ts'
 import type { PersonagemId } from '../missoes/personagens.ts'
 import { fraseCom } from '../textos/index.ts'
 import type { Weather } from '../weather.ts'
@@ -33,7 +33,8 @@ interface Missoes { runs: Progress[]; outras: { recordes: Dict; andamento: Dict;
 
 /**
  * No arquivo, por id de missão: o melhor tempo em recordes; em andamento, o estado e, no meio dela, o passo que espera, os segundos
- * que restam e se já terminou antes; ditas são as conversas opcionais já feitas. escolhas: as respostas dadas nas conversas, id da escolha e id da opção. abertas: as que não esperam a missão de antes, por já serem jogadas quando ela não existia.
+ * que restam e se já terminou antes; ditas são as conversas opcionais já feitas; feitos, os passos cumpridos do grupo em que está; descuidos, os da carga
+ * frágil nas mãos; falhou, se voltou ao passo por causa de uma falha. escolhas: as respostas dadas nas conversas, id da escolha e id da opção. abertas: as que não esperam a missão de antes, por já serem jogadas quando ela não existia.
  */
 export function missionPart(missions: Missions): Part<any> {
   const known = new Set(missions.runs.map((r) => r.roteiro.id))
@@ -42,12 +43,23 @@ export function missionPart(missions: Missions): Part<any> {
 
   function read({ roteiro: { id, passos, relogio, opcionais = {} } }: Run, recordes: Dict, andamento: Dict, abertas: unknown[]): Progress {
     const top = relogio?.segundos ?? 0, best = recordes[id], now = andamento[id]
-    const out: Progress = { state: 'livre', step: 0, left: 0, batidas: 0, best: isNumber(best) && best > 0 && best <= top ? best : null, repete: false, aberta: abertas.includes(id), ditas: [] }
+    const out: Progress = { state: 'livre', step: 0, left: 0, batidas: 0, best: isNumber(best) && best > 0 && best <= top ? best : null, repete: false, aberta: abertas.includes(id), ditas: [], feitos: [], falhou: isDict(now) && now.falhou === true }
     if (!isDict(now)) return out
     if (Array.isArray(now.ditas)) out.ditas = (Object.keys(opcionais) as PersonagemId[]).filter((quem) => (now.ditas as unknown[]).includes(quem))
     if (now.estado === 'feita') return { ...out, state: 'feita' }
     // Com passageiro a bordo, volta-se ao embarque: o carro não é guardado.
-    const saved = passos.find((p) => p.id === now.passo), step = saved ? passos.findIndex((p) => p.id === (saved.recomeca ?? saved.id)) : -1, left = isNumber(now.resta) ? Math.min(top, now.resta) : 0
+    const saved = passos.find((p) => p.id === now.passo), grupo = saved?.grupo
+    let step = saved ? passos.findIndex((p) => p.id === (saved.carro ? saved.recomeca ?? saved.id : saved.id)) : -1
+    if (grupo) {
+      const feitos = Array.isArray(now.feitos) ? now.feitos : []
+      // Um passo só conta como feito se os de que ele depende também contam.
+      for (const { grupo: g, id: p, apos = [] } of passos) if (g === grupo && feitos.includes(p) && apos.every((a) => out.feitos.includes(a))) out.feitos.push(p)
+      const open = pending(passos, grupo, out.feitos)
+      if (!open.includes(saved!)) step = open.length ? passos.indexOf(open[0]) : passos.map((p) => p.grupo).lastIndexOf(grupo) + 1
+      if (!open.length) out.feitos = []
+    }
+    if (passos[step]?.batidas && !passos[step].carro && Number.isInteger(now.descuidos)) out.batidas = Math.max(0, Math.min((passos[step].batidas!.limite?.vezes ?? Infinity) - 1, now.descuidos as number))
+    const left = isNumber(now.resta) ? Math.min(top, now.resta) : 0
     // Sem relógio, ou em um passo que não existe mais, a missão volta ao começo em vez de travar.
     return now.estado === 'andando' && step > 0 && (left > 0 || !relogio) ? { ...out, state: 'andando', step, left, repete: now.repete === true } : out
   }
@@ -56,10 +68,10 @@ export function missionPart(missions: Missions): Part<any> {
     id: 'missoes',
     write() {
       const recordes = { ...outras.recordes }, andamento = { ...outras.andamento }, abertas = [...outras.abertas]
-      for (const { roteiro: { id, passos, relogio }, state, step, left, best, repete, aberta, ditas } of missions.runs) {
+      for (const { roteiro: { id, passos, relogio }, state, step, left, batidas, best, repete, aberta, ditas, feitos, falhou } of missions.runs) {
         if (aberta) abertas.push(id)
         if (best !== null) recordes[id] = round(best)
-        andamento[id] = { estado: state, ...state === 'andando' ? { passo: passos[step].id, ...relogio ? { resta: round(left) } : {}, ...repete ? { repete } : {} } : {}, ...ditas.length ? { ditas: [...ditas] } : {} }
+        andamento[id] = { estado: state, ...state === 'andando' ? { passo: passos[step].id, ...relogio ? { resta: round(left) } : {}, ...repete ? { repete } : {}, ...feitos.length ? { feitos: [...feitos] } : {}, ...batidas && !passos[step].carro ? { descuidos: batidas } : {}, ...falhou ? { falhou } : {} } : {}, ...ditas.length ? { ditas: [...ditas] } : {} }
       }
       return { recordes, andamento, ...abertas.length ? { abertas } : {}, ...Object.keys(missions.escolhas).length ? { escolhas: { ...missions.escolhas } } : {} }
     },

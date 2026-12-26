@@ -14,6 +14,8 @@ const LOST = 35, FOUND = 18, LAG = 11, RUN = 5.7
 const GONE = 45, FAST = 7.4
 /** Segundos entre um latido e outro, e de um carinho. */
 const CALL = 5, PET = 2.6
+/** Solto, vai até o que há para achar a esta distância de quem joga. */
+const NOSE = 14
 /** De tanto em tanto tempo alguém comenta. */
 const TALK = { fuga: 13, cachorro: 50 }
 /** Fora de cena: longe de tudo. */
@@ -133,6 +135,14 @@ function pet(who: Bicho, { player, mission, life, walls, input, scene, light, am
     }
   }
 
+  /** Senta ao lado do que achou, olhando para ele, e late. */
+  function point(dt: number, at: Point) {
+    const away = dog.away(at) || 1, side = 0.65 / away, left = dog.go(dt, [at[0] + (dog.x - at[0]) * side, at[1] + (dog.y - at[1]) * side], 4.5, 0.15)
+    gesto = left < 0.4 ? 'sentado' : 'parado'
+    if (left < 0.4) dog.face(dt, Math.atan2(at[0] - dog.x, at[1] - dog.y))
+    if (left < 0.4 || dog.stuck > 1) calls(dt, CALL)
+  }
+
   /** Anda ao lado; parado, senta e depois deita. */
   function follow(dt: number, gap: number) {
     if (life.driving) {
@@ -143,6 +153,8 @@ function pet(who: Bicho, { player, mission, life, walls, input, scene, light, am
     }
     if (!shown) return appear(dt)
     if (gap > GONE && !seen(dog.x, dog.y, dog.z)) return show(false)
+    const find = mission.finds.find((c) => between(player, c.at) < NOSE)
+    if (find) return point(dt, find.at)
     const last = trail[trail.length - 1]
     if (!last || between(player, last) > 0.7) {
       if (last && between(player, last) > 6) trail.length = 0 // um salto não é caminho

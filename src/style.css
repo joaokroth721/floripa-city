@@ -132,6 +132,10 @@ body:not(.playing) #where, body:not(.playing) #corner { opacity: 0; visibility: 
 #bag-list .art { width: 56px; height: 56px; padding: 5px; border-radius: 12px; background: #ffffff24; }
 #bag-list p { margin: 0; }
 #bag-list li > b { font-size: 20px; }
+#bag-list details { grid-column: 1 / -1; }
+#bag-list summary { min-height: 48px; display: grid; align-items: center; font-weight: 700; text-decoration: underline; text-underline-offset: 4px; cursor: pointer; }
+#bag-list summary:focus-visible { outline: 3px solid #fff; }
+#bag-list details svg { display: block; width: 100%; }
 #bag-room { margin: 0; padding: 10px 0; border-top: 1px solid #ffffff40; font-size: 14px; }
 #menu h3 { margin: 12px 0 2px; font-size: 18px; }
 #bag-history li { display: flex; justify-content: space-between; gap: 16px; padding: 5px 0; font-variant-numeric: tabular-nums; }
@@ -194,6 +198,9 @@ body:not(.playing) #drive { display: none; }
 #countdown { justify-self: start; margin-top: 6px; padding: 2px 12px; border-radius: 14px; background: #0b5d7acc; font-size: 18px; font-variant-numeric: tabular-nums; }
 #countdown[hidden] { display: none; }
 #countdown.hurry { background: #b3202a; }
+/* Uma lembrança em tela cheia; a legenda é a caixa de conversa. */
+#picture { position: fixed; inset: 0; z-index: 1; display: grid; place-items: center; padding: 16px 16px 200px; background: #17110d; }
+#picture svg { width: min(100%, 100dvh - 216px); max-height: 100%; transform: rotate(-1.5deg); }
 #talk { position: fixed; left: 50%; bottom: 44px; transform: translateX(-50%); z-index: 2; width: min(620px, calc(100vw - 24px)); padding: 18px 22px 20px; border-radius: 14px; background: #0b5d7af2; }
 #talk[hidden] { display: none; }
 #talk strong { font-size: 18px; color: #ffd23f; }
@@ -207,7 +214,7 @@ body:not(.playing) #drive { display: none; }
 #talk-answers small:empty { display: none; }
 #talk #talk-answers button[aria-disabled=true] { background: transparent; color: #fff; box-shadow: inset 0 0 0 2px #ffffff8c; cursor: default; }
 .is-touch #talk-answers kbd { display: none; }
-@media (max-height: 480px) { #talk { bottom: 12px; padding: 12px 18px 14px; } #talk p { min-height: 0; margin-bottom: 8px; } }
+@media (max-height: 480px) { #picture { padding: 8px 8px 132px; } #picture svg { width: min(100%, 100dvh - 140px); } #talk { bottom: 12px; padding: 12px 18px 14px; } #talk p { min-height: 0; margin-bottom: 8px; } }
 #dark { position: fixed; inset: 0; z-index: 1; background: #06060a; opacity: 0; pointer-events: none; transition: opacity 1s; }
 .dark #dark { opacity: 1; }
 @media (prefers-reduced-motion: reduce) { #dark { transition: none; } }

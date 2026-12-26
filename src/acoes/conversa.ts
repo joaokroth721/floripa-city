@@ -1,6 +1,10 @@
 import { height } from '../relief.ts'
+import type { ItemId } from '../bag/itens.ts'
 import type { Quem } from '../missoes/personagens.ts'
 import type { Maker } from './index.ts'
+import { picture } from '../bag/lembrancas.ts'
+import { SEATED } from '../coisas.ts'
+import type { Point } from '../types.ts'
 import type { Fala } from '../textos/compor.ts'
 import { fraseCom, texto } from '../textos/index.ts'
 
@@ -12,13 +16,29 @@ const ANSWERS = ['answer-1', 'answer-2', 'answer-3']
 const THING = 1.7
 
 /** Conversa com quem faz parte da missão, ou por telefone: enquanto há fala na tela, o resto dos controles espera. */
-export const talks: Maker = ({ player, input, mission, view, ambience }, { machine }) => {
+export const talks: Maker = ({ player, input, mission, view, ambience, veil }, { machine }) => {
   /** who: com quem; null ao telefone. */
-  let lines: Fala[] = [], who: Quem | null = null, asking = false, dark = false
+  // shown: a figura que toma a tela junto da próxima fala.
+  let lines: Fala[] = [], who: Quem | null = null, asking = false, dark = false, shown: ItemId | null = null
+  /** De onde quem joga saiu para sentar, e o rumo da câmera de lá. */
+  let stood: { x: number; y: number; yaw: number } | null = null
+  /** Lugar no banco da conversa: side = 1 é o de quem joga. */
+  const seat = (side: number) => {
+    const { at: [x, y], facing } = mission.bench!, sin = Math.sin(facing), cos = Math.cos(facing)
+    // Um pouco virados um para o outro.
+    return { at: [x + sin * 0.08 + cos * 0.42 * side, y + cos * 0.08 - sin * 0.42 * side] as Point, facing: facing - side * 0.2 }
+  }
+  const sit = () => {
+    const { at, facing } = seat(1)
+    player.ride(...at, facing)
+    player.sit(SEATED)
+  }
 
   /** Mostra a próxima fala; no fim devolve os controles. */
   const next = () => {
     const line = lines.shift()
+    picture(shown)
+    shown = null
     if (!line) return void machine.change('a pé')
     byId('talk-who').textContent = line.quem
     byId('talk-text').textContent = line.fala
@@ -82,6 +102,7 @@ export const talks: Maker = ({ player, input, mission, view, ambience }, { machi
     who = to
     dark = mission.dark
     lines = to ? mission.talk(to) : mission.call()
+    shown = mission.picture
     // Largar um caixote não abre caixa nenhuma.
     if (!lines.length) return
     machine.change('a pé')
@@ -98,7 +119,14 @@ export const talks: Maker = ({ player, input, mission, view, ambience }, { machi
       enter() {
         document.body.classList.toggle('dark', dark)
         input.reset()
-        if (who) player.heading = Math.atan2(who.at[0] - player.x, who.at[1] - player.y)
+        if (mission.bench) {
+          stood = { x: player.x, y: player.y, yaw: input.yaw }
+          mission.seat = seat(-1)
+          sit()
+          // De frente para os dois.
+          input.yaw = mission.bench.facing + Math.PI - 0.45
+          veil()
+        } else if (who) player.heading = Math.atan2(who.at[0] - player.x, who.at[1] - player.y)
         else ambience.ring()
         show(true)
         next()
@@ -106,18 +134,25 @@ export const talks: Maker = ({ player, input, mission, view, ambience }, { machi
       leave() {
         lines = []
         asking = false
+        picture(null)
+        if (stood) {
+          player.stand(stood.x, stood.y)
+          input.yaw = stood.yaw
+          mission.seat = stood = null
+          veil()
+        }
         show(false)
         view.focus()
         return true
       },
-      step(dt, intent) { player.update(dt, intent, player.view) },
+      step(dt, intent) { if (stood) sit(); else player.update(dt, intent, player.view) },
       offers: () => asking ? [] : [{ text: texto('jogo.continuar_conversa'), at: [player.x, player.y], reach: 1, act: next }],
     }],
     offers() {
       const { phone } = mission, talk = mission.contacts.filter((c) => mission.speaks(c))
         .map((c) => {
           const due = mission.awaits(c)
-          return { text: c.botao ?? texto('jogo.conversar'), at: c.at, reach: 'modelo' in c || 'alto' in c ? THING : 2.6, priority: due ? 11 : 'who' in c ? 10 : 9, floor: height(...c.at), due, act: () => open(c) }
+          return { text: due?.botao ? fraseCom(due.botao, {}) : c.botao ?? texto('jogo.conversar'), at: c.at, reach: 'modelo' in c || 'alto' in c ? THING : 2.6, priority: due ? 11 : 'who' in c ? 10 : 9, floor: height(...c.at), due: !!due, act: () => open(c) }
         })
       if (!phone || phone === 'toca') return talk
       // Enquanto há de quem se despedir, a ligação, que se faz em qualquer lugar, dá a vez.

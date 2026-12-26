@@ -27,6 +27,8 @@ export interface Game {
   light: boolean
   view: HTMLElement
   toast(text: string, seconds?: number): void
+  /** Clarão curto, em vez de um salto seco da câmera. */
+  veil(): void
   /** Sons de quem anda sobre rodas. */
   road: RoadSounds
 }

@@ -1,12 +1,11 @@
-import type { Missions } from '../missoes/motor.ts'
+import { done, type Missions } from '../missoes/motor.ts'
 import type { Bag, Wallet } from './bag.ts'
 import type { ItemId } from './itens.ts'
 import type { Passo } from '../missoes/roteiro.ts'
 import { bonus } from './valores.ts'
 
 /** Quantos deste item quem joga deve ter neste ponto das missões. */
-export const due = (missions: Missions, id: ItemId) => missions.runs.filter((r) => r.state === 'andando')
-  .flatMap(({ roteiro, step }) => roteiro.passos.slice(0, step))
+export const due = (missions: Missions, id: ItemId) => missions.runs.flatMap(done)
   .reduce((sum, { entram, saem }) => sum + (entram?.[id] ?? 0) - (saem?.[id] ?? 0), 0)
 
 /** Acerta os itens de missão, para um jogo salvo com as duas partes em desacordo não ficar sem saída. */

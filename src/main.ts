@@ -49,6 +49,7 @@ import { Effects } from './effects.ts'
 import { Crates } from './oranges.ts'
 import { cathedralPaths, faithful } from './cathedral.ts'
 import { marketPaths, vendors } from './market.ts'
+import { SEATED } from './coisas.ts'
 import { createRain } from './rain.ts'
 import { shared, Surfaces } from './surfaces.ts'
 import { Weather } from './weather.ts'
@@ -222,7 +223,7 @@ addEventListener('keydown', (e) => {
 /** Tudo o que se pode fazer na rua e o estado de quem joga: a pé, sentado, dirigindo (src/acoes). */
 const actions = new Actions({
   player, life, input, walls, street: world.street, ambience, mission, weather, scene: world.scene, limit: map.limit, light: touch, view,
-  toast: (text, seconds) => hud.toast(text, seconds),
+  toast: (text, seconds) => hud.toast(text, seconds), veil,
 }, () => { input.enabled = steering() })
 /** Os controles valem agora? */
 const steering = () => stage === 'playing' && !menu.isOpen && actions.now.controls
@@ -334,7 +335,7 @@ function apply(settings: Settings) {
 }
 
 const bigmap = new BigMap(map, places, chart,
-  () => ({ x: player.x, y: player.y, heading: player.heading, goal: hud.goal, marker: hud.marker }),
+  () => ({ x: player.x, y: player.y, heading: player.heading, goal: hud.goal, others: hud.others, marker: hud.marker }),
   (point) => { hud.marker = point })
 const menu = new Menu({
   playing: () => stage === 'playing',
@@ -547,6 +548,9 @@ function show(dt: number) {
   // Quem está falando com o Davi gesticula.
   cast.forEach((c, i) => {
     c.move = actions.machine.is('conversando') && people[i] === mission.speaker ? 'conversando' : 'parado'
+    const seat = people[i] === mission.speaker ? mission.seat : null, { at, facing } = seat ?? people[i]
+    Object.assign(c, { x: at[0], y: at[1], heading: facing, seat: seat ? SEATED : 0 })
+    if (seat) c.move = 'sentado'
     c.far = mission.present(people[i]) ? undefined : 0
   })
   posturas.set(player.pose)
@@ -555,6 +559,7 @@ function show(dt: number) {
   if (hud.goal?.[0] !== at?.[0] || hud.goal?.[1] !== at?.[1]) setGoal(at)
   // De perto, o bicho que vai na frente se vê sozinho.
   world.beacon.visible = !!at && !(mission.guide && Math.hypot(at[0] - player.x, at[1] - player.y) < 12)
+  hud.others = mission.others
   hud.objective(at ? texto('jogo.objetivo', { objetivo: mission.objective, metros: Math.round(Math.hypot(at[0] - player.x, at[1] - player.y)) }) : mission.objective)
   const { text, hurry } = mission.countdown
   hud.countdown(text, hurry)
