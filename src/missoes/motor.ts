@@ -178,7 +178,8 @@ export class Missions {
   /** Quem joga está neste ponto, a esta velocidade se estiver ao volante. Devolve o aviso da chegada, se era aqui que o passo pedia e se houver um. */
   reach(x: number, y: number, speed = 0): string | null {
     const { step, target } = this
-    if (!step?.ate || Math.hypot(target!.at[0] - x, target!.at[1] - y) > step.ate.raio) return null
+    // Sem target, o passo pede um carro e não há nenhum por perto.
+    if (!step?.ate || !target || Math.hypot(target.at[0] - x, target.at[1] - y) > step.ate.raio) return null
     if (step.guia && !this.led) return null
     if (step.carro && (!this.aboard || (step.carro === 'para' && Math.abs(speed) > STOPPED))) return null
     this.radio.push(...this.advance(this.now))
