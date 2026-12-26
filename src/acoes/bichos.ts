@@ -43,7 +43,7 @@ function pet(who: Bicho, { player, mission, life, walls, input, scene, light, am
   scene.add(body.group)
   life.join(dog)
   /** placed: já está no lugar que a missão manda; shown: em cena. */
-  let placed = false, shown = true, gesto: Gesto = 'deitado', leg = 1, goal: Point | null = null, waiting = false, call = 0, bark = 0, petting = 0, still = 0, side = 1, trace: Point[] = [], traced: Point | null = null, retry = 0, chat = 0
+  let placed = false, shown = true, gesto: Gesto = 'deitado', leg = 1, goal: Point | null = null, waiting = false, call = 0, bark = 0, petting = 0, still = 0, side = 1, trace: Point[] = [], traced: Point | null = null, best = Infinity, lag = 0, retry = 0, chat = 0
 
   const show = (on: boolean) => {
     shown = on
@@ -135,8 +135,8 @@ function pet(who: Bicho, { player, mission, life, walls, input, scene, light, am
     }
   }
 
-  /** A volta pelo que está no meio até perto de um ponto, de meio em meio metro; vazia se não houver passagem por aqui. */
-  function detour([x, y]: Point): Point[] {
+  /** A volta pelo que está no meio até perto de um ponto, de meio em meio metro; vazia se não houver passagem por aqui. up: 9 passa também por cima do que é baixo, como ele faz quando cansa de esperar. */
+  function detour([x, y]: Point, up = 0): Point[] {
     const cell = 0.5, start: Point = [Math.round(dog.x / cell) * cell, Math.round(dog.y / cell) * cell], from = new Map<string, Point | null>([[start.join(), null]]), list = [start]
     // A lista cresce enquanto se anda por ela: do mais perto ao mais longe.
     for (const now of list) {
@@ -147,26 +147,28 @@ function pet(who: Bicho, { player, mission, life, walls, input, scene, light, am
       }
       for (const [a, b] of [[cell, 0], [0, cell], [-cell, 0], [0, -cell]]) {
         const next: Point = [now[0] + a, now[1] + b]
-        if (from.has(next.join()) || dog.away(next) > NOSE * 2 || walls.clearance(...next, 0.3) < 0.3) continue
+        if (from.has(next.join()) || dog.away(next) > NOSE * 2 || walls.clearance(...next, 0.3, up) < 0.3) continue
         from.set(next.join(), now)
         list.push(next)
       }
     }
-    return []
+    return up ? [] : detour([x, y], 9)
   }
 
   /** Senta ao lado do que achou, olhando para ele, e late. */
   function point(dt: number, at: Point) {
     const away = dog.away(at) || 1, side = 0.65 / away, spot: Point = [at[0] + (dog.x - at[0]) * side, at[1] + (dog.y - at[1]) * side]
-    if (traced !== at) [traced, trace] = [at, []]
-    if (dog.stuck > 0.5 && !trace.length) trace = detour(at)
+    if (traced !== at) [traced, trace, best, lag] = [at, [], Infinity, 0]
+    // Em linha reta enquanto chega mais perto; se não chega, há algo no meio.
+    if (trace.length || away < best - 0.3) [best, lag] = [trace.length ? Infinity : away, 0]
+    else if ((lag += dt) > 0.8 && away > 1) [trace, lag] = [detour(at), -3]
     while (trace.length && dog.away(trace[0]) < 0.7) trace.shift()
     const to = trace[0] ?? spot
     dog.go(dt, to, FAST, to === spot ? 0.15 : 0)
     const left = dog.away(spot)
     gesto = left < 0.4 ? 'sentado' : 'parado'
     if (left < 0.4) dog.face(dt, Math.atan2(at[0] - dog.x, at[1] - dog.y))
-    if (left < 0.4 || dog.stuck > 1) calls(dt, CALL)
+    if (left < 0.4 || dog.stuck > 4) calls(dt, CALL)
   }
 
   /** Anda ao lado; parado, senta e depois deita. */

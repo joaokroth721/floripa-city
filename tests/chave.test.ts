@@ -234,6 +234,8 @@ test('sentar com a Marlene: os dois no banco durante a conversa, e de volta ao l
 test('o Pirão vai até a pedra, também com a Figueira no meio, senta e late, e a legenda diz de que lado', () => {
   // O tronco, como em main.ts.
   const [cx, cy] = spot('figueira', 'volta').at, tronco = new Walls([[Array.from({ length: 8 }, (_, i): Point => [cx + Math.cos(i * 0.785) * 1.7, cy + Math.sin(i * 0.785) * 1.7])]])
+  // Em volta dele, a cerca baixa: quem está dentro só sai por cima.
+  for (let i = 0; i < 12; i++) { const [a, b] = [i, i + 1].map((k) => (k * Math.PI) / 6), at = (t: number, r: number): Point => [cx + Math.cos(t) * r, cy + Math.sin(t) * r]; tronco.thing([at(a, 3.5), at(b, 3.5), at(b, 3.6), at(a, 3.6)], 0.5) }
   // E um poste entre a primeira pedra e a segunda, que não tapa a vista.
   const [px, py] = pedra2.at.map((v, i) => v + (pedra1.at[i] - v) * 0.2)
   tronco.thing([[px - 0.25, py - 0.25], [px + 0.25, py - 0.25], [px + 0.25, py + 0.25], [px - 0.25, py + 0.25]], Infinity)
@@ -243,9 +245,10 @@ test('o Pirão vai até a pedra, também com a Figueira no meio, senta e late, e
   mission.talk(didi)
   g.actions.reset()
   g.life.sight.to = (_x: number, _z: number, y: number) => -y > player.y ? 5 : Infinity
-  // De um lado do tronco, com a primeira pedra bem do outro.
-  player.stand(20.3, 266.6)
-  for (let i = 0; i < 150; i++) g.actions.step(1 / 30, STILL)
+  // Aparece por trás de quem joga, dentro da cerca, com a primeira pedra do outro lado do tronco.
+  player.stand(cx + 2, cy + 3.7)
+  for (let i = 0; i < 3; i++) g.actions.step(1 / 30, STILL)
+  assert.ok(Math.hypot(pirao.at[0] - cx, pirao.at[1] - cy) < 3.4, 'dentro da cerca')
   for (const pedra of [pedra1, pedra2, pedra3]) {
     player.stand(pedra.at[0] - 1.5, pedra.at[1] - 0.7)
     mission.radio.length = 0
