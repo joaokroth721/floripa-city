@@ -16,6 +16,8 @@ export interface MapData {
   limit: Point[]
   /** Nome e contorno aproximado de cada bairro. */
   zones?: { n: string; r: Point[] }[]
+  /** Terra firme em volta, em linhas grossas: o fundo do mapa da tela. */
+  wild?: Rings[]
   cycle: Rings[]; sand: Rings[]; pier: Rings[]; coast: Point[][]
   parking: Rings[]
   /** Vagas: x, y, rumo e se está ocupada. */

@@ -201,6 +201,15 @@ def tied(lands):
     return whole
 
 
+def wild_land(regions):
+    """A ilha e o continente em volta do que é desenhado, em linhas grossas. Sem data/raw, fica o que já estava no disco."""
+    if not (MAP.parent.parent / "data" / "raw" / "water.geojson").exists():
+        return json.loads((MAP / "base.json").read_text()).get("wild", [])
+    from build_opening import waters  # só aqui, como reach
+    frame = box(*shapely.unary_union([r.shape for r in regions]).bounds).buffer(700, join_style="mitre")
+    return [[[[round(x), round(y)] for x, y in r] for r in rings] for rings in polygons(frame.difference(waters(frame)).simplify(7)) if Polygon(rings[0]).area > 3000]
+
+
 def base_of(cities, regions):
     """O que o jogo precisa sempre. O percurso e o que é único vêm do Centro, o primeiro da lista."""
     first = cities[0]
@@ -223,6 +232,7 @@ def base_of(cities, regions):
         base["places"] = [p for _, p in sorted(places.items())]
         # Contorno grosso de cada bairro, só para dizer o nome dele onde não há rua por perto.
         base["zones"] = [{"n": r.title, "r": [[round(x), round(y)] for x, y in Polygon(c["area"][0]).simplify(4).exterior.coords[:-1]]} for c, r in zip(cities, regions)]
+        base["wild"] = wild_land(regions)
     # Bordas em metros inteiros e pares: o mapa da tela, a 1,5 ponto por metro, não mostra emenda entre quadrados.
     even = lambda v, up: (math.ceil if up else math.floor)(v / 2) * 2
     bounds = [pick(c["bounds"][i] for c in cities) for i, pick in enumerate((min, min, max, max))]

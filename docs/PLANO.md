@@ -83,7 +83,19 @@ Fora do escopo por enquanto: multiplayer, polícia, praias, monetização.
   - Onde não há rua por perto, a placa no alto diz o bairro (`zones`, do `titulo` de cada um).
   - **Estimado:** altura das pontes de concreto (17 m no vão), nível da cabeceira continental, volumes e alturas dos quatro marcos, e quase todos os prédios do Estreito (6 de 900 têm altura no dado).
   - Fora por enquanto: a passarela embaixo da Pedro Ivo e o Túnel Antonieta de Barros, que espera o Saco dos Limões.
-- **Em construção:** Beira-Mar Norte até a Trindade e a UFSC; depois Morro da Lagoa, Centrinho e Avenida das Rendeiras.
+- **Beira-Mar Norte, Trindade e UFSC: pronto para avaliação** (298 hectares: `beiramar-norte`, `trindade`, `madre-benvenuta`).
+  - Marcos: Reitoria com mosaico abstrato próprio, igreja da Trindade, Centro de Cultura e Eventos e Biblioteca (`src/ufsc.ts`). Elevado Vilson Kleinübing e a ponte do Rio Itacorubi.
+  - Estimado: medidas dos marcos e do elevado; o exterior da Biblioteca é quase todo inventado, porque só há foto de dentro.
+  - Falta: CIC, Villa Romana, Hospital Universitário e Iguatemi com volume próprio; o piso da Praça da Cidadania; passarelas do trevo e as pontezinhas do campus.
+- **Morro da Lagoa, Centrinho e Rendeiras: pronto para avaliação** (180 hectares: `morro-da-lagoa`, `lagoa`, `rendeiras`).
+  - Marcos: Igreja da Lagoa, Mirante do Morro, 39 trapiches e baleeiras (`src/lagoa.ts`), Ponte da Lagoa.
+  - `salt()`, em `tools/build_map.py`, é o único lugar que diz o que é água no nível 0: mar e lagoa.
+  - Falta: nas curvas fechadas da serra a grade de 20 m mistura as pernas da estrada, que sobe e desce mais do que devia perto de (7000, -150); as dunas são só terreno ao longe; trapiches ainda não se pisam.
+- **Um mapa só, do Estreito às Rendeiras.** São 208 km de ruas, 16,6 km de carro do Mercado às Rendeiras. `tests/ligacao.test.ts` confere que, pela mão certa, se vai e volta entre todos os bairros.
+  - Prédio do dado que invade a pista é aparado na beira do asfalto; rua fechada só aos domingos (Beira-Mar) conta como aberta.
+  - Chaves novas de `tools/regioes.toml`: `ilha`, `quintal`, `lote_minimo` e, em `[terreno]`, `vazio`, `sem_rua`, `pista_simples`, `orla_lagoa`, `areia`, `plano` e `vista`.
+  - O contorno de um bairro deve passar uns 46 m do eixo da rua principal: só se anda até 32 m da borda.
+  - Gerar tudo leva uns 6 minutos, 4 deles no relevo. A página tem 12 MB.
 - **Marcos e pisos refeitos com as fotos de `docs/referencias-street-view`.** As fotos são só referência visual: nenhuma vira textura do jogo, e letreiros de lojas não são copiados.
   - Mercado: torres com mirante escuro, andar de janelas sobre a boca larga com pilar, ameias, cobertura de ripas, mesas com toalha e bandeirinhas. Alfândega: óculos e portas com moldura de pedra, sete janelas com sacada, pilastras e vasos.
   - Catedral: creme e branca, arco e relógio entre as torres, campanários de oito lados, no alto de uma escadaria em leque que se sobe a pé. Palácio: balaustrada com estátuas, esquadrias de madeira e ornamentos brancos.
