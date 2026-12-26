@@ -136,12 +136,16 @@ for (const [name, options] of Object.entries({ pc: { viewport: { width: 960, hei
       Object.assign(player, { x, y })
     } else if (car) {
       if (life.driving) g.actions.reset()
-      life.parking.update(1, player.x, player.y, [])
+      delete life.parking.update
+      if (!life.parked.some((c) => c.length < 5)) life.parking.update(1, player.x, player.y, [])
       const mine = life.parked.find((c) => c.length < 5)
       Object.assign(mine, { x, y, heading, speed: 0 })
       life.enter(mine)
     }
     for (const w of [g.life.crowd.people, g.life.traffic.cars]) for (const p of w) p.x += 1e5 // ninguém no caminho
+    // Nem quem apareceria durante o passeio, nem carro estacionado.
+    life.traffic.update = life.parking.update = () => {}
+    for (const c of life.parked) if (c !== life.driving && Math.abs(c.x) < 5e4) c.x += 1e5
     input.enabled = true
     const turn = () => Math.atan2(Math.sin(input.yaw - player.heading), Math.cos(input.yaw - player.heading))
     input.read = () => ({ x: car === 'bicicleta' ? Math.max(-1, Math.min(1, turn() * 3)) : 0, y: 1, run: true, jump: false })
