@@ -32,10 +32,11 @@ export const benches: Maker = ({ player, input, walls, street, life }, { machine
         const out = facing(bench!)
         heading = Math.atan2(out[0], out[1])
         // Quem chegou andando ainda está com o dedo na tecla: só levanta com um comando novo.
-        moved = true
+        moved = life.seated = true
         player.stand(...spot)
       },
       leave() {
+        life.seated = false
         const out = facing(bench!), side: Point = [out[1], -out[0]]
         for (const [ahead, beside] of [[0.75, 0], [0.75, 0.6], [0.75, -0.6], [0, 1.4], [0, -1.4], [-0.8, 0]]) {
           const x = bench!.x + out[0] * ahead + side[0] * beside, y = bench!.y + out[1] * ahead + side[1] * beside

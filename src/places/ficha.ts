@@ -1,7 +1,9 @@
 import type { Point, Rings } from '../types.ts'
 
 /** Ponto de encontro de um lugar: onde se fica, para onde se olha (0 = norte, em radianos) e como se fala dele em uma frase. */
-export interface Spot { at: Point; facing: number; text: string }
+export interface Spot { at: Point; facing: number; text: string
+  /** Altura do piso, quando não é o da rua. */
+  floor?: number }
 
 /** Escadaria em leque: meio da fachada, direção para fora, degrau e raios do patamar e da base, em metros. Sobe até floor. */
 export interface Flight { at: Point; out: Point; step: number; top: number; bottom: number; reach: number

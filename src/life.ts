@@ -27,6 +27,8 @@ export class Life {
   driving: Parked | null = null
   /** Quem joga sobre rodas: os pedestres saem da frente. Com a buzina, a velocidade daqui é maior e eles saem antes. */
   rolling: Mover | null = null
+  /** Quem joga está sentado em um banco. */
+  seated = false
   /** Hora do dia, de 0 a 24, e força da chuva, postas por main.ts a cada passo: mudam o que as pessoas fazem e quantas há na rua. */
   hour = GOLDEN
   rain = 0
@@ -120,6 +122,7 @@ export class Life {
     scene.rain = this.rain
     scene.mine = mine
     scene.absent = !!mine
+    scene.seated = this.seated
     this.crowd.update(dt, x, y, wheels, scene, z)
   }
 
