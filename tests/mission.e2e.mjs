@@ -29,7 +29,9 @@ for (const [name, options] of [['pc', { viewport: { width: 480, height: 270 } }]
       player.y = c.at[1] + Math.cos(c.facing) * 2
       input.yaw = c.facing + Math.PI + 0.5
     }, who)
-    await page.waitForFunction(() => document.getElementById('action-label').textContent === 'Conversar')
+    // O botão pode ainda ser o da pessoa de antes: espera a tela alcançar o novo lugar.
+    const frame = await page.evaluate(() => window.__game.renderer.info.render.frame)
+    await page.waitForFunction((n) => window.__game.renderer.info.render.frame > n + 2 && document.getElementById('action-label').textContent === 'Conversar', frame)
     await (name === 'pc' ? page.keyboard.press('KeyE') : page.tap('#action'))
     await page.waitForSelector('#talk:not([hidden])')
     await page.waitForTimeout(400)
