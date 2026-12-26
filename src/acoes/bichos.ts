@@ -43,7 +43,7 @@ function pet(who: Bicho, { player, mission, life, walls, input, scene, light, am
   scene.add(body.group)
   life.join(dog)
   /** placed: já está no lugar que a missão manda; shown: em cena. */
-  let placed = false, shown = true, gesto: Gesto = 'deitado', leg = 1, goal: Point | null = null, waiting = false, call = 0, bark = 0, petting = 0, still = 0, side = 1, swing = 1, retry = 0, chat = 0
+  let placed = false, shown = true, gesto: Gesto = 'deitado', leg = 1, goal: Point | null = null, waiting = false, call = 0, bark = 0, petting = 0, still = 0, side = 1, trace: Point[] = [], traced: Point | null = null, retry = 0, chat = 0
 
   const show = (on: boolean) => {
     shown = on
@@ -135,22 +135,33 @@ function pet(who: Bicho, { player, mission, life, walls, input, scene, light, am
     }
   }
 
-  /** Com um tronco ou uma parede no meio, o menor desvio com caminho livre, sempre pelo mesmo lado. */
-  function past(to: Point): Point {
-    const free = ([x, y]: Point) => walls.sight(dog.x, dog.y, x, y, dog.z + 1.5) === 1, way = Math.atan2(to[0] - dog.x, to[1] - dog.y)
-    if (free(to)) return to
-    for (const turn of [0.5, 1, 1.5]) for (const s of [swing, -swing]) {
-      const at: Point = [dog.x + Math.sin(way + turn * s) * 2.5, dog.y + Math.cos(way + turn * s) * 2.5]
-      if (!free(at)) continue
-      swing = s
-      return at
+  /** A volta pelo que está no meio até perto de um ponto, de meio em meio metro; vazia se não houver passagem por aqui. */
+  function detour([x, y]: Point): Point[] {
+    const cell = 0.5, start: Point = [Math.round(dog.x / cell) * cell, Math.round(dog.y / cell) * cell], from = new Map<string, Point | null>([[start.join(), null]]), list = [start]
+    // A lista cresce enquanto se anda por ela: do mais perto ao mais longe.
+    for (const now of list) {
+      if (Math.hypot(now[0] - x, now[1] - y) < 0.7) {
+        const way: Point[] = []
+        for (let p: Point | null = now; p; p = from.get(p.join())!) way.unshift(p)
+        return way
+      }
+      for (const [a, b] of [[cell, 0], [0, cell], [-cell, 0], [0, -cell]]) {
+        const next: Point = [now[0] + a, now[1] + b]
+        if (from.has(next.join()) || dog.away(next) > NOSE * 2 || walls.clearance(...next, 0.3) < 0.3) continue
+        from.set(next.join(), now)
+        list.push(next)
+      }
     }
-    return to
+    return []
   }
 
   /** Senta ao lado do que achou, olhando para ele, e late. */
   function point(dt: number, at: Point) {
-    const away = dog.away(at) || 1, side = 0.65 / away, spot: Point = [at[0] + (dog.x - at[0]) * side, at[1] + (dog.y - at[1]) * side], to = past(spot)
+    const away = dog.away(at) || 1, side = 0.65 / away, spot: Point = [at[0] + (dog.x - at[0]) * side, at[1] + (dog.y - at[1]) * side]
+    if (traced !== at) [traced, trace] = [at, []]
+    if (dog.stuck > 0.5 && !trace.length) trace = detour(at)
+    while (trace.length && dog.away(trace[0]) < 0.7) trace.shift()
+    const to = trace[0] ?? spot
     dog.go(dt, to, FAST, to === spot ? 0.15 : 0)
     const left = dog.away(spot)
     gesto = left < 0.4 ? 'sentado' : 'parado'
@@ -216,7 +227,7 @@ function pet(who: Bicho, { player, mission, life, walls, input, scene, light, am
 
   function settle(plan: ReturnType<typeof mission.animal>) {
     placed = true
-    trail.length = 0
+    trail.length = trace.length = 0
     goal = null
     retry = 0
     if (plan.solto) return show(false)

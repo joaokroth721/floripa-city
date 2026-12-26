@@ -234,6 +234,9 @@ test('sentar com a Marlene: os dois no banco durante a conversa, e de volta ao l
 test('o Pirão vai até a pedra, também com a Figueira no meio, senta e late, e a legenda diz de que lado', () => {
   // O tronco, como em main.ts.
   const [cx, cy] = spot('figueira', 'volta').at, tronco = new Walls([[Array.from({ length: 8 }, (_, i): Point => [cx + Math.cos(i * 0.785) * 1.7, cy + Math.sin(i * 0.785) * 1.7])]])
+  // E um poste entre a primeira pedra e a segunda, que não tapa a vista.
+  const [px, py] = pedra2.at.map((v, i) => v + (pedra1.at[i] - v) * 0.2)
+  tronco.thing([[px - 0.25, py - 0.25], [px + 0.25, py - 0.25], [px + 0.25, py + 0.25], [px - 0.25, py + 0.25]], Infinity)
   const g = game(undefined, tronco), { mission, player } = g.actions.game, { pirao } = BICHOS
   mission.runs.forEach((r, i) => { if (i < N) r.state = 'feita' })
   mission.talk(marlene)
