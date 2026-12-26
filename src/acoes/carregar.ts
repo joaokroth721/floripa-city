@@ -100,7 +100,7 @@ export const carrying: Maker = ({ player, input, life, mission, walls, scene, to
     update(dt) {
       sync()
       clock += dt
-      for (const { material } of glow) material.opacity = 0.55 + 0.3 * Math.sin(clock * 2.4)
+      for (const { material } of glow) material.opacity = 0.7 + 0.25 * Math.sin(clock * 2.4)
     },
   }
 }

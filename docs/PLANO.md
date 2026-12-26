@@ -291,9 +291,15 @@ Fora do escopo por enquanto: multiplayer, polícia, Lagoa, praias, monetização
   - Na porta da Trajano são até 25 s sem objetivo nem alvo; depois o objetivo volta, para ninguém ficar sem saída. A Duda sai da rua durante esse trecho.
   - Solto, some quando o Davi entra em um carro ou fica a mais de 45 m sem vê-lo, e volta por trás da câmera.
   - Pontos que mudaram em relação ao roteiro: a porta é a da Duda, em [-97,9; 289,5]; o armário foi para a falha entre as mesas do vão, em [-254,4; 293,9], porque em [-250; 287] há mesas; Seu Valmor fica em [-283; 309,6], pelo mesmo motivo.
-  - Por fazer: a chave da Marlene (missão 6). Até lá o armário fica trancado.
+- **Capítulo 1, missão 6, "A chave da Marlene": pronta para avaliação** (`src/missoes/chave.ts`). Abre depois da 5 e acontece uma vez só: três favores em qualquer ordem, a pergunta da Marlene, a chave e o armário do Caio.
+  - Os favores já feitos ficam em `feitos`, na missão, e os descuidos com o bolo, em `descuidos`: campos novos que faltam nos jogos antigos, sem mudar a versão do formato.
+  - Pedestre que vem andando nunca entorta o bolo: só conta correr, pular e encostar em quem já estava parado à frente. Entre um descuido e outro há 4 s para reagir. `tests/chave.test.ts` leva o bolo inteiro com a rua cheia.
+  - A resposta fica em `escolhas['marlene-1']`: `ouvir`, `ir-embora` ou `nao-sei`. O Caio se lembra dela no capítulo 7. Daqui em diante só a Marlene, no Centro, chama o Davi pelo nome.
+  - A foto, a guia e o recibo ficam na mochila (`keep`, em `src/bag/itens.ts`) e saem do passo da missão: um jogo salvo com a missão feita sempre os tem. A foto é desenho nosso, de costas (`src/bag/foto.ts`).
+  - Pontos que mudaram em relação ao roteiro: a Igreja do Rosário recebe o bolo na entrada do adro, em [43,6; 518,4], porque [42; 525] fica dentro de um prédio; as tendas, em [72,2; 332], junto à mesa. A placa de lá é a da Rua Presidente Nereu Ramos. Não havia banco perto da Catedral: há um agora, em [52,5; 355,8], que os pedestres não usam.
+  - Por fazer: a igreja ainda é um prédio comum, sem desenho próprio.
 - **Capítulo 1, missão 7, "Carona", e o fim do capítulo: prontas para avaliação** (`src/missoes/carona.ts`). Despedidas opcionais, ligação e encontro com a Duda, carro junto ao ponto de táxi, direção até a Beira-Mar Norte e a cena final, com o título do capítulo 2. Depois, passeio livre.
-  - Por enquanto abre depois da missão 3 (`depois: 'taxi'`). Quando a missão 6 existir, passa a `depois: 'chave'`, com a 7 em último lugar em `src/missoes/index.ts`.
+  - Abre depois da missão 6. Quem já a tinha terminado em um jogo salvo não a perde, e joga as que faltam.
   - O destino do roteiro, [37; 1601], não serviu: a ponte fica a 1,6 km, atrás dos prédios. O carro para em [-749; 1315,7], ainda na Avenida Beira-Mar Norte, e a câmera segue por cima do mar até as duas torres aparecerem.
   - Serve qualquer sedã, carro popular, SUV ou picape. O carro da Duda espera junto ao ponto de táxi; quem está a mais de 150 m de lá recebe outro por perto. Carro trocado, "Voltar ao Mercado" e jogo salvo no meio voltam ao embarque.
   - A resposta sobre o armário fica em `missoes.escolhas`, com o id `armario-1`: `desconfiou` ou `respondeu`; quem não responde não tem o id. As despedidas feitas ficam em `ditas`, na missão. Nenhuma das duas muda nada ainda.

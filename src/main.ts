@@ -566,8 +566,8 @@ function show(dt: number) {
   hud.captions(dt, mission.radio)
   const at = mission.target?.at ?? null
   if (hud.goal?.[0] !== at?.[0] || hud.goal?.[1] !== at?.[1]) setGoal(at)
-  // De perto, o bicho que vai na frente se vê sozinho.
-  world.beacon.visible = !!at && !(mission.guide && Math.hypot(at[0] - player.x, at[1] - player.y) < 12)
+  // De perto, o bicho que vai na frente se vê sozinho; e a coluna de luz não fica na frente de quem espera uma resposta.
+  world.beacon.visible = !!at && !mission.choice && !(mission.guide && Math.hypot(at[0] - player.x, at[1] - player.y) < 12)
   hud.others = mission.others
   hud.objective(at ? texto('jogo.objetivo', { objetivo: mission.objective, metros: Math.round(Math.hypot(at[0] - player.x, at[1] - player.y)) }) : mission.objective)
   const { text, hurry } = mission.countdown
