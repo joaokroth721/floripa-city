@@ -22,7 +22,7 @@ import shapely
 from shapely.geometry import LineString, MultiLineString, Point, Polygon
 from shapely.ops import unary_union
 
-from build_map import CUSTOMS, GROUND, KX, KY, MARKET, ORIGIN, PALACE, SEASIDE, SHORE, THEATRE, cathedral_steps
+from build_map import CUSTOMS, GROUND, KX, KY, MARKET, ORIGIN, PALACE, SEASIDE, SHORE, THEATRE, cathedral_steps, load
 import build_opening
 from cut_map import finished
 from passagens import plans
@@ -178,6 +178,10 @@ def main():
     around = [(a, b) for a in range(-40, 41, 10) for b in range(-40, 41, 10) if math.hypot(a, b) <= 42]
     height = np.percentile([altitude(xs + a, ys + b) for a, b in around], 30, axis=0) - LEVEL
     height = np.clip(blur(height, 1.3), 0, None)
+    # Nas dunas não há prédio nem copa para tirar: valem as cristas do modelo, só um pouco alisadas.
+    bare = unary_union([shapely.make_valid(g) for _, p, g in load("land") if p["class"] == "sand" and g.area > 100000]).buffer(-15)
+    shapely.prepare(bare)
+    height = np.where(shapely.contains_xy(bare, xs, ys), np.clip(blur(altitude(xs, ys), 0.6) - LEVEL, 0, None), height)
     for x, y, reach, level in ANCHORS:
         pull = np.exp(-0.5 * (np.hypot(xs - x, ys - y) / reach) ** 2 * 2)
         height += (level - height) * np.clip(pull * 1.15, 0, 1)
@@ -193,7 +197,7 @@ def main():
     buildings = {b["n"]: Polygon(b["p"][0]) for b in city["buildings"] if b.get("n")}
     coast = MultiLineString(city["coast"])
     low = unary_union([coast.buffer(1), LineString(cities[0]["route"]).buffer(FLAT), buildings[MARKET].buffer(FLAT), buildings[CUSTOMS].buffer(FLAT),
-                       *[whole(p[0]) for p in city["pier"] + city["sand"]], *[whole(c["p"][0]) for c in city["canopies"]],
+                       *[whole(p[0]) for p in city["pier"]], *[whole(p[0]).intersection(coast.buffer(45)) for p in city["sand"]], *[whole(c["p"][0]) for c in city["canopies"]],
                        # A pista da Beira-Mar que passa por baixo da ponte.
                        *[LineString(r["p"]).buffer(8) for r in net["roads"] if r["v"] > 12 and Point(island).distance(LineString(r["p"])) < 250],
                        SHORE.intersection(area), SEASIDE.intersection(area)])
@@ -262,7 +266,7 @@ def main():
 
     # Grade fina só em volta da área jogável; o resto, um nó a cada dois. Na divisa a fina repete a reta da outra.
     west, south, east, north = (pick(c["bounds"][i] for c in cities) for i, pick in enumerate((min, min, max, max)))
-    down = lambda v, o: o + math.floor((v - MARGIN - o) / COARSE) * COARSE
+    down = lambda v, o: o + max(0, math.floor((v - MARGIN - o) / COARSE)) * COARSE  # sem passar da borda da área toda
     above = lambda v, o: o + math.ceil((v + MARGIN - o) / COARSE) * COARSE
     a, b, c, d = down(west, x0), down(south, y0), above(east, x0), above(north, y0)
     fine = height[(b - y0) // CELL:(d - y0) // CELL + 1, (a - x0) // CELL:(c - x0) // CELL + 1].copy()

@@ -10,6 +10,7 @@ import { level, skirt } from './landmarks.ts'
 import { createStreetLife } from './streetlife.ts'
 import { createProps } from './props.ts'
 import { lagoonShore } from './lagoa.ts'
+import { createBeaches, sandMaterial } from './praias.ts'
 import { createSeafront } from './seafront.ts'
 import { matchFogToSky } from './atmosphere.ts'
 import { level as lit, type Lights } from './daylight.ts'
@@ -109,7 +110,7 @@ function flooring(base: MapData, light: boolean): (data: TileData) => Iterable<T
   // O piso dos viadutos usa os mesmos (src/overpass.ts).
   const slab = once('lajota', () => pavement(slabs, 'lajota')), lawn = pavement(grass, 'grama'), tar = once('asfalto', () => pavement(asphalt, 'asfalto'))
   const layers: [keyof TileData, number, THREE.Material][] = [
-    ['area', 0, slab], ['water', 0.03, plain(0x4d8fa3)], ['green', 0.05, lawn], ['parking', 0.065, tar], ['sand', 0.06, plain(0xe6d0a0)],
+    ['area', 0, slab], ['water', 0.03, plain(0x4d8fa3)], ['green', 0.05, lawn], ['parking', 0.065, tar], ['sand', 0.06, sandMaterial()],
     ['roads', 0.07, tar], ['paved', 0.09, pavement(paving, 'calcada')], ['cobble', 0.09, pavement(cobble, 'pedra')], ['blocks', 0.09, pavement(blocks, 'pedra')],
     ['largo', 0.1, pavement(stones, 'calcada')], ['mosaic', 0.115, plain(0x6b625a)], ['cycle', 0.11, plain(0xb8443a)]]
   // Uma camada por vez: quem monta o quadrado para entre elas.
@@ -139,7 +140,8 @@ export function createWorld(map: MapData, places: Place[], light: boolean, walls
   const small = [createStreetLife({ ...map, ...none }, scene)]
   createProps(start, street)
   createSeafront(map, scene, street)
-  scene.add(lagoonShore())
+  const beaches = createBeaches(map, street)
+  scene.add(lagoonShore(), beaches.group)
   const shade = new THREE.Mesh(drape(contact.geometry()), once('contato', contactMaterial))
   shade.renderOrder = 1
   scene.add(chunks(shade, 200), street.group)
@@ -224,6 +226,7 @@ export function createWorld(map: MapData, places: Place[], light: boolean, walls
       scenery.distant.visible = distant
       // De dentro de um lugar só se vê a rua pelas portas.
       this.far = mood > 0 ? 9000 : landmarks.indoors(camera) ? 200 : fog.far * (light ? 1.02 : 1.4)
+      beaches.update(time, camera)
       scenery.update(camera, time, fog.near, fog.far, mood > 0)
     },
     prepare(camera, tall) {

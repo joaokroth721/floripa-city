@@ -69,9 +69,9 @@ export function lagoonChurch(L: number, W: number, H: number): THREE.Mesh {
   return kit.mesh()
 }
 
-/** Mirante do morro: piso de pedra em leque na beira da curva e o guarda-corpo curvo de barras claras com montantes azuis. */
-export function lookout({ at }: Place, street: Patch): THREE.Object3D {
-  const from = -1.95, to = 0.55, r = 9, n = 14, floor = new Solid(), rail = new Solid(), group = new THREE.Group()
+/** Mirante: piso de pedra em leque na beira da curva e o guarda-corpo curvo de barras claras com montantes azuis. */
+export const lookout = (from: number, to: number) => ({ at }: Place, street: Patch): THREE.Object3D => {
+  const r = 9, n = 14, floor = new Solid(), rail = new Solid(), group = new THREE.Group()
   const on = (i: number, k = r): Point => [at[0] + Math.cos(from + ((to - from) * i) / n) * k, at[1] + Math.sin(from + ((to - from) * i) / n) * k]
   for (let i = 0; i < n; i++) {
     const a = on(i), b = on(i + 1)
@@ -143,12 +143,12 @@ function whaler(s: Solid, x: number, y: number, a: number, k: number) {
   } else for (const u of [-1.3, 0, 1.3]) s.box(...(put(u, 0, 0).slice(0, 2) as Point), dir, 0.25, 1.7, 0.5, 0.58, 0x8f6a42)
 }
 
-/** Trapichinhos e baleeiras na margem. A água é o limite de quem anda, então são só para ver. */
+/** Trapichinhos e baleeiras na margem. Anda-se por cima deles: o tabuado fica no nível 0 e jetties, em tools/build_map.py, estica o limite até a ponta. */
 export function lagoonShore(): THREE.Object3D {
   const s = new Solid()
   PIERS.forEach(([x, y, a, long, wide], i) => {
     const dir: Point = [Math.cos(a), Math.sin(a)]
-    s.box(x, y, dir, long, wide, 0.12, 0.24, i % 2 ? 0x9a7a58 : 0x87694a)
+    s.box(x, y, dir, long, wide, -0.08, 0.05, i % 2 ? 0x9a7a58 : 0x87694a)
     for (let t = -long / 2 + 1; t < long / 2; t += 3) for (const e of [-1, 1]) {
       const u = e * (wide / 2 - 0.1)
       s.cone(x + dir[0] * t - dir[1] * u, y + dir[1] * t + dir[0] * u, -2.2, 0.7, 0.09, 0.08, 5, 0x6f5a44)
