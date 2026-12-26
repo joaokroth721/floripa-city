@@ -22,6 +22,7 @@
 #   degraus = [[a, b]]       trechos em escada
 #   corte = true             abre o chão onde a passagem fica abaixo dele
 #   apoio = true             o relevo em volta procura acompanhar o perfil desta rua, em toda a extensão do perfil
+#   emenda = 14            em quantos metros, nas pontas, o perfil se ajusta ao nível da rua que continua
 #   fim = [a, b]             até onde se vai, quando ela sai da área desenhada (use -1 no lado que não fecha)
 #   acesso = [[x, y], ...]  caminho até a entrada, quando ela fica perto demais da borda do mapa para se chegar lá
 #   espessura = 1.0          do tabuleiro
@@ -236,6 +237,34 @@ rampa = 0.045
 encontro = 0.6
 estimada = true
 nota = "A outra pista, de 194 a 241 m."
+
+[[passagem]]
+id = "serra-alta"
+via = "6030e08a"
+tipo = "carro"
+largura = 9
+perfil = [[0, 104.5], [90, 101], [250, 97.8], [1000, 51]]
+ate = 984
+emenda = 70
+suspensa = [0, 0]
+corte = true
+apoio = true
+estimada = true
+nota = "Descida do Morro da Lagoa, do mirante para baixo: as curvas fechadas ficam a 40 m uma da outra, e a grade do relevo, de 20 m, misturava as pernas. O perfil desce sempre, a 6%, entre as alturas das pontas."
+
+[[passagem]]
+id = "serra-baixa"
+via = "4e6645e2"
+tipo = "carro"
+largura = 9
+perfil = [[0, 51], [387, 32]]
+de = 34
+emenda = 70
+suspensa = [0, 0]
+corte = true
+apoio = true
+estimada = true
+nota = "Continuação da descida, até as duas pistas que chegam ao Centrinho."
 
 [[ignorar]]
 via = ["992d7faa", "6f62ffc1", "7d3375e9"]

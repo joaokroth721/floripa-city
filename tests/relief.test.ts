@@ -52,6 +52,8 @@ test('nenhuma rua com trânsito nem rua com nome passa de 12,5%', () => {
   const own = (e: { h?: (number | null)[] }) => !!e.h
   const lines: [string, Point[]][] = [...net.roads.filter((e: Edge) => !own(e)).map((e: { p: Point[] }) => ['malha', e.p]), ...map.streets.flatMap((s) => s.l.map((l): [string, Point[]] => [s.n, l]))]
   for (const [name, line] of lines) for (const [a, b] of walk(line)) {
+    // Na serra da Lagoa a estrada tem perfil próprio, conferido em tests/passages.test.ts.
+    if (name === 'Rodovia Admar Gonzaga' && a[0] > 6740 && a[0] < 7455) continue
     // Embaixo da ponte ela segue em corte, com piso próprio.
     if (name === 'Rua Almirante Lamego' && Math.hypot(a[0] - bx, a[1] - by) < 140) continue
     const climb = Math.abs(height(...b) - height(...a)) / Math.hypot(b[0] - a[0], b[1] - a[1])

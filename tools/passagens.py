@@ -25,7 +25,7 @@ RAIL = 0.95     # guarda-corpo
 FLUSH = 0.3     # diferença de nível que dispensa muro
 OPEN, CUT, TUNNEL, STAIRS = 1, 2, 4, 8  # marcas de cada trecho, as mesmas de src/passages.ts
 KEYS = {"id", "via", "nome", "tipo", "largura", "calcada", "altura", "rampa", "encontro", "perfil", "acima", "de", "ate", "suspensa",
-        "degraus", "acesso", "corte", "tunel", "apoio", "fim", "espessura", "guarda", "estimada", "nota"}
+        "degraus", "acesso", "emenda", "corte", "tunel", "apoio", "fim", "espessura", "guarda", "estimada", "nota"}
 
 
 def read(path=FILE):
@@ -212,7 +212,7 @@ class Passage:
             # Nas pontas a passagem começa exatamente no nível do chão.
             if not relative:
                 for end, there in ((a, ends[0]), (b, ends[1])):
-                    z += (there - plan.wanted(end)) * (1 - smooth(abs(s - end) / 14))
+                    z += (there - plan.wanted(end)) * (1 - smooth(abs(s - end) / entry.get("emenda", 14)))
             self.z.append(float(z))
         self.z[0], self.z[-1] = map(float, ends)
         self.sections = [self.section(i) for i in range(len(kept))]

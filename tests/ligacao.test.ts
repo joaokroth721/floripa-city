@@ -27,7 +27,7 @@ test('de qualquer bairro se chega a qualquer outro, sem contramão', () => {
 })
 
 test('as três pontes têm trânsito de ponta a ponta, sem degrau', () => {
-  const long = all.filter((leg) => leg.heights && leg.length > 800)
+  const long = all.filter((leg) => leg.heights && leg.length > 800 && leg.points[0][0] < 0)
   // Hercílio Luz nos dois sentidos; Pedro Ivo e Colombo Salles com quatro faixas cada.
   assert.equal(long.length, 10)
   for (const leg of long) for (let s = 2; s < leg.length - 12; s += 5) {

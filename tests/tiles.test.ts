@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { existsSync, readdirSync } from 'node:fs'
 import test from 'node:test'
+import { CUT } from '../src/passages.ts'
 import { Walls } from '../src/collision.ts'
 import { corner, distance, plan, seam, SIZE, SLACK, tileAt } from '../src/tiles.ts'
 import type { Building, MapData, Rings } from '../src/types.ts'
@@ -16,7 +17,8 @@ test('os quadrados somam a cidade inteira, sem falta nem repetição', () => {
     s + r.reduce((t, a, i) => { const b = r[(i + 1) % r.length]; return t + (a[0] * b[1] - b[0] * a[1]) / 2 }, 0), 0), 0)
   for (const name of ['water', 'green', 'parking', 'sand', 'roads', 'paved', 'cobble', 'blocks', 'cycle'] as const) {
     // A rua em corte abre o chão: o piso dela vem com a passagem.
-    const cut = name === 'roads' || name === 'green' ? 3000 : 0
+    const open = all.flatMap((t) => t.passages ?? []).reduce((sum, p) => sum + p.f.reduce((n, f, i) => n + (f & CUT ? Math.hypot(p.s[i + 1][0] - p.s[i][0], p.s[i + 1][1] - p.s[i][1]) * p.w : 0), 0), 0)
+    const cut = name === 'roads' || name === 'green' || name === 'paved' ? open * 1.1 : 0
     const whole = area(cities.flatMap((c) => c[name])), sum = area(all.flatMap((t) => t[name]))
     assert.ok(Math.abs(whole - sum) < 20 + whole * 0.002 + cut, `${name}: ${whole} m² no mapa, ${sum} m² nos quadrados. Rode tools/cut_map.py`)
   }
