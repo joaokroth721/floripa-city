@@ -76,7 +76,7 @@ for (const [name, options] of [['pc', { viewport: { width: 960, height: 540 } }]
 
   await load(salvos.desafio)
   // Fora da história: o objetivo continua o de sempre, e o mapa grande mostra o anel.
-  assert.match((await state()).objetivo, /^Passeio livre/)
+  assert.match((await state()).objetivo, /^Fale com Seu Nilo, no vão do Mercado/) // volta o da história
   assert.equal(await page.evaluate(() => window.__game.mission.extras.length), 1)
   await page.waitForFunction(() => window.__game.scene.getObjectByProperty('isSkinnedMesh', true)?.visible, null, { timeout: 60000 })
   await page.evaluate(() => {
@@ -122,7 +122,7 @@ for (const [name, options] of [['pc', { viewport: { width: 960, height: 540 } }]
   assert.deepEqual([won.estado, won.saldo], ['feita', 15000])
   assert.ok(won.melhor > 118 && won.melhor < 127 && won.near > 0.6, JSON.stringify(won))
   await page.waitForFunction(() => JSON.parse(localStorage.getItem('floripa-city:jogo')).partes.missoes.recordes.cabeca > 0)
-  assert.match((await state()).objetivo, /^Passeio livre/)
+  assert.match((await state()).objetivo, /^Fale com Seu Nilo, no vão do Mercado/) // volta o da história
 
   // Continuar um jogo salvo no meio dela volta à largada.
   await load(salvos.revanche)
