@@ -11,6 +11,8 @@ const { chromium, devices } = createRequire(import.meta.url)('playwright')
 
 mkdirSync('test-output/carona', { recursive: true })
 const salvos = JSON.parse(readFileSync(new URL('./salvos/v4-carona.json', import.meta.url), 'utf8'))
+// As amostras são de antes das missões 4 a 6; quem chega à carona hoje já as fez.
+for (const { salvo: { partes: { missoes: { andamento } } } } of salvos) for (const id of ['valmor', 'pirao', 'chave']) andamento[id] = { estado: 'feita' }
 const salvo = (passo) => JSON.stringify(salvos.find((s) => s.passo === passo).salvo)
 const { defaultBrowserType: _, ...phone } = devices['Pixel 7']
 const TAXI = [-174, 189.5], VISTA = [-749, 1315.7], caminho = rota(TAXI, VISTA)

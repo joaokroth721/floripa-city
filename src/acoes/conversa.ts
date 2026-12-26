@@ -17,8 +17,7 @@ const THING = 1.7
 
 /** Conversa com quem faz parte da missão, ou por telefone: enquanto há fala na tela, o resto dos controles espera. */
 export const talks: Maker = ({ player, input, mission, view, ambience, veil }, { machine }) => {
-  /** who: com quem; null ao telefone. */
-  // shown: a figura que toma a tela junto da próxima fala.
+  /** who: com quem; null ao telefone. shown: a figura que toma a tela junto da próxima fala. */
   let lines: Fala[] = [], who: Quem | null = null, asking = false, dark = false, shown: ItemId | null = null
   /** De onde quem joga saiu para sentar, e o rumo da câmera de lá. */
   let stood: { x: number; y: number; yaw: number } | null = null
