@@ -43,7 +43,7 @@ function pet(who: Bicho, { player, mission, life, walls, input, scene, light, am
   scene.add(body.group)
   life.join(dog)
   /** placed: já está no lugar que a missão manda; shown: em cena. */
-  let placed = false, shown = true, gesto: Gesto = 'deitado', leg = 1, goal: Point | null = null, waiting = false, call = 0, bark = 0, petting = 0, still = 0, side = 1, retry = 0, chat = 0
+  let placed = false, shown = true, gesto: Gesto = 'deitado', leg = 1, goal: Point | null = null, waiting = false, call = 0, bark = 0, petting = 0, still = 0, side = 1, swing = 1, retry = 0, chat = 0
 
   const show = (on: boolean) => {
     shown = on
@@ -135,9 +135,24 @@ function pet(who: Bicho, { player, mission, life, walls, input, scene, light, am
     }
   }
 
+  /** Com um tronco ou uma parede no meio, o menor desvio com caminho livre, sempre pelo mesmo lado. */
+  function past(to: Point): Point {
+    const free = ([x, y]: Point) => walls.sight(dog.x, dog.y, x, y, dog.z + 1.5) === 1, way = Math.atan2(to[0] - dog.x, to[1] - dog.y)
+    if (free(to)) return to
+    for (const turn of [0.5, 1, 1.5]) for (const s of [swing, -swing]) {
+      const at: Point = [dog.x + Math.sin(way + turn * s) * 2.5, dog.y + Math.cos(way + turn * s) * 2.5]
+      if (!free(at)) continue
+      swing = s
+      return at
+    }
+    return to
+  }
+
   /** Senta ao lado do que achou, olhando para ele, e late. */
   function point(dt: number, at: Point) {
-    const away = dog.away(at) || 1, side = 0.65 / away, left = dog.go(dt, [at[0] + (dog.x - at[0]) * side, at[1] + (dog.y - at[1]) * side], FAST, 0.15)
+    const away = dog.away(at) || 1, side = 0.65 / away, spot: Point = [at[0] + (dog.x - at[0]) * side, at[1] + (dog.y - at[1]) * side], to = past(spot)
+    dog.go(dt, to, FAST, to === spot ? 0.15 : 0)
+    const left = dog.away(spot)
     gesto = left < 0.4 ? 'sentado' : 'parado'
     if (left < 0.4) dog.face(dt, Math.atan2(at[0] - dog.x, at[1] - dog.y))
     if (left < 0.4 || dog.stuck > 1) calls(dt, CALL)

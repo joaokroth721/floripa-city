@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import { Bag, bagPart, Wallet } from '../src/bag/bag.ts'
 import { due, reward, square } from '../src/bag/missoes.ts'
-import { closest } from '../src/collision.ts'
+import { closest, Walls } from '../src/collision.ts'
 import { CARONA } from '../src/missoes/carona.ts'
 import { CHAVE } from '../src/missoes/chave.ts'
 import { ROTEIROS } from '../src/missoes/index.ts'
@@ -231,15 +231,20 @@ test('sentar com a Marlene: os dois no banco durante a conversa, e de volta ao l
   assert.deepEqual(mission.runs[N].feitos, ['conversa'])
 })
 
-test('o Pirão vai até a pedra, senta e late, e a legenda diz de que lado', () => {
-  const g = game(), { mission, player } = g.actions.game, { pirao } = BICHOS
+test('o Pirão vai até a pedra, também com a Figueira no meio, senta e late, e a legenda diz de que lado', () => {
+  // O tronco, como em main.ts.
+  const [cx, cy] = spot('figueira', 'volta').at, tronco = new Walls([[Array.from({ length: 8 }, (_, i): Point => [cx + Math.cos(i * 0.785) * 1.7, cy + Math.sin(i * 0.785) * 1.7])]])
+  const g = game(undefined, tronco), { mission, player } = g.actions.game, { pirao } = BICHOS
   mission.runs.forEach((r, i) => { if (i < N) r.state = 'feita' })
   mission.talk(marlene)
   mission.talk(didi)
   g.actions.reset()
   g.life.sight.to = (_x: number, _z: number, y: number) => -y > player.y ? 5 : Infinity
+  // De um lado do tronco, com a primeira pedra bem do outro.
+  player.stand(20.3, 266.6)
+  for (let i = 0; i < 150; i++) g.actions.step(1 / 30, STILL)
   for (const pedra of [pedra1, pedra2, pedra3]) {
-    player.stand(pedra.at[0] + 8, pedra.at[1] - 6)
+    player.stand(pedra.at[0] - 1.5, pedra.at[1] - 0.7)
     mission.radio.length = 0
     for (let i = 0; i < 30 * 20 && !mission.radio.length; i++) g.actions.step(1 / 30, STILL)
     assert.ok(Math.hypot(pirao.at[0] - pedra.at[0], pirao.at[1] - pedra.at[1]) < 1.2, pedra.id)
